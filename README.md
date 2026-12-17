@@ -11,13 +11,28 @@ or M3U) from a source you are entitled to use. It is a personal-use project.
 
 ## Screenshots
 
-| | |
-|---|---|
-| **TV guide**<br>![TV guide with six channels](docs/screenshots/guide.jpg) | **Player**<br>![Player controls over a film](docs/screenshots/player.jpg) |
-| **Movies**<br>![Film posters](docs/screenshots/movies.jpg) | **SportsHub**<br>![Scores for the day's games](docs/screenshots/sports.jpg) |
-| **Themes**<br>![Theme picker](docs/screenshots/themes.jpg) | |
+**TV guide**
 
-<sub>The channels, listings and football clubs shown are made up. Films are the Blender Foundation's open movies:
+<img src="docs/screenshots/guide.jpg" alt="TV guide with six channels" width="100%">
+
+**Player**
+
+<img src="docs/screenshots/player.jpg" alt="Player controls over a film" width="100%">
+
+**SportsHub**
+
+<img src="docs/screenshots/sports.jpg" alt="SportsHub home with a followed team, its next game, featured games and the league table" width="100%">
+
+**Movies**
+
+<img src="docs/screenshots/movies.jpg" alt="Film posters" width="100%">
+
+**Themes**
+
+<img src="docs/screenshots/themes.jpg" alt="Theme picker" width="100%">
+
+<sub>The channels and listings shown are made up. SportsHub shows real fixtures and club badges, which belong to their
+owners, as they come from ESPN. Films are the Blender Foundation's open movies:
 <i>Big Buck Bunny</i> and <i>Sintel</i> (CC BY 3.0, blender.org), <i>Tears of Steel</i> (CC BY 3.0, mango.blender.org) and
 <i>Elephants Dream</i> (CC BY 2.5, orange.blender.org). Frames are cropped, and the posters are made from them.</sub>
 

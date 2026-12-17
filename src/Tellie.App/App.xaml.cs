@@ -79,6 +79,12 @@ public partial class App : Application
             DemoSeed.Run(Services, e.Args);
             var shell = Services.GetRequiredService<ShellWindow>();
             MainWindow = shell;
+            // Screenshots can be taken without a window appearing over whatever is being watched.
+            if (e.Args.Contains("--shot") && Environment.GetEnvironmentVariable("TELLIE_OFFSCREEN") == "1")
+            {
+                shell.WindowStartupLocation = WindowStartupLocation.Manual;
+                (shell.Left, shell.Top, shell.ShowActivated, shell.ShowInTaskbar) = (-20000, 0, false, false);
+            }
             SessionEnding += (_, _) => shell.ReallyClose = true;
             shell.Show();
             var lifecycle = Services.GetRequiredService<AppLifecycle>();
