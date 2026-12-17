@@ -115,6 +115,25 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task A_renamed_category_keeps_its_name_through_a_playlist_refresh()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("A"));
+        var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single();
+
+        await f.Cat.RenameCategoryAsync(cat.Id, "  Freeview ");
+        var upstream = Fixture.Data("A");
+        upstream.Categories[0].Name = "UK | HD";
+        await f.Cat.SaveCatalogueAsync(pid, upstream);
+        var renamed = (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single();
+        Assert.Equal(("Freeview", "UK | HD"), (renamed.DisplayName, renamed.Name));
+
+        await f.Cat.RenameCategoryAsync(cat.Id, " "); // nothing typed: back to the playlist's name
+        Assert.Equal("UK | HD", (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single().DisplayName);
+    }
+
+    [Fact]
     public async Task Hidden_categories_and_empty_ones_are_not_listed_and_counts_are_right()
     {
         using var f = new Fixture();
@@ -569,6 +588,7 @@ public class SyncAndBackupTests
         var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).First();
         await f.Cat.UpdateCategoryAsync(cat.Id, pinned: true);
         await f.Cat.SetCategoryOrderAsync(new[] { cat.Id });
+        await f.Cat.RenameCategoryAsync(cat.Id, "Mine");
         f.Settings.Update(s => { s.Theme = ThemeId.Teletext; s.PinHash = Pin.Hash("1234"); });
 
         var backup = new BackupService(f.Db, f.Providers, f.Settings);
@@ -593,6 +613,7 @@ public class SyncAndBackupTests
         Assert.Single(await f2.User.GetFavouriteChannelsAsync());
         Assert.Equal("G", (await f2.User.GetGroupsAsync(newId)).Single().Name);
         Assert.True((await f2.Cat.GetCategoriesAsync(newId, Kind.Live)).First().Pinned);
+        Assert.Equal("Mine", (await f2.Cat.GetCategoriesAsync(newId, Kind.Live)).First().DisplayName);
         await using var db2 = await f2.Db.OpenAsync();
         Assert.Equal(1, await db2.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM category WHERE userOrder=0"));
     }

@@ -47,7 +47,7 @@ public sealed partial class HiddenChannelItem : ObservableObject
 public sealed class CategoryChoice
 {
     public long Id { get; init; }
-    public string Name { get; init; } = "";
+    public string Name { get; set; } = "";
     public int Channels { get; init; }
     public bool Shown { get; set; }
 }
@@ -256,11 +256,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         HiddenVodCategories = (await _cat.GetCategoriesAsync(null, Kind.Movie, includeHidden: true))
             .Concat(await _cat.GetCategoriesAsync(null, Kind.Series, includeHidden: true))
             .Where(c => c.Hidden)
-            .Select(c => new CategoryChoice { Id = c.Id, Name = (c.Kind == Kind.Movie ? "Movies · " : "Series · ") + c.Name, Channels = c.Count })
+            .Select(c => new CategoryChoice { Id = c.Id, Name = (c.Kind == Kind.Movie ? "Movies · " : "Series · ") + c.DisplayName, Channels = c.Count })
             .ToList();
         Categories = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true))
             .Where(c => c.Count > 0).OrderBy(c => c.ProviderId).ThenBy(c => c.SortOrder)
-            .Select(c => new CategoryChoice { Id = c.Id, Name = c.Name, Channels = c.Count, Shown = !c.Hidden }).ToList();
+            .Select(c => new CategoryChoice { Id = c.Id, Name = c.DisplayName, Channels = c.Count, Shown = !c.Hidden }).ToList();
+    }
+
+    public async Task RenameCategoryAsync(CategoryChoice category)
+    {
+        // Films and series are listed here with their kind in front, which is not part of the name.
+        var mark = category.Name.StartsWith("Movies · ") ? "Movies · " : category.Name.StartsWith("Series · ") ? "Series · " : "";
+        if (await CategoryRename.AskAsync(category.Id, category.Name[mark.Length..], _cat) is not { } name) return;
+        category.Name = mark + name;
+        _categoriesChanged = true;
     }
 
     public async Task ShowCategoriesAsync(IEnumerable<CategoryChoice> categories, bool shown)

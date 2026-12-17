@@ -49,7 +49,7 @@ public sealed class Database
         }
     }
 
-    public const int SchemaVersion = 3;
+    public const int SchemaVersion = 4;
 
     /// <summary>Append new migrations; never edit a released one.</summary>
     private static readonly string[] Migrations =
@@ -169,5 +169,7 @@ public sealed class Database
         DROP TABLE reminder;
         ALTER TABLE reminder_new RENAME TO reminder;
         """,
+        // 4: your own name for a category, kept apart from the provider's, which every refresh rewrites
+        "ALTER TABLE category ADD COLUMN customName TEXT;",
     };
 }
