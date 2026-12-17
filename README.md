@@ -1,21 +1,45 @@
-# Tellie
+<p align="center"><img src="src/Tellie.App/Resources/logo.png" alt="Tellie logo" width="128"></p>
 
-A native Windows TV player, ported from [IMD TV for Android TV](https://github.com/majorleeevil/imd-tv) (GPL-3.0).
-Personal-use project. It plays playlists **you** add; it ships no channels or content.
+<h1 align="center">Tellie</h1>
+
+<p align="center">A native Windows TV player, ported from <a href="https://github.com/majorleeevil/imd-tv">IMD TV for Android TV</a> (GPL-3.0).</p>
+
+**Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
+or M3U) from a source you are entitled to use. It is a personal-use project.
+
+## Screenshots
+
+| | |
+|---|---|
+| **TV guide**<br>![TV guide with six channels](docs/screenshots/guide.jpg) | **Player**<br>![Player controls over a film](docs/screenshots/player.jpg) |
+| **Movies**<br>![Film posters](docs/screenshots/movies.jpg) | **SportsHub**<br>![Scores for the day's games](docs/screenshots/sports.jpg) |
+| **Themes**<br>![Theme picker](docs/screenshots/themes.jpg) | |
+
+<sub>The channels, listings and football clubs shown are made up. Films are the Blender Foundation's open movies:
+<i>Big Buck Bunny</i> and <i>Sintel</i> (CC BY 3.0, blender.org), <i>Tears of Steel</i> (CC BY 3.0, mango.blender.org) and
+<i>Elephants Dream</i> (CC BY 2.5, orange.blender.org). Frames are cropped, and the posters are made from them.</sub>
 
 ## Features
-- Xtream Codes and M3U playlists, several at once, with background refresh
-- Live TV with categories, favourites, recent channels, channel numbers, zapping, now/next
-- 7-day TV guide grid (XMLTV from the playlist, your own URLs or files, or open-source guides; Pluto TV channels also get Pluto's own guide from i.mjh.nz) with catch-up
-- Movies and series with resume, seasons/episodes, favourites, "continue watching"
-- Search across channels, movies, series and the guide
-- Recording: now, scheduled, or from catch-up; conflict warnings; keep-awake; run from the tray
-- SportsHub (ESPN scores, tables, F1), favourite leagues/teams, reminders, spoiler-free mode
-- Parental controls (PIN, age limit, locked categories/channels, settings lock)
-- Channel merging with automatic fail-over, custom names/numbers/groups, hidden channels
-- Seven colour themes (blue, green, red, black, white, purple, slate) and eight further styles, a trial side-menu look, backup and restore (never contains logins or your PIN)
+- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background
+- **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and about two minutes of rewind on MPEG-TS channels
+- **Arrange it your way:** rename or hide categories and channels, your own numbers and groups, hold and drag to reorder
+- **TV guide:** 7-day grid with catch-up, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
+- **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
+- **Movies and series:** resume, continue watching, favourites, sorting and downloads (episode lists need an Xtream playlist)
+- **Player:** video decoded on the graphics card where it can be, pop-out window, subtitles, audio track and picture shape
+- **Search:** channels, films, series and the guide in one place
+- **Recording:** now, scheduled or from catch-up, with clash warnings and the PC kept awake
+- **Close to tray:** stays running for reminders and recordings, and stops playback (both can be turned off)
+- **SportsHub:** scores, fixtures, tables and F1; search for any men's football club to follow; reminders 15 minutes before kick-off (adjustable); spoiler-free mode
+- **Parental controls:** PIN, age limit, locked categories and channels, settings lock
+- **Channel merging:** duplicate channels become one, with automatic fail-over
+- **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and a trial side-menu look
+- **Backup and restore:** never includes your logins or PIN
 
-Not done: Stalker portals, Plex/Jellyfin/Emby/Stremio/SMB sources, live-TV pause/rewind, Multi-Watch, DRM channels.
+**Not done:** Stalker portals, Plex/Jellyfin/Emby/Stremio/SMB sources, pausing live TV to carry on later, Multi-Watch, DRM channels.
+
+SportsHub reads ESPN's public web feed, which ESPN does not document or promise to keep: it can change or stop without
+warning, and it has no fixtures for some smaller leagues.
 
 ## Build
 Requires the .NET 10 SDK on Windows 10/11.
