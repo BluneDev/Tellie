@@ -122,7 +122,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             {
                 foreach (var g in await _user.GetGroupsAsync(p.Id))
                     Categories.Add(new CategoryItem { Key = "g" + g.Id, Name = g.Name, Icon = "◆", Group = g, ProviderName = multi ? p.Name : null });
-                var cats = (await _cat.GetCategoriesAsync(p.Id, Kind.Live)).OrderByDescending(c => c.Pinned).ThenBy(c => c.SortOrder).ToList();
+                var cats = await _cat.GetCategoriesAsync(p.Id, Kind.Live); // already in your order
                 foreach (var c in cats)
                     Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.Name, Icon = c.Pinned ? "📌" : c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
             }
@@ -381,14 +381,42 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         if (i < 0 || j < 0 || j >= _all.Count) return;
         (_all[i], _all[j]) = (_all[j], _all[i]);
         ApplyFilter(); SelectedChannel = item;
+        await SaveOrderAsync();
+    }
+
+    /// <summary>Whether the channels on screen are a list whose order can be changed. Says why when they are not.</summary>
+    public bool MayReorderChannels()
+    {
+        if (Filter.Length > 0) { _status.Info("Clear the search box to reorder channels."); return false; }
+        if (SelectedCategory is { Key: "fav" } or { Group: not null } or { Category: not null }) return true;
+        _status.Info("Open a category or Favourites to reorder channels.");
+        return false;
+    }
+
+    public async Task ReorderChannelsAsync(IReadOnlyList<ChannelItem> order)
+    {
+        _all = order.ToList();
+        ApplyFilter();
+        _play.ZapList = _all.Select(c => c.Channel).ToList();
+        await SaveOrderAsync();
+    }
+
+    private async Task SaveOrderAsync()
+    {
         var ids = _all.Select(c => c.Id).ToList();
-        if (SelectedCategory.Group is { } g) await _user.SetGroupOrderAsync(g.Id, ids);
-        else if (SelectedCategory.Category is { } c)
+        if (SelectedCategory is { Key: "fav" }) await _user.SetFavouriteOrderAsync(Kind.Live, ids);
+        else if (SelectedCategory?.Group is { } g) await _user.SetGroupOrderAsync(g.Id, ids);
+        else if (SelectedCategory?.Category is { } c)
         {
             await _cat.SetChannelOrderAsync(ids);
-            if (c.SortBy != SortBy.Manual) await _cat.UpdateCategoryAsync(c.Id, sortBy: SortBy.Manual);
+            if (c.SortBy == SortBy.Manual) return;
+            c.SortBy = SortBy.Manual; // or coming back to the category would sort it the old way
+            await _cat.UpdateCategoryAsync(c.Id, sortBy: SortBy.Manual);
         }
     }
+
+    /// <summary>Takes the order the category list was dragged into.</summary>
+    public Task ReorderCategoriesAsync(IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order, _cat);
 
     [RelayCommand]
     private async Task RecordNow(ChannelItem? item)

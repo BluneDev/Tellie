@@ -40,6 +40,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private int _altIndex;
     private int _retries;
     private long _lastSaved;
+    private long _seenAt, _seenLength;    // where the film or episode on now had got to
     private int _epoch;
 
     public PlayerService Engine { get; }
@@ -71,7 +72,12 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     public bool Available => EngineError == null;
     public PlayerState State => Engine.State;
 
-    private void SetCurrent(NowPlaying? np) { _tracksApplied = false; Current = np; NowPlayingChanged?.Invoke(np); OnPropertyChanged(nameof(Current)); }
+    private void SetCurrent(NowPlaying? np)
+    {
+        SaveProgress(); // of what is being left
+        _seenAt = _seenLength = 0;
+        _tracksApplied = false; Current = np; NowPlayingChanged?.Invoke(np); OnPropertyChanged(nameof(Current));
+    }
 
     // ---- Live ---------------------------------------------------------------------------------------------
 
@@ -232,7 +238,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         if (s == PlayerState.Playing) { _retries = 0; ApplyTracksPreference(); }
         if (np.Kind == PlaybackKind.Live && s is PlayerState.Ended or PlayerState.Error) _ = RecoverLiveAsync(np, _epoch);
         else if (s == PlayerState.Ended && np.Kind is PlaybackKind.Movie or PlaybackKind.Episode) _ = FinishedAsync(np);
-        else if (s is PlayerState.Idle or PlayerState.Error) SaveProgress(force: true);
+        else if (s is PlayerState.Idle or PlayerState.Error) SaveProgress();
     }
 
     private bool _tracksApplied;
@@ -268,7 +274,14 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     private async Task FinishedAsync(NowPlaying np)
     {
-        var len = Engine.LengthMs;
+        var len = _seenLength > 0 ? _seenLength : Engine.LengthMs;
+        // One that "ends" well short of its length is a stream that dropped, not a film that was watched.
+        if (len > 0 && _seenAt > 0 && _seenAt < len * 0.9)
+        {
+            await SaveProgressAsync(np, _seenAt, len, completed: false);
+            _status.Error("The stream stopped early. Play it again to carry on from where it got to.");
+            return;
+        }
         await SaveProgressAsync(np, len, len, completed: true);
         if (np.Kind == PlaybackKind.Episode && _settings.Current.AutoplayNext && np.Series != null && np.Episodes != null)
         {
@@ -285,15 +298,19 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private void OnTime(long pos, long len)
     {
         Time?.Invoke(pos, len);
-        if (Current is { Kind: PlaybackKind.Movie or PlaybackKind.Episode } && Environment.TickCount64 - _lastSaved > 10_000) SaveProgress(force: false);
+        if (Current is not { Kind: PlaybackKind.Movie or PlaybackKind.Episode }) return;
+        if (pos > 0) (_seenAt, _seenLength) = (pos, len);
+        if (Environment.TickCount64 - _lastSaved > 10_000) SaveProgress();
     }
 
-    private void SaveProgress(bool force)
+    private void SaveProgress()
     {
         var np = Current;
         if (np is not { Kind: PlaybackKind.Movie or PlaybackKind.Episode }) return;
         var pos = Engine.PositionMs; var len = Engine.LengthMs;
-        if (pos <= 0 && !force) return;
+        // Under ten seconds is never offered as a place to resume, and a stopped or failed engine reads nought:
+        // neither may overwrite a place already kept.
+        if (pos <= 10_000) return;
         _lastSaved = Environment.TickCount64;
         _ = SaveProgressAsync(np, pos, len, completed: len > 0 && pos >= len * 0.95);
     }
@@ -307,7 +324,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     public void Stop()
     {
-        SaveProgress(force: true);
+        SaveProgress();
         ++_epoch; _tracksApplied = false;
         Engine.Stop();
         SetCurrent(null);
@@ -315,5 +332,5 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     public void ResetTrackPreference() => _tracksApplied = false;
 
-    public void Dispose() { SaveProgress(force: true); Engine.Dispose(); }
+    public void Dispose() { SaveProgress(); Engine.Dispose(); }
 }

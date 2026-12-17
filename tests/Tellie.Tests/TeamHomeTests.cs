@@ -92,4 +92,21 @@ public class TeamHomeTests
         Assert.Equal(new[] { "First", "Mine" }, two.Select(g => g.Home.Name));      // in the order they are played
         Assert.Equal(3, FeaturedGames.Pick(games, places, Array.Empty<string>(), Now).Count);
     }
+
+    [Fact]
+    public void Upcoming_games_are_those_still_to_be_played_within_the_fortnight_soonest_first()
+    {
+        var games = new[]
+        {
+            Match("Later", "B", Now.AddDays(9)),
+            Match("Soon", "B", Now.AddHours(3)),
+            Match("Playing", "B", Now.AddHours(-1), GameState.In),
+            Match("Played", "B", Now.AddDays(-1), GameState.Post),
+            Match("NeverUpdated", "B", Now.AddDays(-2)),
+            Match("TooFar", "B", Now.AddDays(20)),
+            Match("Soon", "B", Now.AddHours(3)), // the same game from a second month
+        };
+        Assert.Equal(new[] { "Playing", "Soon", "Later" }, UpcomingGames.Pick(games, Now).Select(g => g.Home.Name));
+        Assert.Equal(new[] { "Playing", "Soon" }, UpcomingGames.Pick(games, Now, max: 2).Select(g => g.Home.Name));
+    }
 }

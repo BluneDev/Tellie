@@ -146,6 +146,46 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task A_category_order_of_your_own_survives_a_playlist_refresh()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        CatalogueData Playlist(params string[] names)
+        {
+            var d = new CatalogueData { Kinds = { Kind.Live } };
+            var i = 0;
+            foreach (var n in names)
+            {
+                d.Categories.Add(new Category { Kind = Kind.Live, RemoteId = n, Name = n, SortOrder = i++ });
+                d.Channels.Add(new Channel { RemoteId = "c" + n, Name = n, CategoryRemoteId = n, StreamUrl = "http://h/" + n });
+            }
+            return d;
+        }
+        await f.Cat.SaveCatalogueAsync(pid, Playlist("A", "B", "C"));
+        var cats = await f.Cat.GetCategoriesAsync(pid, Kind.Live);
+
+        await f.Cat.SetCategoryOrderAsync(new[] { cats[2].Id, cats[0].Id, cats[1].Id });
+        await f.Cat.SaveCatalogueAsync(pid, Playlist("A", "B", "C", "D"));
+
+        // What the provider adds later goes to the end.
+        Assert.Equal(new[] { "C", "A", "B", "D" }, (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Select(c => c.Name));
+    }
+
+    [Fact]
+    public async Task Favourite_channels_can_be_put_in_order()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("A", "B", "C"));
+        var all = (await f.Cat.GetAllChannelsAsync(pid)).OrderBy(c => c.Number).ToList();
+        foreach (var c in all) await f.User.ToggleFavouriteAsync(pid, Kind.Live, c.Id);
+
+        await f.User.SetFavouriteOrderAsync(Kind.Live, new[] { all[1].Id, all[2].Id, all[0].Id });
+
+        Assert.Equal(new[] { "B", "C", "A" }, (await f.User.GetFavouriteChannelsAsync()).Select(c => c.Name));
+    }
+
+    [Fact]
     public async Task Merged_channels_are_hidden_from_lists_and_listed_as_sources()
     {
         using var f = new Fixture();
@@ -504,6 +544,7 @@ public class SyncAndBackupTests
         await f.User.AddToGroupAsync(gid, new[] { one.Id });
         var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).First();
         await f.Cat.UpdateCategoryAsync(cat.Id, pinned: true);
+        await f.Cat.SetCategoryOrderAsync(new[] { cat.Id });
         f.Settings.Update(s => { s.Theme = ThemeId.Teletext; s.PinHash = Pin.Hash("1234"); });
 
         var backup = new BackupService(f.Db, f.Providers, f.Settings);
@@ -528,5 +569,7 @@ public class SyncAndBackupTests
         Assert.Single(await f2.User.GetFavouriteChannelsAsync());
         Assert.Equal("G", (await f2.User.GetGroupsAsync(newId)).Single().Name);
         Assert.True((await f2.Cat.GetCategoriesAsync(newId, Kind.Live)).First().Pinned);
+        await using var db2 = await f2.Db.OpenAsync();
+        Assert.Equal(1, await db2.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM category WHERE userOrder=0"));
     }
 }

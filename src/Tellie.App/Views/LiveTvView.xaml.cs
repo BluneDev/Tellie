@@ -31,6 +31,11 @@ public partial class LiveTvView : UserControl, ITvPage
         Guide.MenuRequested += ShowChannelMenu;
         Guide.CursorChanged += UpdateHero;
         Guide.LeftEdge += OpenRail;
+        Guide.MayReorder = () => _vm?.MayReorderChannels() == true;
+        Guide.Reordered += list => _ = _vm!.ReorderChannelsAsync(list);
+        HoldReorder.Attach(RailItems,
+            line => (line as Button)?.Tag is CategoryItem { Category: { } c } ? $"{c.ProviderId}:{c.Pinned}" : null,
+            SaveRailOrder);
         Guide.TopEdge += () => (Window.GetWindow(this) as ShellWindow)?.GoToNav();
         CategoryPill.Click += (_, _) => OpenRail();
         RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
@@ -342,6 +347,7 @@ public partial class LiveTvView : UserControl, ITvPage
             row.Children.Add(Tv.Text(category.Name, 14));
             var picked = category;
             var button = Tv.Button("TvItem", row, () => { _vm.SelectedCategory = picked; CloseRail(); });
+            button.Tag = picked;
             if (picked.Key == _vm.SelectedCategory?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
             if (picked.Category != null)
             {
@@ -355,6 +361,9 @@ public partial class LiveTvView : UserControl, ITvPage
         Rail.Visibility = Visibility.Visible;
         Tv.FocusLater(current ?? RailItems.Children.OfType<Button>().FirstOrDefault());
     }
+
+    private void SaveRailOrder() =>
+        _ = _vm!.ReorderCategoriesAsync(RailItems.Children.OfType<Button>().Select(b => b.Tag).OfType<CategoryItem>().Where(c => c.Category != null).ToList());
 
     /// <summary>Hides a category and leaves the panel open, so several can go one after another.</summary>
     private async Task HideAsync(CategoryItem category, Button line)
@@ -410,6 +419,18 @@ public partial class LiveTvView : UserControl, ITvPage
         {
             case "rail": OpenRail(); break;
             case "drag": Guide.Drag(-900, -300); break;
+            case "carry": Guide.CarryBy(2); break;
+            // the first category in the open panel goes two places down, as if dragged, and the panel is reopened
+            case "shuffle" when RailItems.Children.OfType<Button>().FirstOrDefault(b => b.Tag is CategoryItem { Category: not null }) is { } line:
+                var at = RailItems.Children.IndexOf(line);
+                RailItems.Children.RemoveAt(at);
+                RailItems.Children.Insert(at + 2, line);
+                SaveRailOrder();
+                break;
+            case "closerail": CloseRail(); break;
+            case "category" when _vm != null: _vm.SelectedCategory = _vm.Categories.FirstOrDefault(c => c.Category != null); break;
+            case "allchannels" when _vm != null: _vm.SelectedCategory = _vm.Categories.FirstOrDefault(c => c.Key == "all"); break;
+            case "guide": Guide.Focus(); break;
             case "wheel": Tv.TurnWheel(Guide, -360); break;
             case "menu" when Guide.Channel is { } c: ShowChannelMenu(c, Guide.Programme); break;
             case "play" when Guide.Channel is { } c: _ = OnActivatedAsync(c, Guide.Programme); break;

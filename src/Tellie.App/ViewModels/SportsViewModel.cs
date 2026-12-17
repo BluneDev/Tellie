@@ -211,6 +211,27 @@ public sealed partial class SportsViewModel : ObservableObject
         return items;
     }
 
+    public List<League> FollowedLeagues => EspnClient.Leagues.Where(IsFavouriteLeague).ToList();
+
+    /// <summary>The fixtures of these competitions over the next fortnight.</summary>
+    public async Task<List<GameItem>> UpcomingAsync(IReadOnlyList<League> leagues)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var months = new[] { today, today.AddDays(UpcomingGames.Days) }.Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().ToList();
+        var games = await Task.WhenAll(leagues.SelectMany(l => months.Select(m => _espn.GetMonthAsync(l, m))));
+        var picked = UpcomingGames.Pick(games.SelectMany(g => g), DateTimeOffset.Now)
+            .Where(g => !OnlyFavourites || IsFavouriteTeam(g.Home.Name) || IsFavouriteTeam(g.Away.Name)).ToList();
+
+        var channels = await ShownChannelsAsync();
+        // The guide only reaches a few days ahead, and searching it is slow, so only the nearest games ask it.
+        var guide = new Dictionary<string, IEnumerable<Channel>>();
+        foreach (var g in picked.Where(g => g.Start < DateTimeOffset.Now.AddDays(2)).Take(20))
+            guide[g.Id] = await GuideChannelsAsync(g, channels);
+        return await Task.Run(() => picked
+            .Select(g => Item(g, channels, guide.GetValueOrDefault(g.Id) ?? Array.Empty<Channel>(), IsFavouriteTeam(g.Home.Name), IsFavouriteTeam(g.Away.Name)))
+            .ToList());
+    }
+
     /// <summary>The channels in the categories that are switched on.</summary>
     private async Task<List<Channel>> ShownChannelsAsync()
     {

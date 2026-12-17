@@ -54,6 +54,22 @@ public static class TableGap
     }
 }
 
+/// <summary>Everything still to be played in the next fortnight, in the order it is played.</summary>
+public static class UpcomingGames
+{
+    public const int Days = 14;
+
+    public static List<Game> Pick(IEnumerable<Game> games, DateTimeOffset now, int max = 120)
+    {
+        var last = now.LocalDateTime.Date.AddDays(Days);
+        return games
+            // A game long past its start that is still "to be played" was postponed, or never updated.
+            .Where(g => g.State != GameState.Post && (g.IsLive || g.Start > now.AddHours(-3)) && g.Start.LocalDateTime.Date <= last)
+            .DistinctBy(g => g.Id)
+            .OrderBy(g => g.Start).Take(max).ToList();
+    }
+}
+
 /// <summary>The games worth knowing about over the next few days.</summary>
 public static class FeaturedGames
 {

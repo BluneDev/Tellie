@@ -67,6 +67,7 @@
                         <Image DockPanel.Dock="Right" Source="pack://application:,,,/Resources/logo.png" Width="60" Height="34"/>
                         <TextBlock Text="CATEGORIES" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TvMuted}" VerticalAlignment="Center"/>
                     </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Hold and drag to reorder" FontSize="10" Foreground="{DynamicResource TvMuted}" Margin="0,-6,0,10"/>
                     <ScrollViewer Style="{StaticResource TvScroll}">
                         <StackPanel x:Name="RailItems" KeyboardNavigation.DirectionalNavigation="Contained"/>
                     </ScrollViewer>

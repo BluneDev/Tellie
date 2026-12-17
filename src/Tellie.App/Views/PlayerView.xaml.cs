@@ -75,6 +75,13 @@ public partial class PlayerView : UserControl
         Cursor = Cursors.Arrow;
     }
 
+    /// <summary>Brings the controls up, with the volume slider out. For screenshots.</summary>
+    internal void Peek()
+    {
+        Show();
+        if (!_volumeOpen) ToggleVolume();
+    }
+
     private void Show()
     {
         if (_vm == null) return;
@@ -251,59 +258,112 @@ public partial class PlayerView : UserControl
     }
 
     // ---- Buttons and cards -------------------------------------------------------------------------------------
+    // The transport sits in the middle, sound and picture to the right, the rest to the left.
 
-    private Button Control(string icon, string tip, Action click)
+    private static readonly Brush Red = Fill(0xD6, 0x33, 0x4C), Amber = Fill(0xC2, 0x7A, 0x16), Green = Fill(0x1E, 0x8E, 0x5A),
+        Blue = Fill(0x2F, 0x6F, 0xD6), Purple = Fill(0x7C, 0x4D, 0xD6);
+
+    private static Brush Fill(byte r, byte g, byte b)
     {
-        var button = Tv.Button("TvButton", Tv.Icon(icon, 13), () => { click(); _hide.Stop(); _hide.Start(); });
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    // The white highlight of the chosen button is drawn over its colour, so it still shows.
+    private Button Control(Panel row, object content, string tip, Action click, Brush? colour = null)
+    {
+        var button = Tv.Button("TvButton", content, () => { click(); _hide.Stop(); _hide.Start(); });
         button.ToolTip = tip;
-        button.Padding = new Thickness(11, 7, 11, 7);
-        button.Margin = new Thickness(0, 0, 6, 0);
-        ControlRow.Children.Add(button);
+        button.Margin = new Thickness(3, 0, 3, 0);
+        button.VerticalAlignment = VerticalAlignment.Center;
+        if (content is not string) button.Padding = new Thickness(11, 7, 11, 7);
+        if (colour != null) button.Background = colour;
+        row.Children.Add(button);
         return button;
     }
 
-    private Button Control(string label, Action click)
-    {
-        var button = Tv.Button("TvButton", label, () => { click(); _hide.Stop(); _hide.Start(); });
-        button.Margin = new Thickness(0, 0, 6, 0);
-        ControlRow.Children.Add(button);
-        return button;
-    }
+    /// <summary>The circling arrow with the number of seconds beside it.</summary>
+    private static StackPanel Skip(string icon) =>
+        Tv.Row(Tv.Icon(icon, 13), new TextBlock { Text = "10", FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(3, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
 
     private void BuildControls()
     {
         if (_vm == null) return;
         var vm = _vm;
         var live = vm.Playback.Current?.Kind == PlaybackKind.Live;
-        var focused = ControlRow.Children.OfType<Button>().ToList().FindIndex(b => b.IsKeyboardFocused);
-        ControlRow.Children.Clear();
-        if (live) Control(Icons.Previous, "Previous channel (Page Down)", () => vm.PreviousChannelCommand.Execute(null));
-        else Control(Icons.Back10, "Back 10 seconds (Left)", () => vm.SeekBackCommand.Execute(null));
-        _playButton = Control(Icons.Pause, "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null));
-        if (live) Control(Icons.Next, "Next channel (Page Up)", () => vm.NextChannelCommand.Execute(null));
-        else Control(Icons.Forward, "Forward 30 seconds (Right)", () => vm.SeekForwardCommand.Execute(null));
-        Control(Icons.Stop, "Stop", () => vm.StopCommand.Execute(null));
-        _muteButton = Control(Icons.Volume, "Mute (M)", () => vm.ToggleMuteCommand.Execute(null));
-        Control("−", () => vm.VolumeDownCommand.Execute(null)).ToolTip = "Quieter";
-        Control("+", () => vm.VolumeUpCommand.Execute(null)).ToolTip = "Louder";
-        Control("Audio", ShowAudioMenu);
-        Control("Subtitles", ShowSubtitleMenu);
-        Control("Aspect", vm.CycleAspect);
-        _recordButton = live ? Control("Record", () => vm.RecordNowCommand.Execute(null)) : null;
-        if (live) Control(RecentOn ? "Hide recent" : "Show recent", ToggleRecent);
-        Control(Icons.PopOut, "Pop-out window (P)", PopOut);
-        Control(Icons.Camera, "Save a picture (Ctrl+S)", () => vm.SnapshotCommand.Execute(null));
-        Control(Icons.Fullscreen, "Full screen (F)", () => vm.ToggleFullscreenCommand.Execute(null));
+        var focused = AllButtons().FindIndex(b => b.IsKeyboardFocused);
+        LeftRow.Children.Clear(); CentreRow.Children.Clear(); RightRow.Children.Clear();
+
+        _recordButton = live ? Control(LeftRow, "Record", "Record this channel", () => vm.RecordNowCommand.Execute(null), Red) : null;
+        Control(LeftRow, "Audio", "Audio track", ShowAudioMenu);
+        Control(LeftRow, "Aspect", "Picture shape", vm.CycleAspect);
+        if (live) Control(LeftRow, "Recent", RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent);
+
+        Control(CentreRow, Tv.Icon(Icons.Stop, 13), "Stop", () => vm.StopCommand.Execute(null), Amber);
+        Control(CentreRow, Skip(Icons.Back10), "Back 10 seconds", () => vm.SeekBackCommand.Execute(null), Blue);
+        _playButton = Control(CentreRow, Tv.Icon(Icons.Pause, 18), "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null), Green);
+        _playButton.Padding = new Thickness(20, 11, 20, 11);
+        Control(CentreRow, Skip(Icons.Forward), "Forward 10 seconds", () => vm.SeekForwardCommand.Execute(null), Blue);
+        if (live) Control(CentreRow, Tv.Icon(Icons.Chevron, 13), "Next channel (Page Up)", () => vm.NextChannelCommand.Execute(null), Blue);
+
+        Control(RightRow, "CC", "Subtitles", ShowSubtitleMenu);
+        Control(RightRow, Tv.Icon(Icons.PopOut, 13), "Pop-out window (P)", PopOut);
+        Control(RightRow, Tv.Icon(Icons.Fullscreen, 13), "Full screen (F)", () => vm.ToggleFullscreenCommand.Execute(null));
+        _muteButton = Control(RightRow, Tv.Icon(Icons.Volume, 13), "Volume (M mutes)", ToggleVolume, Purple);
+        RightRow.Children.Add(VolumeSlider(vm));
+
         RefreshButtons();
-        if (focused >= 0 && focused < ControlRow.Children.Count) Tv.FocusLater((Button)ControlRow.Children[focused]);
+        var all = AllButtons();
+        if (focused >= 0 && focused < all.Count) Tv.FocusLater(all[focused]);
     }
+
+    private List<Button> AllButtons() =>
+        LeftRow.Children.OfType<Button>().Concat(CentreRow.Children.OfType<Button>()).Concat(RightRow.Children.OfType<Button>()).ToList();
 
     private void RefreshButtons()
     {
         if (_vm == null) return;
-        if (_playButton != null) _playButton.Content = Tv.Icon(_vm.IsPaused ? Icons.Play : Icons.Pause, 13);
+        if (_playButton != null) _playButton.Content = Tv.Icon(_vm.IsPaused ? Icons.Play : Icons.Pause, 18);
         if (_muteButton != null) _muteButton.Content = Tv.Icon(_vm.Muted ? Icons.Muted : Icons.Volume, 13);
         if (_recordButton != null) _recordButton.Content = _vm.IsRecording ? "Stop recording" : "Record";
+        if (_slider != null && !_slider.IsKeyboardFocusWithin && !_slider.IsMouseCaptureWithin)
+        {
+            _settingSlider = true;
+            _slider.Value = _vm.Muted ? 0 : _vm.Volume;
+            _settingSlider = false;
+        }
+    }
+
+    // ---- Volume ------------------------------------------------------------------------------------------------
+
+    private Slider? _slider;
+    private bool _volumeOpen, _settingSlider;
+
+    private Slider VolumeSlider(PlayerViewModel vm)
+    {
+        var slider = new Slider
+        {
+            Style = (Style)Resources["VolumeSlider"], Minimum = 0, Maximum = 200, Width = 110, SmallChange = 5, LargeChange = 10,
+            Value = vm.Muted ? 0 : vm.Volume, IsMoveToPointEnabled = true, Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, Visibility = _volumeOpen ? Visibility.Visible : Visibility.Collapsed,
+        };
+        slider.ValueChanged += (_, e) =>
+        {
+            if (_settingSlider) return;
+            vm.Muted = false;
+            vm.Volume = (int)Math.Round(e.NewValue);
+            _hide.Stop(); _hide.Start();
+        };
+        return _slider = slider;
+    }
+
+    private void ToggleVolume()
+    {
+        if (_slider == null) return;
+        _volumeOpen = !_volumeOpen;
+        _slider.Visibility = _volumeOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (_volumeOpen) Tv.FocusLater(_slider);
     }
 
     private static bool RecentOn => Service<SettingsStore>().Current.PlayerRecent;

@@ -112,7 +112,7 @@ public static class Motion
     private static void OnScrolled(object sender, ScrollChangedEventArgs e)
     {
         if (!Enabled || sender is not ScrollViewer scroll || e.OriginalSource != scroll) return;
-        if (scroll.CanContentScroll || scroll.TemplatedParent is TextBoxBase or PasswordBox || DragScroll.Active) return;
+        if (scroll.CanContentScroll || scroll.TemplatedParent is TextBoxBase or PasswordBox || DragScroll.Active || HoldReorder.Active) return;
         // Content arriving or the window resizing also moves the offset; that is not a scroll.
         if (e.ExtentHeightChange != 0 || e.ExtentWidthChange != 0 || e.ViewportHeightChange != 0 || e.ViewportWidthChange != 0) return;
         if (scroll.Content is not FrameworkElement content || (e.HorizontalChange == 0 && e.VerticalChange == 0)) return;
