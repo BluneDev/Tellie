@@ -39,7 +39,7 @@ public partial class ShellWindow : Window
         ShowToast();
         vm.PropertyChanged += OnVmChanged;
         vm.Player.PropertyChanged += OnPlayerChanged;
-        settings.Changed += _ => Ui.Post(BuildNav);
+        settings.Changed += _ => Ui.Post(() => { BuildNav(); Rescale(); });
         Root.SizeChanged += (_, _) => Rescale();
         StateChanged += (_, _) => Rescale();
         Loaded += (_, _) => { Rescale(); Page?.FocusDefault(); };
@@ -54,15 +54,27 @@ public partial class ShellWindow : Window
     {
         Root.Margin = new Thickness(WindowState == WindowState.Maximized && !_fullscreen ? 8 : 0);
         if (Root.ActualWidth < 1 || Root.ActualHeight < 1) return;
-        var scale = Math.Min(Root.ActualWidth / 960, Root.ActualHeight / 540);
+        // The side menu gets its own width, so the pages keep theirs.
+        var scale = Math.Min(Root.ActualWidth / (_settings.Current.ModernLayout ? 960 + SideMenu : 960), Root.ActualHeight / 540);
         Stage.LayoutTransform = new ScaleTransform(scale, scale);
     }
 
     // ---- Navigation -----------------------------------------------------------------------------------------
 
+    private const double SideMenu = 76;
+
+    /// <summary>Tabs along the top, as in the original, or (trial look) a menu down the left side.</summary>
     private void BuildNav()
     {
         var s = _settings.Current;
+        var side = s.ModernLayout;
+        Nav.Orientation = side ? Orientation.Vertical : Orientation.Horizontal;
+        Nav.Width = side ? SideMenu : double.NaN;
+        Nav.Margin = side ? new Thickness(0) : new Thickness(24, 22, 0, 0);
+        PageHost.Margin = new Thickness(side ? SideMenu : 0, 0, 0, 0);
+        NavShade.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
+        _logo.Width = _logo.Height = side ? 34 : 24;
+        _logo.Margin = side ? new Thickness(0, 16, 0, 14) : new Thickness(0, 0, 14, 0);
         var wasFocused = _tabs.FirstOrDefault(t => t.Value.IsKeyboardFocused).Key;
         Nav.Children.Clear();
         _tabs.Clear();
@@ -71,19 +83,34 @@ public partial class ShellWindow : Window
         foreach (var item in _vm.Pages)
         {
             if (item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab) continue;
-            var content = Tv.Row(Tv.Icon(item.Icon, 14), Tv.Text(item.Title, 12, FontWeights.Medium).With(margin: new Thickness(7, 0, 0, 0)));
+            var icon = Tv.Icon(item.Icon, side ? 17 : 14);
+            var label = Tv.Text(item.Title, side ? 9 : 12, FontWeights.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0));
+            if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
+            var content = side ? Tv.Column(icon, label) : Tv.Row(icon, label);
             var tab = Tv.Button("TvTab", content, () => _vm.Selected = item);
             Tv.SetSelected(tab, _vm.Selected == item);
+            if (side) { tab.Padding = new Thickness(0, 7, 0, 6); tab.Margin = new Thickness(7, 0, 7, 3); Tv.SetRadius(tab, new CornerRadius(10)); }
             _tabs[item.Key] = tab;
             Nav.Children.Add(tab);
         }
-        _clock.Text = _vm.ShowClock ? _vm.Clock : "";
-        _clock.Margin = new Thickness(14, 0, 0, 0); _clock.VerticalAlignment = VerticalAlignment.Center;
+        SetClock();
+        _clock.Margin = side ? new Thickness(0, 14, 0, 0) : new Thickness(14, 0, 0, 0); _clock.VerticalAlignment = VerticalAlignment.Center;
+        _clock.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _clock.TextAlignment = side ? TextAlignment.Center : TextAlignment.Left;
+        _clock.FontSize = side ? 10 : 12;
         Nav.Children.Add(_clock);
         if (wasFocused != null && _tabs.TryGetValue(wasFocused, out var again)) Tv.FocusLater(again);
     }
 
-    private static void Detach(FrameworkElement e) => (e.Parent as Panel)?.Children.Remove(e);
+    /// <summary>The time and date on one line, or one above the other in the narrow side menu.</summary>
+    private void SetClock()
+    {
+        var text = _vm.ShowClock ? _vm.Clock : "";
+        _clock.Text = _settings.Current.ModernLayout ? text.Replace("  ", "\n") : text;
+    }
+
+    private static void Detach(FrameworkElement e)
+ => (e.Parent as Panel)?.Children.Remove(e);
 
     private void FocusNav()
     {
@@ -113,7 +140,6 @@ public partial class ShellWindow : Window
         }
         ShowNav(true);
         PageHost.Content = view;
-        Nav.Margin = new Thickness(_vm.Selected?.Key is "movies" or "series" ? 50 : 24, 22, 0, 0);
         foreach (var (key, tab) in _tabs) Tv.SetSelected(tab, key == _vm.Selected?.Key);
         // Keep the focus on the tabs while the user is moving along them.
         if (!Nav.IsKeyboardFocusWithin) Dispatcher.BeginInvoke(() => Page?.FocusDefault(), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -127,7 +153,7 @@ public partial class ShellWindow : Window
         {
             case nameof(ShellViewModel.CurrentPage): ShowPage(); break;
             case nameof(ShellViewModel.Mode): ApplyMode(); break;
-            case nameof(ShellViewModel.Clock) or nameof(ShellViewModel.ShowClock): _clock.Text = _vm.ShowClock ? _vm.Clock : ""; break;
+            case nameof(ShellViewModel.Clock) or nameof(ShellViewModel.ShowClock): SetClock(); break;
             case nameof(ShellViewModel.Toast): ShowToast(); break;
         }
     }
@@ -261,8 +287,10 @@ public partial class ShellWindow : Window
 
         if (Nav.IsKeyboardFocusWithin)
         {
-            if (key == Key.Down) { Page?.FocusDefault(); e.Handled = true; }
-            else if (key == Key.Up) e.Handled = true;
+            var side = _settings.Current.ModernLayout;
+            // Into the page: down from the top tabs, right from the side menu (where up and down move along it).
+            if (key == (side ? Key.Right : Key.Down)) { Page?.FocusDefault(); e.Handled = true; }
+            else if (key == (side ? Key.Left : Key.Up)) e.Handled = true;
             else if (key is Key.Escape or Key.Back && _vm.Selected?.Key != "live") { _vm.Navigate("live"); e.Handled = true; }
             else if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(key, mods)) e.Handled = true;
             return;
@@ -286,7 +314,11 @@ public partial class ShellWindow : Window
         || key is Key.R or Key.S && mods == ModifierKeys.Control;
 
     /// <summary>A panel that covers the screen (the category rail) hides the tabs while it is open.</summary>
-    public void ShowNav(bool show) => Nav.Visibility = show ? Visibility.Visible : Visibility.Hidden;
+    public void ShowNav(bool show)
+    {
+        Nav.Visibility = show ? Visibility.Visible : Visibility.Hidden;
+        NavShade.Visibility = show && _settings.Current.ModernLayout ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     /// <summary>Raises the focus to the tabs (Up from the top of a screen).</summary>
     public void GoToNav() => FocusNav();

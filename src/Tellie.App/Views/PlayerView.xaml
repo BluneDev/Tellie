@@ -3,6 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Tellie.App.Controls"
              Focusable="True" FocusVisualStyle="{x:Null}" Foreground="White">
+    <!-- The controls sit on a dark shade over the picture, so they stay light-on-dark in every theme. -->
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="TvText" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="TvMuted" Color="#9EFFFFFF"/>
+        <SolidColorBrush x:Key="TvFocus" Color="#EEF3FF"/>
+        <SolidColorBrush x:Key="TvOnFocus" Color="#0A1753"/>
+        <SolidColorBrush x:Key="TvWash" Color="#1FFFFFFF"/>
+        <SolidColorBrush x:Key="TvWashFaint" Color="#12FFFFFF"/>
+    </UserControl.Resources>
     <Grid x:Name="Root" Background="Black">
         <c:VideoSurface/>
 

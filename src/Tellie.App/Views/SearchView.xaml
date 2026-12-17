@@ -7,7 +7,7 @@
         <DockPanel Margin="24,64,24,0">
             <Grid DockPanel.Dock="Top" Height="42">
                 <TextBox x:Name="Box" Style="{StaticResource TvField}" c:Tv.Radius="21" Padding="46,6,100,6" FontSize="18"
-                         VerticalContentAlignment="Center" Background="#1FFFFFFF"/>
+                         VerticalContentAlignment="Center" Background="{DynamicResource TvWash}"/>
                 <ContentControl x:Name="BoxIcon" Width="18" Height="18" HorizontalAlignment="Left" Margin="20,0,0,0" IsHitTestVisible="False" Focusable="False"/>
                 <Button x:Name="Filter" Style="{StaticResource TvPill}" Content="Filter ▾" HorizontalAlignment="Right" VerticalAlignment="Center"
                         Margin="0,0,7,0" Padding="12,5"/>

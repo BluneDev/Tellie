@@ -18,6 +18,8 @@
                 <Rectangle Fill="{DynamicResource TvBg}"/>
                 <Rectangle Fill="{DynamicResource TvGlow}"/>
                 <ContentControl x:Name="PageHost" Focusable="False" IsTabStop="False"/>
+                <!-- Backdrop of the side menu in the trial layout. -->
+                <Rectangle x:Name="NavShade" Width="76" HorizontalAlignment="Left" Fill="{DynamicResource TvWashFaint}" IsHitTestVisible="False" Visibility="Collapsed"/>
                 <StackPanel x:Name="Nav" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"
                             Margin="24,22,0,0" WindowChrome.IsHitTestVisibleInChrome="True"/>
             </Grid>

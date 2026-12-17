@@ -505,11 +505,16 @@ public partial class VodView : UserControl, ITvPage
         var thumb = new Grid { Width = 210, Height = 118, Clip = new RectangleGeometry(new Rect(0, 0, 210, 118), 6, 6) };
         thumb.SetResourceReference(Panel.BackgroundProperty, "TvCard");
         thumb.Children.Add(LogoImage.For(e.Thumb ?? fallback, 420, Stretch.UniformToFill));
-        Border Chip(string text, HorizontalAlignment h, VerticalAlignment v) => new()
+        Border Chip(string text, HorizontalAlignment h, VerticalAlignment v)
         {
-            Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 1, 5, 2),
-            Margin = new Thickness(7), HorizontalAlignment = h, VerticalAlignment = v, Child = Tv.Text(text, 9, FontWeights.Bold),
-        };
+            var label = Tv.Text(text, 9, FontWeights.Bold);
+            label.Foreground = Brushes.White; // on a dark chip over the picture, whatever the theme
+            return new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 1, 5, 2),
+                Margin = new Thickness(7), HorizontalAlignment = h, VerticalAlignment = v, Child = label,
+            };
+        }
         thumb.Children.Add(Chip("E" + e.Episode.Number, HorizontalAlignment.Left, VerticalAlignment.Bottom));
         if (e.Duration.Length > 0) thumb.Children.Add(Chip(e.Duration, HorizontalAlignment.Right, VerticalAlignment.Bottom));
         if (e.Watched) thumb.Children.Add(Chip("✓", HorizontalAlignment.Right, VerticalAlignment.Top));

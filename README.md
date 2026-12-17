@@ -13,7 +13,7 @@ Personal-use project. It plays playlists **you** add; it ships no channels or co
 - SportsHub (ESPN scores, tables, F1), favourite leagues/teams, reminders, spoiler-free mode
 - Parental controls (PIN, age limit, locked categories/channels, settings lock)
 - Channel merging with automatic fail-over, custom names/numbers/groups, hidden channels
-- Nine colour/shape/type themes, backup and restore (never contains logins or your PIN)
+- Seven colour themes (blue, green, red, black, white, purple, slate) and eight further styles, a trial side-menu look, backup and restore (never contains logins or your PIN)
 
 Not done: Stalker portals, Plex/Jellyfin/Emby/Stremio/SMB sources, live-TV pause/rewind, Multi-Watch, DRM channels.
 

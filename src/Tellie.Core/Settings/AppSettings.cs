@@ -6,6 +6,7 @@ namespace Tellie.Core.Settings;
 public enum ThemeId
 {
     CelestialGlass, CelestialQ, CelestialPlus, CelestialRetro, TvFriend, Teletext, LiquidGlass, Xcube360, Gamestation,
+    Green, Red, Black, White, Purple, Slate,
 }
 
 public enum ThemeColour { Default, Purple, Teal, Green, Red, Graphite, Custom }
@@ -34,6 +35,8 @@ public sealed class AppSettings
     public bool MarkPlaying { get; set; }
     public bool Clock24h { get; set; } = true;
     public bool ShowClock { get; set; } = true;
+    /// <summary>A trial look: side menu, rounded picture and a simpler guide, in place of the original's layout.</summary>
+    public bool ModernLayout { get; set; }
 
     // Behaviour
     public bool LastChannelOnStart { get; set; } = true;
