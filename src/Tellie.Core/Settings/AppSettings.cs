@@ -46,7 +46,8 @@ public sealed class AppSettings
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;
     public bool StartMinimisedToTray { get; set; }
-    public bool CloseToTray { get; set; }
+    public bool CloseToTray { get; set; } = true;
+    public bool StopPlaybackInTray { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
     /// <summary>The row of recently watched channels over the picture while live TV plays.</summary>
     public bool PlayerRecent { get; set; } = true;
@@ -95,6 +96,7 @@ public sealed class AppSettings
     public List<string> SportsTeams { get; set; } = new();
     public bool SpoilerFree { get; set; }
     public bool SportsReminders { get; set; }
+    public int SportsReminderMinutes { get; set; } = 15; // before kick-off
 
     // Parental. PinHash / WordHash are hashes, never the PIN itself, and are not written to backups.
     public bool ParentalOn { get; set; }

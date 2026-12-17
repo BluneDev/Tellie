@@ -735,6 +735,17 @@ public partial class SportsView : UserControl, ITvPage
         stack.Children.Add(SwitchRow("Hide scores until asked (spoiler-free)", vm.SpoilerFree, () => vm.SpoilerFree = !vm.SpoilerFree, "spoiler"));
         stack.Children.Add(SwitchRow("Only show my teams' games", vm.OnlyFavourites, () => { vm.OnlyFavourites = !vm.OnlyFavourites; _ = ShowAsync(keepFocus: true); }, "only"));
         stack.Children.Add(SwitchRow("Remind me before my teams play", vm.SportsReminders, () => vm.SportsReminders = !vm.SportsReminders, "remind"));
+        stack.Children.Add(Tv.Muted("How long before a game starts", 12).With(margin: new Thickness(2, 8, 0, 6)));
+        var leads = new WrapPanel();
+        foreach (var minutes in new[] { 5, 10, 15, 30, 60 })
+        {
+            var choice = minutes;
+            var pill = Tv.Button("TvPill", $"{choice} min", () => { vm.SportsReminderMinutes = choice; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 6, 6));
+            pill.Tag = "lead" + choice;
+            Tv.SetSelected(pill, choice == vm.SportsReminderMinutes);
+            leads.Children.Add(pill);
+        }
+        stack.Children.Add(leads);
         var panel = Panel(stack);
         panel.Margin = new Thickness(0, 6, 0, 0);
         host.Children.Add(panel);

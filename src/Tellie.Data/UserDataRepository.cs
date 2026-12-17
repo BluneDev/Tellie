@@ -118,20 +118,20 @@ public sealed class UserDataRepository
     public async Task<long> AddReminderAsync(Reminder r)
     {
         await using var c = await _db.OpenAsync();
-        return await c.ExecuteScalarAsync<long>("INSERT INTO reminder(channelId,programmeStart,title) VALUES(@ChannelId,@ProgrammeStart,@Title); SELECT last_insert_rowid();", r);
+        return await c.ExecuteScalarAsync<long>("INSERT INTO reminder(channelId,programmeStart,title) VALUES(NULLIF(@ChannelId,0),@ProgrammeStart,@Title); SELECT last_insert_rowid();", r);
     }
 
     public async Task RemoveReminderAsync(long channelId, long programmeStart)
     {
         await using var c = await _db.OpenAsync();
-        await c.ExecuteAsync("DELETE FROM reminder WHERE channelId=@channelId AND programmeStart=@programmeStart", new { channelId, programmeStart });
+        await c.ExecuteAsync("DELETE FROM reminder WHERE IFNULL(channelId,0)=@channelId AND programmeStart=@programmeStart", new { channelId, programmeStart });
     }
 
     public async Task<List<Reminder>> GetRemindersAsync()
     {
         await using var c = await _db.OpenAsync();
         await c.ExecuteAsync("DELETE FROM reminder WHERE programmeStart<@t", new { t = Now - 3600_000 });
-        return (await c.QueryAsync<Reminder>("SELECT * FROM reminder ORDER BY programmeStart")).ToList();
+        return (await c.QueryAsync<Reminder>("SELECT id, IFNULL(channelId,0) AS channelId, programmeStart, title FROM reminder ORDER BY programmeStart")).ToList();
     }
 
     // ---------- custom groups ----------

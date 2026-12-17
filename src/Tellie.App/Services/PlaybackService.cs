@@ -101,7 +101,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var url = UrlTokens.Resolve(source.StreamUrl, provider);
         var s = _settings.Current;
         var epoch = ++_epoch;
-        SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, shown.DisplayLogo, shown, null, shown.ProviderId, shown.Id));
+        SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, ChannelLogos.For(shown), shown, null, shown.ProviderId, shown.Id));
         Engine.Play(new PlayRequest(url, true, provider.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding));
         ApplyViewSettings();
         _ = _user.MarkWatchedAsync(shown);
@@ -158,7 +158,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var s = _settings.Current;
         var epoch = ++_epoch;
         _alternates = new();
-        SetCurrent(new NowPlaying(PlaybackKind.CatchUp, p.Title, $"{ch.DisplayName} · {p.StartTime.LocalDateTime:ddd d MMM HH:mm}", ch.DisplayLogo, ch, p, ch.ProviderId, ch.Id));
+        SetCurrent(new NowPlaying(PlaybackKind.CatchUp, p.Title, $"{ch.DisplayName} · {p.StartTime.LocalDateTime:ddd d MMM HH:mm}", ChannelLogos.For(ch), ch, p, ch.ProviderId, ch.Id));
         Engine.Play(new PlayRequest(UrlTokens.Resolve(template, provider), false, provider.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding));
         ApplyViewSettings();
         return epoch == _epoch;

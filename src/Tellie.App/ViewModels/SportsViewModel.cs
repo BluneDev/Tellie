@@ -85,6 +85,7 @@ public sealed partial class SportsViewModel : ObservableObject
 
     public bool SpoilerFree { get => _settings.Current.SpoilerFree; set => _settings.Update(s => s.SpoilerFree = value); }
     public bool SportsReminders { get => _settings.Current.SportsReminders; set => _settings.Update(s => s.SportsReminders = value); }
+    public int SportsReminderMinutes { get => _settings.Current.SportsReminderMinutes; set => _settings.Update(s => s.SportsReminderMinutes = value); }
     public IReadOnlyList<string> Teams => _settings.Current.SportsTeams.ToList();
 
     public bool IsFavouriteLeague(League l) => _settings.Current.SportsLeagues.Contains(l.Key);
@@ -282,8 +283,8 @@ public sealed partial class SportsViewModel : ObservableObject
     private async Task Remind(GameItem? g)
     {
         if (g == null || !g.CanRemind) return;
-        await _user.AddReminderAsync(new Reminder { ChannelId = 0, ProgrammeStart = g.Game.Start.ToUnixTimeMilliseconds(), Title = $"{g.Away} v {g.Home} ({g.League})" });
-        _status.Info($"I will remind you before {g.Away} v {g.Home}");
+        await _user.AddReminderAsync(new Reminder { ChannelId = 0, ProgrammeStart = g.Game.Start.ToUnixTimeMilliseconds(), Title = g.Game.ReminderTitle });
+        _status.Info($"I will remind you before {g.Home} v {g.Away}");
     }
 
     [RelayCommand]

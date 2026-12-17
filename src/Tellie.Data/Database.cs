@@ -49,7 +49,7 @@ public sealed class Database
         }
     }
 
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     /// <summary>Append new migrations; never edit a released one.</summary>
     private static readonly string[] Migrations =
@@ -160,5 +160,14 @@ public sealed class Database
         """,
         // 2: your own order for categories, kept apart from the provider's, which every refresh rewrites
         "ALTER TABLE category ADD COLUMN userOrder INTEGER;",
+        // 3: a reminder for a game names no channel. SQLite cannot relax a column, so the table is made again.
+        """
+        CREATE TABLE reminder_new(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, channelId INTEGER REFERENCES channel(id) ON DELETE CASCADE,
+          programmeStart INTEGER NOT NULL, title TEXT NOT NULL);
+        INSERT INTO reminder_new(id,channelId,programmeStart,title) SELECT id,channelId,programmeStart,title FROM reminder;
+        DROP TABLE reminder;
+        ALTER TABLE reminder_new RENAME TO reminder;
+        """,
     };
 }

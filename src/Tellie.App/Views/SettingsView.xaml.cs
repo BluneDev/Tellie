@@ -271,7 +271,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Go("Choose Guides", "Pick the countries you want, then update the guide", () => { if (vm.GuideFiles.Count == 0) _ = vm.LoadGuideFilesCommand.ExecuteAsync(null); Open("guides"); }, "guides");
                 Heading("Channel Logos");
                 Toggle("Logos from the Playlist", "Use the picture your provider sends", vm.LogosFromPlaylist, v => vm.LogosFromPlaylist = v);
-                Toggle("Open-Source Logos", "Fill the gaps from a free logo set", vm.LogosFromOpenSource, v => vm.LogosFromOpenSource = v);
+                Toggle("Open-Source Logos", "Use a free logo set where a channel matches: correctly shaped pictures", vm.LogosFromOpenSource, v => vm.LogosFromOpenSource = v);
                 Row("Your Logo Folder", vm.LogoPackFolder.Length > 0 ? vm.LogoPackFolder : "Images named like your channels", Tv.Text("Browse…", 14), () => vm.ChooseLogoFolderCommand.Execute(null));
                 if (vm.LogoPackFolder.Length > 0) Row("Stop Using That Folder", null, null, () => { vm.LogoPackFolder = ""; Queue(); });
                 Row("Clear Logo Cache", "Fetch the pictures again", null, () => vm.ClearLogoCacheCommand.Execute(null));
@@ -373,6 +373,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Show the SportsHub Tab", "Live scores, tables and which channel shows each game", vm.SportsTab, v => vm.SportsTab = v);
                 Toggle("Spoiler-Free", "Hide scores until you ask", vm.SpoilerFree, v => vm.SpoilerFree = v);
                 Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
+                Numbers("Remind Me", "How long before a game starts", new[] { 5, 10, 15, 30, 60 }, n => $"{n} minutes before", vm.SportsReminderMinutes, v => vm.SportsReminderMinutes = v);
                 Go("Favourite Competitions", "The ones SportsHub lists first", () => Open("leagues"), "leagues");
                 Heading("Teams You Follow");
                 Note("One per line, as the score service spells them. You can also follow a team from SportsHub.");
@@ -385,7 +386,8 @@ public partial class SettingsView : UserControl, ITvPage
             case "app":
                 Heading("Window");
                 Toggle("Ask Before Exiting", "Check before closing the app", vm.ConfirmExit, v => vm.ConfirmExit = v);
-                Toggle("Close to the Tray", "Keep running (and recording) when the window is closed", vm.CloseToTray, v => vm.CloseToTray = v);
+                Toggle("Close to the Tray", "Closing the window keeps Tellie running, for reminders and recordings", vm.CloseToTray, v => vm.CloseToTray = v);
+                Toggle("Stop Playback in the Tray", "Closing the window also stops what is playing", vm.StopPlaybackInTray, v => vm.StopPlaybackInTray = v);
                 Toggle("Start in the Tray", "Open minimised", vm.StartMinimisedToTray, v => vm.StartMinimisedToTray = v);
                 break;
 

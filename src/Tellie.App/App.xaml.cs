@@ -22,6 +22,7 @@ namespace Tellie.App;
 public partial class App : Application
 {
     private Mutex? _single;
+    private EventWaitHandle? _showAgain;
     private IDisposable? _memoryGuard;
     private volatile string? _playing;
     public static IServiceProvider Services { get; private set; } = null!;
@@ -34,10 +35,13 @@ public partial class App : Application
         Directory.CreateDirectory(AppPaths.Root);
 
         var first = true;
-        if (!e.Args.Contains("--shot")) _single = new Mutex(true, @"Local\Tellie.SingleInstance", out first);
+        if (!e.Args.Contains("--shot")) _single = new Mutex(true, @"Local\Tellie.SingleInstance" + InstanceSuffix, out first);
         if (!first)
         {
-            MessageBox.Show("Tellie is already running.", "Tellie", MessageBoxButton.OK, MessageBoxImage.Information);
+            // Most likely it is waiting in the tray: ask it to show itself.
+            if (EventWaitHandle.TryOpenExisting(@"Local\Tellie.Show" + InstanceSuffix, out var running))
+                using (running) { AllowSetForegroundWindow(-1); running.Set(); }
+            else MessageBox.Show("Tellie is already running.", "Tellie", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -77,7 +81,13 @@ public partial class App : Application
             MainWindow = shell;
             SessionEnding += (_, _) => shell.ReallyClose = true;
             shell.Show();
-            Services.GetRequiredService<AppLifecycle>().Start(shell);
+            var lifecycle = Services.GetRequiredService<AppLifecycle>();
+            lifecycle.Start(shell);
+            if (_single != null)
+            {
+                _showAgain = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Tellie.Show" + InstanceSuffix);
+                ThreadPool.RegisterWaitForSingleObject(_showAgain, (_, _) => Ui.Post(() => lifecycle.Tray?.Restore()), null, Timeout.Infinite, executeOnlyOnce: false);
+            }
             if (SelfShot.TryParse(e.Args, out var shotPath, out var shotPage, out var shotDelay))
                 SelfShot.Schedule(shell, shotPath, shotDelay, k => Services.GetRequiredService<IPlayerHost>().Navigate(k), shotPage, e.Args);
         }
@@ -88,6 +98,12 @@ public partial class App : Application
             Shutdown(1);
         }
     }
+
+    // A copy using its own data folder (TELLIE_DATA) is a separate Tellie, and may run beside the usual one.
+    private static string InstanceSuffix => Environment.GetEnvironmentVariable("TELLIE_DATA") is { Length: > 0 } data
+        ? "." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(data.ToUpperInvariant())), 0, 6) : "";
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int process);
 
     /// <summary>If memory runs away, say what was playing and close, before the whole computer stops responding.</summary>
     private void StartMemoryGuard()

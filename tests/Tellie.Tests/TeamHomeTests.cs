@@ -7,6 +7,13 @@ public class TeamHomeTests
     private static readonly League Champ = new("soccer/eng.2", "Championship", "Football");
     private static readonly DateTimeOffset Now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
+    [Fact]
+    public void A_reminder_names_the_home_side_first_as_SportsHub_does()
+    {
+        var game = Match("West Bromwich Albion", "Sheffield United", DateTimeOffset.UtcNow);
+        Assert.StartsWith("West Bromwich Albion v Sheffield United (", game.ReminderTitle);
+    }
+
     private static Game Match(string home, string away, DateTimeOffset start, GameState state = GameState.Pre, string? hs = null, string? @as = null, string league = "soccer/eng.2") =>
         new(home + away + start.Ticks, league, league, start, state, "",
             new Competitor("1", home, "", hs, null, false), new Competitor("2", away, "", @as, null, false), Array.Empty<string>(), null);

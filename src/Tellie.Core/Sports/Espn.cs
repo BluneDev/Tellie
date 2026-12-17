@@ -19,6 +19,7 @@ public sealed record Game(
 {
     public string Title => $"{Away.Name} at {Home.Name}";
     public bool IsLive => State == GameState.In;
+    public string ReminderTitle => $"{Home.Name} v {Away.Name} ({LeagueName})";
 }
 
 public sealed record StandingRow(int Rank, string Team, string? Logo, int Played, int Won, int Drawn, int Lost, string Points)

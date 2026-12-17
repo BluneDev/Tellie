@@ -213,6 +213,7 @@ public static class Icons
     public const string Play = "M8,5 L19,12 L8,19 z";
     public const string Pause = "M7,5 h4 v14 h-4 z M13,5 h4 v14 h-4 z";
     public const string Stop = "M6,6 h12 v12 h-12 z";
+    public const string More = "F1 M5,10 a2,2 0 1 0 0.001,0 z M12,10 a2,2 0 1 0 0.001,0 z M19,10 a2,2 0 1 0 0.001,0 z";
     public const string Previous = "M6,6 h2 v12 h-2 z M9.5,12 L18,6 v12 z";
     public const string Next = "M16,6 h2 v12 h-2 z M6,6 L14.5,12 L6,18 z";
     public const string Back10 = "F1 M12,5 V1 L7,6 l5,5 V7 c3.31,0 6,2.69 6,6 s-2.69,6 -6,6 -6,-2.69 -6,-6 H4 c0,4.42 3.58,8 8,8 s8,-3.58 8,-8 -3.58,-8 -8,-8 z";
