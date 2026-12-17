@@ -52,6 +52,7 @@ public partial class VodView : UserControl, ITvPage
         Loaded += (_, _) => ApplySort(); // the order may have been changed on the other tab or in Settings
         RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
         RowScroll.ScrollChanged += (_, _) => FillVisibleRows();
+        PreviewMouseWheel += OnWheel;
         SizeChanged += (_, _) => { PadRows(); FillVisibleRows(); };
         _detailDelay.Tick += async (_, _) =>
         {
@@ -198,6 +199,31 @@ public partial class VodView : UserControl, ITvPage
             poster.Margin = new Thickness(3, 0, 3, 0);
             row.Posters.Children.Add(poster);
         }
+    }
+
+    private int _wheel;
+
+    /// <summary>
+    /// The wheel works wherever the pointer is on the page, not only over the list: one notch moves one row of posters
+    /// (or a few categories while the category list is open). Shift is left to move a row sideways.
+    /// </summary>
+    private void OnWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_vm == null || _vm.DetailOpen || Keyboard.Modifiers == ModifierKeys.Shift) return;
+        e.Handled = true;
+        _wheel += e.Delta;
+        var notches = _wheel / Mouse.MouseWheelDeltaForOneLine;
+        if (notches == 0) return; // a touchpad sends a notch in small pieces
+        _wheel -= notches * Mouse.MouseWheelDeltaForOneLine;
+        if (Rail.Visibility == Visibility.Visible)
+        {
+            RailScroll.ScrollToVerticalOffset(RailScroll.VerticalOffset - notches * 108);
+            RailScroll.UpdateLayout();
+            return;
+        }
+        var (list, step) = GridMode ? (GridScroll, PosterGrid.ItemHeight) : (RowScroll, RowHeight);
+        list.ScrollToVerticalOffset((Math.Round(list.VerticalOffset / step) - notches) * step);
+        list.UpdateLayout(); // so that the next notch counts from here
     }
 
     private void PadRows() => RowStack.Margin = new Thickness(0, 0, 0, Math.Max(0, ActualHeight - 256 - RowHeight));

@@ -51,7 +51,7 @@ public partial class SportsView : UserControl, ITvPage
     {
         var s = new ScrollViewer
         {
-            Content = content, Focusable = false,
+            Content = content, Focusable = false, Background = Brushes.Transparent,
             HorizontalScrollBarVisibility = horizontal ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = horizontal ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden,
         };

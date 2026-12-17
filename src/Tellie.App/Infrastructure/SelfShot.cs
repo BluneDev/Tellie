@@ -63,9 +63,19 @@ public static class SelfShot
             else if (step == "max") w.WindowState = WindowState.Maximized;
             else if (step == "min") w.WindowState = WindowState.Minimized;
             else if (step == "restore") w.WindowState = WindowState.Normal;
+            else if (step.StartsWith("wheelat=")) WheelAt(w, step[8..]);
             else (((ShellWindow)w).CurrentPage)?.Debug(step);
         };
         d.Start();
+    }
+
+    /// <summary>A notch of the wheel at "across/down", as fractions of the window, on whatever is there.</summary>
+    private static void WheelAt(Window w, string at)
+    {
+        var parts = at.Split('/').Select(p => double.Parse(p, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var hit = w.InputHitTest(new Point(parts[0] * w.ActualWidth, parts[1] * w.ActualHeight)) as DependencyObject;
+        while (hit != null && hit is not UIElement) hit = LogicalTreeHelper.GetParent(hit);
+        if (hit is UIElement over) Tellie.App.Controls.Tv.TurnWheel(over, -120);
     }
 
     private static async Task PlayAsync(long channelId)

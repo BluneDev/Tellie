@@ -50,7 +50,7 @@
             <Border Width="260" HorizontalAlignment="Left" Background="{DynamicResource TvPanel}" Padding="20,35" c:Motion.Appear="True" c:Motion.FromX="-46">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="CATEGORIES" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TvMuted}" Margin="0,0,0,12"/>
-                    <ScrollViewer Style="{StaticResource TvScroll}">
+                    <ScrollViewer x:Name="RailScroll" Style="{StaticResource TvScroll}">
                         <StackPanel x:Name="RailItems" KeyboardNavigation.DirectionalNavigation="Contained"/>
                     </ScrollViewer>
                 </DockPanel>
