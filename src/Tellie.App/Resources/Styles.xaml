@@ -50,8 +50,10 @@
         </Setter>
     </Style>
 
+    <!-- The menus (tabs, pills, settings groups) do not take the focus from a mouse passing over: they change on a click. -->
     <!-- Top navigation tab -->
     <Style x:Key="TvTab" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="c:Tv.HoverFocus" Value="False"/>
         <Setter Property="Padding" Value="13,5"/>
         <Setter Property="Margin" Value="0,0,4,0"/>
         <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
@@ -59,6 +61,9 @@
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="Medium"/>
         <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource TvWashFaint}"/>
+            </Trigger>
             <Trigger Property="c:Tv.Selected" Value="True">
                 <Setter Property="Background" Value="{DynamicResource TvWash}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
@@ -72,6 +77,7 @@
 
     <!-- Page pills (SportsHub, days, seasons) -->
     <Style x:Key="TvPill" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="c:Tv.HoverFocus" Value="False"/>
         <Setter Property="Padding" Value="14,6"/>
         <Setter Property="Margin" Value="0,0,8,0"/>
         <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
@@ -80,6 +86,9 @@
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="Medium"/>
         <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+            </Trigger>
             <Trigger Property="c:Tv.Selected" Value="True">
                 <Setter Property="Background" Value="{DynamicResource TvWash}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
@@ -119,12 +128,16 @@
     </Style>
 
     <Style x:Key="TvGroupItem" TargetType="Button" BasedOn="{StaticResource TvItem}">
+        <Setter Property="c:Tv.HoverFocus" Value="False"/>
         <Setter Property="Padding" Value="14,9"/>
         <Setter Property="Margin" Value="0,0,0,2"/>
         <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
         <Setter Property="c:Tv.Radius" Value="8"/>
         <Setter Property="FontSize" Value="15"/>
         <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource TvWashFaint}"/>
+            </Trigger>
             <Trigger Property="c:Tv.Selected" Value="True">
                 <Setter Property="Background" Value="{DynamicResource TvWash}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
