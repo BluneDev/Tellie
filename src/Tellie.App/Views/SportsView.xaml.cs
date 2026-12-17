@@ -546,7 +546,8 @@ public partial class SportsView : UserControl, ITvPage
     private Button FixtureRow(GameItem g, string when, bool detail)
     {
         var grid = new Grid();
-        foreach (var width in new[] { 74.0, 0, 22, 46, 22, 0 })
+        // The empty last column is as wide as the time, so the match sits in the middle of the row.
+        foreach (var width in new[] { 74.0, 0, 22, 46, 22, 0, 74 })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -566,8 +567,8 @@ public partial class SportsView : UserControl, ITvPage
         if (detail)
         {
             var on = g.HasChannels ? (g.ChannelsAreGuesses ? "Possibly on " : "On ") + g.ChannelsText : "";
-            var under = Tv.Text(string.Join(" · ", new[] { g.League, on }.Where(s => s.Length > 0)), 10, opacity: 0.65).With(margin: new Thickness(74, 2, 0, 0));
-            Grid.SetColumnSpan(under, 6);
+            var under = Tv.Text(string.Join(" · ", new[] { g.League, on }.Where(s => s.Length > 0)), 10, opacity: 0.65).With(margin: new Thickness(0, 2, 0, 0), h: HorizontalAlignment.Center);
+            Grid.SetColumnSpan(under, 7);
             Put(under, 0, 1);
         }
 
