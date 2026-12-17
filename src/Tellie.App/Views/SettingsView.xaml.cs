@@ -387,6 +387,8 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Ask Before Exiting", "Check before closing the app", vm.ConfirmExit, v => vm.ConfirmExit = v);
                 Toggle("Close to the Tray", "Keep running (and recording) when the window is closed", vm.CloseToTray, v => vm.CloseToTray = v);
                 Toggle("Start in the Tray", "Open minimised", vm.StartMinimisedToTray, v => vm.StartMinimisedToTray = v);
+                Heading("Updates");
+                Toggle("Check for Updates", "Installed copies look on GitHub at start and update the next time they open", vm.CheckForUpdates, v => vm.CheckForUpdates = v);
                 break;
 
             case "backup":

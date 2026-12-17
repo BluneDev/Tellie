@@ -19,8 +19,11 @@ Third-party components
   Dapper                (Apache-2.0)  https://github.com/DapperLib/Dapper
   Microsoft.Data.Sqlite (MIT)         https://github.com/dotnet/efcore
   Serilog               (Apache-2.0)  https://serilog.net
+  Velopack              (MIT)         https://github.com/velopack/velopack
 
-Outside services the program can contact when you turn the matching feature on:
+Outside services the program can contact when you turn the matching feature on
+(an installed copy checks GitHub for updates unless you turn that off):
   ESPN public scoreboard API, jolpi.ca (Ergast mirror, Formula 1 tables),
-  epgshare01.online (open-source guide files), your own playlist providers.
+  epgshare01.online (open-source guide files), github.com (updates), your own
+  playlist providers.
 This program supplies no channels, streams or other content.
