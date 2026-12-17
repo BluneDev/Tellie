@@ -12,13 +12,13 @@
         <SolidColorBrush x:Key="TvOnFocus" Color="#0A1753"/>
         <SolidColorBrush x:Key="TvWash" Color="#1FFFFFFF"/>
         <SolidColorBrush x:Key="TvWashFaint" Color="#12FFFFFF"/>
-        <!-- A thin track with a round white knob. -->
+        <!-- A thin upright track with a round white knob. -->
         <Style x:Key="SliderPart" TargetType="RepeatButton">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RepeatButton">
-                        <Grid Background="Transparent"><Border Height="6" CornerRadius="3" Background="{TemplateBinding Background}"/></Grid>
+                        <Grid Background="Transparent"><Border Width="6" CornerRadius="3" Background="{TemplateBinding Background}"/></Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -28,8 +28,8 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
-                        <Grid Height="22" Background="Transparent">
-                            <Track x:Name="PART_Track">
+                        <Grid Width="22" Background="Transparent">
+                            <Track x:Name="PART_Track" Orientation="Vertical">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Style="{StaticResource SliderPart}" Background="White" Command="Slider.DecreaseLarge"/>
                                 </Track.DecreaseRepeatButton>
