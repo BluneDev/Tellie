@@ -1,0 +1,56 @@
+<UserControl x:Class="Tellie.App.Views.RecordingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Tellie.App.Controls"
+             Focusable="False">
+    <Grid Background="{DynamicResource TvPage}">
+        <DockPanel Margin="50,70,50,20">
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button x:Name="OpenFolder" DockPanel.Dock="Right" Style="{StaticResource TvPill}" Content="Open folder" Margin="12,0,0,0"
+                        Command="{Binding ShowInFolderCommand}"/>
+                <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TvMuted}" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Folder, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding FreeSpace, Mode=OneWay}"/>
+                </TextBlock>
+            </DockPanel>
+            <Grid>
+                <TextBlock x:Name="Empty" FontSize="15" Foreground="{DynamicResource TvMuted}" TextWrapping="Wrap"
+ Visibility="Collapsed"
+                           Text="Nothing recorded or scheduled yet. Use the Record button while watching a channel, or choose a programme in the TV guide."/>
+                <ScrollViewer Style="{StaticResource TvScroll}">
+                    <StackPanel>
+                    <ItemsControl x:Name="List" ItemsSource="{Binding Items}" Focusable="False" KeyboardNavigation.DirectionalNavigation="Contained">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource TvRow}" c:Tv.Radius="10" Height="60" Padding="16,0,17,0"
+                                        Background="{DynamicResource TvCell}" Click="Row_Click" MouseRightButtonUp="Row_RightClick">
+                                    <DockPanel>
+                                        <Grid DockPanel.Dock="Left" Width="64" Height="34" Margin="0,0,16,0">
+                                            <c:LogoImage Address="{Binding Logo}" DecodeWidth="128"/>
+                                        </Grid>
+                                        <TextBlock x:Name="State" DockPanel.Dock="Right" Text="{Binding State, Mode=OneWay}" FontSize="13" VerticalAlignment="Center" Margin="16,0,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                            <Setter Property="Foreground" Value="#E53935"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Line, Mode=OneWay}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel x:Name="Saved" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </DockPanel>
+    </Grid>
+</UserControl>

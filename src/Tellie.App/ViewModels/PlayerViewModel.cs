@@ -1,0 +1,213 @@
+using System.Windows.Input;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Tellie.App.Infrastructure;
+using Tellie.App.Services;
+using Tellie.Core.Settings;
+using Tellie.Data;
+using Tellie.Playback;
+
+namespace Tellie.App.ViewModels;
+
+public sealed partial class PlayerViewModel : ObservableObject
+{
+    private readonly PlaybackService _play;
+    private readonly EpgRepository _epg;
+    private readonly SettingsStore _settings;
+    private readonly RecordingService _recordings;
+    private readonly StatusService _status;
+    private readonly DispatcherTimer _epgTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+    private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private string _digits = "";
+    private readonly DispatcherTimer _digitTimer = new() { Interval = TimeSpan.FromMilliseconds(1600) };
+
+    public bool HasDigits => _digits.Length > 0;
+    public PlaybackService Playback => _play;
+    public PlayerService Engine => _play.Engine;
+
+    [ObservableProperty] private string _title = "";
+    [ObservableProperty] private string _subtitle = "";
+    [ObservableProperty] private string _nowLine = "";
+    [ObservableProperty] private string _nextLine = "";
+    [ObservableProperty] private string? _logo;
+    [ObservableProperty] private bool _hasContent;
+    [ObservableProperty] private bool _isLive;
+    [ObservableProperty] private bool _canSeek;
+    [ObservableProperty] private bool _isPaused;
+    [ObservableProperty] private bool _isBuffering;
+    [ObservableProperty] private int _bufferPercent;
+    [ObservableProperty] private long _positionMs;
+    [ObservableProperty] private long _lengthMs;
+    [ObservableProperty] private string _message = "";
+    [ObservableProperty] private bool _isFullscreen;
+    [ObservableProperty] private int _volume = 100;
+    [ObservableProperty] private bool _muted;
+    [ObservableProperty] private bool _isRecording;
+    [ObservableProperty] private bool _canGoBack;
+
+    /// <summary>Raised when the user asks to leave (back button / Escape outside fullscreen).</summary>
+    public event Action? CloseRequested;
+    public event Action<bool>? FullscreenChanged;
+
+    public PlayerViewModel(PlaybackService play, EpgRepository epg, SettingsStore settings, RecordingService recordings, StatusService status)
+    {
+        _play = play; _epg = epg; _settings = settings; _recordings = recordings; _status = status;
+        _volume = settings.Current.Volume;
+        _play.NowPlayingChanged += OnNowPlaying;
+        _play.StateChanged += OnState;
+        _play.Time += (p, l) => { PositionMs = p; LengthMs = l; CanSeek = !IsLive && Engine.CanSeek; };
+        _epgTimer.Tick += async (_, _) => await RefreshEpgAsync();
+        _messageTimer.Tick += (_, _) => { _messageTimer.Stop(); Message = ""; };
+        _digitTimer.Tick += async (_, _) => await CommitDigitsAsync();
+        _recordings.Changed += () => IsRecording = _play.Current?.Channel is { } c && _recordings.IsRecordingChannel(c.Id);
+    }
+
+    private void OnNowPlaying(NowPlaying? np)
+    {
+        HasContent = np != null;
+        IsLive = np?.IsLive == true;
+        Title = np?.Title ?? ""; Subtitle = np?.Subtitle ?? ""; Logo = np?.Logo;
+        NowLine = ""; NextLine = ""; PositionMs = 0; LengthMs = 0; CanSeek = false;
+        IsRecording = np?.Channel is { } c && _recordings.IsRecordingChannel(c.Id);
+        if (np?.Channel != null && np.Kind == PlaybackKind.Live) { _ = RefreshEpgAsync(); _epgTimer.Start(); }
+        else _epgTimer.Stop();
+        if (np != null) Flash(np.Title);
+    }
+
+    private void OnState(PlayerState s)
+    {
+        IsPaused = s == PlayerState.Paused;
+        IsBuffering = s is PlayerState.Buffering or PlayerState.Opening;
+        if (s == PlayerState.Playing) CanSeek = !IsLive && Engine.CanSeek;
+    }
+
+    private async Task RefreshEpgAsync()
+    {
+        var ch = _play.Current?.Channel;
+        if (ch == null || _play.Current?.Kind != PlaybackKind.Live) return;
+        try
+        {
+            var (now, next) = await _epg.NowNextAsync(ch.Id, DateTimeOffset.UtcNow);
+            if (_play.Current?.Channel?.Id != ch.Id) return;
+            NowLine = now == null ? "" : $"{now.StartTime.LocalDateTime:HH:mm}  {now.Title}";
+            NextLine = next == null ? "" : $"{next.StartTime.LocalDateTime:HH:mm}  {next.Title}";
+        }
+        catch { /* guide is optional */ }
+    }
+
+    public void Flash(string text)
+    {
+        Message = text; _messageTimer.Stop(); _messageTimer.Start();
+    }
+
+    partial void OnVolumeChanged(int value)
+    {
+        if (Engine.Player != null) Engine.Volume = value;
+        if (_settings.Current.Volume != value) _settings.Update(s => s.Volume = value);
+    }
+
+    partial void OnMutedChanged(bool value) { if (Engine.Player != null) Engine.Muted = value; }
+
+    [RelayCommand] private void PlayPause() { if (HasContent) Engine.TogglePause(); }
+    [RelayCommand] private void ToggleMute() { Muted = !Muted; Flash(Muted ? "Muted" : "Sound on"); }
+    [RelayCommand] private void ToggleFullscreen() { IsFullscreen = !IsFullscreen; FullscreenChanged?.Invoke(IsFullscreen); }
+    [RelayCommand] private void Close() { if (IsFullscreen) ToggleFullscreen(); else CloseRequested?.Invoke(); }
+    [RelayCommand] private void Stop() { _play.Stop(); CloseRequested?.Invoke(); }
+    [RelayCommand] private void SeekBack() { if (CanSeek) { Engine.SeekBy(-10_000); Flash("−10 s"); } }
+    [RelayCommand] private void SeekForward() { if (CanSeek) { Engine.SeekBy(30_000); Flash("+30 s"); } }
+    [RelayCommand] private async Task NextChannel() { if (IsLive) await _play.ZapAsync(+1); }
+    [RelayCommand] private async Task PreviousChannel() { if (IsLive) await _play.ZapAsync(-1); }
+    [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(200, Volume + 5); Flash($"Volume {Volume}%"); }
+    [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, Volume - 5); Flash($"Volume {Volume}%"); }
+
+    [RelayCommand]
+    private async Task RecordNowAsync()
+    {
+        if (_play.Current?.Channel is not { } ch || !IsLive) { _status.Info("Only a live channel can be recorded."); return; }
+        if (IsRecording)
+        {
+            foreach (var id in _recordings.ActiveRecordingIds(ch.Id)) _recordings.Stop(id);
+            Flash("Recording stopped"); return;
+        }
+        if (ch.IsDrm) { _status.Error("This channel is copy-protected and cannot be recorded."); return; }
+        await _recordings.RecordNowAsync(ch);
+        Flash("Recording");
+    }
+
+    [RelayCommand]
+    private void Snapshot()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.Snapshots);
+            var path = Path.Combine(AppPaths.Snapshots, $"Tellie {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png");
+            if (VideoFrameSource.Current?.Snapshot(path) == true) { Flash("Picture saved"); _status.Info("Picture saved to " + path); }
+        }
+        catch (Exception ex) { _status.Error("Could not save the picture: " + ex.Message); }
+    }
+
+    public void SeekTo(long ms) { if (CanSeek) Engine.SeekTo(ms); }
+
+    public void CycleAspect()
+    {
+        var next = (VideoAspect)(((int)_settings.Current.VideoAspect + 1) % Enum.GetValues<VideoAspect>().Length);
+        _settings.Update(s => s.VideoAspect = next);
+        _play.SetAspect(next);
+        Flash(next switch { VideoAspect.Auto => "Fit to window", VideoAspect.Wide16x9 => "16:9", VideoAspect.Standard4x3 => "4:3", _ => "Stretch" });
+    }
+
+    public void ChangeAudioDelay(int deltaMs)
+    {
+        var v = Math.Clamp(_settings.Current.AudioDelayMs + deltaMs, -5000, 5000);
+        _settings.Update(s => s.AudioDelayMs = v);
+        Engine.SetAudioDelayMs(v);
+        Flash($"Audio delay {v} ms");
+    }
+
+    /// <summary>Keyboard handling shared by the main window and the overlay window. Returns true when the key was used.</summary>
+    public bool HandleKey(Key key, ModifierKeys mods)
+    {
+        if (key >= Key.D0 && key <= Key.D9 || key >= Key.NumPad0 && key <= Key.NumPad9)
+        {
+            if (!HasContent && !_settings.Current.ShowChannelNumbers) return false;
+            var d = key >= Key.NumPad0 ? key - Key.NumPad0 : key - Key.D0;
+            if (_digits.Length < 5) _digits += d.ToString();
+            Message = "Channel " + _digits; _messageTimer.Stop();
+            _digitTimer.Stop(); _digitTimer.Start();
+            return true;
+        }
+        if (key == Key.Enter && _digits.Length > 0) { _ = CommitDigitsAsync(); return true; }
+        if (!HasContent) return false;
+        switch (key)
+        {
+            case Key.Space: case Key.MediaPlayPause: PlayPause(); return true;
+            case Key.Left: if (IsLive) return false; SeekBack(); return true;
+            case Key.Right: if (IsLive) return false; SeekForward(); return true;
+            case Key.Up: if (IsLive) { _ = NextChannel(); } else VolumeUp(); return true;
+            case Key.Down: if (IsLive) { _ = PreviousChannel(); } else VolumeDown(); return true;
+            case Key.PageUp: if (IsLive) { _ = NextChannel(); return true; } return false;
+            case Key.PageDown: if (IsLive) { _ = PreviousChannel(); return true; } return false;
+            case Key.VolumeUp: VolumeUp(); return true;
+            case Key.VolumeDown: VolumeDown(); return true;
+            case Key.M: case Key.VolumeMute: ToggleMute(); return true;
+            case Key.F: case Key.F11: ToggleFullscreen(); return true;
+            case Key.Escape: if (IsFullscreen) { ToggleFullscreen(); return true; } return false;
+            case Key.A: CycleAspect(); return true;
+            case Key.S when mods == ModifierKeys.Control: Snapshot(); return true;
+            case Key.OemOpenBrackets: ChangeAudioDelay(-50); return true;
+            case Key.OemCloseBrackets: ChangeAudioDelay(+50); return true;
+            case Key.R when mods == ModifierKeys.Control: _ = RecordNowAsync(); return true;
+        }
+        return false;
+    }
+
+    private async Task CommitDigitsAsync()
+    {
+        _digitTimer.Stop();
+        var text = _digits; _digits = "";
+        if (int.TryParse(text, out var n)) { Message = ""; await _play.PlayNumberAsync(n); }
+        else Message = "";
+    }
+}
+

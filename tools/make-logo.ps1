@@ -1,0 +1,71 @@
+# Draws the Tellie logo (a "t" with a live dot on a smooth-cornered gradient tile) and writes
+# src/Tellie.App/Resources/logo.png and tellie.ico. Run from anywhere: powershell -File tools/make-logo.ps1
+Add-Type -AssemblyName System.Drawing
+$out = Join-Path (Split-Path $PSScriptRoot -Parent) "src\Tellie.App\Resources"
+
+function New-Point($x, $y) { New-Object Drawing.PointF $x, $y }
+
+# Superellipse: the smooth-cornered tile modern app icons use.
+function New-Squircle([float]$centre, [float]$radius, [float]$n) {
+    $points = for ($i = 0; $i -lt 360; $i++) {
+        $t = $i * [Math]::PI / 180
+        $c = [Math]::Cos($t); $s = [Math]::Sin($t)
+        New-Point ($centre + $radius * [Math]::Sign($c) * [Math]::Pow([Math]::Abs($c), 2 / $n)) `
+                  ($centre + $radius * [Math]::Sign($s) * [Math]::Pow([Math]::Abs($s), 2 / $n))
+    }
+    $path = New-Object Drawing.Drawing2D.GraphicsPath
+    $path.AddPolygon([Drawing.PointF[]]$points)
+    return $path
+}
+
+# Everything is drawn on a 256 x 256 grid and scaled. Small sizes get a heavier stroke.
+function New-Logo([int]$size) {
+    $bmp = New-Object Drawing.Bitmap $size, $size, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = "AntiAlias"
+    $g.PixelOffsetMode = "HighQuality"
+    $g.ScaleTransform($size / 256.0, $size / 256.0)
+
+    $gradient = New-Object Drawing.Drawing2D.LinearGradientBrush (
+        (New-Point 0 0), (New-Point 256 256),
+        [Drawing.ColorTranslator]::FromHtml("#8B5CF6"), [Drawing.ColorTranslator]::FromHtml("#EC4899"))
+    $g.FillPath($gradient, (New-Squircle 128 124 4.6))
+
+    $width = 30; $dot = 18
+    if ($size -le 32) { $width = 36; $dot = 22 }
+    $pen = New-Object Drawing.Pen ([Drawing.Color]::White), $width
+    $pen.StartCap = "Round"; $pen.EndCap = "Round"; $pen.LineJoin = "Round"
+    $stem = New-Object Drawing.Drawing2D.GraphicsPath
+    $stem.AddLine((New-Point 108 58), (New-Point 108 158))
+    $stem.AddArc(108, 118, 80, 80, 180, -90)
+    $stem.AddLine((New-Point 148 198), (New-Point 160 198))
+    $g.DrawPath($pen, $stem)
+    $g.DrawLine($pen, 74, 102, 160, 102)
+    $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.Color]::White)), 182 - $dot, 68 - $dot, 2 * $dot, 2 * $dot)
+
+    $g.Dispose()
+    return $bmp
+}
+
+(New-Logo 512).Save((Join-Path $out "logo.png"), [Drawing.Imaging.ImageFormat]::Png)
+
+$sizes = 16, 24, 32, 48, 64, 128, 256
+$images = foreach ($s in $sizes) {
+    $stream = New-Object IO.MemoryStream
+    (New-Logo $s).Save($stream, [Drawing.Imaging.ImageFormat]::Png)
+    , $stream.ToArray()
+}
+$file = New-Object IO.MemoryStream
+$w = New-Object IO.BinaryWriter $file
+$w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
+$offset = 6 + 16 * $sizes.Count
+for ($i = 0; $i -lt $sizes.Count; $i++) {
+    $s = $sizes[$i]; if ($s -ge 256) { $s = 0 }
+    $w.Write([byte]$s); $w.Write([byte]$s); $w.Write([byte]0); $w.Write([byte]0)
+    $w.Write([uint16]1); $w.Write([uint16]32)
+    $w.Write([uint32]$images[$i].Length); $w.Write([uint32]$offset)
+    $offset += $images[$i].Length
+}
+foreach ($image in $images) { $w.Write([byte[]]$image) }
+[IO.File]::WriteAllBytes((Join-Path $out "tellie.ico"), $file.ToArray())
+"wrote logo.png and tellie.ico to $out"

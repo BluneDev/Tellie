@@ -1,0 +1,134 @@
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace Tellie.App.Controls;
+
+/// <summary>
+/// The app's few movements, in one place so they feel alike: things ease in when they appear, lists glide instead
+/// of jumping, changed text fades through. All of it is off when Windows' own animation setting is off.
+/// </summary>
+public static class Motion
+{
+    public static bool Enabled => SystemParameters.ClientAreaAnimation;
+
+    public static IEasingFunction Ease { get; } = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+    private static Duration Ms(int ms) => new(TimeSpan.FromMilliseconds(ms));
+
+    private static DoubleAnimation Animation(double from, double to, int ms) => new(from, to, Ms(ms)) { EasingFunction = Ease };
+
+    // ---- Appearing: c:Motion.Appear="True", optionally with a distance to slide in from ------------------------------
+
+    public static readonly DependencyProperty AppearProperty = DependencyProperty.RegisterAttached("Appear", typeof(bool), typeof(Motion), new PropertyMetadata(false, OnAppearSet));
+    public static readonly DependencyProperty FromXProperty = DependencyProperty.RegisterAttached("FromX", typeof(double), typeof(Motion), new PropertyMetadata(0.0));
+    public static readonly DependencyProperty FromYProperty = DependencyProperty.RegisterAttached("FromY", typeof(double), typeof(Motion), new PropertyMetadata(0.0));
+
+    public static void SetAppear(DependencyObject d, bool value) => d.SetValue(AppearProperty, value);
+    public static bool GetAppear(DependencyObject d) => (bool)d.GetValue(AppearProperty);
+    public static void SetFromX(DependencyObject d, double value) => d.SetValue(FromXProperty, value);
+    public static double GetFromX(DependencyObject d) => (double)d.GetValue(FromXProperty);
+    public static void SetFromY(DependencyObject d, double value) => d.SetValue(FromYProperty, value);
+    public static double GetFromY(DependencyObject d) => (double)d.GetValue(FromYProperty);
+
+    private static void OnAppearSet(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement element || e.NewValue is not true) return;
+        element.IsVisibleChanged += (_, a) => { if (a.NewValue is true) Enter(element); };
+    }
+
+    private static void Enter(FrameworkElement element)
+    {
+        if (!Enabled) return;
+        element.BeginAnimation(UIElement.OpacityProperty, Release(Animation(0, element.Opacity, 200)));
+        double x = GetFromX(element), y = GetFromY(element);
+        if (x == 0 && y == 0) return;
+        var move = new TranslateTransform();
+        element.RenderTransform = move;
+        move.BeginAnimation(TranslateTransform.XProperty, Animation(x, 0, 260));
+        move.BeginAnimation(TranslateTransform.YProperty, Animation(y, 0, 260));
+    }
+
+    // Lets go of the property when finished, so code that sets it afterwards is obeyed.
+    private static DoubleAnimation Release(DoubleAnimation a) { a.FillBehavior = FillBehavior.Stop; return a; }
+
+    // ---- Leaving ---------------------------------------------------------------------------------------------------
+
+    private static readonly ConditionalWeakTable<UIElement, object> Leaving = new();
+
+    /// <summary>Shows an element, cancelling a fade-out that is under way.</summary>
+    public static void Show(UIElement element)
+    {
+        Leaving.Remove(element);
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+        element.IsHitTestVisible = true;
+        element.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Fades an element away, then collapses it.</summary>
+    public static void Hide(UIElement element)
+    {
+        if (element.Visibility != Visibility.Visible) return;
+        if (!Enabled) { element.Visibility = Visibility.Collapsed; return; }
+        var ticket = new object();
+        Leaving.AddOrUpdate(element, ticket);
+        element.IsHitTestVisible = false;
+        var fade = Animation(element.Opacity, 0, 220);
+        fade.Completed += (_, _) =>
+        {
+            if (!Leaving.TryGetValue(element, out var current) || current != ticket) return;
+            Show(element);
+            element.Visibility = Visibility.Collapsed;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    /// <summary>A short fade through, for content that has just been replaced.</summary>
+    public static void Pulse(UIElement element)
+    {
+        if (!Enabled || !element.IsVisible) return;
+        element.BeginAnimation(UIElement.OpacityProperty, Release(Animation(0.25, element.Opacity, 220)));
+    }
+
+    // ---- Gliding lists ---------------------------------------------------------------------------------------------
+
+    private static readonly ConditionalWeakTable<FrameworkElement, TranslateTransform> Glides = new();
+    private static bool _installed;
+
+    /// <summary>Makes every ScrollViewer glide, however it was scrolled (keys, wheel or code).</summary>
+    public static void Install()
+    {
+        if (_installed) return;
+        _installed = true;
+        EventManager.RegisterClassHandler(typeof(ScrollViewer), ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrolled));
+    }
+
+    private static void OnScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (!Enabled || sender is not ScrollViewer scroll || e.OriginalSource != scroll) return;
+        if (scroll.CanContentScroll || scroll.TemplatedParent is TextBoxBase or PasswordBox) return;
+        // Content arriving or the window resizing also moves the offset; that is not a scroll.
+        if (e.ExtentHeightChange != 0 || e.ExtentWidthChange != 0 || e.ViewportHeightChange != 0 || e.ViewportWidthChange != 0) return;
+        if (scroll.Content is not FrameworkElement content || (e.HorizontalChange == 0 && e.VerticalChange == 0)) return;
+
+        if (!Glides.TryGetValue(content, out var shift))
+        {
+            if (content.RenderTransform != Transform.Identity) return; // something else is moving it
+            shift = new TranslateTransform();
+            Glides.Add(content, shift);
+            content.RenderTransform = shift;
+        }
+        // The content is already at its new place; draw it where it was and let it travel there.
+        Travel(shift, TranslateTransform.XProperty, shift.X + e.HorizontalChange, scroll.ViewportWidth);
+        Travel(shift, TranslateTransform.YProperty, shift.Y + e.VerticalChange, scroll.ViewportHeight);
+    }
+
+    private static void Travel(TranslateTransform shift, DependencyProperty axis, double from, double limit)
+    {
+        if (from == 0) return;
+        shift.BeginAnimation(axis, Animation(Math.Clamp(from, -limit, limit), 0, 240));
+    }
+}

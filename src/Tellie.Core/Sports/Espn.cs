@@ -1,0 +1,229 @@
+using System.Globalization;
+using System.Text.Json;
+using Tellie.Core.Epg;
+using Tellie.Core.Models;
+
+namespace Tellie.Core.Sports;
+
+public enum GameState { Pre, In, Post }
+
+public sealed record League(string Key, string Name, string Sport);
+
+public sealed record Competitor(string Id, string Name, string Abbrev, string? Score, string? Logo, bool Winner);
+
+public sealed record Game(
+    string Id, string LeagueKey, string LeagueName, DateTimeOffset Start, GameState State, string StatusText,
+    Competitor Home, Competitor Away, IReadOnlyList<string> Broadcasts, string? Venue)
+{
+    public string Title => $"{Away.Name} at {Home.Name}";
+    public bool IsLive => State == GameState.In;
+}
+
+public sealed record StandingRow(int Rank, string Team, string? Logo, int Played, int Won, int Drawn, int Lost, string Points);
+
+/// <summary>
+/// ESPN's public site API plus the jolpi.ca Ergast mirror for F1 tables. These are undocumented endpoints and can change;
+/// all parsing is defensive and a failed call yields an empty result, never an exception into the UI.
+/// </summary>
+public sealed class EspnClient
+{
+    public const string SiteApi = "https://site.api.espn.com/apis";
+
+    public static readonly IReadOnlyList<League> Leagues = new League[]
+    {
+        new("soccer/eng.1", "Premier League", "Football"), new("soccer/eng.2", "Championship", "Football"),
+        new("soccer/eng.fa", "FA Cup", "Football"), new("soccer/sco.1", "Scottish Premiership", "Football"),
+        new("soccer/esp.1", "La Liga", "Football"), new("soccer/ger.1", "Bundesliga", "Football"),
+        new("soccer/ita.1", "Serie A", "Football"), new("soccer/fra.1", "Ligue 1", "Football"),
+        new("soccer/uefa.champions", "Champions League", "Football"), new("soccer/uefa.europa", "Europa League", "Football"),
+        new("soccer/usa.1", "MLS", "Football"),
+        new("football/nfl", "NFL", "American football"), new("football/college-football", "College football", "American football"),
+        new("basketball/nba", "NBA", "Basketball"), new("basketball/mens-college-basketball", "College basketball", "Basketball"),
+        new("hockey/nhl", "NHL", "Hockey"), new("baseball/mlb", "MLB", "Baseball"),
+        new("rugby/267979", "Premiership Rugby", "Rugby union"), new("rugby/164205", "Six Nations", "Rugby union"),
+        new("cricket/8676", "IPL", "Cricket"),
+        new("tennis/atp", "ATP", "Tennis"), new("tennis/wta", "WTA", "Tennis"),
+        new("mma/ufc", "UFC", "MMA"), new("golf/pga", "PGA Tour", "Golf"),
+        new("racing/f1", "Formula 1", "Motorsport"),
+    };
+
+    private readonly HttpClient _http;
+    public EspnClient(HttpClient http) => _http = http;
+
+    public async Task<List<Game>> GetGamesAsync(League league, DateOnly? date = null, CancellationToken ct = default)
+    {
+        var url = $"{SiteApi}/site/v2/sports/{league.Key}/scoreboard" + (date is { } d ? $"?dates={d:yyyyMMdd}" : "");
+        var json = await TryGet(url, ct).ConfigureAwait(false);
+        return json == null ? new() : ParseScoreboard(json, league);
+    }
+
+    public async Task<List<StandingRow>> GetStandingsAsync(League league, CancellationToken ct = default)
+    {
+        var url = $"{SiteApi}/v2/sports/{league.Key}/standings";
+        var json = await TryGet(url, ct).ConfigureAwait(false);
+        return json == null ? new() : ParseStandings(json);
+    }
+
+    public async Task<List<StandingRow>> GetF1DriversAsync(CancellationToken ct = default)
+    {
+        var json = await TryGet("https://api.jolpi.ca/ergast/f1/current/driverStandings.json", ct).ConfigureAwait(false);
+        return json == null ? new() : ParseErgastDrivers(json);
+    }
+
+    private async Task<string?> TryGet(string url, CancellationToken ct)
+    {
+        try
+        {
+            using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode ? await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false) : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException) { return null; }
+    }
+
+    public static List<Game> ParseScoreboard(string json, League league)
+    {
+        var list = new List<Game>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("events", out var events) || events.ValueKind != JsonValueKind.Array) return list;
+            foreach (var e in events.EnumerateArray())
+            {
+                if (!e.TryGetProperty("competitions", out var comps) || comps.GetArrayLength() == 0) continue;
+                var c = comps[0];
+                if (!c.TryGetProperty("competitors", out var cs) || cs.ValueKind != JsonValueKind.Array) continue;
+                Competitor? home = null, away = null;
+                foreach (var t in cs.EnumerateArray())
+                {
+                    var side = Str(t, "homeAway");
+                    var team = t.TryGetProperty("team", out var tm) ? tm : t.TryGetProperty("athlete", out var at) ? at : default;
+                    var comp = new Competitor(
+                        Str(team, "id") ?? Str(t, "id") ?? "",
+                        Str(team, "displayName") ?? Str(team, "name") ?? "TBC",
+                        Str(team, "abbreviation") ?? Str(team, "shortDisplayName") ?? "",
+                        Str(t, "score"), Str(team, "logo") ?? Str(team, "flag"),
+                        t.TryGetProperty("winner", out var w) && w.ValueKind == JsonValueKind.True);
+                    if (side == "away") away = comp; else home ??= comp;
+                }
+                if (home == null) continue;
+                away ??= new Competitor("", "", "", null, null, false);
+                var status = e.TryGetProperty("status", out var st) && st.TryGetProperty("type", out var ty) ? ty : default;
+                var state = Str(status, "state") switch { "in" => GameState.In, "post" => GameState.Post, _ => GameState.Pre };
+                var broadcasts = new List<string>();
+                if (c.TryGetProperty("broadcasts", out var bs) && bs.ValueKind == JsonValueKind.Array)
+                    foreach (var b in bs.EnumerateArray())
+                        if (b.TryGetProperty("names", out var names) && names.ValueKind == JsonValueKind.Array)
+                            broadcasts.AddRange(names.EnumerateArray().Select(n => n.GetString()).Where(n => !string.IsNullOrEmpty(n))!);
+                if (c.TryGetProperty("geoBroadcasts", out var gb) && gb.ValueKind == JsonValueKind.Array)
+                    foreach (var b in gb.EnumerateArray())
+                        if (b.TryGetProperty("media", out var m) && Str(m, "shortName") is { Length: > 0 } sn) broadcasts.Add(sn);
+                var date = DateTimeOffset.TryParse(Str(e, "date"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dt) ? dt : DateTimeOffset.MinValue;
+                list.Add(new Game(Str(e, "id") ?? Guid.NewGuid().ToString("N"), league.Key, league.Name, date, state,
+                    Str(status, "shortDetail") ?? Str(status, "description") ?? "", home, away, broadcasts.Distinct().ToList(),
+                    c.TryGetProperty("venue", out var v) ? Str(v, "fullName") : null));
+            }
+        }
+        catch (JsonException) { }
+        return list.OrderBy(g => g.State == GameState.In ? 0 : 1).ThenBy(g => g.Start).ToList();
+    }
+
+    public static List<StandingRow> ParseStandings(string json)
+    {
+        var rows = new List<StandingRow>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            foreach (var entries in FindEntries(doc.RootElement))
+            {
+                var i = 0;
+                foreach (var en in entries.EnumerateArray())
+                {
+                    i++;
+                    var team = en.TryGetProperty("team", out var t) ? t : default;
+                    var stats = new Dictionary<string, string>();
+                    if (en.TryGetProperty("stats", out var ss) && ss.ValueKind == JsonValueKind.Array)
+                        foreach (var s in ss.EnumerateArray())
+                        {
+                            var name = Str(s, "name"); if (name == null) continue;
+                            stats[name] = Str(s, "displayValue") ?? Str(s, "value") ?? "";
+                        }
+                    int N(string k) => stats.TryGetValue(k, out var v) && int.TryParse(v, out var n) ? n : 0;
+                    rows.Add(new StandingRow(
+                        stats.TryGetValue("rank", out var rk) && int.TryParse(rk, out var rkn) ? rkn : i,
+                        Str(team, "displayName") ?? "?", Str(team, "logos") ?? FirstLogo(team),
+                        N("gamesPlayed"), N("wins"), N("ties") + N("draws"), N("losses"),
+                        stats.GetValueOrDefault("points") ?? stats.GetValueOrDefault("winPercent") ?? ""));
+                }
+                if (rows.Count > 0) break; // first group only: groups would need their own headings
+            }
+        }
+        catch (JsonException) { }
+        return rows.OrderBy(r => r.Rank).ToList();
+    }
+
+    private static IEnumerable<JsonElement> FindEntries(JsonElement root)
+    {
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            if (root.TryGetProperty("standings", out var s) && s.TryGetProperty("entries", out var en) && en.ValueKind == JsonValueKind.Array) yield return en;
+            if (root.TryGetProperty("children", out var ch) && ch.ValueKind == JsonValueKind.Array)
+                foreach (var c in ch.EnumerateArray())
+                    foreach (var x in FindEntries(c)) yield return x;
+        }
+    }
+
+    private static string? FirstLogo(JsonElement team) =>
+        team.ValueKind == JsonValueKind.Object && team.TryGetProperty("logos", out var l) && l.ValueKind == JsonValueKind.Array && l.GetArrayLength() > 0 ? Str(l[0], "href") : null;
+
+    public static List<StandingRow> ParseErgastDrivers(string json)
+    {
+        var rows = new List<StandingRow>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var lists = doc.RootElement.GetProperty("MRData").GetProperty("StandingsTable").GetProperty("StandingsLists");
+            if (lists.GetArrayLength() == 0) return rows;
+            foreach (var d in lists[0].GetProperty("DriverStandings").EnumerateArray())
+            {
+                var drv = d.GetProperty("Driver");
+                var team = d.TryGetProperty("Constructors", out var cs) && cs.GetArrayLength() > 0 ? Str(cs[0], "name") : null;
+                rows.Add(new StandingRow(int.TryParse(Str(d, "position"), out var p) ? p : rows.Count + 1,
+                    $"{Str(drv, "givenName")} {Str(drv, "familyName")}" + (team != null ? $" ({team})" : ""), null,
+                    0, int.TryParse(Str(d, "wins"), out var w) ? w : 0, 0, 0, Str(d, "points") ?? ""));
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { }
+        return rows;
+    }
+
+    private static string? Str(JsonElement e, string prop)
+    {
+        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(prop, out var v)) return null;
+        return v.ValueKind switch { JsonValueKind.String => v.GetString(), JsonValueKind.Number => v.GetRawText(), _ => null };
+    }
+}
+
+/// <summary>Finds which of the user's channels is showing a game.</summary>
+public static class SportsChannelMatcher
+{
+    /// <summary>A channel matches when its normalised name contains a broadcaster name (e.g. "Sky Sports Main Event").</summary>
+    public static IEnumerable<Channel> ByBroadcast(Game game, IEnumerable<Channel> channels)
+    {
+        var keys = game.Broadcasts.Select(NameNormaliser.Normalise).Where(k => k.Length >= 3).Distinct().ToList();
+        if (keys.Count == 0) return Enumerable.Empty<Channel>();
+        return channels.Where(c =>
+        {
+            var n = NameNormaliser.Normalise(c.Name);
+            return keys.Any(k => n.Contains(k, StringComparison.Ordinal) || (n.Length >= 4 && k.Contains(n, StringComparison.Ordinal)));
+        });
+    }
+
+    /// <summary>A programme title that names both teams (e.g. "Arsenal v Chelsea") also counts.</summary>
+    public static bool ProgrammeMatches(Game game, string programmeTitle)
+    {
+        var t = NameNormaliser.Normalise(programmeTitle);
+        bool Has(Competitor c) => NameNormaliser.Normalise(c.Name) is { Length: >= 3 } n && t.Contains(n, StringComparison.Ordinal)
+            || (c.Abbrev.Length >= 3 && t.Contains(NameNormaliser.Normalise(c.Abbrev), StringComparison.Ordinal));
+        return Has(game.Home) && Has(game.Away);
+    }
+}

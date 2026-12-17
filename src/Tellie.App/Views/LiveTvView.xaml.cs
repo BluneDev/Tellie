@@ -1,0 +1,372 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Tellie.App.Controls;
+using Tellie.App.Services;
+using Tellie.App.ViewModels;
+using Tellie.Core.Models;
+using Tellie.Core.Settings;
+using Microsoft.Extensions.DependencyInjection;
+using PlayerState = Tellie.Playback.PlayerState;
+
+namespace Tellie.App.Views;
+
+/// <summary>The Live screen: what is on the focused programme, the picture, and the guide grid.</summary>
+public partial class LiveTvView : UserControl, ITvPage
+{
+    private LiveTvViewModel? _vm;
+    private readonly DispatcherTimer _minute = new() { Interval = TimeSpan.FromSeconds(30) };
+    private int _ticks;
+    private bool _refill;
+
+    private static T Service<T>() where T : notnull => App.Services.GetRequiredService<T>();
+
+    public LiveTvView()
+    {
+        InitializeComponent();
+        Guide.Activated += (c, p) => _ = OnActivatedAsync(c, p);
+        Guide.MenuRequested += ShowChannelMenu;
+        Guide.CursorChanged += UpdateHero;
+        Guide.LeftEdge += OpenRail;
+        Guide.TopEdge += () => (Window.GetWindow(this) as ShellWindow)?.GoToNav();
+        CategoryPill.Click += (_, _) => OpenRail();
+        RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
+        AddButton.Click += (_, _) => Service<IPlayerHost>().Navigate("playlists");
+        Preview.MouseLeftButtonUp += (_, _) => { if (Playback.Current != null) Service<IPlayerHost>().ShowFull(); };
+        Preview.Cursor = Cursors.Hand;
+        SizeChanged += (_, _) => Arrange();
+        DataContextChanged += (_, _) => Attach(DataContext as LiveTvViewModel);
+        _minute.Tick += (_, _) =>
+        {
+            Guide.Tick(); UpdateHero();
+            if (++_ticks % 20 == 0) { Guide.Reload(); _ = LoadMarksAsync(); }
+        };
+        Loaded += (_, _) =>
+        {
+            _minute.Start();
+            Guide.Reload();
+            _ = LoadMarksAsync();
+            UpdateState();
+        };
+        Unloaded += (_, _) => _minute.Stop();
+    }
+
+    private PlaybackService Playback => Service<PlaybackService>();
+
+    private void Attach(LiveTvViewModel? vm)
+    {
+        if (vm == null || _vm != null) return;
+        _vm = vm;
+        Guide.Load = vm.ProgrammesAsync;
+        vm.Channels.CollectionChanged += OnChannelsChanged;
+        vm.PropertyChanged += OnVmChanged;
+        Playback.NowPlayingChanged += np => Dispatcher.BeginInvoke(() => { UpdateState(); Guide.InvalidateVisual(); });
+        Service<RecordingService>().Changed += () => Dispatcher.BeginInvoke(() => _ = LoadMarksAsync());
+        Service<ChannelIndex>().GuideChanged += () => Dispatcher.BeginInvoke(() => { Guide.Reload(); _ = LoadMarksAsync(); });
+        Service<SettingsStore>().Changed += _ => Dispatcher.BeginInvoke(Arrange);
+        Refill();
+        UpdateState();
+    }
+
+    private void OnChannelsChanged(object? s, NotifyCollectionChangedEventArgs e)
+    {
+        if (_refill) return;
+        _refill = true;
+        Dispatcher.BeginInvoke(Refill, DispatcherPriority.DataBind);
+    }
+
+    private void Refill()
+    {
+        _refill = false;
+        if (_vm == null) return;
+        var list = _vm.Channels.ToList();
+        foreach (var item in list) { item.PropertyChanged -= OnItemChanged; item.PropertyChanged += OnItemChanged; }
+        var first = Guide.Channel == null;
+        Guide.SetChannels(list);
+        var playing = Playback.Current?.Channel?.Id ?? _vm.SelectedChannel?.Id;
+        if (first && playing != null) Guide.SelectChannel(playing.Value);
+        UpdateState();
+        UpdateHero();
+    }
+
+    private void OnItemChanged(object? s, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ChannelItem.IsPlaying) or nameof(ChannelItem.IsFavourite)) Guide.InvalidateVisual();
+    }
+
+    private void OnVmChanged(object? s, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(LiveTvViewModel.SelectedChannel) when _vm!.SelectedChannel is { } c && c.Id != Guide.Channel?.Id: Guide.SelectChannel(c.Id); break;
+            case nameof(LiveTvViewModel.SelectedCategory) or nameof(LiveTvViewModel.Loading) or nameof(LiveTvViewModel.EmptyText) or nameof(LiveTvViewModel.NoPlaylists):
+                UpdateState(); break;
+        }
+    }
+
+    /// <summary>Grid top follows the number of rows, as in the original.</summary>
+    private void Arrange()
+    {
+        var settings = Service<SettingsStore>().Current;
+        Guide.ShowNumbers = settings.ShowChannelNumbers;
+        Guide.Rows = settings.GuideRows;
+        var height = ActualHeight > 0 ? ActualHeight : 540;
+        var top = Math.Clamp(height - 12 - 25 - settings.GuideRows * GuideGrid.RowPitch, 236, height - 12 - 25 - 4 * GuideGrid.RowPitch);
+        Guide.Margin = new Thickness(24, top, 0, 12);
+        CategoryLine.Margin = new Thickness(24, top - 20, 0, 0);
+        Empty.Margin = new Thickness(24, top + 40, 24, 0);
+        Guide.InvalidateVisual();
+    }
+
+    private void UpdateState()
+    {
+        if (_vm == null) return;
+        var none = _vm.NoPlaylists;
+        Welcome.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
+        Guide.Visibility = CategoryLine.Visibility = Hero.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
+        CategoryPill.Content = "◀ " + (_vm.SelectedCategory?.Name ?? "Categories");
+        Hint.Text = "Hold left for categories  |  Hold right to jump to top" + (_vm.Loading ? "  |  Loading…" : "");
+        Empty.Text = none || _vm.Loading || _vm.Channels.Count > 0 ? "" : _vm.EmptyText;
+        LiveBadge.Visibility = Playback.Current?.Kind == PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed;
+        Preview.Visibility = Playback.Current != null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task LoadMarksAsync()
+    {
+        if (_vm == null) return;
+        var (reminders, recordings) = await _vm.MarksAsync();
+        Guide.Reminders.Clear(); Guide.Recordings.Clear();
+        foreach (var r in reminders) Guide.Reminders.Add(r);
+        foreach (var r in recordings) Guide.Recordings.Add(r);
+        Guide.InvalidateVisual();
+    }
+
+    // ---- Hero ----------------------------------------------------------------------------------------------
+
+    private (long?, long?) _heroShown;
+
+    private void UpdateHero()
+    {
+        var channel = Guide.Channel;
+        var programme = Guide.Programme;
+        var shown = (channel?.Id, programme?.Start);
+        if (shown != _heroShown) { _heroShown = shown; Motion.Pulse(Hero); }
+        HeroMeta.Children.Clear();
+        if (channel == null) { HeroTitle.Text = ""; HeroText.Text = ""; HeroLogo.Address = null; LogoBox.Visibility = Visibility.Collapsed; ProgressTrack.Visibility = Visibility.Hidden; return; }
+
+        LogoBox.Visibility = channel.Logo != null ? Visibility.Visible : Visibility.Collapsed;
+        if (HeroLogo.Address != channel.Logo) HeroLogo.Address = channel.Logo;
+
+        if (programme == null)
+        {
+            HeroTitle.Text = channel.Name;
+            HeroMeta.Children.Add(Tv.Text(channel.Name, 13, FontWeights.SemiBold));
+            HeroText.Text = "No guide information";
+            ProgressTrack.Visibility = Visibility.Hidden;
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var start = programme.StartTime.LocalDateTime;
+        var minutes = Math.Max(1, (int)Math.Round((programme.StopTime - programme.StartTime).TotalMinutes));
+        var length = minutes >= 60 ? $"{minutes / 60}h {minutes % 60}m" : $"{minutes}m";
+        var verb = programme.StartTime > now ? "Starts at" : programme.StopTime <= now ? "Aired at" : "Started at";
+        var day = start.Date == DateTime.Today ? "" : start.ToString(" ddd d/M");
+        HeroTitle.Text = programme.Title;
+        HeroText.Text = programme.Desc ?? "";
+        HeroMeta.Children.Add(Tv.Text($"{length} · {verb} {start:HH:mm}{day} ·", 13, FontWeights.SemiBold).With(margin: new Thickness(0, 0, 7, 0)));
+        foreach (var badge in Badges(channel.Name, programme))
+            HeroMeta.Children.Add(Badge(badge));
+
+        if (programme.IsOn(now))
+        {
+            ProgressTrack.Visibility = Visibility.Visible;
+            ProgressFill.Width = 210 * Math.Clamp((now - programme.StartTime).TotalSeconds / Math.Max(1, (programme.StopTime - programme.StartTime).TotalSeconds), 0, 1);
+        }
+        else ProgressTrack.Visibility = Visibility.Hidden;
+    }
+
+    internal static IEnumerable<string> Badges(string channelName, Programme? programme)
+    {
+        var words = channelName.ToUpperInvariant().Split(' ', '|', '[', ']', '(', ')', ':', '-');
+        if (words.Contains("4K") || words.Contains("UHD")) yield return "4K";
+        else if (words.Contains("FHD")) yield return "FHD";
+        else if (words.Contains("HD")) yield return "HD";
+        if (programme?.EpisodeNum is { Length: > 0 and <= 12 } episode) yield return episode;
+        if (programme?.AgeRating is int age) yield return age + "+";
+    }
+
+    internal static Border Badge(string text) => new()
+    {
+        BorderThickness = new Thickness(1), BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xB3, 255, 255, 255)),
+        CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 1, 4, 1), Margin = new Thickness(0, 0, 7, 0),
+        VerticalAlignment = VerticalAlignment.Center, Child = Tv.Text(text, 10, FontWeights.SemiBold),
+    };
+
+    // ---- Actions -------------------------------------------------------------------------------------------
+
+    private async Task OnActivatedAsync(ChannelItem channel, Programme? programme)
+    {
+        if (_vm == null) return;
+        var now = DateTimeOffset.UtcNow;
+        if (programme != null && programme.StartTime > now) { await ShowProgrammeMenuAsync(channel, programme); return; }
+        if (programme != null && programme.StopTime <= now)
+        {
+            _vm.SelectedChannel = channel;
+            await _vm.PlayProgrammeCommand.ExecuteAsync(await _vm.ItemForAsync(channel, programme));
+            return;
+        }
+        var host = Service<IPlayerHost>();
+        if (Playback.Current is { Kind: PlaybackKind.Live } np && np.Channel?.Id == channel.Id && Playback.State != PlayerState.Error) { host.ShowFull(); return; }
+        await _vm.PlayCommand.ExecuteAsync(channel);
+        if (Service<SettingsStore>().Current.OkFullScreen) host.ShowFull();
+    }
+
+    private async Task ShowProgrammeMenuAsync(ChannelItem channel, Programme programme)
+    {
+        var item = await _vm!.ItemForAsync(channel, programme);
+        TvMenu.Show(programme.Title, new[]
+        {
+            new MenuEntry(item.HasReminder ? "Remove reminder" : "Remind me", () => _ = AfterAsync(channel, () => _vm.RemindProgrammeCommand.ExecuteAsync(item))),
+            new MenuEntry(item.IsRecorded ? "Already set to record" : "Record", () => _ = AfterAsync(channel, () => _vm.RecordProgrammeCommand.ExecuteAsync(item))),
+            new MenuEntry($"Watch {channel.Name} now", () => _ = _vm.PlayCommand.ExecuteAsync(channel)),
+        });
+    }
+
+    private async Task AfterAsync(ChannelItem channel, Func<Task> action)
+    {
+        _vm!.SelectedChannel = channel;
+        await action();
+        await LoadMarksAsync();
+    }
+
+    private async void ShowChannelMenu(ChannelItem channel, Programme? programme)
+    {
+        if (_vm == null) return;
+        var vm = _vm;
+        var item = programme == null ? null : await vm.ItemForAsync(channel, programme);
+        var entries = new List<MenuEntry>();
+        var now = DateTimeOffset.UtcNow;
+        var group = vm.SelectedCategory?.Group;
+        var parental = Service<ParentalService>();
+
+        entries.Add(new(Playback.Current?.Channel?.Id == channel.Id ? "Watch full screen" : "Watch", () => _ = OnActivatedAsync(channel, null)));
+        entries.Add(new(channel.IsFavourite ? "Remove from Favourites" : "Add to Favourites", () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(channel)));
+        entries.Add(new("Add to category", Sub: () =>
+        {
+            var list = vm.GroupsFor(channel).Select(g => new MenuEntry(g.Name, () => _ = vm.AddToGroupCommand.ExecuteAsync(new object?[] { channel, g }))).ToList();
+            list.Add(new MenuEntry("New category…", () => _ = vm.NewGroupCommand.ExecuteAsync(channel)));
+            return list;
+        }));
+        if (group != null)
+        {
+            entries.Add(new($"Remove from {group.Name}", () => _ = vm.RemoveFromGroupCommand.ExecuteAsync(channel)));
+            entries.Add(new($"Delete {group.Name}", () => _ = vm.DeleteGroupCommand.ExecuteAsync(null)));
+        }
+        entries.Add(new("Recording", Sub: () =>
+        {
+            var list = new List<MenuEntry> { new("Record now", () => _ = AfterAsync(channel, () => vm.RecordNowCommand.ExecuteAsync(channel))) };
+            if (item != null)
+            {
+                var past = programme!.StopTime <= now;
+                list.Add(new(past ? "Save from catch-up" : $"Record \"{item.Title}\"", () => _ = AfterAsync(channel, () => vm.RecordProgrammeCommand.ExecuteAsync(item))));
+                if (programme.StartTime > now)
+                    list.Add(new(item.HasReminder ? "Remove reminder" : "Remind me", () => _ = AfterAsync(channel, () => vm.RemindProgrammeCommand.ExecuteAsync(item))));
+            }
+            return list;
+        }));
+        entries.Add(new("Guide options", Sub: () => new[]
+        {
+            new MenuEntry("Guide time shift…", () => _ = AfterAsync(channel, async () => { await vm.GuideOffsetCommand.ExecuteAsync(channel); Guide.Reload(); })),
+            new MenuEntry("Jump to now", Guide.ResetTime),
+        }));
+        entries.Add(new("Change channel number", () => _ = vm.SetNumberCommand.ExecuteAsync(channel)));
+        entries.Add(new("Move", Sub: () => new[]
+        {
+            new MenuEntry("Move up", () => _ = vm.MoveUpCommand.ExecuteAsync(channel)),
+            new MenuEntry("Move down", () => _ = vm.MoveDownCommand.ExecuteAsync(channel)),
+        }));
+        entries.Add(new("Rename", () => _ = vm.RenameCommand.ExecuteAsync(channel)));
+        if (parental.Enabled) entries.Add(new(channel.Locked ? "Unlock channel" : "Lock channel", () => _ = vm.ToggleLockCommand.ExecuteAsync(channel)));
+        entries.Add(new("Hide", () => _ = vm.HideCommand.ExecuteAsync(channel)));
+        TvMenu.Show(channel.Name, entries);
+    }
+
+    // ---- Category rail --------------------------------------------------------------------------------------
+
+    private void OpenRail()
+    {
+        if (_vm == null) return;
+        RailItems.Children.Clear();
+        Button? current = null;
+        string? provider = null;
+        foreach (var category in _vm.Categories)
+        {
+            if (category.ProviderName != null && category.ProviderName != provider)
+                RailItems.Children.Add(Tv.Muted(category.ProviderName, 11, FontWeights.SemiBold).With(margin: new Thickness(11, 8, 0, 4)));
+            provider = category.ProviderName;
+
+            var row = new DockPanel();
+            if (category.Count > 0)
+            {
+                var count = Tv.Text(category.Count.ToString(), 11, opacity: 0.65).With(v: VerticalAlignment.Center, margin: new Thickness(8, 0, 0, 0));
+                DockPanel.SetDock(count, Dock.Right);
+                row.Children.Add(count);
+            }
+            row.Children.Add(Tv.Text(category.Name, 14));
+            var picked = category;
+            var button = Tv.Button("TvItem", row, () => { _vm.SelectedCategory = picked; CloseRail(); });
+            if (picked.Key == _vm.SelectedCategory?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
+            RailItems.Children.Add(button);
+        }
+        (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
+        Rail.Visibility = Visibility.Visible;
+        Tv.FocusLater(current ?? RailItems.Children.OfType<Button>().FirstOrDefault());
+    }
+
+    private void CloseRail()
+    {
+        Rail.Visibility = Visibility.Collapsed;
+        (Window.GetWindow(this) as ShellWindow)?.ShowNav(true);
+        Tv.FocusLater(Guide);
+    }
+
+    // ---- Page -----------------------------------------------------------------------------------------------
+
+    public bool HandleKey(Key key, ModifierKeys mods)
+    {
+        if (Rail.Visibility == Visibility.Visible)
+        {
+            if (key is Key.Right) { CloseRail(); return true; }
+            if (key is Key.Left) return true;
+        }
+        return false;
+    }
+
+    public bool HandleBack()
+    {
+        if (Rail.Visibility != Visibility.Visible) return false;
+        CloseRail();
+        return true;
+    }
+
+    public void FocusDefault()
+    {
+        if (_vm?.NoPlaylists == true) AddButton.Focus();
+        else Guide.Focus();
+    }
+
+    public void Debug(string what)
+    {
+        switch (what)
+        {
+            case "rail": OpenRail(); break;
+            case "menu" when Guide.Channel is { } c: ShowChannelMenu(c, Guide.Programme); break;
+            case "play" when Guide.Channel is { } c: _ = OnActivatedAsync(c, Guide.Programme); break;
+            case "full": Service<IPlayerHost>().ShowFull(); break;
+        }
+    }
+}

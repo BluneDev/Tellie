@@ -1,0 +1,110 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Tellie.App.Services;
+using Tellie.Core.Models;
+using Tellie.Core.Settings;
+using Tellie.Data;
+
+namespace Tellie.App.ViewModels;
+
+public sealed partial class SearchResult : ObservableObject
+{
+    public string Group { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Detail { get; init; } = "";
+    public string? Logo { get; init; }
+    public string Badge { get; init; } = "";
+    public object Target { get; init; } = null!;
+    public Programme? Programme { get; init; }
+}
+
+public sealed partial class SearchViewModel : ObservableObject
+{
+    private readonly SearchRepository _search;
+    private readonly CatalogueRepository _cat;
+    private readonly EpgRepository _epg;
+    private readonly ChannelIndex _index;
+    private readonly PlaybackService _play;
+    private readonly IPlayerHost _host;
+    private readonly ParentalService _parental;
+    private CancellationTokenSource? _cts;
+
+    public ObservableCollection<SearchResult> Results { get; } = new();
+    [ObservableProperty] private string _query = "";
+    [ObservableProperty] private bool _includeChannels = true;
+    [ObservableProperty] private bool _includeMovies = true;
+    [ObservableProperty] private bool _includeSeries = true;
+    [ObservableProperty] private bool _includeGuide = true;
+    [ObservableProperty] private string _summary = "Type to search channels, movies, series and what is on.";
+    [ObservableProperty] private bool _busy;
+    /// <summary>Raised when a movie or series result is chosen; the shell then opens that page.</summary>
+    public event Action<Kind, long>? OpenVod;
+
+    public SearchViewModel(SearchRepository search, CatalogueRepository cat, EpgRepository epg, ChannelIndex index, PlaybackService play, IPlayerHost host, ParentalService parental)
+    { _search = search; _cat = cat; _epg = epg; _index = index; _play = play; _host = host; _parental = parental; }
+
+    partial void OnQueryChanged(string value) => _ = RunAsync();
+    partial void OnIncludeChannelsChanged(bool value) => _ = RunAsync();
+    partial void OnIncludeMoviesChanged(bool value) => _ = RunAsync();
+    partial void OnIncludeSeriesChanged(bool value) => _ = RunAsync();
+    partial void OnIncludeGuideChanged(bool value) => _ = RunAsync();
+
+    private async Task RunAsync()
+    {
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        var q = Query.Trim();
+        if (q.Length < 2) { Results.Clear(); Summary = q.Length == 0 ? "Type to search channels, movies, series and what is on." : "Keep typing…"; return; }
+        try { await Task.Delay(250, cts.Token); } catch (OperationCanceledException) { return; }
+        Busy = true;
+        try
+        {
+            var kinds = new List<Kind>();
+            if (IncludeChannels) kinds.Add(Kind.Live); if (IncludeMovies) kinds.Add(Kind.Movie); if (IncludeSeries) kinds.Add(Kind.Series);
+            var hits = kinds.Count == 0 ? new List<SearchHit>() : await _search.SearchAsync(q, kinds, 120);
+            var list = new List<SearchResult>();
+            var chans = (await _index.AllAsync()).ToDictionary(c => c.Id);
+            foreach (var h in hits)
+            {
+                if (cts.IsCancellationRequested) return;
+                if (h.Kind == Kind.Live && chans.TryGetValue(h.ItemId, out var c))
+                    list.Add(new SearchResult { Group = "Channels", Title = c.DisplayName, Detail = c.DisplayNumber is int n ? "Channel " + n : "", Logo = c.DisplayLogo, Badge = "LIVE", Target = c });
+                else if (h.Kind == Kind.Movie && await _cat.GetMovieAsync(h.ItemId) is { } m)
+                    list.Add(new SearchResult { Group = "Movies", Title = m.Name, Detail = m.Year?.ToString() ?? "", Logo = m.Poster, Badge = "MOVIE", Target = m });
+                else if (h.Kind == Kind.Series && await _cat.GetSeriesByIdAsync(h.ItemId) is { } s)
+                    list.Add(new SearchResult { Group = "Series", Title = s.Name, Detail = s.Year?.ToString() ?? "", Logo = s.Poster, Badge = "SERIES", Target = s });
+            }
+            if (IncludeGuide)
+            {
+                var now = DateTimeOffset.UtcNow;
+                foreach (var p in await _epg.SearchProgrammesAsync(q, now.AddHours(-2), now.AddDays(7), 60))
+                {
+                    if (!chans.TryGetValue(p.ChannelId, out var ch) || ch.Hidden) continue;
+                    var when = p.IsOn(now) ? "On now" : p.StartTime.LocalDateTime.ToString("ddd d MMM HH:mm");
+                    list.Add(new SearchResult { Group = "On TV", Title = p.Title, Detail = $"{ch.DisplayName} · {when}", Logo = ch.DisplayLogo, Badge = p.IsOn(now) ? "NOW" : "LATER", Target = ch, Programme = p });
+                }
+            }
+            if (cts.IsCancellationRequested) return;
+            Results.Clear();
+            foreach (var r in list) Results.Add(r);
+            Summary = list.Count == 0 ? $"Nothing found for \"{q}\"." : $"{list.Count} result{(list.Count == 1 ? "" : "s")}";
+        }
+        finally { if (!cts.IsCancellationRequested) Busy = false; }
+    }
+
+    [RelayCommand]
+    private async Task Open(SearchResult? r)
+    {
+        if (r == null) return;
+        switch (r.Target)
+        {
+            case Channel c:
+                if (r.Programme != null && r.Programme.StartTime > DateTimeOffset.UtcNow.AddMinutes(1)) { _host.Navigate("guide"); return; }
+                if (await _play.PlayChannelAsync(c)) _host.ShowFull();
+                break;
+            case Movie m: OpenVod?.Invoke(Kind.Movie, m.Id); break;
+            case Series s: OpenVod?.Invoke(Kind.Series, s.Id); break;
+        }
+    }
+}

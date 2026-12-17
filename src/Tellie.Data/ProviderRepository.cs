@@ -1,0 +1,80 @@
+using Dapper;
+using Tellie.Core.Models;
+using Tellie.Core.Security;
+
+namespace Tellie.Data;
+
+/// <summary>Playlists. Address, username and password are protected at rest and decrypted on read.</summary>
+public sealed class ProviderRepository
+{
+    private readonly Database _db;
+    private readonly ICredentialProtector _protector;
+
+    public ProviderRepository(Database db, ICredentialProtector protector) { _db = db; _protector = protector; }
+
+    private Provider Unprotect(Provider p)
+    {
+        p.Url = _protector.Unprotect(p.Url);
+        p.Username = p.Username == null ? null : _protector.Unprotect(p.Username);
+        p.Password = p.Password == null ? null : _protector.Unprotect(p.Password);
+        return p;
+    }
+
+    public async Task<List<Provider>> ListAsync(CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        var rows = await c.QueryAsync<Provider>("SELECT * FROM provider ORDER BY id");
+        return rows.Select(Unprotect).ToList();
+    }
+
+    public async Task<Provider?> GetAsync(long id, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        var p = await c.QuerySingleOrDefaultAsync<Provider>("SELECT * FROM provider WHERE id=@id", new { id });
+        return p == null ? null : Unprotect(p);
+    }
+
+    public async Task<long> SaveAsync(Provider p, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        var args = new
+        {
+            p.Id, p.Name, Type = (int)p.Type, Url = _protector.Protect(p.Url),
+            Username = p.Username == null ? null : _protector.Protect(p.Username),
+            Password = p.Password == null ? null : _protector.Protect(p.Password),
+            p.UserAgent, StreamFormat = (int)p.StreamFormat, p.EpgUrls, p.LastSync, p.NameStrip, p.CategoryStrip,
+            p.MaxConnections, p.ContentOff, p.Enabled, p.MergeOn, p.CatchUpOffsetMinutes,
+        };
+        if (p.Id == 0)
+        {
+            p.Id = await c.ExecuteScalarAsync<long>("""
+                INSERT INTO provider(name,type,url,username,password,userAgent,streamFormat,epgUrls,lastSync,nameStrip,categoryStrip,maxConnections,contentOff,enabled,mergeOn,catchUpOffsetMinutes)
+                VALUES(@Name,@Type,@Url,@Username,@Password,@UserAgent,@StreamFormat,@EpgUrls,@LastSync,@NameStrip,@CategoryStrip,@MaxConnections,@ContentOff,@Enabled,@MergeOn,@CatchUpOffsetMinutes);
+                SELECT last_insert_rowid();
+                """, args);
+        }
+        else
+        {
+            await c.ExecuteAsync("""
+                UPDATE provider SET name=@Name,type=@Type,url=@Url,username=@Username,password=@Password,userAgent=@UserAgent,
+                  streamFormat=@StreamFormat,epgUrls=@EpgUrls,lastSync=@LastSync,nameStrip=@NameStrip,categoryStrip=@CategoryStrip,
+                  maxConnections=@MaxConnections,contentOff=@ContentOff,enabled=@Enabled,mergeOn=@MergeOn,catchUpOffsetMinutes=@CatchUpOffsetMinutes
+                WHERE id=@Id
+                """, args);
+        }
+        return p.Id;
+    }
+
+    public async Task DeleteAsync(long id, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        await c.ExecuteAsync("DELETE FROM provider WHERE id=@id", new { id });
+        await c.ExecuteAsync("DELETE FROM search_fts WHERE providerId=@id", new { id });
+    }
+
+    public async Task SetMaxConnectionsAsync(long id, int? max)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync("UPDATE provider SET maxConnections=@max WHERE id=@id", new { id, max });
+    }
+}

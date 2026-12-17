@@ -1,0 +1,66 @@
+using Tellie.App.Infrastructure;
+using Tellie.Core.Models;
+using Tellie.Core.Settings;
+using Tellie.Data;
+using Microsoft.Extensions.Logging;
+
+namespace Tellie.App.Services;
+
+/// <summary>Start-up and shut-down work that is not tied to one screen.</summary>
+public sealed class AppLifecycle
+{
+    private readonly RecordingService _recordings;
+    private readonly MaintenanceService _maintenance;
+    private readonly ParentalService _parental;
+    private readonly PlaybackService _playback;
+    private readonly RecordingRepository _recRepo;
+    private readonly SettingsStore _settings;
+    private readonly StatusService _status;
+    private readonly DownloadService _downloads;
+    private readonly ILogger<AppLifecycle>? _log;
+    public TrayService? Tray { get; private set; }
+
+    public AppLifecycle(RecordingService recordings, MaintenanceService maintenance, ParentalService parental, PlaybackService playback, RecordingRepository recRepo,
+        SettingsStore settings, StatusService status, DownloadService downloads, ILogger<AppLifecycle>? log = null)
+    { _recordings = recordings; _maintenance = maintenance; _parental = parental; _playback = playback; _recRepo = recRepo; _settings = settings; _status = status; _downloads = downloads; _log = log; }
+
+    public void Start(ShellWindow shell)
+    {
+        _parental.AskPin = reason =>
+        {
+            if (reason.StartsWith("Too many", StringComparison.Ordinal)) { Dialogs.Message("PIN", reason); return null; }
+            return Dialogs.Prompt("Enter PIN", reason, "", secret: true, ok: "Unlock");
+        };
+
+        Tray = new TrayService(shell, _settings, _status);
+        shell.ConfirmClose = () => ConfirmClose(shell);
+        if (_settings.Current.StartMinimisedToTray) shell.Dispatcher.BeginInvoke(() => Tray.HideToTray(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+        _ = Task.Run(async () =>
+        {
+            try { await Ui.Dispatcher.InvokeAsync(() => _recordings.StartAsync()).Task.Unwrap(); }
+            catch (Exception ex) { _log?.LogError(ex, "Recording scheduler did not start"); }
+        });
+        _maintenance.Start();
+    }
+
+    /// <summary>True lets the window close. With "keep running in the tray" the first close only hides the window.</summary>
+    private bool ConfirmClose(ShellWindow shell)
+    {
+        var s = _settings.Current;
+        if (s.CloseToTray && Tray != null)
+        {
+            _playback.Stop();
+            Tray.HideToTray();
+            return false;
+        }
+        var active = _recordings.AnyActive;
+        if (active > 0)
+            return Dialogs.Confirm("Recording in progress", $"{active} recording(s) are running. Closing Tellie will stop them. Close anyway?", "Close and stop", "Keep running");
+        if (_downloads.Busy) return Dialogs.Confirm("Download in progress", "A download is running. Closing Tellie will stop it; you can carry on by choosing Download again. Close anyway?", "Close", "Keep downloading");
+        if (s.ConfirmExit) return Dialogs.Confirm("Exit Tellie", "Close Tellie?", "Exit", "Stay");
+        return true;
+    }
+
+    public void Shutdown() { _downloads.CancelAll(); Tray?.Dispose(); _maintenance.Dispose(); }
+}

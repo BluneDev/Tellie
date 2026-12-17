@@ -1,0 +1,590 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Tellie.App.Controls;
+using Tellie.App.Infrastructure;
+using Tellie.App.Services;
+using Tellie.App.ViewModels;
+using Tellie.Core.Settings;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Tellie.App.Views;
+
+/// <summary>
+/// The groups down the left, the focused group's rows on the right, as in the original. Playlists are managed here.
+/// </summary>
+public partial class SettingsView : UserControl, ITvPage
+{
+    private static T Service<T>() where T : notnull => App.Services.GetRequiredService<T>();
+
+    private static readonly (string Key, string Title)[] GroupList =
+    {
+        ("playlists", "Playlists & Servers"), ("live", "Live TV"), ("guide", "TV Guide (EPG)"), ("channels", "Channels & Categories"),
+        ("vod", "Movies & Series"), ("recording", "Recording"), ("picture", "Picture & Sound"), ("appearance", "Appearance"),
+        ("remote", "Keyboard & Mouse"), ("parental", "Parental Controls"), ("sports", "SportsHub"), ("app", "App"), ("backup", "Backup"), ("about", "About"),
+    };
+
+    private SettingsViewModel? _vm;
+    private readonly PlaylistsViewModel _lists = Service<PlaylistsViewModel>();
+    private readonly Dictionary<string, Button> _groups = new();
+    private string _group = "playlists";
+    private string? _sub;                  // a page inside the group: "playlist", "guides", "hidden", "themes", "leagues"
+    private long _playlistId;
+    private bool _queued;
+
+    public SettingsView()
+    {
+        InitializeComponent();
+        foreach (var (key, title) in GroupList)
+        {
+            var button = Tv.Button("TvGroupItem", title, () => { Show(key); FocusFirstRow(); });
+            button.GotKeyboardFocus += (_, _) => { if (_group != key || _sub != null || _lists.FormOpen) Show(key); };
+            _groups[key] = button;
+            Groups.Children.Add(button);
+        }
+        Leave.Click += (_, _) => Service<ShellViewModel>().Navigate("live");
+        DataContextChanged += (_, _) => Attach(DataContext as SettingsViewModel);
+        Loaded += (_, _) =>
+        {
+            (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
+            if (!TakeRequest()) Dispatcher.BeginInvoke(FocusDefault, DispatcherPriority.Input);
+        };
+    }
+
+    private void Attach(SettingsViewModel? vm)
+    {
+        if (vm == null || _vm != null) return;
+        _vm = vm;
+        var shell = Service<ShellViewModel>();
+        shell.SettingsRequested += () => { if (IsLoaded) TakeRequest(); };
+        // While a form is open, outside changes must not rebuild it under the user's hands.
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName != nameof(SettingsViewModel.TeamsText) && !_lists.FormOpen) Queue(); };
+        vm.GuideFiles.CollectionChanged += (_, _) => Queue();
+        vm.HiddenChannels.CollectionChanged += (_, _) => Queue();
+        _lists.Items.CollectionChanged += (_, _) => { if (!_lists.FormOpen) Queue(); };
+        _lists.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(PlaylistsViewModel.FormOpen) or nameof(PlaylistsViewModel.FormError) or nameof(PlaylistsViewModel.IsXtream)) Queue(); };
+        Show(_group);
+    }
+
+    /// <summary>Another screen asked for the playlists (the welcome panel, a menu).</summary>
+    private bool TakeRequest()
+    {
+        var shell = Service<ShellViewModel>();
+        if (shell.SettingsRequest != "playlists") return false;
+        shell.SettingsRequest = null;
+        (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
+        Show("playlists");
+        if (_lists.IsEmpty) _lists.NewCommand.Execute(null);
+        else FocusFirstRow();
+        return true;
+    }
+
+    private void Show(string group)
+    {
+        if (_lists.FormOpen) _lists.CancelCommand.Execute(null);
+        _group = group;
+        _sub = null;
+        foreach (var (key, button) in _groups) Tv.SetSelected(button, key == group);
+        GroupTitle.Text = GroupList.First(g => g.Key == group).Title;
+        Build();
+        Pane.ScrollToTop();
+        Motion.Pulse(Rows);
+    }
+
+    private void Open(string sub)
+    {
+        _sub = sub;
+        Build();
+        Pane.ScrollToTop();
+        Motion.Pulse(Rows);
+        FocusFirstRow();
+    }
+
+    private void Up()
+    {
+        var from = _sub;
+        _sub = null;
+        Build();
+        Tv.FocusLater(Rows.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == from) ?? Rows.Children.OfType<Button>().FirstOrDefault());
+    }
+
+    private void Queue()
+    {
+        if (_queued || _vm == null) return;
+        _queued = true;
+        Dispatcher.BeginInvoke(() => { _queued = false; Rebuild(); }, DispatcherPriority.Background);
+    }
+
+    /// <summary>Redraws the rows and puts the focus back on the row it was on.</summary>
+    private void Rebuild()
+    {
+        var had = Rows.IsKeyboardFocusWithin || (_lists.FormOpen && Keyboard.FocusedElement is Window or null);
+        var tag = (Keyboard.FocusedElement as FrameworkElement)?.Tag as string;
+        var offset = Pane.VerticalOffset;
+        Build();
+        Pane.ScrollToVerticalOffset(offset);
+        if (!had) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var again = tag == null ? null : Tv.Descendant<Control>(Rows, c => c.Focusable && c.Tag as string == tag);
+            if (again != null) again.Focus();
+            else FocusFirstRow();
+        }, DispatcherPriority.Loaded);
+    }
+
+    // ---- Row kinds ---------------------------------------------------------------------------------------------------
+
+    private void Title(string text) => Rows.Children.Add(Tv.Text(text, 20).With(margin: new Thickness(0, 0, 0, 10)));
+
+    private void Heading(string text) => Rows.Children.Add(Tv.Text(text, 15, FontWeights.SemiBold).With(margin: new Thickness(0, Rows.Children.Count == 0 ? 0 : 10, 0, 6)));
+
+    private TextBlock Note(string text)
+    {
+        var note = Tv.Muted(text, 12).With(margin: new Thickness(0, 2, 0, 10));
+        note.TextWrapping = TextWrapping.Wrap;
+        Rows.Children.Add(note);
+        return note;
+    }
+
+    private Button Row(string title, string? description, UIElement? trailing, Action click, string? tag = null)
+    {
+        var content = new DockPanel();
+        if (trailing is FrameworkElement t)
+        {
+            DockPanel.SetDock(t, Dock.Right);
+            t.Margin = new Thickness(16, 0, 0, 0);
+            t.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(t);
+        }
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(Tv.Text(title, 16));
+        if (!string.IsNullOrEmpty(description))
+        {
+            var d = Tv.Text(description, 12, opacity: 0.68);
+            d.TextWrapping = TextWrapping.Wrap;
+            text.Children.Add(d);
+        }
+        content.Children.Add(text);
+        var row = Tv.Button("TvRow", content, click);
+        row.Background = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
+        row.Padding = new Thickness(18, 8, 18, 8);
+        row.Tag = tag ?? title;
+        Rows.Children.Add(row);
+        return row;
+    }
+
+    private Button Go(string title, string? description, Action click, string? tag = null) => Row(title, description, Tv.Text("›", 20), click, tag);
+
+    private void Toggle(string title, string description, bool on, Action<bool> set) => Row(title, description, Tv.Switch(on), () => { set(!on); Queue(); });
+
+    private void Choice<T>(string title, string description, IEnumerable<(string Label, T Value)> options, T current, Action<T> set)
+    {
+        var all = options.ToList();
+        var chosen = all.FirstOrDefault(o => EqualityComparer<T>.Default.Equals(o.Value, current));
+        var value = Tv.Text((chosen.Label ?? current?.ToString() ?? "") + "  ▾", 15);
+        Row(title, description, value, () => TvMenu.Show(title, all.Select(o => new MenuEntry(o.Label, () =>
+        {
+            set(o.Value);
+            Queue();
+            Tv.FocusLater(Rows.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == title));
+        }, Ticked: EqualityComparer<T>.Default.Equals(o.Value, current), Current: EqualityComparer<T>.Default.Equals(o.Value, current))).ToList()));
+    }
+
+    private void Numbers(string title, string description, int[] values, Func<int, string> label, int current, Action<int> set)
+        => Choice(title, description, values.Append(current).Distinct().OrderBy(v => v).Select(v => (label(v), v)), current, set);
+
+    private void Ask(string title, string description, string current, Action<string> set)
+        => Row(title, description, Tv.Text(current.Length == 0 ? "Not set" : current.Length > 34 ? "…" + current[^34..] : current, 14), () =>
+        {
+            var answer = Dialogs.Prompt(title, description, current);
+            if (answer != null) { set(answer); Queue(); }
+        });
+
+    // ---- Pages ----------------------------------------------------------------------------------------------------------
+
+    private void Build()
+    {
+        if (_vm == null) return;
+        Rows.Children.Clear();
+        if (_lists.FormOpen) { BuildForm(); return; }
+        switch (_sub)
+        {
+            case "playlist": BuildPlaylist(); return;
+            case "guides": BuildGuideFiles(); return;
+            case "hidden": BuildHidden(); return;
+            case "themes": BuildThemes(); return;
+            case "leagues": BuildLeagues(); return;
+        }
+        var vm = _vm;
+        static string Words(Enum e) => System.Text.RegularExpressions.Regex.Replace(e.ToString(), "(?<=[a-z])(?=[A-Z0-9])", " ");
+        static IEnumerable<(string, T)> All<T>() where T : struct, Enum => Enum.GetValues<T>().Select(v => (Words(v), v));
+
+        switch (_group)
+        {
+            case "playlists":
+                Title("Playlists");
+                Heading("Add & Update");
+                Row("Add Playlist", "Add an Xtream login or an M3U playlist", null, () => _lists.NewCommand.Execute(null));
+                Row("Update All Now", "Download every playlist again", null, () => _ = _lists.RefreshAllCommand.ExecuteAsync(null));
+                Numbers("Update Playlists Every", "How often every playlist downloads again in the background", new[] { 0, 6, 12, 24, 48, 72, 168 },
+                    h => h == 0 ? "Never" : h == 168 ? "Week" : $"{h} hours", vm.PlaylistUpdateHours, v => vm.PlaylistUpdateHours = v);
+                Heading("Your Playlists");
+                if (_lists.IsEmpty) Note("No playlists yet. Your login is stored encrypted for your Windows account only, and is never written into backups.");
+                foreach (var item in _lists.Items)
+                {
+                    var id = item.Provider.Id;
+                    var row = Go(item.Name, Describe(item), () => { _playlistId = id; Open("playlist"); }, "playlist" + id);
+                    var description = ((StackPanel)((DockPanel)row.Content).Children[^1]).Children.OfType<TextBlock>().Last();
+                    Follow(item, description);
+                }
+                break;
+
+            case "live":
+                Heading("Playing");
+                Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
+                Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
+                Toggle("Last Channel on Start", "Open the last live channel full screen when the app starts", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
+                Heading("Lists");
+                Toggle("Channel Numbers", "Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
+                Toggle("Recently Watched", "Add a category of the channels you watched last", vm.ShowRecent, v => vm.ShowRecent = v);
+                break;
+
+            case "guide":
+                Heading("Updating");
+                Row("Update Guide Now", vm.GuideBusy ? vm.GuideStatus : vm.GuideStatus.Length > 0 ? vm.GuideStatus : "Download the TV guide for every playlist", null,
+                    () => { if (!vm.GuideBusy) _ = vm.UpdateGuideCommand.ExecuteAsync(null); });
+                Numbers("Update Every", "How often the guide downloads again", new[] { 0, 6, 12, 24, 48, 72 }, h => h == 0 ? "Never" : $"{h} hours", vm.EpgUpdateIntervalHours, v => vm.EpgUpdateIntervalHours = v);
+                Toggle("Update on Start", "Fetch the guide when the app opens", vm.EpgUpdateOnStart, v => vm.EpgUpdateOnStart = v);
+                Numbers("Days Ahead", "How much of the guide to keep", Enumerable.Range(1, 14).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgDaysToKeep, v => vm.EpgDaysToKeep = v);
+                Numbers("Days Back", "How much past guide to keep, for catch-up", Enumerable.Range(0, 8).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgPastDays, v => vm.EpgPastDays = v);
+                Toggle("Borrow a Sibling's Guide", "When a channel has no guide, use the one from its HD or SD twin", vm.BorrowSiblingGuide, v => vm.BorrowSiblingGuide = v);
+                Row("Clear Guide Data", "It downloads again at the next update", null, () => _ = vm.ClearGuideCommand.ExecuteAsync(null));
+                Heading("Open-Source Guides");
+                Toggle("Use Open-Source Guides", "Free guides from epgshare01.online (and i.mjh.nz for Pluto TV channels), for playlists with little or no guide", vm.UseOpenSourceGuide, v => vm.UseOpenSourceGuide = v);
+                Go("Choose Guides", "Pick the countries you want, then update the guide", () => { if (vm.GuideFiles.Count == 0) _ = vm.LoadGuideFilesCommand.ExecuteAsync(null); Open("guides"); }, "guides");
+                Heading("Channel Logos");
+                Toggle("Logos from the Playlist", "Use the picture your provider sends", vm.LogosFromPlaylist, v => vm.LogosFromPlaylist = v);
+                Toggle("Open-Source Logos", "Fill the gaps from a free logo set", vm.LogosFromOpenSource, v => vm.LogosFromOpenSource = v);
+                Row("Your Logo Folder", vm.LogoPackFolder.Length > 0 ? vm.LogoPackFolder : "Images named like your channels", Tv.Text("Browse…", 14), () => vm.ChooseLogoFolderCommand.Execute(null));
+                if (vm.LogoPackFolder.Length > 0) Row("Stop Using That Folder", null, null, () => { vm.LogoPackFolder = ""; Queue(); });
+                Row("Clear Logo Cache", "Fetch the pictures again", null, () => vm.ClearLogoCacheCommand.Execute(null));
+                break;
+
+            case "channels":
+                Heading("Duplicates");
+                Note("Channels with the same name (HD, FHD, 4K) are shown once. If the best copy fails, the next one is tried automatically.");
+                Toggle("Merge Duplicate Channels", "Show each channel once", vm.MergeChannels, v => vm.MergeChannels = v);
+                Toggle("Merge Across Playlists", "Treat the same channel in two playlists as one", vm.MergeAcross, v => vm.MergeAcross = v);
+                Choice("Prefer the Copy with the Best", "Which copy plays first", All<MergeBy>(), vm.MergeBy, v => vm.MergeBy = v);
+                Heading("Lists");
+                Toggle("Tidy Channel Names", "Strip symbols from channel names", vm.RemoveNameSymbols, v => vm.RemoveNameSymbols = v);
+                Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
+                Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
+                break;
+
+            case "vod":
+                Heading("Browsing");
+                Choice("Sort By", "The order of posters", All<VodSort>(), vm.VodSort, v => vm.VodSort = v);
+                Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
+                break;
+
+            case "recording":
+                Heading("Recording");
+                Toggle("Allow Recording", "Adds the Recordings tab and the record buttons", vm.RecordingOn, v => vm.RecordingOn = v);
+                Row("Save Recordings In", vm.RecordFolder, Tv.Text("Change…", 14), () => { vm.ChooseRecordFolderCommand.Execute(null); Queue(); });
+                Numbers("Start Early", "Begin this long before the programme", new[] { 0, 1, 2, 3, 5, 10, 15, 30 }, m => $"{m} min", vm.StartEarlyMin, v => vm.StartEarlyMin = v);
+                Numbers("Finish Late", "Carry on this long after the programme", new[] { 0, 1, 2, 5, 10, 15, 30, 60 }, m => $"{m} min", vm.EndLateMin, v => vm.EndLateMin = v);
+                Toggle("Keep the PC Awake", "While a recording is running or about to start", vm.KeepAwake, v => vm.KeepAwake = v);
+                break;
+
+            case "picture":
+                Heading("Picture");
+                Choice("Picture Shape", "How the picture fills the screen", All<VideoAspect>(), vm.VideoAspect, v => vm.VideoAspect = v);
+                Toggle("Hardware Decoding", "Turn off if the picture stutters or shows blocks", vm.HardwareDecoding, v => vm.HardwareDecoding = v);
+                Numbers("Extra Buffering", "Helps unsteady streams; channels take longer to start", new[] { 0, 1, 2, 3, 5, 10, 15, 30 }, s => s == 0 ? "Automatic" : $"{s} s", vm.BufferSeconds, v => vm.BufferSeconds = v);
+                Heading("Sound & Subtitles");
+                Numbers("Audio Delay", "Use when lips and sound do not match", new[] { -1000, -500, -300, -200, -100, -50, 0, 50, 100, 200, 300, 500, 1000 }, ms => $"{ms} ms", vm.AudioDelayMs, v => vm.AudioDelayMs = v);
+                Toggle("Subtitles", "Show subtitles automatically when a stream has them", vm.SubtitlesOn, v => vm.SubtitlesOn = v);
+                Ask("Subtitle Language", "Preferred language code, for example eng", vm.SubtitleLanguage, v => vm.SubtitleLanguage = v);
+                break;
+
+            case "appearance":
+                Heading("Theme");
+                Go("Theme", (vm.SelectedTheme?.Name ?? "") + " · themes change colours; their own layouts are not built yet", () => Open("themes"), "themes");
+                Choice("Accent Colour", "Highlights and switches", All<ThemeColour>(), vm.ThemeColour, v => vm.ThemeColour = v);
+                Ask("Custom Colours", "Used when the accent is Custom: #background #panel #accent", vm.CustomColours, v => vm.CustomColours = v);
+                Toggle("Dark Variant", "Where the theme has one", vm.ThemeDark, v => vm.ThemeDark = v);
+                Heading("Clock");
+                Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);
+                Toggle("24-Hour Clock", "19:30 rather than 7:30 PM", vm.Clock24h, v => vm.Clock24h = v);
+                break;
+
+            case "remote":
+                Heading("Everywhere");
+                Keys("Arrows · Enter", "Move the highlight and choose; the mouse does the same");
+                Keys("Esc or Backspace", "Back");
+                Keys("Right-click · Menu key · hold Enter", "Options for a channel or programme");
+                Heading("TV guide");
+                Keys("Hold Left", "Categories");
+                Keys("Hold Right", "Jump to the top");
+                Keys("Shift + mouse wheel", "Move through time");
+                Heading("While watching");
+                Keys("Up / Down · Page Up / Down", "Change channel (volume for films)");
+                Keys("Left / Right", "Skip back and forward in films and recordings");
+                Keys("0 – 9", "Go to a channel number");
+                Keys("Space", "Pause");
+                Keys("M", "Mute");
+                Keys("F or F11", "Full screen");
+                Keys("P", "Pop the picture out into a small window on top");
+                Keys("A", "Picture shape");
+                Keys("[  ]", "Audio delay");
+                Keys("Ctrl + S", "Save a picture");
+                Keys("Ctrl + R", "Record now");
+                break;
+
+            case "parental":
+                Heading("PIN");
+                Note("A PIN locks adult categories, channels you mark as locked and programmes rated above the age limit. It is stored as a salted hash on this PC and is never put in a backup.");
+                Row(vm.HasPin ? "Change PIN" : "Set a PIN", vm.HasPin ? "Parental controls are on" : "Parental controls are off", null, () => { vm.SetPinCommand.Execute(null); Queue(); }, "pin");
+                if (vm.HasPin)
+                {
+                    Row("Turn Off", "Remove the PIN", null, () => { vm.RemovePinCommand.Execute(null); Queue(); });
+                    Row("Lock Now", "Ask for the PIN again straight away", null, () => vm.LockNowCommand.Execute(null));
+                }
+                Heading("What is Locked");
+                Numbers("Age Limit", "Programmes rated at or above this need the PIN", new[] { 0, 7, 12, 15, 16, 18, 21 }, a => a == 0 ? "Off" : $"{a}+", vm.AgeLimit, v => vm.AgeLimit = v);
+                Toggle("Lock Unrated Programmes", "Treat programmes with no rating as locked", vm.LockUnrated, v => vm.LockUnrated = v);
+                Toggle("Lock Settings", "Ask for the PIN to open this screen", vm.LockSettings, v => vm.LockSettings = v);
+                Choice("Stay Unlocked", "After entering the PIN", All<UnlockFor>(), vm.UnlockFor, v => vm.UnlockFor = v);
+                break;
+
+            case "sports":
+                Heading("SportsHub");
+                Toggle("Show the SportsHub Tab", "Live scores, tables and which channel shows each game", vm.SportsTab, v => vm.SportsTab = v);
+                Toggle("Spoiler-Free", "Hide scores until you ask", vm.SpoilerFree, v => vm.SpoilerFree = v);
+                Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
+                Go("Favourite Competitions", "The ones SportsHub lists first", () => Open("leagues"), "leagues");
+                Heading("Teams You Follow");
+                Note("One per line, as the score service spells them. You can also follow a team from SportsHub.");
+                var teams = Field(vm.TeamsText, "teams", t => vm.TeamsText = t);
+                teams.AcceptsReturn = true;
+                teams.Height = 92;
+                Row("Save Teams", null, null, () => vm.SaveTeamsCommand.Execute(null));
+                break;
+
+            case "app":
+                Heading("Window");
+                Toggle("Ask Before Exiting", "Check before closing the app", vm.ConfirmExit, v => vm.ConfirmExit = v);
+                Toggle("Close to the Tray", "Keep running (and recording) when the window is closed", vm.CloseToTray, v => vm.CloseToTray = v);
+                Toggle("Start in the Tray", "Open minimised", vm.StartMinimisedToTray, v => vm.StartMinimisedToTray = v);
+                break;
+
+            case "backup":
+                Heading("Backup & Restore");
+                Note("A backup holds your playlists (without usernames or passwords), categories, favourites, custom groups, watch progress and settings. It never holds logins or your PIN. When you restore, you type the logins again.");
+                Row("Save a Backup", "Write everything to a file", null, () => _ = vm.ExportCommand.ExecuteAsync(null));
+                Row("Restore from a Backup", "Add the playlists and settings from a file", null, () => _ = vm.ImportCommand.ExecuteAsync(null));
+                if (vm.BackupStatus.Length > 0) Note(vm.BackupStatus);
+                break;
+
+            case "about":
+                Heading("Tellie " + vm.Version);
+                Note("Free software released under the GNU General Public License v3, with credits and licence in the NOTICE and LICENSE files beside the app. It plays only the playlists you add; it provides no channels or content. Interface font: Inter (SIL Open Font License).");
+                Row("Open Data Folder", vm.DataFolder, null, () => vm.OpenDataCommand.Execute(null));
+                Row("Open Logs", vm.LogFolder, null, () => vm.OpenLogsCommand.Execute(null));
+                break;
+        }
+    }
+
+    private void Keys(string keys, string what) => Row(keys, what, null, () => { });
+
+    // ---- Playlists -----------------------------------------------------------------------------------------------------
+
+    private static string Describe(PlaylistItem item)
+    {
+        var parts = new List<string> { item.Kind, item.LastSync };
+        if (!item.Provider.Enabled) parts.Add("Off");
+        if (item.Status.Length > 0) parts.Add(item.Status);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>Keeps a row's description current while its playlist downloads, without rebuilding the list.</summary>
+    private static void Follow(PlaylistItem item, TextBlock description)
+    {
+        void Changed(object? s, System.ComponentModel.PropertyChangedEventArgs e) => description.Text = Describe(item);
+        description.Loaded += (_, _) => { item.PropertyChanged -= Changed; item.PropertyChanged += Changed; description.Text = Describe(item); };
+        description.Unloaded += (_, _) => item.PropertyChanged -= Changed;
+    }
+
+    private void BuildPlaylist()
+    {
+        var item = _lists.Items.FirstOrDefault(i => i.Provider.Id == _playlistId);
+        if (item == null) { _sub = null; Build(); return; }
+        Title(item.Name);
+        var update = Row("Update Now", Describe(item), null, () => _ = _lists.RefreshCommand.ExecuteAsync(item), "update");
+        Follow(item, ((StackPanel)((DockPanel)update.Content).Children[^1]).Children.OfType<TextBlock>().Last());
+        Row("Edit", "Address, login and options", null, () => _lists.EditCommand.Execute(item));
+        Row("In Use", "Show this playlist's channels, films and series", Tv.Switch(item.Provider.Enabled), () => _ = _lists.ToggleCommand.ExecuteAsync(item));
+        Row("Remove", "Deletes it and everything loaded from it", null, () => _ = _lists.DeleteCommand.ExecuteAsync(item));
+    }
+
+    private TextBox Field(string value, string tag, Action<string> set)
+    {
+        var box = new TextBox { Text = value, Tag = tag, Margin = new Thickness(0, 0, 0, 10) };
+        box.SetResourceReference(StyleProperty, "TvField");
+        box.TextChanged += (_, _) => set(box.Text);
+        Rows.Children.Add(box);
+        return box;
+    }
+
+    private void Label(string text) => Rows.Children.Add(Tv.Muted(text, 12).With(margin: new Thickness(2, 0, 0, 3)));
+
+    private void BuildForm()
+    {
+        var f = _lists;
+        Title(f.EditingId == 0 ? "Add Playlist" : "Edit Playlist");
+        Choice("Type", "What your provider gave you", new[] { ("Xtream login", true), ("M3U address or file", false) }, f.IsXtream, v => f.IsXtream = v);
+        Label("Name (optional)");
+        Field(f.Name, "name", v => f.Name = v);
+        Label(f.IsXtream ? "Server address" : "Playlist address or file");
+        Field(f.Url, "url", v => f.Url = v);
+        if (!f.IsXtream) Row("Choose a File…", "Use an .m3u file on this PC", null, () => { f.ChooseFileCommand.Execute(null); Queue(); }, "file");
+        else
+        {
+            Label("Username");
+            Field(f.Username, "user", v => f.Username = v);
+            Label("Password");
+            var password = new PasswordBox { Password = f.Password, Tag = "password", Margin = new Thickness(0, 0, 0, 10) };
+            password.SetResourceReference(StyleProperty, "TvSecret");
+            password.PasswordChanged += (_, _) => f.Password = password.Password;
+            Rows.Children.Add(password);
+            Toggle("HLS Streams", "Use m3u8 instead of TS", f.Hls, v => f.Hls = v);
+        }
+
+        Heading("More Options");
+        Label("Player identity (User-Agent), if your provider needs one");
+        Field(f.UserAgent, "agent", v => f.UserAgent = v);
+        Label("Extra guide (XMLTV) addresses, one per line");
+        var guides = Field(f.ExtraGuides, "guides-field", v => f.ExtraGuides = v);
+        guides.AcceptsReturn = true;
+        guides.MinHeight = 56;
+        Label("Remove from channel names, comma separated (for example UK:, |HD|)");
+        Field(f.NameStrip, "strip", v => f.NameStrip = v);
+        Toggle("Load Live TV", "Channels", f.LoadLive, v => f.LoadLive = v);
+        Toggle("Load Movies", "Films on demand", f.LoadMovies, v => f.LoadMovies = v);
+        Toggle("Load Series", "Box sets", f.LoadSeries, v => f.LoadSeries = v);
+        Numbers("Catch-Up Time Shift", "If past programmes start early or late", new[] { -180, -120, -60, -30, -15, 0, 15, 30, 60, 120, 180 }, m => $"{m} min", f.CatchUpOffset, v => f.CatchUpOffset = v);
+
+        if (f.FormError.Length > 0)
+        {
+            var error = Tv.Text(f.FormError, 13).With(margin: new Thickness(0, 6, 0, 6));
+            error.Foreground = new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
+            error.TextWrapping = TextWrapping.Wrap;
+            Rows.Children.Add(error);
+            Dispatcher.BeginInvoke(error.BringIntoView, DispatcherPriority.Loaded);
+        }
+        Row("Save and Load", "Store the playlist and download it", null, () => _ = f.SaveCommand.ExecuteAsync(null), "save");
+        Row("Cancel", null, null, () => f.CancelCommand.Execute(null), "cancel");
+    }
+
+    // ---- Other sub-pages ----------------------------------------------------------------------------------------------
+
+    private void BuildGuideFiles()
+    {
+        var vm = _vm!;
+        Title("Open-Source Guides");
+        Note(vm.GuideStatus);
+        Row("Read the List Again", null, null, () => _ = vm.LoadGuideFilesCommand.ExecuteAsync(null), "reload");
+        foreach (var file in vm.GuideFiles) Row(file.Name, null, Tv.Switch(file.IsOn), () => { file.IsOn = !file.IsOn; Queue(); }, "g" + file.Key);
+    }
+
+    private void BuildHidden()
+    {
+        var vm = _vm!;
+        Title("Hidden Channels");
+        if (vm.HiddenChannels.Count == 0) Note("No channels are hidden.");
+        foreach (var h in vm.HiddenChannels) Row(h.Name, null, Tv.Text("Show again", 13), () => _ = vm.UnhideCommand.ExecuteAsync(h), "h" + h.Channel.Id);
+        if (vm.HiddenChannels.Count == 0) Row("Back", null, null, Up);
+    }
+
+    private void BuildThemes()
+    {
+        var vm = _vm!;
+        Title("Theme");
+        var grid = new WrapPanel();
+        foreach (var theme in vm.Themes)
+        {
+            static SolidColorBrush Hex(string value) => new((Color)ColorConverter.ConvertFromString(value));
+            var swatches = Tv.Row(
+                new Border { Width = 26, Height = 9, CornerRadius = new CornerRadius(4.5), Background = Hex(theme.Accent), Margin = new Thickness(0, 0, 4, 0) },
+                new Border { Width = 26, Height = 9, CornerRadius = new CornerRadius(4.5), Background = Hex(theme.Panel) });
+            var name = Tv.Text((vm.SelectedTheme == theme ? "✓ " : "") + theme.Name, 12, FontWeights.SemiBold).With(margin: new Thickness(0, 6, 0, 0));
+            name.Foreground = Hex(theme.Text);
+            var card = new Border { Width = 160, Height = 74, CornerRadius = new CornerRadius(8), Background = Hex(theme.Bg), Padding = new Thickness(10), Child = Tv.Column(swatches, name) };
+            var button = Tv.Button("TvFrame", card, () => { vm.SelectedTheme = theme; Queue(); });
+            button.Tag = "theme" + theme.Id;
+            button.Margin = new Thickness(0, 0, 8, 8);
+            grid.Children.Add(button);
+        }
+        Rows.Children.Add(grid);
+    }
+
+    private void BuildLeagues()
+    {
+        Title("Favourite Competitions");
+        foreach (var group in _vm!.LeagueChoices.GroupBy(l => l.Note))
+        {
+            Heading(group.Key);
+            foreach (var league in group) Row(league.Name, null, Tv.Switch(league.IsOn), () => { league.IsOn = !league.IsOn; Queue(); }, "l" + league.Key);
+        }
+    }
+
+    // ---- Keys -----------------------------------------------------------------------------------------------------------
+
+    private void FocusFirstRow() => Dispatcher.BeginInvoke(() =>
+    {
+        var first = Tv.Descendant<Control>(Rows, c => c.Focusable && c is Button or TextBox or PasswordBox);
+        first?.Focus();
+    }, DispatcherPriority.Loaded);
+
+    public bool HandleKey(Key key, ModifierKeys mods)
+    {
+        if (Groups.IsKeyboardFocusWithin)
+        {
+            if (key == Key.Right) { FocusFirstRow(); return true; }
+            return key == Key.Left;
+        }
+        if (Rows.IsKeyboardFocusWithin)
+        {
+            if (key == Key.Right && Keyboard.FocusedElement is Button { Parent: not WrapPanel }) return true;
+            if (key == Key.Left && Keyboard.FocusedElement is Button { Parent: not WrapPanel })
+            {
+                if (_sub != null) Up();
+                else _groups[_group].Focus();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public bool HandleBack()
+    {
+        if (_lists.FormOpen) { _lists.CancelCommand.Execute(null); Tv.FocusLater(_groups[_group]); return true; }
+        if (_sub != null) { Up(); return true; }
+        if (Rows.IsKeyboardFocusWithin) { _groups[_group].Focus(); return true; }
+        Service<ShellViewModel>().Navigate("live");
+        return true;
+    }
+
+    public void FocusDefault() => _groups[_group].Focus();
+
+    public void Debug(string what)
+    {
+        if (_groups.ContainsKey(what)) { Show(what); _groups[what].Focus(); }
+        else if (what == "rows") FocusFirstRow();
+        else if (what == "add") _lists.NewCommand.Execute(null);
+        else Open(what);
+    }
+}

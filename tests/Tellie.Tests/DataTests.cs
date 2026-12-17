@@ -1,0 +1,478 @@
+using System.Net;
+using System.Text;
+using Dapper;
+using Tellie.Core.Backup;
+using Tellie.Core.Models;
+using Tellie.Core.Parsing;
+using Tellie.Core.Security;
+using Tellie.Core.Settings;
+using Tellie.Data;
+using Tellie.Data.Services;
+using Rec = Tellie.Core.Models.Recording;
+
+namespace Tellie.Tests;
+
+/// <summary>Reversible "encryption" so tests can prove the database never holds the plain value.</summary>
+internal sealed class ReverseProtector : ICredentialProtector
+{
+    public string Protect(string plain) => "enc:" + new string(plain.Reverse().ToArray());
+    public string Unprotect(string stored) => stored.StartsWith("enc:") ? new string(stored[4..].Reverse().ToArray()) : stored;
+}
+
+internal sealed class Fixture : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "tellie-t-" + Guid.NewGuid().ToString("N"));
+    public Database Db;
+    public ICredentialProtector Protector = new ReverseProtector();
+    public ProviderRepository Providers;
+    public CatalogueRepository Cat;
+    public EpgRepository Epg;
+    public UserDataRepository User;
+    public RecordingRepository Rec;
+    public SearchRepository Search;
+    public SettingsStore Settings;
+
+    public Fixture()
+    {
+        Db = new Database(Path.Combine(_dir, "t.db"));
+        Providers = new(Db, Protector); Cat = new(Db); Epg = new(Db); User = new(Db); Rec = new(Db); Search = new(Db);
+        Settings = new(Path.Combine(_dir, "settings.json"));
+    }
+
+    public async Task<long> AddProvider(string name = "P", ProviderType t = ProviderType.Xtream) =>
+        await Providers.SaveAsync(new Provider { Name = name, Type = t, Url = "http://host.example", Username = "bob", Password = "pw" });
+
+    public static CatalogueData Data(params string[] channelNames)
+    {
+        var d = new CatalogueData { Kinds = { Kind.Live } };
+        d.Categories.Add(new Category { Kind = Kind.Live, RemoteId = "1", Name = "UK" });
+        var i = 0;
+        foreach (var n in channelNames) d.Channels.Add(new Channel { RemoteId = "c" + ++i, Name = n, Number = i, CategoryRemoteId = "1", StreamUrl = $"http://h/{i}.ts", TvgId = "id" + i });
+        return d;
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+}
+
+public class ProviderRepositoryTests
+{
+    [Fact]
+    public async Task Credentials_are_protected_in_the_database_and_read_back_plain()
+    {
+        using var f = new Fixture();
+        var id = await f.AddProvider();
+        await using var c = await f.Db.OpenAsync();
+        var raw = await c.QuerySingleAsync<(string Url, string Username, string Password)>("SELECT url AS Url, username AS Username, password AS Password FROM provider WHERE id=@id", new { id });
+        Assert.StartsWith("enc:", raw.Url); Assert.StartsWith("enc:", raw.Username); Assert.StartsWith("enc:", raw.Password);
+        Assert.Equal("enc:wp", raw.Password); // went through the protector, not stored as typed
+        var p = await f.Providers.GetAsync(id);
+        Assert.Equal(("http://host.example", "bob", "pw"), (p!.Url, p.Username, p.Password));
+    }
+
+    [Fact]
+    public async Task Delete_cascades_to_content()
+    {
+        using var f = new Fixture();
+        var id = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(id, Fixture.Data("A", "B"));
+        await f.Providers.DeleteAsync(id);
+        await using var c = await f.Db.OpenAsync();
+        Assert.Equal(0, await c.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM channel"));
+        Assert.Equal(0, await c.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM category"));
+    }
+}
+
+public class CatalogueRepositoryTests
+{
+    [Fact]
+    public async Task Resync_keeps_user_edits_and_removes_vanished_channels()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("BBC One", "ITV", "Gone"));
+        var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single();
+        var chs = await f.Cat.GetChannelsAsync(cat.Id);
+        var bbc = chs.Single(c => c.RemoteId == "c1");
+        bbc.CustomName = "My BBC"; bbc.CustomNumber = 501; bbc.Hidden = false; bbc.ParentalLock = true;
+        await f.Cat.UpdateChannelAsync(bbc);
+        await f.User.ToggleFavouriteAsync(pid, Kind.Live, bbc.Id);
+
+        var again = Fixture.Data("BBC One (renamed upstream)", "ITV");
+        await f.Cat.SaveCatalogueAsync(pid, again);
+
+        var after = await f.Cat.GetChannelsAsync(cat.Id, includeHidden: true);
+        Assert.Equal(2, after.Count);
+        var kept = after.Single(c => c.RemoteId == "c1");
+        Assert.Equal(bbc.Id, kept.Id); // same row: favourites and links survive
+        Assert.Equal("BBC One (renamed upstream)", kept.Name);
+        Assert.Equal(("My BBC", 501, true), (kept.CustomName, kept.CustomNumber, kept.ParentalLock));
+        Assert.Contains(bbc.Id, await f.User.GetFavouriteIdsAsync(Kind.Live));
+        Assert.DoesNotContain(after, c => c.RemoteId == "c3");
+    }
+
+    [Fact]
+    public async Task Hidden_categories_and_empty_ones_are_not_listed_and_counts_are_right()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = Fixture.Data("A", "B");
+        d.Categories.Add(new Category { Kind = Kind.Live, RemoteId = "2", Name = "Empty" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        var cats = await f.Cat.GetCategoriesAsync(pid, Kind.Live);
+        Assert.Equal(("UK", 2), (cats.Single().Name, cats.Single().Count));
+        await f.Cat.UpdateCategoryAsync(cats[0].Id, hidden: true);
+        Assert.Empty(await f.Cat.GetCategoriesAsync(pid, Kind.Live));
+        Assert.Equal(2, (await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).Single(c => c.Name == "UK").Count);
+    }
+
+    [Fact]
+    public async Task Merged_channels_are_hidden_from_lists_and_listed_as_sources()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("Sky News HD", "Sky News SD", "Sky News 4K"));
+        var all = await f.Cat.GetAllChannelsAsync(pid);
+        var merges = Tellie.Core.Channels.ChannelRules.FindMerges(all, across: false);
+        await f.Cat.SetMergesAsync(pid, merges);
+        var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single();
+        var visible = await f.Cat.GetChannelsAsync(cat.Id);
+        Assert.Single(visible);
+        Assert.Equal("Sky News 4K", visible[0].Name);
+        Assert.True(visible[0].MergeHead);
+        Assert.Equal(2, (await f.Cat.GetMergeSourcesAsync(visible[0].Id)).Count);
+        await f.Cat.SetMergesAsync(pid, Array.Empty<(long, long)>());
+        Assert.Equal(3, (await f.Cat.GetChannelsAsync(cat.Id)).Count);
+    }
+
+    [Fact]
+    public async Task Movies_series_and_episode_cache_roundtrip()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = new CatalogueData { Kinds = { Kind.Movie, Kind.Series } };
+        d.Categories.Add(new Category { Kind = Kind.Movie, RemoteId = "m", Name = "Films" });
+        d.Categories.Add(new Category { Kind = Kind.Series, RemoteId = "s", Name = "Shows" });
+        d.Movies.Add(new Movie { RemoteId = "7", Name = "Zed", CategoryRemoteId = "m", StreamUrl = "u", AddedAt = 5 });
+        d.Movies.Add(new Movie { RemoteId = "8", Name = "Alpha", CategoryRemoteId = "m", StreamUrl = "u", AddedAt = 9 });
+        d.Series.Add(new Series { RemoteId = "9", Name = "Show", CategoryRemoteId = "s" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        Assert.Equal(new[] { "Alpha", "Zed" }, (await f.Cat.GetMoviesAsync(null, pid, CatalogueRepository.VodSortKey.Az)).Select(m => m.Name));
+        Assert.Equal("Alpha", (await f.Cat.GetMoviesAsync(null, pid, CatalogueRepository.VodSortKey.Added)).First().Name);
+        var s = (await f.Cat.GetSeriesAsync(null, pid, CatalogueRepository.VodSortKey.Playlist)).Single();
+        await f.Cat.SaveSeriesDetailAsync(s, new[] { new Episode { RemoteId = "e1", Season = 1, Number = 2, Title = "Two", StreamUrl = "x" }, new Episode { RemoteId = "e0", Season = 1, Number = 1, Title = "One", StreamUrl = "y" } });
+        Assert.Equal(new[] { "One", "Two" }, (await f.Cat.GetEpisodesAsync(s.Id)).Select(e => e.Title));
+        // Resync must keep the cached episodes and any resume points.
+        await f.User.SaveProgressAsync(new Progress { ProviderId = pid, Kind = Kind.Series, ItemId = s.Id, Episode = "e1", PositionMs = 60000, DurationMs = 100000 });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        Assert.Equal(2, (await f.Cat.GetEpisodesAsync(s.Id)).Count);
+        Assert.Equal(60000, (await f.User.GetProgressAsync(pid, Kind.Series, s.Id, "e1"))!.PositionMs);
+    }
+}
+
+public class EpgRepositoryTests
+{
+    private const string Xml = """
+        <tv><channel id="id1"><display-name>BBC One</display-name><icon src="http://i/1.png"/></channel>
+        <programme start="{0}" stop="{1}" channel="id1"><title>Now Show</title></programme>
+        <programme start="{1}" stop="{2}" channel="id1"><title>Next Show</title></programme></tv>
+        """;
+
+    private static string Stamp(DateTimeOffset t) => t.UtcDateTime.ToString("yyyyMMddHHmmss") + " +0000";
+
+    private static Stream Doc(DateTimeOffset now) => new MemoryStream(Encoding.UTF8.GetBytes(string.Format(Xml, Stamp(now.AddMinutes(-30)), Stamp(now.AddMinutes(30)), Stamp(now.AddMinutes(90)))));
+
+    [Fact]
+    public async Task Import_links_channels_and_serves_now_and_next()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("BBC One HD"));
+        var src = new EpgSource { ProviderId = pid, Url = "http://epg", Name = "t" };
+        await f.Epg.SaveSourceAsync(src);
+        var now = DateTimeOffset.UtcNow;
+        var res = await f.Epg.ImportAsync(src, Doc(now), new XmltvParser.Options());
+        Assert.Equal(2, res.Programmes);
+        Assert.Equal(1, src.Gen);
+
+        var sources = (await f.Epg.GetSourcesAsync(pid));
+        var links = Tellie.Core.Epg.EpgMatcher.Match(await f.Cat.GetAllChannelsAsync(pid), sources.Select(s => s.Id).ToList(), await f.Epg.GetEpgChannelsAsync(sources.Select(s => s.Id)));
+        await f.Epg.ReplaceAutoLinksAsync(pid, links);
+
+        var ch = (await f.Cat.GetAllChannelsAsync(pid)).Single();
+        Assert.Equal("http://i/1.png", ch.EpgLogo);
+        var (n, next) = await f.Epg.NowNextAsync(ch.Id, now);
+        Assert.Equal(("Now Show", "Next Show"), (n?.Title, next?.Title));
+    }
+
+    [Fact]
+    public async Task A_failed_import_leaves_the_shown_guide_alone_and_a_good_one_replaces_it()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("BBC One"));
+        var src = new EpgSource { ProviderId = pid, Url = "http://epg" };
+        await f.Epg.SaveSourceAsync(src);
+        var now = DateTimeOffset.UtcNow;
+        await f.Epg.ImportAsync(src, Doc(now), new XmltvParser.Options());
+        var ch = (await f.Cat.GetAllChannelsAsync(pid)).Single();
+        await f.Epg.ReplaceAutoLinksAsync(pid, new[] { new Tellie.Core.Epg.EpgLink(ch.Id, src.Id, "id1", false) });
+
+        // A broken document: valid start, then truncated.
+        var broken = new MemoryStream(Encoding.UTF8.GetBytes("<tv><programme start=\"20250101000000 +0000\" channel=\"id1\"><title>X"));
+        await Assert.ThrowsAnyAsync<Exception>(() => f.Epg.ImportAsync(src, broken, new XmltvParser.Options()));
+        Assert.Equal(1, src.Gen);
+        var (n, _) = await f.Epg.NowNextAsync(ch.Id, now);
+        Assert.Equal("Now Show", n?.Title);
+        await using (var c = await f.Db.OpenAsync())
+            Assert.Equal(0, await c.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM programme WHERE gen<>1"));
+
+        await f.Epg.ImportAsync(src, Doc(now), new XmltvParser.Options());
+        Assert.Equal(2, src.Gen);
+        await using (var c = await f.Db.OpenAsync())
+            Assert.Equal(2, await c.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM programme"));
+    }
+
+    [Fact]
+    public async Task A_guide_cut_short_after_real_data_keeps_what_was_read_and_says_so()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("BBC One"));
+        var src = new EpgSource { ProviderId = pid, Url = "http://epg" };
+        await f.Epg.SaveSourceAsync(src);
+        var now = DateTimeOffset.UtcNow;
+        var xml = string.Format(Xml, Stamp(now.AddMinutes(-30)), Stamp(now.AddMinutes(30)), Stamp(now.AddMinutes(90)));
+        var cut = xml[..xml.LastIndexOf("</programme>", StringComparison.Ordinal)]; // drops the end of the last programme
+        var res = await f.Epg.ImportAsync(src, new MemoryStream(Encoding.UTF8.GetBytes(cut)), new XmltvParser.Options());
+        Assert.Equal(1, res.Programmes);
+        Assert.Equal(1, src.Gen);
+        Assert.StartsWith("Partial", (await f.Epg.GetSourcesAsync(pid)).Single().LastStatus);
+    }
+
+    [Fact]
+    public async Task Channel_offset_shifts_programmes_and_manual_links_survive_relinking()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("Unmatched Name"));
+        var src = new EpgSource { ProviderId = pid, Url = "http://epg" };
+        await f.Epg.SaveSourceAsync(src);
+        var now = DateTimeOffset.UtcNow;
+        await f.Epg.ImportAsync(src, Doc(now), new XmltvParser.Options());
+        var ch = (await f.Cat.GetAllChannelsAsync(pid)).Single();
+        await f.Epg.SetManualLinkAsync(ch.Id, src.Id, "id1");
+        await f.Epg.ReplaceAutoLinksAsync(pid, Array.Empty<Tellie.Core.Epg.EpgLink>());
+        var plain = (await f.Epg.GetProgrammesAsync(new[] { ch.Id }, now.AddHours(-2), now.AddHours(4)))[ch.Id];
+        ch.EpgOffsetMinutes = 60;
+        await f.Cat.UpdateChannelAsync(ch);
+        var shifted = (await f.Epg.GetProgrammesAsync(new[] { ch.Id }, now.AddHours(-2), now.AddHours(4)))[ch.Id];
+        Assert.Equal(plain[0].Start + 3_600_000, shifted[0].Start);
+    }
+
+    [Fact]
+    public async Task Programme_search_finds_linked_programmes()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("BBC One"));
+        var src = new EpgSource { ProviderId = pid, Url = "http://epg" };
+        await f.Epg.SaveSourceAsync(src);
+        var now = DateTimeOffset.UtcNow;
+        await f.Epg.ImportAsync(src, Doc(now), new XmltvParser.Options());
+        var ch = (await f.Cat.GetAllChannelsAsync(pid)).Single();
+        await f.Epg.ReplaceAutoLinksAsync(pid, new[] { new Tellie.Core.Epg.EpgLink(ch.Id, src.Id, "id1", false) });
+        var hits = await f.Epg.SearchProgrammesAsync("next sh", now.AddHours(-1), now.AddHours(6));
+        Assert.Equal("Next Show", hits.Single().Title);
+        Assert.Equal(ch.Id, hits.Single().ChannelId);
+        Assert.Empty(await f.Epg.SearchProgrammesAsync("100%_", now, now.AddHours(6)));
+    }
+}
+
+public class SearchAndUserDataTests
+{
+    [Fact]
+    public async Task Fts_finds_by_prefix_across_kinds_and_ignores_accents_and_hostile_input()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = Fixture.Data("Sky Sports Main Event", "Sky News");
+        d.Kinds.Add(Kind.Movie);
+        d.Movies.Add(new Movie { RemoteId = "m1", Name = "Café Society", StreamUrl = "u" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        await f.Search.RebuildAsync(pid);
+        Assert.Equal(2, (await f.Search.SearchAsync("sky")).Count);
+        Assert.Single(await f.Search.SearchAsync("sky spo"));
+        Assert.Equal(Kind.Movie, (await f.Search.SearchAsync("cafe")).Single().Kind);
+        Assert.Empty(await f.Search.SearchAsync("sky", new[] { Kind.Movie }));
+        foreach (var evil in new[] { "\"", "AND OR", "sky\" OR \"", "*", "(", "a:b", "-", "NEAR(" })
+            await f.Search.SearchAsync(evil); // must not throw
+        Assert.Null(SearchRepository.ToMatch("  \"* "));
+    }
+
+    [Fact]
+    public async Task Favourites_recents_progress_and_groups()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("A", "B", "C"));
+        var chs = await f.Cat.GetAllChannelsAsync(pid);
+        Assert.True(await f.User.ToggleFavouriteAsync(pid, Kind.Live, chs[0].Id));
+        Assert.False(await f.User.ToggleFavouriteAsync(pid, Kind.Live, chs[0].Id));
+        await f.User.ToggleFavouriteAsync(pid, Kind.Live, chs[1].Id);
+        Assert.Equal(chs[1].Id, (await f.User.GetFavouriteChannelsAsync()).Single().Id);
+
+        await f.User.MarkWatchedAsync(chs[0]); await Task.Delay(5); await f.User.MarkWatchedAsync(chs[2]);
+        Assert.Equal(new[] { chs[2].Id, chs[0].Id }, (await f.User.GetRecentChannelsAsync()).Select(c => c.Id));
+
+        await f.User.SaveProgressAsync(new Progress { ProviderId = pid, Kind = Kind.Movie, ItemId = 1, PositionMs = 60000, DurationMs = 100000 });
+        await f.User.SaveProgressAsync(new Progress { ProviderId = pid, Kind = Kind.Movie, ItemId = 2, PositionMs = 99000, DurationMs = 100000 });
+        await f.User.SaveProgressAsync(new Progress { ProviderId = pid, Kind = Kind.Movie, ItemId = 3, PositionMs = 2000, DurationMs = 100000 });
+        Assert.Equal(1, (await f.User.GetContinueWatchingAsync()).Single().ItemId); // 95% done and barely started are excluded
+
+        var gid = await f.User.SaveGroupAsync(new CustomGroup { ProviderId = pid, Name = "Mine" });
+        await f.User.AddToGroupAsync(gid, new[] { chs[2].Id, chs[0].Id });
+        Assert.Equal(new[] { chs[2].Id, chs[0].Id }, (await f.User.GetGroupChannelsAsync(gid)).Select(c => c.Id));
+        await f.User.SetGroupOrderAsync(gid, new[] { chs[0].Id, chs[2].Id });
+        Assert.Equal(chs[0].Id, (await f.User.GetGroupChannelsAsync(gid)).First().Id);
+        await f.User.DeleteGroupAsync(gid);
+        Assert.Empty(await f.User.GroupsContainingAsync(chs[0].Id));
+    }
+
+    [Fact]
+    public async Task Recordings_order_active_first_and_roundtrip()
+    {
+        using var f = new Fixture();
+        var done = new Rec { ProviderId = 1, ChannelName = "A", Title = "done", ScheduledStart = 1000, ScheduledEnd = 2000, Status = RecStatus.Done, ActualStart = 1000 };
+        var later = new Rec { ProviderId = 1, ChannelName = "A", Title = "later", ScheduledStart = 9000, ScheduledEnd = 9900 };
+        var soon = new Rec { ProviderId = 1, ChannelName = "A", Title = "soon", ScheduledStart = 5000, ScheduledEnd = 5500, ProgrammeStart = 5100, ChannelId = 7 };
+        foreach (var r in new[] { done, later, soon }) await f.Rec.SaveAsync(r);
+        Assert.Equal(new[] { "soon", "later", "done" }, (await f.Rec.ListAsync()).Select(r => r.Title));
+        Assert.Contains(5100L, await f.Rec.ScheduledProgrammeStartsAsync(7));
+        soon.Status = RecStatus.Missed; await f.Rec.SaveAsync(soon);
+        Assert.Equal(RecStatus.Missed, (await f.Rec.GetAsync(soon.Id))!.Status);
+        Assert.Single(await f.Rec.WithStatusAsync(RecStatus.Scheduled));
+    }
+}
+
+public class SyncAndBackupTests
+{
+    private sealed class Route : HttpMessageHandler
+    {
+        public Func<Uri, string?> Handler = _ => null;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var body = Handler(r.RequestUri!);
+            return Task.FromResult(body == null ? new HttpResponseMessage(HttpStatusCode.NotFound) : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
+    private const string M3u = "#EXTM3U url-tvg=\"http://g.example/guide.xml\"\n#EXTINF:-1 tvg-id=\"bbc1\" group-title=\"UK\",UK: BBC One HD\nhttp://s/1.ts\n#EXTINF:-1 group-title=\"UK\",BBC One SD\nhttp://s/2.ts\n#EXTINF:-1 group-title=\"Films\",A Film\nhttp://s/movie/u/p/9.mp4\n";
+
+    private static (PlaylistSyncService, Fixture) Make(Route route)
+    {
+        var f = new Fixture();
+        var http = new HttpClient(route);
+        var epg = new EpgService(http, f.Epg, f.Cat, f.Providers, f.Settings);
+        return (new PlaylistSyncService(http, f.Providers, f.Cat, f.Search, epg, f.Settings), f);
+    }
+
+    [Fact]
+    public async Task M3u_sync_loads_cleans_names_registers_guide_and_indexes_search()
+    {
+        var (sync, f) = Make(new Route { Handler = u => u.Host == "m.example" ? M3u : null });
+        using var _ = f;
+        var pid = await f.Providers.SaveAsync(new Provider { Name = "M", Type = ProviderType.M3u, Url = "http://m.example/list.m3u", NameStrip = "UK:" });
+        f.Settings.Update(s => s.MergeChannels = true);
+        var res = await sync.SyncAsync(pid);
+        Assert.Equal((2, 1), (res.Channels, res.Movies));
+        var chs = await f.Cat.GetAllChannelsAsync(pid);
+        Assert.Contains(chs, c => c.Name == "BBC One HD");
+        Assert.Equal(1, chs.Count(c => c.MergedInto != null)); // HD + SD merged
+        var sources = await f.Epg.GetSourcesAsync(pid);
+        Assert.Equal("http://g.example/guide.xml", sources.Single().Url);
+        Assert.Single(await f.Search.SearchAsync("film"));
+        Assert.NotNull((await f.Providers.GetAsync(pid))!.LastSync);
+    }
+
+    [Fact]
+    public async Task Xtream_sync_registers_the_guide_with_tokens_not_the_login()
+    {
+        var route = new Route
+        {
+            Handler = u => u.Query switch
+            {
+                var q when q.Contains("get_live_categories") => "[{\"category_id\":\"1\",\"category_name\":\"UK\"}]",
+                var q when q.Contains("get_live_streams") => "[{\"stream_id\":1,\"name\":\"BBC One\",\"category_id\":\"1\",\"epg_channel_id\":\"bbc1\"}]",
+                var q when q.Contains("get_vod_categories") || q.Contains("get_series_categories") || q.Contains("get_vod_streams") || q.Contains("get_series") => "[]",
+                _ => "{\"user_info\":{\"auth\":1,\"status\":\"Active\",\"max_connections\":\"1\"}}",
+            },
+        };
+        var (sync, f) = Make(route);
+        using var _ = f;
+        var pid = await f.AddProvider("X");
+        await sync.SyncAsync(pid);
+        var src = (await f.Epg.GetSourcesAsync(pid)).Single();
+        Assert.DoesNotContain("bob", src.Url);
+        Assert.DoesNotContain("pw", src.Url);
+        Assert.Contains("~iptvu~", src.Url);
+        Assert.Equal(1, (await f.Providers.GetAsync(pid))!.MaxConnections);
+        Assert.Equal("BBC One", (await f.Cat.GetAllChannelsAsync(pid)).Single().Name);
+    }
+
+    [Fact]
+    public async Task Xtream_sync_without_a_login_fails_clearly_and_wrong_login_throws()
+    {
+        var (sync, f) = Make(new Route { Handler = _ => "{\"user_info\":{\"auth\":0}}" });
+        using var _ = f;
+        var pid = await f.Providers.SaveAsync(new Provider { Name = "N", Type = ProviderType.Xtream, Url = "http://h" });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => sync.SyncAsync(pid));
+        var pid2 = await f.AddProvider("W");
+        await Assert.ThrowsAsync<Tellie.Core.Xtream.XtreamAuthException>(() => sync.SyncAsync(pid2));
+    }
+
+    [Fact]
+    public async Task Backup_roundtrip_restores_user_data_and_contains_no_secrets()
+    {
+        var (sync, f) = Make(new Route { Handler = u => u.Host == "m.example" ? M3u : null });
+        using var _ = f;
+        var pid = await f.Providers.SaveAsync(new Provider { Name = "M", Type = ProviderType.M3u, Url = "http://m.example/get.php?username=bob&password=pw123" });
+        await sync.SyncAsync(pid);
+        var chs = await f.Cat.GetAllChannelsAsync(pid);
+        var one = chs.First(c => c.RemoteId == "bbc1");
+        one.CustomName = "Beeb"; one.CustomNumber = 7; one.Hidden = true; one.ParentalLock = true;
+        await f.Cat.UpdateChannelAsync(one);
+        await f.User.ToggleFavouriteAsync(pid, Kind.Live, chs.First(c => c.RemoteId != "bbc1").Id);
+        var gid = await f.User.SaveGroupAsync(new CustomGroup { ProviderId = pid, Name = "G" });
+        await f.User.AddToGroupAsync(gid, new[] { one.Id });
+        var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).First();
+        await f.Cat.UpdateCategoryAsync(cat.Id, pinned: true);
+        f.Settings.Update(s => { s.Theme = ThemeId.Teletext; s.PinHash = Pin.Hash("1234"); });
+
+        var backup = new BackupService(f.Db, f.Providers, f.Settings);
+        var json = BackupFile.Encode(await backup.BuildAsync());
+        Assert.DoesNotContain("bob", json); Assert.DoesNotContain("pw123", json); Assert.DoesNotContain("pbkdf", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("v1:", json);
+
+        // Restore into a clean database.
+        var (sync2, f2) = Make(new Route { Handler = u => u.Host == "m.example" ? M3u : null });
+        using var __ = f2;
+        var restored = BackupFile.Decode(json);
+        Assert.Equal(ThemeId.Teletext, restored.Settings.Theme);
+        var bp = restored.Playlists.Single();
+        Assert.True(bp.NeedsLogin);
+        var backup2 = new BackupService(f2.Db, f2.Providers, f2.Settings);
+        var newId = await backup2.CreateProviderAsync(bp, "bob", "pw123");
+        Assert.Contains("password=pw123", (await f2.Providers.GetAsync(newId))!.Url);
+        await sync2.SyncAsync(newId);
+        await backup2.ApplyUserDataAsync(newId, bp);
+        var after = (await f2.Cat.GetAllChannelsAsync(newId)).First(c => c.RemoteId == "bbc1");
+        Assert.Equal(("Beeb", 7, true, true), (after.CustomName, after.CustomNumber, after.Hidden, after.ParentalLock));
+        Assert.Single(await f2.User.GetFavouriteChannelsAsync());
+        Assert.Equal("G", (await f2.User.GetGroupsAsync(newId)).Single().Name);
+        Assert.True((await f2.Cat.GetCategoriesAsync(newId, Kind.Live)).First().Pinned);
+    }
+}

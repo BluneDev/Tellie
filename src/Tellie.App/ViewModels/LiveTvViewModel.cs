@@ -1,0 +1,458 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Tellie.App.Infrastructure;
+using Tellie.App.Services;
+using Tellie.Core.Channels;
+using Tellie.Core.Models;
+using Tellie.Core.Settings;
+using Tellie.Data;
+
+namespace Tellie.App.ViewModels;
+
+public sealed partial class ChannelItem : ObservableObject
+{
+    public Channel Channel { get; }
+    public ChannelItem(Channel c, bool fav) { Channel = c; _isFavourite = fav; }
+    public long Id => Channel.Id;
+    public string Name => Channel.DisplayName;
+    public string Number => Channel.DisplayNumber?.ToString() ?? "";
+    public string? Logo => Channel.DisplayLogo;
+    public string Initials => string.Concat(Channel.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+    public bool Locked => Channel.ParentalLock;
+    public bool HasCatchUp => Channel.HasCatchUp;
+    public bool IsMerged => Channel.MergeHead;
+    [ObservableProperty] private bool _isFavourite;
+    [ObservableProperty] private string _nowTitle = "";
+    [ObservableProperty] private string _nextTitle = "";
+    [ObservableProperty] private double _progress;
+    [ObservableProperty] private bool _isPlaying;
+}
+
+public sealed class CategoryItem
+{
+    public string Key { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Icon { get; init; } = "";
+    public int Count { get; set; }
+    public Category? Category { get; init; }
+    public CustomGroup? Group { get; init; }
+    public string? ProviderName { get; init; }
+    public string Display => ProviderName == null ? Name : $"{Name}";
+    public string Sub => ProviderName ?? "";
+}
+
+public sealed partial class ProgrammeItem : ObservableObject
+{
+    public Programme P { get; }
+    public ProgrammeItem(Programme p, DateTimeOffset now) { P = p; Refresh(now); }
+    public string Time => $"{P.StartTime.LocalDateTime:ddd HH:mm}";
+    public string Range => $"{P.StartTime.LocalDateTime:HH:mm} – {P.StopTime.LocalDateTime:HH:mm}";
+    public string Title => P.Title;
+    public string? Desc => P.Desc;
+    public string? Episode => P.EpisodeNum;
+    public int? Age => P.AgeRating;
+    [ObservableProperty] private bool _isNow;
+    [ObservableProperty] private bool _isPast;
+    [ObservableProperty] private bool _hasReminder;
+    [ObservableProperty] private bool _isRecorded;
+    public void Refresh(DateTimeOffset now) { IsNow = P.IsOn(now); IsPast = P.StopTime <= now; }
+}
+
+public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
+{
+    private readonly CatalogueRepository _cat;
+    private readonly EpgRepository _epg;
+    private readonly UserDataRepository _user;
+    private readonly RecordingRepository _recRepo;
+    private readonly ProviderCache _providers;
+    private readonly ChannelIndex _index;
+    private readonly PlaybackService _play;
+    private readonly RecordingService _recordings;
+    private readonly ParentalService _parental;
+    private readonly SettingsStore _settings;
+    private readonly StatusService _status;
+    private readonly IPlayerHost _host;
+    private List<ChannelItem> _all = new();
+    private HashSet<long> _favs = new();
+    private int _loadTicket;
+    private bool _started;
+
+    public ObservableCollection<CategoryItem> Categories { get; } = new();
+    public ObservableCollection<ChannelItem> Channels { get; } = new();
+    public ObservableCollection<ProgrammeItem> Guide { get; } = new();
+    public PlayerViewModel Player { get; }
+
+    [ObservableProperty] private CategoryItem? _selectedCategory;
+    [ObservableProperty] private ChannelItem? _selectedChannel;
+    [ObservableProperty] private ProgrammeItem? _selectedProgramme;
+    [ObservableProperty] private string _filter = "";
+    [ObservableProperty] private bool _noPlaylists;
+    [ObservableProperty] private bool _loading;
+    [ObservableProperty] private string _emptyText = "";
+    [ObservableProperty] private string _detailTitle = "";
+    [ObservableProperty] private string _detailText = "";
+
+    public LiveTvViewModel(CatalogueRepository cat, EpgRepository epg, UserDataRepository user, RecordingRepository recRepo, ProviderCache providers, ChannelIndex index,
+        PlaybackService play, PlayerViewModel player, RecordingService recordings, ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host)
+    {
+        _cat = cat; _epg = epg; _user = user; _recRepo = recRepo; _providers = providers; _index = index; _play = play; Player = player;
+        _recordings = recordings; _parental = parental; _settings = settings; _status = status; _host = host;
+        _play.NowPlayingChanged += np => Ui.Post(() => MarkPlaying(np));
+        _ = LoadCategoriesAsync(first: true);
+    }
+
+    public async Task ReloadAsync() => await LoadCategoriesAsync(first: false);
+
+    private async Task LoadCategoriesAsync(bool first)
+    {
+        Loading = true;
+        try
+        {
+            var provs = (await _providers.AllAsync()).Where(p => p.Enabled && p.Loads(Kind.Live)).ToList();
+            NoPlaylists = provs.Count == 0;
+            var keep = SelectedCategory?.Key;
+            Categories.Clear();
+            if (NoPlaylists) { EmptyText = "No playlists yet."; return; }
+            Categories.Add(new CategoryItem { Key = "fav", Name = "Favourites", Icon = "★" });
+            if (_settings.Current.ShowRecent) Categories.Add(new CategoryItem { Key = "recent", Name = "Recently watched", Icon = "🕘" });
+            Categories.Add(new CategoryItem { Key = "all", Name = "All channels", Icon = "▦" });
+            var multi = provs.Count > 1;
+            foreach (var p in provs)
+            {
+                foreach (var g in await _user.GetGroupsAsync(p.Id))
+                    Categories.Add(new CategoryItem { Key = "g" + g.Id, Name = g.Name, Icon = "◆", Group = g, ProviderName = multi ? p.Name : null });
+                var cats = (await _cat.GetCategoriesAsync(p.Id, Kind.Live)).OrderByDescending(c => c.Pinned).ThenBy(c => c.SortOrder).ToList();
+                foreach (var c in cats)
+                    Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.Name, Icon = c.Pinned ? "📌" : c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
+            }
+            SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
+            if (first && !_started) { _started = true; await RestoreLastAsync(); }
+        }
+        finally { Loading = false; }
+    }
+
+    private async Task RestoreLastAsync()
+    {
+        var s = _settings.Current;
+        if (!s.LastChannelOnStart || s.LastLiveChannelId is not long id) return;
+        var ch = await _index.ByIdAsync(id);
+        if (ch == null || _play.Available == false) return;
+        // Show it selected; start playing it, as the original app does on launch.
+        SelectedChannel = _all.FirstOrDefault(c => c.Id == id) ?? new ChannelItem(ch, _favs.Contains(id));
+        if (!await _parental.NeedsPinAsync(ch)) await Play(SelectedChannel);
+    }
+
+    partial void OnSelectedCategoryChanged(CategoryItem? value) { if (value != null) _ = LoadChannelsAsync(value); }
+    partial void OnFilterChanged(string value) => ApplyFilter();
+
+    private async Task LoadChannelsAsync(CategoryItem cat)
+    {
+        var ticket = ++_loadTicket;
+        Loading = true;
+        try
+        {
+            _favs = await _user.GetFavouriteIdsAsync(Kind.Live);
+            List<Channel> list;
+            switch (cat.Key)
+            {
+                case "fav": list = await _user.GetFavouriteChannelsAsync(); break;
+                case "recent": list = await _user.GetRecentChannelsAsync(); break;
+                case "all": list = (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null).ToList(); list = ChannelRules.Sort(list, SortBy.Playlist).ToList(); break;
+                default:
+                    if (cat.Group != null) list = await _user.GetGroupChannelsAsync(cat.Group.Id);
+                    else { list = await _cat.GetChannelsAsync(cat.Category!.Id); list = ChannelRules.Sort(list, cat.Category.SortBy).ToList(); }
+                    break;
+            }
+            if (ticket != _loadTicket) return;
+            _all = list.Select(c => new ChannelItem(c, _favs.Contains(c.Id))).ToList();
+            MarkPlaying(_play.Current);
+            ApplyFilter();
+            _play.ZapList = _all.Select(i => i.Channel).ToList();
+            EmptyText = _all.Count == 0 ? cat.Key switch { "fav" => "No favourites yet. Right-click a channel and choose Add to favourites.", "recent" => "Nothing watched yet.", _ => "No channels here." } : "";
+            _ = LoadNowNextAsync(_all, ticket);
+        }
+        finally { if (ticket == _loadTicket) Loading = false; }
+    }
+
+    private void ApplyFilter()
+    {
+        var f = Filter.Trim();
+        IEnumerable<ChannelItem> q = _all;
+        if (f.Length > 0) q = _all.Where(c => c.Name.Contains(f, StringComparison.CurrentCultureIgnoreCase) || c.Number == f);
+        var list = q.ToList();
+        Channels.Clear();
+        foreach (var c in list) Channels.Add(c);
+    }
+
+    private async Task LoadNowNextAsync(List<ChannelItem> items, int ticket)
+    {
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            foreach (var chunk in items.Chunk(150))
+            {
+                if (ticket != _loadTicket) return;
+                var map = await _epg.GetProgrammesAsync(chunk.Select(c => c.Id).ToList(), now.AddHours(-1), now.AddHours(8));
+                foreach (var it in chunk)
+                {
+                    if (!map.TryGetValue(it.Id, out var list)) continue;
+                    var cur = list.FirstOrDefault(p => p.IsOn(now));
+                    var next = list.Where(p => p.StartTime >= (cur?.StopTime ?? now)).OrderBy(p => p.Start).FirstOrDefault();
+                    it.NowTitle = cur?.Title ?? ""; it.NextTitle = next?.Title ?? "";
+                    it.Progress = cur == null ? 0 : Math.Clamp((now - cur.StartTime).TotalMilliseconds / Math.Max(1, (cur.StopTime - cur.StartTime).TotalMilliseconds), 0, 1);
+                }
+            }
+        }
+        catch (Exception) { /* the guide is optional; rows just show no programme */ }
+    }
+
+    private void MarkPlaying(NowPlaying? np)
+    {
+        var id = np?.Kind == PlaybackKind.Live ? np.Channel?.Id : null;
+        foreach (var c in _all) c.IsPlaying = c.Id == id;
+    }
+
+    partial void OnSelectedChannelChanged(ChannelItem? value) { if (value != null) _ = LoadGuideAsync(value); else Guide.Clear(); }
+
+    private async Task LoadGuideAsync(ChannelItem item)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var days = item.Channel.ArchiveDays ?? 0;
+        var from = now.AddDays(-Math.Min(Math.Max(days, 1), _settings.Current.EpgPastDays + 1));
+        var map = await _epg.GetProgrammesAsync(new[] { item.Id }, from, now.AddDays(3));
+        if (SelectedChannel?.Id != item.Id) return;
+        var reminders = (await _user.GetRemindersAsync()).Where(r => r.ChannelId == item.Id).Select(r => r.ProgrammeStart).ToHashSet();
+        var scheduled = await _recRepo.ScheduledProgrammeStartsAsync(item.Id);
+        Guide.Clear();
+        if (map.TryGetValue(item.Id, out var list))
+            foreach (var p in list.OrderBy(p => p.Start))
+                Guide.Add(new ProgrammeItem(p, now) { HasReminder = reminders.Contains(p.Start), IsRecorded = scheduled.Contains(p.Start) });
+        SelectedProgramme = Guide.FirstOrDefault(g => g.IsNow);
+        DetailTitle = item.Name;
+    }
+
+    partial void OnSelectedProgrammeChanged(ProgrammeItem? value)
+    {
+        DetailText = value == null ? "" : value.Desc ?? "";
+    }
+
+    // ---- Commands -----------------------------------------------------------------------------------
+
+    [RelayCommand]
+    public async Task Play(ChannelItem? item)
+    {
+        if (item == null) return;
+        SelectedChannel = item;
+        if (await _play.PlayChannelAsync(item.Channel)) _host.Dock();
+    }
+
+    [RelayCommand]
+    private async Task PlayProgramme(ProgrammeItem? p)
+    {
+        if (p == null || SelectedChannel == null) return;
+        if (_parental.NeedsPin(p.P) && !_parental.RequestUnlock("This programme is rated for older viewers.")) return;
+        if (await _play.PlayProgrammeAsync(SelectedChannel.Channel, p.P)) _host.Dock();
+    }
+
+    [RelayCommand]
+    private async Task ToggleFavourite(ChannelItem? item)
+    {
+        if (item == null) return;
+        item.IsFavourite = await _user.ToggleFavouriteAsync(item.Channel.ProviderId, Kind.Live, item.Id);
+        if (SelectedCategory?.Key == "fav" && !item.IsFavourite) { _all.Remove(item); ApplyFilter(); }
+    }
+
+    [RelayCommand]
+    private async Task Hide(ChannelItem? item)
+    {
+        if (item == null) return;
+        item.Channel.Hidden = true; await _cat.UpdateChannelAsync(item.Channel);
+        _all.Remove(item); Channels.Remove(item); _index.Invalidate();
+        _status.Info($"Hid {item.Name}. You can show it again in Settings, Channels.");
+    }
+
+    [RelayCommand]
+    private async Task Rename(ChannelItem? item)
+    {
+        if (item == null) return;
+        var v = Dialogs.Prompt("Rename channel", "Leave empty to go back to the playlist's name.", item.Channel.CustomName ?? item.Channel.Name);
+        if (v == null) return;
+        item.Channel.CustomName = string.IsNullOrWhiteSpace(v) || v.Trim() == item.Channel.Name ? null : v.Trim();
+        await _cat.UpdateChannelAsync(item.Channel); _index.Invalidate();
+        await ReloadSameAsync();
+    }
+
+    [RelayCommand]
+    private async Task SetNumber(ChannelItem? item)
+    {
+        if (item == null) return;
+        var v = Dialogs.Prompt("Channel number", "Leave empty for the playlist's number.", item.Channel.CustomNumber?.ToString() ?? "");
+        if (v == null) return;
+        item.Channel.CustomNumber = int.TryParse(v.Trim(), out var n) && n > 0 ? n : null;
+        await _cat.UpdateChannelAsync(item.Channel); _index.Invalidate();
+        await ReloadSameAsync();
+    }
+
+    [RelayCommand]
+    private async Task ToggleLock(ChannelItem? item)
+    {
+        if (item == null) return;
+        if (!_parental.Enabled) { _status.Info("Turn on parental controls in Settings first."); return; }
+        if (!_parental.IsUnlocked && !_parental.RequestUnlock("Enter your PIN to change locks.")) return;
+        item.Channel.ParentalLock = !item.Channel.ParentalLock;
+        await _cat.UpdateChannelAsync(item.Channel); _index.Invalidate();
+        await ReloadSameAsync();
+    }
+
+    [RelayCommand]
+    private async Task GuideOffset(ChannelItem? item)
+    {
+        if (item == null) return;
+        var v = Dialogs.Prompt("Guide time shift", "Minutes to move this channel's guide (for example 60 or -60). 0 for none.", (item.Channel.EpgOffsetMinutes ?? 0).ToString());
+        if (v == null) return;
+        item.Channel.EpgOffsetMinutes = int.TryParse(v.Trim(), out var n) && n != 0 ? Math.Clamp(n, -1440, 1440) : null;
+        await _cat.UpdateChannelAsync(item.Channel);
+        await LoadGuideAsync(item);
+    }
+
+    [RelayCommand]
+    private async Task AddToGroup(object?[]? args)
+    {
+        // args: [ChannelItem, CustomGroup]
+        if (args is not [ChannelItem item, CustomGroup g]) return;
+        await _user.AddToGroupAsync(g.Id, new[] { item.Id });
+        _status.Info($"Added {item.Name} to {g.Name}");
+    }
+
+    [RelayCommand]
+    private async Task NewGroup(ChannelItem? item)
+    {
+        var name = Dialogs.Prompt("New group", "Name for the new channel group.", "");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var pid = item?.Channel.ProviderId ?? (await _providers.AllAsync()).FirstOrDefault()?.Id ?? 0;
+        if (pid == 0) return;
+        var gid = await _user.SaveGroupAsync(new CustomGroup { ProviderId = pid, Name = name.Trim() });
+        if (item != null) await _user.AddToGroupAsync(gid, new[] { item.Id });
+        await LoadCategoriesAsync(false);
+        _status.Info($"Created group {name.Trim()}");
+    }
+
+    [RelayCommand]
+    private async Task RemoveFromGroup(ChannelItem? item)
+    {
+        if (item == null || SelectedCategory?.Group is not { } g) return;
+        await _user.RemoveFromGroupAsync(g.Id, item.Id);
+        _all.Remove(item); Channels.Remove(item);
+    }
+
+    [RelayCommand]
+    private async Task DeleteGroup()
+    {
+        if (SelectedCategory?.Group is not { } g) return;
+        if (!Dialogs.Confirm("Delete group", $"Delete the group \"{g.Name}\"? The channels stay in your playlist.", "Delete")) return;
+        await _user.DeleteGroupAsync(g.Id);
+        await LoadCategoriesAsync(false);
+    }
+
+    [RelayCommand]
+    private async Task MoveUp(ChannelItem? item) => await Move(item, -1);
+    [RelayCommand]
+    private async Task MoveDown(ChannelItem? item) => await Move(item, +1);
+
+    private async Task Move(ChannelItem? item, int d)
+    {
+        if (item == null || SelectedCategory == null || Filter.Length > 0) { _status.Info("Clear the search box to reorder channels."); return; }
+        var i = _all.IndexOf(item); var j = i + d;
+        if (i < 0 || j < 0 || j >= _all.Count) return;
+        (_all[i], _all[j]) = (_all[j], _all[i]);
+        ApplyFilter(); SelectedChannel = item;
+        var ids = _all.Select(c => c.Id).ToList();
+        if (SelectedCategory.Group is { } g) await _user.SetGroupOrderAsync(g.Id, ids);
+        else if (SelectedCategory.Category is { } c)
+        {
+            await _cat.SetChannelOrderAsync(ids);
+            if (c.SortBy != SortBy.Manual) await _cat.UpdateCategoryAsync(c.Id, sortBy: SortBy.Manual);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RecordNow(ChannelItem? item)
+    {
+        if (item == null) return;
+        if (item.Channel.IsDrm) { _status.Error("This channel is copy-protected and cannot be recorded."); return; }
+        var r = await _recordings.RecordNowAsync(item.Channel);
+        var warn = await _recordings.ConflictAsync(r);
+        _status.Info(warn ?? $"Recording {item.Name} now");
+    }
+
+    [RelayCommand]
+    private async Task RecordProgramme(ProgrammeItem? p)
+    {
+        if (p == null || SelectedChannel == null) return;
+        var ch = SelectedChannel.Channel;
+        if (ch.IsDrm) { _status.Error("This channel is copy-protected and cannot be recorded."); return; }
+        if (p.IsPast)
+        {
+            var url = await _play.CatchUpTemplateAsync(ch, p.P);
+            if (url == null || !_settings.Current.CatchUpOn) { _status.Error("That programme has already been on and this channel has no catch-up."); return; }
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var rec = new Core.Models.Recording
+            {
+                ProviderId = ch.ProviderId, ChannelId = ch.Id, ChannelName = ch.DisplayName, ChannelLogo = ch.DisplayLogo, Title = p.Title, Description = p.Desc,
+                ProgrammeStart = p.P.Start, ScheduledStart = now, ScheduledEnd = now + (p.P.Stop - p.P.Start) + 60_000, StreamUrl = url,
+            };
+            await _recordings.ScheduleAsync(rec);
+            _status.Info($"Saving {p.Title} from catch-up");
+            return;
+        }
+        if (p.IsRecorded) { _status.Info("Already scheduled. Manage it in Recordings."); return; }
+        var r = await _recordings.ScheduleProgrammeAsync(ch, p.P);
+        p.IsRecorded = true;
+        var warn = await _recordings.ConflictAsync(r);
+        _status.Info(warn ?? $"Scheduled: {p.Title} at {p.P.StartTime.LocalDateTime:ddd HH:mm}");
+    }
+
+    [RelayCommand]
+    private async Task RemindProgramme(ProgrammeItem? p)
+    {
+        if (p == null || SelectedChannel == null || p.IsPast) return;
+        if (p.HasReminder) { await _user.RemoveReminderAsync(SelectedChannel.Id, p.P.Start); p.HasReminder = false; _status.Info("Reminder removed"); return; }
+        await _user.AddReminderAsync(new Reminder { ChannelId = SelectedChannel.Id, ProgrammeStart = p.P.Start, Title = p.Title });
+        p.HasReminder = true;
+        _status.Info($"I will remind you when {p.Title} starts");
+    }
+
+    [RelayCommand] private void AddPlaylist() => _host.Navigate("playlists");
+
+    // ---- Data for the guide grid ---------------------------------------------------------------------------
+
+    public Task<Dictionary<long, List<Programme>>> ProgrammesAsync(IReadOnlyCollection<long> channelIds)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return _epg.GetProgrammesAsync(channelIds, now.AddDays(-(_settings.Current.EpgPastDays + 1)), now.AddDays(8));
+    }
+
+    /// <summary>(channel, programme start) of everything with a reminder and everything set to record.</summary>
+    public async Task<(List<(long, long)> Reminders, List<(long, long)> Recordings)> MarksAsync()
+    {
+        var reminders = (await _user.GetRemindersAsync()).Select(r => (r.ChannelId, r.ProgrammeStart)).ToList();
+        var recordings = (await _recRepo.ListAsync())
+            .Where(r => r.Status is RecStatus.Scheduled or RecStatus.Recording && r.ChannelId != null && r.ProgrammeStart != null)
+            .Select(r => (r.ChannelId!.Value, r.ProgrammeStart!.Value)).ToList();
+        return (reminders, recordings);
+    }
+
+    public async Task<ProgrammeItem> ItemForAsync(ChannelItem channel, Programme p)
+    {
+        var (reminders, recordings) = await MarksAsync();
+        return new ProgrammeItem(p, DateTimeOffset.UtcNow) { HasReminder = reminders.Contains((channel.Id, p.Start)), IsRecorded = recordings.Contains((channel.Id, p.Start)) };
+    }
+
+    private async Task ReloadSameAsync()
+    {
+        if (SelectedCategory != null) await LoadChannelsAsync(SelectedCategory);
+    }
+
+    public IReadOnlyList<CustomGroup> GroupsFor(ChannelItem item) => Categories.Where(c => c.Group != null && c.Group.ProviderId == item.Channel.ProviderId).Select(c => c.Group!).ToList();
+}

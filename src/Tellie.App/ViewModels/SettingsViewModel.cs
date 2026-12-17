@@ -1,0 +1,330 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Tellie.App.Infrastructure;
+using Tellie.App.Services;
+using Tellie.Core.Backup;
+using Tellie.Core.Models;
+using Tellie.Core.Settings;
+using Tellie.Core.Sports;
+using Tellie.Data;
+using Tellie.Data.Services;
+using Microsoft.Extensions.Logging;
+
+namespace Tellie.App.ViewModels;
+
+public sealed class ThemeCard
+{
+    public ThemeId Id { get; init; }
+    public string Name { get; init; } = "";
+    public string Bg { get; init; } = "";
+    public string Panel { get; init; } = "";
+    public string Accent { get; init; } = "";
+    public string Text { get; init; } = "";
+}
+
+public sealed class SelectableItem : ObservableObject
+{
+    private bool _on;
+    public string Key { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Note { get; init; } = "";
+    public bool IsOn { get => _on; set { if (SetProperty(ref _on, value)) Changed?.Invoke(this); } }
+    public Action<SelectableItem>? Changed { get; set; }
+}
+
+public sealed partial class HiddenChannelItem : ObservableObject
+{
+    public Channel Channel { get; }
+    public HiddenChannelItem(Channel c) { Channel = c; }
+    public string Name => Channel.DisplayName;
+}
+
+/// <summary>Every setting reads from and writes to the settings file straight away, so there is no Save button to forget.</summary>
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly SettingsStore _store;
+    private readonly ParentalService _parental;
+    private readonly EpgService _epgSvc;
+    private readonly LogoService _logos;
+    private readonly BackupService _backup;
+    private readonly PlaylistSyncService _sync;
+    private readonly ProviderCache _providers;
+    private readonly ChannelIndex _index;
+    private readonly CatalogueRepository _cat;
+    private readonly EpgRepository _epg;
+    private readonly RecordingRepository _recRepo;
+    private readonly StatusService _status;
+    private readonly ILogger<SettingsViewModel>? _log;
+
+    public ObservableCollection<ThemeCard> Themes { get; } = new();
+    public ObservableCollection<SelectableItem> LeagueChoices { get; } = new();
+    public ObservableCollection<SelectableItem> GuideFiles { get; } = new();
+    public ObservableCollection<HiddenChannelItem> HiddenChannels { get; } = new();
+
+    public Array AspectOptions { get; } = Enum.GetValues(typeof(VideoAspect));
+    public Array ColourOptions { get; } = Enum.GetValues(typeof(ThemeColour));
+    public Array VodSortOptions { get; } = Enum.GetValues(typeof(VodSort));
+    public Array MergeByOptions { get; } = Enum.GetValues(typeof(MergeBy));
+    public Array UnlockOptions { get; } = Enum.GetValues(typeof(UnlockFor));
+
+    [ObservableProperty] private string _guideStatus = "";
+    [ObservableProperty] private bool _guideBusy;
+    [ObservableProperty] private string _backupStatus = "";
+    [ObservableProperty] private bool _parentalEnabled;
+    [ObservableProperty] private string _teamsText = "";
+    [ObservableProperty] private ThemeCard? _selectedTheme;
+
+    public string Version => typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+    public string DataFolder => AppPaths.Root;
+    public string LogFolder => AppPaths.LogDir;
+
+    public SettingsViewModel(SettingsStore store, ParentalService parental, EpgService epgSvc, LogoService logos, BackupService backup, PlaylistSyncService sync, ProviderCache providers,
+        ChannelIndex index, CatalogueRepository cat, EpgRepository epg, RecordingRepository recRepo, StatusService status, ILogger<SettingsViewModel>? log = null)
+    {
+        _store = store; _parental = parental; _epgSvc = epgSvc; _logos = logos; _backup = backup; _sync = sync; _providers = providers; _index = index;
+        _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _log = log;
+        foreach (var t in ThemeService.All)
+            Themes.Add(new ThemeCard { Id = t.Id, Name = t.Name, Bg = t.Bg, Panel = t.Panel2, Accent = t.Accent, Text = t.Text });
+        _selectedTheme = Themes.FirstOrDefault(t => t.Id == store.Current.Theme);
+        foreach (var l in EspnClient.Leagues)
+            LeagueChoices.Add(new SelectableItem { Key = l.Key, Name = l.Name, Note = l.Sport, IsOn = store.Current.SportsLeagues.Contains(l.Key), Changed = OnLeagueToggled });
+        _parentalEnabled = parental.Enabled;
+        _teamsText = string.Join(Environment.NewLine, store.Current.SportsTeams);
+        store.Changed += _ => Ui.Post(() => { OnPropertyChanged(string.Empty); ParentalEnabled = _parental.Enabled; });
+        _ = LoadHiddenAsync();
+    }
+
+    private AppSettings S => _store.Current;
+    private void Set(Action<AppSettings> change, [CallerMemberName] string? name = null) { _store.Update(change); OnPropertyChanged(name); }
+
+    // ---- Appearance ----
+    partial void OnSelectedThemeChanged(ThemeCard? value) { if (value != null && value.Id != S.Theme) Set(s => s.Theme = value.Id, nameof(SelectedTheme)); }
+    public ThemeColour ThemeColour { get => S.ThemeColour; set => Set(s => s.ThemeColour = value); }
+    public bool ThemeDark { get => S.ThemeDark; set => Set(s => s.ThemeDark = value); }
+    public string CustomColours { get => S.CustomColours; set => Set(s => s.CustomColours = value ?? ""); }
+    public bool ShowChannelNumbers { get => S.ShowChannelNumbers; set => Set(s => s.ShowChannelNumbers = value); }
+    public bool ShowClock { get => S.ShowClock; set => Set(s => s.ShowClock = value); }
+    public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
+    public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
+    public bool SportsTab { get => S.SportsTab; set => Set(s => s.SportsTab = value); }
+    public bool LastChannelOnStart { get => S.LastChannelOnStart; set => Set(s => s.LastChannelOnStart = value); }
+    public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
+    public bool CloseToTray { get => S.CloseToTray; set => Set(s => s.CloseToTray = value); }
+    public bool StartMinimisedToTray { get => S.StartMinimisedToTray; set => Set(s => s.StartMinimisedToTray = value); }
+
+    // ---- Playback ----
+    public VideoAspect VideoAspect { get => S.VideoAspect; set => Set(s => s.VideoAspect = value); }
+    public int AudioDelayMs { get => S.AudioDelayMs; set => Set(s => s.AudioDelayMs = value); }
+    public int BufferSeconds { get => S.BufferSeconds; set => Set(s => s.BufferSeconds = value); }
+    public bool HardwareDecoding { get => S.HardwareDecoding; set => Set(s => s.HardwareDecoding = value); }
+    public bool SubtitlesOn { get => S.SubtitlesOn; set => Set(s => s.SubtitlesOn = value); }
+    public string SubtitleLanguage { get => S.SubtitleLanguage ?? ""; set => Set(s => s.SubtitleLanguage = string.IsNullOrWhiteSpace(value) ? null : value.Trim()); }
+    public bool CatchUpOn { get => S.CatchUpOn; set => Set(s => s.CatchUpOn = value); }
+    public bool OkFullScreen { get => S.OkFullScreen; set => Set(s => s.OkFullScreen = value); }
+    public bool AutoplayNext { get => S.AutoplayNext; set => Set(s => s.AutoplayNext = value); }
+
+    // ---- Channels and playlists ----
+    public bool MergeChannels { get => S.MergeChannels; set { Set(s => s.MergeChannels = value); _ = ReapplyMergesAsync(); } }
+    public bool MergeAcross { get => S.MergeAcross; set { Set(s => s.MergeAcross = value); _ = ReapplyMergesAsync(); } }
+    public MergeBy MergeBy { get => S.MergeBy; set { Set(s => s.MergeBy = value); _ = ReapplyMergesAsync(); } }
+    public bool RemoveNameSymbols { get => S.RemoveNameSymbols; set => Set(s => s.RemoveNameSymbols = value); }
+    public bool HideHeaderChannels { get => S.HideHeaderChannels; set => Set(s => s.HideHeaderChannels = value); }
+    public VodSort VodSort { get => S.VodSort; set => Set(s => s.VodSort = value); }
+    public int PlaylistUpdateHours { get => S.PlaylistUpdateHours; set => Set(s => s.PlaylistUpdateHours = value); }
+
+    // ---- Guide ----
+    public int EpgUpdateIntervalHours { get => S.EpgUpdateIntervalHours; set => Set(s => s.EpgUpdateIntervalHours = value); }
+    public int EpgDaysToKeep { get => S.EpgDaysToKeep; set => Set(s => s.EpgDaysToKeep = value); }
+    public int EpgPastDays { get => S.EpgPastDays; set => Set(s => s.EpgPastDays = value); }
+    public bool EpgUpdateOnStart { get => S.EpgUpdateOnStart; set => Set(s => s.EpgUpdateOnStart = value); }
+    public bool BorrowSiblingGuide { get => S.BorrowSiblingGuide; set => Set(s => s.BorrowSiblingGuide = value); }
+    public bool UseOpenSourceGuide { get => S.UseOpenSourceGuide; set { Set(s => s.UseOpenSourceGuide = value); if (value && GuideFiles.Count == 0) _ = LoadGuideFilesAsync(); } }
+    public string LogoPackFolder { get => S.LogoPackFolder; set => Set(s => s.LogoPackFolder = value ?? ""); }
+    public bool LogosFromPlaylist { get => S.LogoOrder.Contains(LogoKind.Playlist); set => SetLogo(LogoKind.Playlist, value); }
+    public bool LogosFromOpenSource { get => S.LogoOrder.Contains(LogoKind.OpenSource); set => SetLogo(LogoKind.OpenSource, value); }
+    private void SetLogo(LogoKind k, bool on, [CallerMemberName] string? name = null) =>
+        Set(s => { s.LogoOrder.Remove(k); if (on) s.LogoOrder.Add(k); }, name);
+
+    // ---- Recording ----
+    public bool RecordingOn { get => S.RecordingOn; set => Set(s => s.RecordingOn = value); }
+    public string RecordFolder => string.IsNullOrWhiteSpace(S.RecordFolder) ? AppPaths.DefaultRecordings : S.RecordFolder;
+    public int StartEarlyMin { get => S.StartEarlyMin; set => Set(s => s.StartEarlyMin = value); }
+    public int EndLateMin { get => S.EndLateMin; set => Set(s => s.EndLateMin = value); }
+    public bool KeepAwake { get => S.KeepAwake; set => Set(s => s.KeepAwake = value); }
+
+    // ---- Parental ----
+    public int AgeLimit { get => S.AgeLimit; set => Set(s => s.AgeLimit = value); }
+    public bool LockUnrated { get => S.LockUnrated; set => Set(s => s.LockUnrated = value); }
+    public bool LockSettings { get => S.LockSettings; set => Set(s => s.LockSettings = value); }
+    public UnlockFor UnlockFor { get => S.UnlockFor; set => Set(s => s.UnlockFor = value); }
+    public bool HasPin => !string.IsNullOrEmpty(S.PinHash);
+
+    // ---- Sports ----
+    public bool SpoilerFree { get => S.SpoilerFree; set => Set(s => s.SpoilerFree = value); }
+    public bool SportsReminders { get => S.SportsReminders; set => Set(s => s.SportsReminders = value); }
+    private void OnLeagueToggled(SelectableItem i) => _store.Update(s => { s.SportsLeagues.Remove(i.Key); if (i.IsOn) s.SportsLeagues.Add(i.Key); });
+    [RelayCommand] private void SaveTeams() { var t = TeamsText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList(); _store.Update(s => s.SportsTeams = t); _status.Info("Teams saved"); }
+
+    // ---- Commands: guide and logos ----
+    [RelayCommand]
+    private async Task UpdateGuide()
+    {
+        GuideBusy = true; GuideStatus = "Updating…";
+        void On(string t) => Ui.Post(() => GuideStatus = t);
+        _epgSvc.Status += On;
+        try
+        {
+            foreach (var p in await _providers.AllAsync()) await _epgSvc.EnsureSourcesAsync(p, await ExistingPlaylistGuidesAsync(p));
+            await _epgSvc.RefreshAsync(force: true);
+            GuideStatus = "Guide updated " + DateTime.Now.ToString("t");
+            _index.Invalidate();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException) { GuideStatus = "Could not update: " + ex.Message; }
+        finally { _epgSvc.Status -= On; GuideBusy = false; }
+    }
+
+    private async Task<IEnumerable<string>> ExistingPlaylistGuidesAsync(Provider p) =>
+        (await _epg.GetSourcesAsync(p.Id)).Where(s => s.Origin == "PLAYLIST").Select(s => s.Url).ToList();
+
+    [RelayCommand]
+    private async Task LoadGuideFiles()
+    {
+        GuideStatus = "Reading the list of open-source guides…";
+        var files = await _epgSvc.ListOpenSourceFilesAsync();
+        GuideFiles.Clear();
+        foreach (var f in files)
+            GuideFiles.Add(new SelectableItem { Key = f, Name = f.Replace("epg_ripper_", "").Replace(".xml.gz", "").Replace('_', ' '), IsOn = S.OpenSourceGuideFiles.Contains(f), Changed = OnGuideFileToggled });
+        GuideStatus = files.Count == 0 ? "Could not read the list. Check your internet connection." : $"{files.Count} guides available";
+    }
+    private Task LoadGuideFilesAsync() => LoadGuideFiles();
+    private void OnGuideFileToggled(SelectableItem i) => _store.Update(s => { s.OpenSourceGuideFiles.Remove(i.Key); if (i.IsOn) s.OpenSourceGuideFiles.Add(i.Key); });
+
+    [RelayCommand] private void ChooseLogoFolder() { var f = Dialogs.PickFolder("Folder with channel logo images"); if (f != null) LogoPackFolder = f; }
+    [RelayCommand] private void ClearLogoCache() { _logos.ClearCache(); _status.Info("Logo cache cleared"); }
+
+    [RelayCommand]
+    private async Task ClearGuide()
+    {
+        if (!Dialogs.Confirm("Clear guide", "Remove all downloaded guide data? It will be downloaded again at the next update.", "Clear")) return;
+        await _epg.ClearAllAsync(); GuideStatus = "Guide cleared";
+    }
+
+    // ---- Channels ----
+    private async Task LoadHiddenAsync()
+    {
+        HiddenChannels.Clear();
+        foreach (var c in (await _index.AllAsync()).Where(c => c.Hidden).OrderBy(c => c.DisplayName)) HiddenChannels.Add(new HiddenChannelItem(c));
+    }
+
+    [RelayCommand]
+    private async Task Unhide(HiddenChannelItem? h)
+    {
+        if (h == null) return;
+        h.Channel.Hidden = false; await _cat.UpdateChannelAsync(h.Channel); HiddenChannels.Remove(h); _index.Invalidate();
+    }
+
+    [RelayCommand] private async Task RefreshHidden() { _index.Invalidate(); await LoadHiddenAsync(); }
+
+    private async Task ReapplyMergesAsync()
+    {
+        try { foreach (var p in await _providers.AllAsync()) await _sync.ApplyMergesAsync(p); _index.Invalidate(); _status.Info("Channel merging updated. Reopen Live TV to see it."); }
+        catch (Exception ex) { _log?.LogWarning(ex, "Merge update failed"); }
+    }
+
+    // ---- Recording ----
+    [RelayCommand] private void ChooseRecordFolder() { var f = Dialogs.PickFolder("Where should recordings be saved?", RecordFolder); if (f != null) Set(s => s.RecordFolder = f, nameof(RecordFolder)); }
+
+    // ---- Parental ----
+    [RelayCommand]
+    private void SetPin()
+    {
+        if (HasPin && !_parental.RequestUnlock("Enter your current PIN to change it.")) return;
+        var a = Dialogs.Prompt("New PIN", "Choose a PIN of 4 to 8 digits.", "", secret: true);
+        if (a == null) return;
+        if (a.Length is < 4 or > 8 || !a.All(char.IsDigit)) { Dialogs.Message("PIN", "The PIN must be 4 to 8 digits."); return; }
+        var b = Dialogs.Prompt("Confirm PIN", "Enter the PIN again.", "", secret: true);
+        if (b != a) { Dialogs.Message("PIN", "The two PINs did not match. Nothing was changed."); return; }
+        _parental.SetPin(a); ParentalEnabled = true; OnPropertyChanged(nameof(HasPin));
+        _status.Info("Parental controls are on");
+    }
+
+    [RelayCommand]
+    private void RemovePin()
+    {
+        if (!HasPin) return;
+        if (!_parental.RequestUnlock("Enter your PIN to turn parental controls off.")) return;
+        _parental.ClearPin(); ParentalEnabled = false; OnPropertyChanged(nameof(HasPin));
+        _status.Info("Parental controls are off");
+    }
+
+    [RelayCommand] private void LockNow() { _parental.Lock(); _status.Info("Locked"); }
+
+    // ---- Backup ----
+    [RelayCommand]
+    private async Task Export()
+    {
+        var path = Dialogs.SaveFile("Save backup", "Tellie backup (*.tellie-backup.json)|*.tellie-backup.json|JSON (*.json)|*.json", $"Tellie-{DateTime.Now:yyyy-MM-dd}.tellie-backup.json");
+        if (path == null) return;
+        try
+        {
+            await _backup.SaveToFileAsync(path);
+            BackupStatus = "Saved " + path + ". It contains your lists and settings but no logins or PIN.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupStatus = "Could not save: " + ex.Message; }
+    }
+
+    [RelayCommand]
+    private async Task Import()
+    {
+        var path = Dialogs.OpenFile("Choose a backup", "Tellie backup (*.json)|*.json|All files|*.*");
+        if (path == null) return;
+        BackupFile file;
+        try { file = BackupFile.Decode(await File.ReadAllTextAsync(path)); }
+        catch (Exception ex) when (ex is BackupException or IOException) { BackupStatus = "That file cannot be restored: " + ex.Message; return; }
+        if (!Dialogs.Confirm("Restore backup", $"This backup has {file.Playlists.Count} playlist(s). Restoring adds them and applies the settings. It asks for logins, because backups never contain them. Continue?", "Restore")) return;
+
+        var restored = 0;
+        foreach (var b in file.Playlists)
+        {
+            string? user = null, pass = null;
+            if (b.NeedsLogin)
+            {
+                user = Dialogs.Prompt($"Login for \"{b.Name}\"", "Username (leave empty to skip this playlist)", "");
+                if (string.IsNullOrWhiteSpace(user)) continue;
+                pass = Dialogs.Prompt($"Login for \"{b.Name}\"", "Password", "", secret: true) ?? "";
+            }
+            try
+            {
+                BackupStatus = $"Restoring {b.Name}…";
+                var id = await _backup.CreateProviderAsync(b, user, pass);
+                await _sync.SyncAsync(id);
+                await _backup.ApplyUserDataAsync(id, b);
+                restored++;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or Core.Xtream.XtreamAuthException or IOException)
+            { BackupStatus = $"{b.Name} could not be loaded: {ex.Message}"; _status.Error($"{b.Name}: {ex.Message}"); }
+        }
+        ApplyBackupSettings(file.Settings);
+        _providers.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged();
+        BackupStatus = $"Restored {restored} of {file.Playlists.Count} playlist(s) and the settings.";
+        _status.Info(BackupStatus);
+    }
+
+    /// <summary>Copies every setting except the ones that belong to this PC or must stay private (PIN, last channel).</summary>
+    private void ApplyBackupSettings(AppSettings from)
+    {
+        var skip = new HashSet<string> { nameof(AppSettings.PinHash), nameof(AppSettings.WordHash), nameof(AppSettings.ParentalOn), nameof(AppSettings.LastLiveChannelId), nameof(AppSettings.RecordFolder) };
+        _store.Update(to =>
+        {
+            foreach (var p in typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                if (p.CanRead && p.CanWrite && !skip.Contains(p.Name)) p.SetValue(to, p.GetValue(from));
+        });
+    }
+
+    [RelayCommand] private void OpenLogs() { Directory.CreateDirectory(LogFolder); Process.Start("explorer.exe", $"\"{LogFolder}\""); }
+    [RelayCommand] private void OpenData() { Directory.CreateDirectory(DataFolder); Process.Start("explorer.exe", $"\"{DataFolder}\""); }
+}

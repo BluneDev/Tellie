@@ -1,0 +1,500 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Tellie.App.ViewModels;
+using Tellie.Core.Models;
+
+namespace Tellie.App.Controls;
+
+/// <summary>
+/// The programme grid of the Live screen, drawn to the original's measurements. It keeps its own cursor (a row and a
+/// moment in time) the way the remote does: Up/Down change channel, Left/Right move along the programmes.
+/// </summary>
+public sealed class GuideGrid : FrameworkElement
+{
+    private const double ChannelCol = 195, DpPerMin = 5.9, HeaderHeight = 25;
+    public const double RowPitch = 38;
+
+    private IReadOnlyList<ChannelItem> _channels = Array.Empty<ChannelItem>();
+    private readonly Dictionary<long, List<Programme>> _cache = new();
+    private readonly HashSet<long> _requested = new();
+    private DateTime _windowStart = FloorHalfHour(DateTime.Now);
+    private DateTime _cursorTime = DateTime.Now;
+    private int _row, _top;
+    private bool _enterDown;
+    private int _generation;
+    private Point _lastPointer;
+
+    public Func<IReadOnlyCollection<long>, Task<Dictionary<long, List<Programme>>>>? Load { get; set; }
+    public HashSet<(long Channel, long Start)> Reminders { get; } = new();
+    public HashSet<(long Channel, long Start)> Recordings { get; } = new();
+    public bool ShowNumbers { get; set; } = true;
+    public int Rows { get; set; } = 7;
+
+    public event Action? CursorChanged;
+    public event Action<ChannelItem, Programme?>? Activated;
+    public event Action<ChannelItem, Programme?>? MenuRequested;
+    /// <summary>Left from the programme on now: the categories.</summary>
+    public event Action? LeftEdge;
+    /// <summary>Up from the first row: the top tabs.</summary>
+    public event Action? TopEdge;
+
+    public GuideGrid()
+    {
+        Focusable = true;
+        FocusVisualStyle = null;
+        ClipToBounds = true;
+        IsKeyboardFocusedChanged += (_, _) => InvalidateVisual();
+        SizeChanged += (_, _) => { EnsureVisible(); InvalidateVisual(); };
+    }
+
+    public ChannelItem? Channel => _row >= 0 && _row < _channels.Count ? _channels[_row] : null;
+    public Programme? Programme => Channel is { } c ? At(c.Id, _cursorTime) : null;
+
+    public void SetChannels(IReadOnlyList<ChannelItem> channels)
+    {
+        var keep = Channel?.Id;
+        _channels = channels;
+        _noGlide = true;
+        _row = 0; _top = 0;
+        _cursorTime = DateTime.Now; _windowStart = FloorHalfHour(DateTime.Now);
+        if (keep != null) SelectChannel(keep.Value);
+        else Changed();
+    }
+
+    /// <summary>Puts the cursor on a channel, if it is in the list.</summary>
+    public void SelectChannel(long id)
+    {
+        for (var i = 0; i < _channels.Count; i++)
+            if (_channels[i].Id == id) { _row = i; break; }
+        EnsureVisible();
+        Changed();
+    }
+
+    /// <summary>Forgets the guide data so it is read again (after a guide update or once the day moves on).</summary>
+    public void Reload()
+    {
+        _generation++;
+        _cache.Clear(); _requested.Clear();
+        InvalidateVisual();
+    }
+
+    /// <summary>Once a minute: moves the now line and keeps the window from falling behind.</summary>
+    public void Tick()
+    {
+        var start = FloorHalfHour(DateTime.Now);
+        if (_windowStart < start && _cursorTime <= DateTime.Now) { _windowStart = start; _cursorTime = DateTime.Now; CursorChanged?.Invoke(); }
+        InvalidateVisual();
+    }
+
+    public void ResetTime()
+    {
+        _cursorTime = DateTime.Now; _windowStart = FloorHalfHour(DateTime.Now);
+        Changed();
+    }
+
+    private static DateTime FloorHalfHour(DateTime t) => new(t.Year, t.Month, t.Day, t.Hour, t.Minute / 30 * 30, 0, t.Kind);
+    private static DateTime Local(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+    private static long Ms(DateTime t) => new DateTimeOffset(t).ToUnixTimeMilliseconds();
+
+    private Programme? At(long channel, DateTime t)
+    {
+        if (!_cache.TryGetValue(channel, out var list)) return null;
+        var ms = Ms(t);
+        return list.FirstOrDefault(p => p.Start <= ms && p.Stop > ms);
+    }
+
+    private int VisibleRows => Math.Max(1, (int)Math.Round((ActualHeight - HeaderHeight) / Pitch));
+    private double Pitch => (ActualHeight - HeaderHeight) / Math.Max(1, Math.Min(Rows, Math.Max(1, (int)((ActualHeight - HeaderHeight + 2) / 30))));
+    private double VisibleMinutes => Math.Max(60, (ActualWidth - ChannelCol) / DpPerMin);
+
+    private void EnsureVisible()
+    {
+        if (ActualHeight <= HeaderHeight) return;
+        var rows = VisibleRows;
+        if (_row < _top) _top = _row;
+        if (_row >= _top + rows) _top = _row - rows + 1;
+        _top = Math.Clamp(_top, 0, Math.Max(0, _channels.Count - rows));
+    }
+
+    // ---- Gliding: the grid is drawn offset from where it now is, and the offset runs down to nothing -------------
+
+    private static readonly DependencyProperty ShiftXProperty = DependencyProperty.Register("ShiftX", typeof(double), typeof(GuideGrid),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    private static readonly DependencyProperty ShiftYProperty = DependencyProperty.Register("ShiftY", typeof(double), typeof(GuideGrid),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    private int _drawnTop;
+    private DateTime _drawnStart;
+    private bool _noGlide = true;
+
+    private void Glide()
+    {
+        if (!_noGlide && Motion.Enabled && IsVisible && ActualHeight > HeaderHeight)
+        {
+            Run(ShiftYProperty, (_top - _drawnTop) * Pitch, VisibleRows * Pitch);
+            Run(ShiftXProperty, (_windowStart - _drawnStart).TotalMinutes * DpPerMin, ActualWidth - ChannelCol);
+        }
+        (_drawnTop, _drawnStart, _noGlide) = (_top, _windowStart, false);
+
+        void Run(DependencyProperty axis, double moved, double limit)
+        {
+            if (moved == 0) return;
+            var from = Math.Clamp((double)GetValue(axis) + moved, -limit, limit);
+            BeginAnimation(axis, new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = Motion.Ease });
+        }
+    }
+
+    private void Changed()
+    {
+        Glide();
+        InvalidateVisual();
+        CursorChanged?.Invoke();
+    }
+
+    // ---- Keyboard ---------------------------------------------------------------------------------------------
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var handled = true;
+        switch (key)
+        {
+            case Key.Up:
+                if (_row > 0) { _row--; EnsureVisible(); Changed(); }
+                else if (!e.IsRepeat) TopEdge?.Invoke();
+                break;
+            case Key.Down: MoveRow(+1); break;
+            case Key.PageUp: MoveRow(-VisibleRows); break;
+            case Key.PageDown: MoveRow(+VisibleRows); break;
+            case Key.Home: MoveRow(-_channels.Count); break;
+            case Key.End: MoveRow(_channels.Count); break;
+            case Key.Left:
+                if (e.IsRepeat) LeftEdge?.Invoke();
+                else MoveTime(-1);
+                break;
+            case Key.Right:
+                if (e.IsRepeat) MoveRow(-_channels.Count);
+                else MoveTime(+1);
+                break;
+            case Key.Enter:
+                if (!e.IsRepeat) _enterDown = true;
+                else if (_enterDown) { _enterDown = false; Menu(); }
+                break;
+            case Key.Apps: Menu(); break;
+            case Key.F10 when Keyboard.Modifiers == ModifierKeys.Shift: Menu(); break;
+            default: handled = false; break;
+        }
+        if (handled) e.Handled = true;
+        else base.OnKeyDown(e);
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _enterDown)
+        {
+            _enterDown = false;
+            if (Channel is { } c) Activated?.Invoke(c, Programme);
+            e.Handled = true;
+        }
+        base.OnKeyUp(e);
+    }
+
+    private void Menu() { if (Channel is { } c) MenuRequested?.Invoke(c, Programme); }
+
+    private void MoveRow(int delta)
+    {
+        if (_channels.Count == 0) return;
+        _row = Math.Clamp(_row + delta, 0, _channels.Count - 1);
+        EnsureVisible();
+        Changed();
+    }
+
+    private void MoveTime(int direction)
+    {
+        if (Channel is not { } c) { if (direction < 0) LeftEdge?.Invoke(); return; }
+        var now = DateTime.Now;
+        var here = At(c.Id, _cursorTime);
+        DateTime next;
+        if (direction > 0) next = here != null ? Local(here.Stop) : _cursorTime.AddMinutes(30);
+        else
+        {
+            var onNow = here != null ? Local(here.Start) <= now && Local(here.Stop) > now : _cursorTime <= now.AddMinutes(1);
+            if (onNow && !c.HasCatchUp) { LeftEdge?.Invoke(); return; }
+            next = here != null ? Local(here.Start).AddSeconds(-1) : _cursorTime.AddMinutes(-30);
+            if (At(c.Id, next) is { } before && Local(before.Stop) <= now && !c.HasCatchUp) next = now;
+            if (At(c.Id, next) is { } on && Local(on.Start) <= now && Local(on.Stop) > now) next = now;
+        }
+        var earliest = now.AddDays(-Math.Max(1, c.Channel.ArchiveDays ?? 1));
+        var latest = now.AddDays(7);
+        _cursorTime = next < earliest ? earliest : next > latest ? latest : next;
+
+        var shown = VisibleMinutes;
+        if (_cursorTime >= _windowStart.AddMinutes(shown - 30)) _windowStart = FloorHalfHour(_cursorTime).AddMinutes(-Math.Floor(shown / 60) * 30);
+        else if (_cursorTime < _windowStart) _windowStart = FloorHalfHour(_cursorTime);
+        Changed();
+    }
+
+    // ---- Mouse ------------------------------------------------------------------------------------------------
+
+    private bool Hit(Point p, out int row, out Programme? programme, out DateTime time)
+    {
+        row = -1; programme = null; time = DateTime.Now;
+        if (p.Y < HeaderHeight || Pitch <= 0) return false;
+        row = _top + (int)((p.Y - HeaderHeight) / Pitch);
+        if (row < 0 || row >= _channels.Count || row >= _top + VisibleRows) return false;
+        if (p.X >= ChannelCol)
+        {
+            var t = _windowStart.AddMinutes((p.X - ChannelCol) / DpPerMin);
+            programme = At(_channels[row].Id, t);
+            var now = DateTime.Now;
+            var on = programme != null ? Local(programme.Start) <= now && Local(programme.Stop) > now : false;
+            time = on ? now : programme != null ? Local(programme.Start).AddSeconds(1) : t;
+        }
+        else programme = At(_channels[row].Id, time);
+        return true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var window = Window.GetWindow(this);
+        var screen = e.GetPosition(window);
+        if ((screen - _lastPointer).Length < 2) return;
+        _lastPointer = screen;
+        if (!Hit(e.GetPosition(this), out var row, out _, out var time)) return;
+        if (!IsKeyboardFocused) Focus();
+        if (row == _row && At(_channels[row].Id, time) == Programme) return;
+        _row = row; _cursorTime = time;
+        Changed();
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (!Hit(e.GetPosition(this), out var row, out var programme, out var time)) return;
+        _row = row; _cursorTime = time;
+        Focus(); Changed();
+        Activated?.Invoke(_channels[row], programme);
+        e.Handled = true;
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseRightButtonUp(e);
+        if (!Hit(e.GetPosition(this), out var row, out var programme, out var time)) return;
+        _row = row; _cursorTime = time;
+        Focus(); Changed();
+        MenuRequested?.Invoke(_channels[row], programme);
+        e.Handled = true;
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        e.Handled = true;
+        if (Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            var moved = _windowStart.AddMinutes(e.Delta > 0 ? -30 : 30);
+            if (moved < DateTime.Now.AddDays(-7) || moved > DateTime.Now.AddDays(7)) return;
+            _windowStart = moved;
+            _cursorTime = moved > DateTime.Now ? moved.AddMinutes(1) : DateTime.Now;
+        }
+        else
+        {
+            var rows = VisibleRows;
+            var top = Math.Clamp(_top + (e.Delta > 0 ? -1 : 1), 0, Math.Max(0, _channels.Count - rows));
+            if (top == _top) return;
+            _row = Math.Clamp(_row + (top - _top), 0, _channels.Count - 1);
+            _top = top;
+        }
+        Changed();
+    }
+
+    // Hit testing for the empty parts of the grid too, so the wheel works over gaps.
+    protected override HitTestResult HitTestCore(PointHitTestParameters p) => new PointHitTestResult(this, p.HitPoint);
+
+    // ---- Drawing ----------------------------------------------------------------------------------------------
+
+    private Brush Res(string key) => (Brush)(TryFindResource(key) ?? Brushes.Gray);
+
+    private static Brush Solid(byte a, byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private FormattedText Text(string s, double size, Brush brush, FontWeight weight, double maxWidth = 0)
+    {
+        var family = (FontFamily)(TryFindResource("TvFont") ?? new FontFamily("Segoe UI"));
+        var text = new FormattedText(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal), size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        if (maxWidth > 0) { text.MaxTextWidth = maxWidth; text.MaxLineCount = 1; text.Trimming = TextTrimming.CharacterEllipsis; }
+        return text;
+    }
+
+    private void DrawMiddle(DrawingContext dc, FormattedText t, double x, double top, double height) => dc.DrawText(t, new Point(x, top + (height - t.Height) / 2));
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double width = ActualWidth, height = ActualHeight;
+        if (width < 1 || height <= HeaderHeight) return;
+
+        var text = Res("TvText");
+        var muted = Res("TvMuted");
+        var cell = Res("TvCell");
+        var focus = Res("TvFocus");
+        var onFocus = Res("TvOnFocus");
+        var baseColour = TryFindResource("TvCellColor") is Color c ? c : Colors.SteelBlue;
+        Brush Tint(double alpha) { var b = new SolidColorBrush(Color.FromArgb((byte)(alpha * 255), baseColour.R, baseColour.G, baseColour.B)); b.Freeze(); return b; }
+
+        // Header: the day, then half hours.
+        var day = _windowStart.Date == DateTime.Today ? "Today" : _windowStart.Date == DateTime.Today.AddDays(1) ? "Tomorrow" : _windowStart.ToString("ddd d MMM");
+        var dayText = Text(day, 13, text, FontWeights.SemiBold);
+        dc.DrawText(dayText, new Point(0, HeaderHeight - 5 - dayText.Height));
+        double shiftX = (double)GetValue(ShiftXProperty), shiftY = (double)GetValue(ShiftYProperty);
+        dc.PushClip(new RectangleGeometry(new Rect(ChannelCol, 0, Math.Max(0, width - ChannelCol), HeaderHeight)));
+        var times = _windowStart.AddMinutes(-30 * Math.Ceiling(Math.Abs(shiftX) / (30 * DpPerMin)));
+        for (var x = ChannelCol + (times - _windowStart).TotalMinutes * DpPerMin + shiftX; x < width; x += 30 * DpPerMin, times = times.AddMinutes(30))
+        {
+            var label = Text(times.ToString("HH:mm"), 11, muted, FontWeights.Normal);
+            dc.DrawText(label, new Point(x, HeaderHeight - 4 - label.Height));
+        }
+        dc.Pop();
+        dc.DrawRectangle(Solid(0x33, 255, 255, 255), null, new Rect(0, HeaderHeight - 1, width, 1));
+
+        var rows = VisibleRows;
+        var pitch = Pitch;
+        var rowHeight = pitch - (rows > 5 ? 2 : 4);
+        var focused = IsKeyboardFocused;
+        var now = DateTime.Now;
+        var missing = new List<long>();
+
+        var extra = (int)Math.Ceiling(Math.Abs(shiftY) / Math.Max(1, pitch));
+        var reach = Math.Abs(shiftX) / DpPerMin;
+        dc.PushClip(new RectangleGeometry(new Rect(0, HeaderHeight, width, Math.Max(0, height - HeaderHeight))));
+        for (var i = -extra; i < rows + extra; i++)
+        {
+            var index = _top + i;
+            if (index < 0 || index >= _channels.Count) continue;
+            var channel = _channels[index];
+            var y = HeaderHeight + i * pitch + 1 + shiftY;
+            var cursorRow = focused && index == _row;
+
+            DrawChannelCell(dc, channel, y, rowHeight, cursorRow, text, cell, focus, onFocus, muted);
+
+            if (!_cache.TryGetValue(channel.Id, out var list)) { if (_requested.Add(channel.Id)) missing.Add(channel.Id); list = null; }
+
+            var from = Ms(_windowStart.AddMinutes(-reach));
+            var to = Ms(_windowStart.AddMinutes((width - ChannelCol) / DpPerMin + reach));
+            var visible = list?.Where(p => p.Stop > from && p.Start < to).ToList();
+            dc.PushClip(new RectangleGeometry(new Rect(ChannelCol, y - 1, Math.Max(0, width - ChannelCol), rowHeight + 2)));
+            if (visible == null || visible.Count == 0)
+            {
+                var empty = new Rect(ChannelCol, y, width - ChannelCol - 2, rowHeight);
+                dc.DrawRoundedRectangle(cursorRow ? Solid(0x8C, 0x78, 0x91, 0xAA) : Tint(0.35), cursorRow ? new Pen(Solid(0xCC, 255, 255, 255), 1) : null, empty, 4, 4);
+                if (list != null) DrawMiddle(dc, Text("No guide information", 12, muted, FontWeights.Normal), ChannelCol + 10, y, rowHeight);
+                dc.Pop();
+                continue;
+            }
+
+            foreach (var p in visible)
+            {
+                var start = Local(p.Start);
+                var x = ChannelCol + (start - _windowStart).TotalMinutes * DpPerMin + shiftX;
+                var w = (Local(p.Stop) - start).TotalMinutes * DpPerMin - 2;
+                if (x < ChannelCol) { w -= ChannelCol - x; x = ChannelCol; }
+                if (w < 2) continue;
+                var past = Local(p.Stop) <= now;
+                var here = cursorRow && p.Start <= Ms(_cursorTime) && p.Stop > Ms(_cursorTime);
+                var rect = new Rect(x + 0.5, y + 0.5, w - 1, rowHeight - 1);
+                dc.DrawRoundedRectangle(here ? Solid(0x8C, 0x78, 0x91, 0xAA) : Tint(past ? 0.19 : 0.35),
+                    new Pen(here ? Solid(0xCC, 255, 255, 255) : Solid((byte)(past ? 0x14 : 0x29), 255, 255, 255), 1), rect, 4, 4);
+                if (w > 14)
+                {
+                    var title = Text(p.Title, 12.5, past && !here ? Solid(0x8C, 255, 255, 255) : text, here ? FontWeights.SemiBold : FontWeights.Normal, Math.Max(1, w - (w > 40 ? 20 : 8)));
+                    DrawMiddle(dc, title, x + (w > 40 ? 10 : 4), y, rowHeight);
+                }
+                if (Recordings.Contains((channel.Id, p.Start))) dc.DrawEllipse(Solid(255, 0xE5, 0x39, 0x35), null, new Point(x + w - 7, y + 7), 3, 3);
+                else if (Reminders.Contains((channel.Id, p.Start))) dc.DrawEllipse(Res("TvAccent"), null, new Point(x + w - 7, y + 7), 3, 3);
+            }
+            dc.Pop();
+        }
+
+        dc.Pop();
+        var nowX = ChannelCol + (now - _windowStart).TotalMinutes * DpPerMin + shiftX;
+        var drawn = Math.Min(rows, _channels.Count - _top);
+        if (nowX >= ChannelCol && nowX < width && drawn > 0) dc.DrawRectangle(Solid(0xB3, 255, 255, 255), null, new Rect(nowX, HeaderHeight, 1, drawn * pitch));
+
+        if (missing.Count > 0) _ = FetchAsync(missing);
+    }
+
+    private void DrawChannelCell(DrawingContext dc, ChannelItem channel, double y, double rowHeight, bool cursor, Brush text, Brush cell, Brush focus, Brush onFocus, Brush muted)
+    {
+        var rect = new Rect(0, y, ChannelCol - 5, rowHeight);
+        ImageSource? logo = null;
+        var hasLogo = !string.IsNullOrWhiteSpace(channel.Logo);
+        if (hasLogo && !LogoImage.TryGet(channel.Logo!, 96, out logo)) _ = LogoThenRedraw(channel.Logo!);
+        hasLogo = logo != null;
+
+        var filled = cursor && !hasLogo;
+        dc.DrawRoundedRectangle(filled ? focus : cell, null, rect, 5, 5);
+        if (cursor && hasLogo) dc.DrawRoundedRectangle(null, new Pen(focus, 1.5), new Rect(rect.X + 0.75, rect.Y + 0.75, rect.Width - 1.5, rect.Height - 1.5), 5, 5);
+        var ink = filled ? onFocus : text;
+
+        var left = 11.0;
+        var right = rect.Right - 11;
+        if (hasLogo)
+        {
+            var boxHeight = Math.Max(8, rowHeight - 6);
+            var box = new Rect(left, y + 3, boxHeight * 1.6, boxHeight);
+            var scale = Math.Min(box.Width / logo!.Width, box.Height / logo.Height);
+            var w = logo.Width * scale; var h = logo.Height * scale;
+            dc.DrawImage(logo, new Rect(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h));
+            left = box.Right + 6;
+        }
+        if (ShowNumbers && channel.Number.Length > 0)
+        {
+            var number = Text(channel.Number, 12, filled ? onFocus : muted, FontWeights.Normal);
+            right -= number.Width;
+            DrawMiddle(dc, number, right, y, rowHeight);
+            right -= 5;
+        }
+        if (channel.HasCatchUp)
+        {
+            right -= 11;
+            var centre = new Point(right + 5.5, y + rowHeight / 2);
+            var pen = new Pen(ink, 1.3);
+            dc.DrawEllipse(null, pen, centre, 4.8, 4.8);
+            dc.DrawLine(pen, centre, new Point(centre.X, centre.Y - 3));
+            dc.DrawLine(pen, centre, new Point(centre.X + 2.3, centre.Y));
+            right -= 5;
+        }
+        var label = (channel.Locked ? "🔒 " : "") + (channel.IsFavourite ? "★ " : "") + channel.Name;
+        var name = Text(label, 14, channel.IsPlaying && !filled ? Res("TvAccent") : ink, FontWeights.Normal, Math.Max(10, right - left));
+        DrawMiddle(dc, name, left, y, rowHeight);
+    }
+
+    private async Task LogoThenRedraw(string address)
+    {
+        await LogoImage.LoadAsync(address, 96);
+        InvalidateVisual();
+    }
+
+    private async Task FetchAsync(List<long> ids)
+    {
+        if (Load == null) return;
+        var generation = _generation;
+        try
+        {
+            var map = await Load(ids);
+            if (generation != _generation) return;
+            foreach (var id in ids) _cache[id] = map.TryGetValue(id, out var list) ? list.OrderBy(p => p.Start).ToList() : new();
+        }
+        catch (Exception) { foreach (var id in ids) _cache[id] = new(); }
+        InvalidateVisual();
+        CursorChanged?.Invoke();
+    }
+}
