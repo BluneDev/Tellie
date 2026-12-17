@@ -389,6 +389,30 @@ public class EpgRepositoryTests
 public class SearchAndUserDataTests
 {
     [Fact]
+    public async Task A_reminder_for_a_game_is_kept_although_no_channel_is_named()
+    {
+        using var f = new Fixture();
+        var start = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
+        await f.User.AddReminderAsync(new Reminder { ChannelId = 0, ProgrammeStart = start, Title = "Away v Home" });
+        var kept = (await f.User.GetRemindersAsync()).Single();
+        Assert.Equal((0L, start, "Away v Home"), (kept.ChannelId, kept.ProgrammeStart, kept.Title));
+        await f.User.RemoveReminderAsync(0, start);
+        Assert.Empty(await f.User.GetRemindersAsync());
+    }
+
+    [Fact]
+    public async Task A_channels_reminder_goes_with_the_channel()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("A"));
+        var channel = (await f.Cat.GetAllChannelsAsync(pid)).Single();
+        await f.User.AddReminderAsync(new Reminder { ChannelId = channel.Id, ProgrammeStart = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds(), Title = "News" });
+        using (var c = f.Db.Open()) c.Execute("DELETE FROM channel WHERE id=@Id", new { channel.Id });
+        Assert.Empty(await f.User.GetRemindersAsync());
+    }
+
+    [Fact]
     public async Task Fts_finds_by_prefix_across_kinds_and_ignores_accents_and_hostile_input()
     {
         using var f = new Fixture();

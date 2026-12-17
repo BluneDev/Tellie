@@ -134,6 +134,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool LastChannelOnStart { get => S.LastChannelOnStart; set => Set(s => s.LastChannelOnStart = value); }
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
     public bool CloseToTray { get => S.CloseToTray; set => Set(s => s.CloseToTray = value); }
+    public bool StopPlaybackInTray { get => S.StopPlaybackInTray; set => Set(s => s.StopPlaybackInTray = value); }
     public bool StartMinimisedToTray { get => S.StartMinimisedToTray; set => Set(s => s.StartMinimisedToTray = value); }
 
     // ---- Playback ----
@@ -186,6 +187,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- Sports ----
     public bool SpoilerFree { get => S.SpoilerFree; set => Set(s => s.SpoilerFree = value); }
     public bool SportsReminders { get => S.SportsReminders; set => Set(s => s.SportsReminders = value); }
+    public int SportsReminderMinutes { get => S.SportsReminderMinutes; set => Set(s => s.SportsReminderMinutes = value); }
     private void OnLeagueToggled(SelectableItem i) => _store.Update(s => { s.SportsLeagues.Remove(i.Key); if (i.IsOn) s.SportsLeagues.Add(i.Key); });
     [RelayCommand] private void SaveTeams() { var t = TeamsText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList(); _store.Update(s => s.SportsTeams = t); _status.Info("Teams saved"); }
 

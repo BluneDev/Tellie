@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Tellie.Core.Channels;
 using Tellie.Core.Epg;
 using Tellie.Core.Models;
 using Tellie.Core.Settings;
@@ -22,6 +23,8 @@ public sealed class LogoService
     private readonly string _cacheDir;
     private readonly ILogger<LogoService>? _log;
     private Dictionary<string, string>? _index; // normalised name -> repo path
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> _matched = new();
+    private static string Country => System.Globalization.RegionInfo.CurrentRegion.EnglishName.ToLowerInvariant().Replace(' ', '-');
     private readonly SemaphoreSlim _indexGate = new(1, 1);
     private readonly SemaphoreSlim _downloads = new(6);
 
@@ -66,10 +69,17 @@ public sealed class LogoService
         return null;
     }
 
+    /// <summary>Reads the free logo set's list of names, from disk or the web. False when there is none to read.</summary>
+    public async Task<bool> PrepareAsync(CancellationToken ct = default) => await LoadIndexAsync(ct) != null;
+
+    /// <summary>The address of the free set's picture for a channel, or null: also until <see cref="PrepareAsync"/> has finished.</summary>
+    public string? Match(string channelName) =>
+        _index is { } set ? _matched.GetOrAdd(channelName, n => LogoSet.Match(set, n) is { } path ? RawBase + path : null) : null;
+
     public async Task<string?> FindOpenSourceAsync(string channelName, CancellationToken ct = default)
     {
         var idx = await LoadIndexAsync(ct);
-        return idx != null && idx.TryGetValue(NameNormaliser.Normalise(channelName), out var p) ? p : null;
+        return idx != null ? LogoSet.Match(idx, channelName) : null;
     }
 
     private async Task<Dictionary<string, string>?> LoadIndexAsync(CancellationToken ct)
@@ -79,7 +89,7 @@ public sealed class LogoService
         try
         {
             if (_index != null) return _index;
-            var cache = Path.Combine(_cacheDir, "tv-logos-index.json");
+            var cache = Path.Combine(_cacheDir, $"tv-logos-{Country}.json");
             if (File.Exists(cache) && DateTime.UtcNow - File.GetLastWriteTimeUtc(cache) < TimeSpan.FromDays(14))
                 return _index = JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(cache, ct));
             try
@@ -89,18 +99,8 @@ public sealed class LogoService
                 using var resp = await _http.SendAsync(req, ct);
                 if (!resp.IsSuccessStatusCode) return _index = File.Exists(cache) ? JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(cache, ct)) : null;
                 using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-                var map = new Dictionary<string, string>();
-                var countries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var node in doc.RootElement.GetProperty("tree").EnumerateArray())
-                {
-                    var path = node.GetProperty("path").GetString() ?? "";
-                    if (!path.StartsWith("countries/", StringComparison.Ordinal) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) continue;
-                    var stem = Path.GetFileNameWithoutExtension(path);
-                    // "bbc-one-uk" -> strip the trailing country code that names the file
-                    var parts = stem.Split('-');
-                    var name = parts.Length > 1 && parts[^1].Length == 2 ? string.Join('-', parts[..^1]) : stem;
-                    map.TryAdd(NameNormaliser.Normalise(name.Replace('-', ' ')), path);
-                }
+                var paths = doc.RootElement.GetProperty("tree").EnumerateArray().Select(node => node.GetProperty("path").GetString() ?? "");
+                var map = new Dictionary<string, string>(LogoSet.Build(paths, Country));
                 await File.WriteAllTextAsync(cache, JsonSerializer.Serialize(map), ct);
                 return _index = map;
             }

@@ -17,7 +17,7 @@ public sealed partial class ChannelItem : ObservableObject
     public long Id => Channel.Id;
     public string Name => Channel.DisplayName;
     public string Number => Channel.DisplayNumber?.ToString() ?? "";
-    public string? Logo => Channel.DisplayLogo;
+    public string? Logo => ChannelLogos.For(Channel);
     public string Initials => string.Concat(Channel.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
     public bool Locked => Channel.ParentalLock;
     public bool HasCatchUp => Channel.HasCatchUp;
@@ -441,7 +441,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var rec = new Core.Models.Recording
             {
-                ProviderId = ch.ProviderId, ChannelId = ch.Id, ChannelName = ch.DisplayName, ChannelLogo = ch.DisplayLogo, Title = p.Title, Description = p.Desc,
+                ProviderId = ch.ProviderId, ChannelId = ch.Id, ChannelName = ch.DisplayName, ChannelLogo = ChannelLogos.For(ch), Title = p.Title, Description = p.Desc,
                 ProgrammeStart = p.P.Start, ScheduledStart = now, ScheduledEnd = now + (p.P.Stop - p.P.Start) + 60_000, StreamUrl = url,
             };
             await _recordings.ScheduleAsync(rec);
