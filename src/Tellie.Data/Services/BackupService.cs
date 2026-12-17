@@ -1,0 +1,161 @@
+using Dapper;
+using Tellie.Core.Backup;
+using Tellie.Core.Models;
+using Tellie.Core.Security;
+using Tellie.Core.Settings;
+using Microsoft.Data.Sqlite;
+
+namespace Tellie.Data.Services;
+
+/// <summary>
+/// Builds and restores the backup file. Restoring is two steps because user data refers to channels that only exist
+/// after the playlist has been loaded: <see cref="CreateProviderAsync"/>, sync, then <see cref="ApplyUserDataAsync"/>.
+/// </summary>
+public sealed class BackupService
+{
+    private readonly Database _db;
+    private readonly ProviderRepository _providers;
+    private readonly SettingsStore _settings;
+
+    public BackupService(Database db, ProviderRepository providers, SettingsStore settings) { _db = db; _providers = providers; _settings = settings; }
+
+    public async Task<BackupFile> BuildAsync(CancellationToken ct = default)
+    {
+        var file = new BackupFile { Settings = _settings.Current.Clone() };
+        await using var c = await _db.OpenAsync(ct);
+        foreach (var p in await _providers.ListAsync(ct))
+        {
+            var b = new BPlaylist
+            {
+                Name = p.Name, Type = p.Type.ToString(), UserAgent = p.UserAgent, StreamFormat = p.StreamFormat.ToString(),
+                NameStrip = p.NameStrip, CategoryStrip = p.CategoryStrip, ContentOff = p.ContentOff, Enabled = p.Enabled, MergeOn = p.MergeOn,
+                CatchUpOffsetMinutes = p.CatchUpOffsetMinutes,
+                // Xtream: the server address only. M3U: the address with username=/password= replaced by tokens.
+                Url = p.Type == ProviderType.Xtream ? Tellie.Core.Xtream.XtreamClient.NormaliseBase(p.Url) : UrlLogin.Strip(p.Url),
+            };
+            var id = new { id = p.Id };
+            b.EpgSources = (await c.QueryAsync<EpgRow>(
+                "SELECT url AS Url, name AS Name, priority AS Priority, offsetMinutes AS OffsetMinutes FROM epg_source WHERE providerId=@id AND origin<>'PLAYLIST'", id))
+                .Select(x => new BEpgSource(UrlLogin.Strip(x.Url), x.Name, x.Priority, x.OffsetMinutes)).ToList();
+            b.Categories = (await c.QueryAsync<CatRow>(
+                "SELECT kind AS Kind, remoteId AS RemoteId, hidden AS Hidden, sortOrder AS SortOrder, pinned AS Pinned, sortBy AS SortBy, parentalLock AS ParentalLock FROM category WHERE providerId=@id", id))
+                .Where(x => x.Hidden || x.Pinned || x.ParentalLock || x.SortBy != 0)
+                .Select(x => new BCategory(((Kind)x.Kind).ToString(), x.RemoteId, x.Hidden, x.SortOrder, x.Pinned, ((SortBy)x.SortBy).ToString(), x.ParentalLock)).ToList();
+            foreach (var g in await c.QueryAsync<CustomGroup>("SELECT * FROM custom_group WHERE providerId=@id ORDER BY sortOrder", id))
+            {
+                var members = await c.QueryAsync<string>("SELECT ch.remoteId FROM custom_group_channel m JOIN channel ch ON ch.id=m.channelId WHERE m.groupId=@g ORDER BY m.sortOrder", new { g = g.Id });
+                b.Groups.Add(new BGroup(g.Name, g.SortOrder, members.ToList(), g.Placement.ToString(), g.SortBy.ToString()));
+            }
+            b.Favourites.AddRange((await c.QueryAsync<FavRow>("""
+                SELECT f.kind AS Kind, COALESCE(ch.remoteId, m.remoteId, s.remoteId) AS RemoteId
+                FROM favourite f LEFT JOIN channel ch ON f.kind=0 AND ch.id=f.itemId LEFT JOIN movie m ON f.kind=1 AND m.id=f.itemId LEFT JOIN series s ON f.kind=2 AND s.id=f.itemId
+                WHERE f.providerId=@id AND COALESCE(ch.remoteId, m.remoteId, s.remoteId) IS NOT NULL
+                """, id)).Select(x => new BFavourite(((Kind)x.Kind).ToString(), x.RemoteId)));
+            b.Progress.AddRange((await c.QueryAsync<ProgRow>("""
+                SELECT p.kind AS Kind, COALESCE(m.remoteId, s.remoteId) AS RemoteId, p.episode AS Episode,
+                  p.positionMs AS PositionMs, p.durationMs AS DurationMs, p.updatedAt AS UpdatedAt, p.completed AS Completed
+                FROM progress p LEFT JOIN movie m ON p.kind=1 AND m.id=p.itemId LEFT JOIN series s ON p.kind=2 AND s.id=p.itemId
+                WHERE p.providerId=@id AND COALESCE(m.remoteId, s.remoteId) IS NOT NULL
+                """, id)).Select(x => new BProgress(((Kind)x.Kind).ToString(), x.RemoteId, x.Episode, x.PositionMs, x.DurationMs, x.UpdatedAt, x.Completed)));
+            b.HiddenChannels = (await c.QueryAsync<string>("SELECT remoteId FROM channel WHERE providerId=@id AND hidden=1", id)).ToList();
+            b.LockedChannels = (await c.QueryAsync<string>("SELECT remoteId FROM channel WHERE providerId=@id AND parentalLock=1", id)).ToList();
+            b.ChannelNumbers = (await c.QueryAsync<NumRow>("SELECT remoteId AS Channel, customNumber AS Number FROM channel WHERE providerId=@id AND customNumber IS NOT NULL", id))
+                .Select(x => new BChannelNumber(x.Channel, x.Number)).ToList();
+            b.ChannelEdits = (await c.QueryAsync<EditRow>(
+                "SELECT remoteId AS RemoteId, customName AS Name, epgOffsetMinutes AS Off, customLogo AS Logo FROM channel WHERE providerId=@id AND (customName IS NOT NULL OR epgOffsetMinutes IS NOT NULL OR customLogo IS NOT NULL)", id))
+                // a logo that is a file on this PC cannot travel; only web addresses are kept
+                .Select(x => new BChannelEdit(x.RemoteId, x.Name, x.Off, x.Logo != null && x.Logo.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? x.Logo : null)).ToList();
+            foreach (var grp in (await c.QueryAsync<(string Cat, string Ch)>("""
+                SELECT cat.remoteId AS Cat, ch.remoteId AS Ch FROM channel ch JOIN category cat ON cat.id=ch.categoryId
+                WHERE ch.providerId=@id AND ch.sortOrder IS NOT NULL AND cat.sortBy=2 ORDER BY cat.remoteId, ch.sortOrder
+                """, id)).GroupBy(x => x.Cat))
+                b.ChannelOrder.Add(new BChannelOrder(grp.Key, grp.Select(x => x.Ch).ToList()));
+            file.Playlists.Add(b);
+        }
+        foreach (var r in await c.QueryAsync<(string Prov, string? ChRid, string ChName, string Title, long S, long E)>("""
+            SELECT p.name AS Prov, ch.remoteId AS ChRid, r.channelName AS ChName, r.title AS Title, r.scheduledStart AS S, r.scheduledEnd AS E
+            FROM recording r JOIN provider p ON p.id=r.providerId LEFT JOIN channel ch ON ch.id=r.channelId WHERE r.status=0
+            """))
+            file.Schedules.Add(new BRecordingSchedule(r.Prov, r.ChRid ?? "", r.ChName, r.Title, r.S, r.E));
+        return file;
+    }
+
+    // Plain classes with setters: Dapper maps them whatever type SQLite infers for expression columns.
+    private sealed class EpgRow { public string Url { get; set; } = ""; public string? Name { get; set; } public int Priority { get; set; } public int OffsetMinutes { get; set; } }
+    private sealed class CatRow { public int Kind { get; set; } public string RemoteId { get; set; } = ""; public bool Hidden { get; set; } public int SortOrder { get; set; } public bool Pinned { get; set; } public int SortBy { get; set; } public bool ParentalLock { get; set; } }
+    private sealed class FavRow { public int Kind { get; set; } public string RemoteId { get; set; } = ""; }
+    private sealed class ProgRow { public int Kind { get; set; } public string RemoteId { get; set; } = ""; public string Episode { get; set; } = ""; public long PositionMs { get; set; } public long DurationMs { get; set; } public long UpdatedAt { get; set; } public bool Completed { get; set; } }
+    private sealed class NumRow { public string Channel { get; set; } = ""; public int Number { get; set; } }
+    private sealed class EditRow { public string RemoteId { get; set; } = ""; public string? Name { get; set; } public int? Off { get; set; } public string? Logo { get; set; } }
+
+    public async Task SaveToFileAsync(string path, CancellationToken ct = default)
+    {
+        var json = BackupFile.Encode(await BuildAsync(ct));
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        await File.WriteAllTextAsync(path, json, ct);
+    }
+
+    /// <summary>Step 1 of a restore: the playlist row, with the login the user typed (Xtream) or filled into the address (M3U).</summary>
+    public async Task<long> CreateProviderAsync(BPlaylist b, string? username, string? password, CancellationToken ct = default)
+    {
+        var type = Enum.TryParse<ProviderType>(b.Type, out var t) ? t : ProviderType.M3u;
+        var url = b.Url;
+        if (type == ProviderType.M3u && UrlLogin.HasTokens(url)) url = UrlLogin.Fill(url, username ?? "", password ?? "");
+        var p = new Provider
+        {
+            Name = b.Name, Type = type, Url = url, Username = type == ProviderType.Xtream ? username : null, Password = type == ProviderType.Xtream ? password : null,
+            UserAgent = b.UserAgent, StreamFormat = Enum.TryParse<StreamFormat>(b.StreamFormat, out var f) ? f : StreamFormat.Ts,
+            NameStrip = b.NameStrip, CategoryStrip = b.CategoryStrip, ContentOff = b.ContentOff, Enabled = b.Enabled, MergeOn = b.MergeOn,
+            CatchUpOffsetMinutes = b.CatchUpOffsetMinutes, EpgUrls = string.Join('\n', b.EpgSources.Select(e => UrlLogin.Fill(e.Url, username ?? "", password ?? ""))),
+        };
+        return await _providers.SaveAsync(p, ct);
+    }
+
+    /// <summary>Step 2: categories, groups, favourites, progress and per-channel edits, matched by remote id.</summary>
+    public async Task ApplyUserDataAsync(long providerId, BPlaylist b, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
+        var pid = new { providerId };
+
+        foreach (var cat in b.Categories)
+        {
+            var kind = Enum.TryParse<Kind>(cat.Kind, out var k) ? (int)k : 0;
+            var sortBy = Enum.TryParse<SortBy>(cat.SortBy, out var sb) ? (int)sb : 0;
+            await c.ExecuteAsync("UPDATE category SET hidden=@h, pinned=@p, parentalLock=@l, sortBy=@sb, sortOrder=@so WHERE providerId=@providerId AND kind=@kind AND remoteId=@rid",
+                new { providerId, kind, rid = cat.RemoteId, h = cat.Hidden, p = cat.Pinned, l = cat.ParentalLock, sb = sortBy, so = cat.SortOrder }, tx);
+        }
+        await c.ExecuteAsync("UPDATE channel SET hidden=1 WHERE providerId=@providerId AND remoteId=@r", b.HiddenChannels.Select(r => new { providerId, r }), tx);
+        await c.ExecuteAsync("UPDATE channel SET parentalLock=1 WHERE providerId=@providerId AND remoteId=@r", b.LockedChannels.Select(r => new { providerId, r }), tx);
+        await c.ExecuteAsync("UPDATE channel SET customNumber=@n WHERE providerId=@providerId AND remoteId=@r", b.ChannelNumbers.Select(x => new { providerId, r = x.Channel, n = x.Number }), tx);
+        await c.ExecuteAsync("UPDATE channel SET customName=@n, epgOffsetMinutes=@o, customLogo=@l WHERE providerId=@providerId AND remoteId=@r", b.ChannelEdits.Select(x => new { providerId, r = x.Channel, n = x.Name, o = x.OffsetMinutes, l = x.Logo }), tx);
+        foreach (var order in b.ChannelOrder)
+            await c.ExecuteAsync("UPDATE channel SET sortOrder=@o WHERE providerId=@providerId AND remoteId=@r", order.Channels.Select((r, o) => new { providerId, r, o }), tx);
+
+        await c.ExecuteAsync("DELETE FROM custom_group WHERE providerId=@providerId", pid, tx);
+        foreach (var g in b.Groups)
+        {
+            var gid = await c.ExecuteScalarAsync<long>("INSERT INTO custom_group(providerId,name,sortOrder,placement,sortBy) VALUES(@providerId,@n,@so,@pl,@sb); SELECT last_insert_rowid();",
+                new { providerId, n = g.Name, so = g.SortOrder, pl = (int)(Enum.TryParse<GroupPlacement>(g.Placement, out var gp) ? gp : GroupPlacement.Normal), sb = (int)(Enum.TryParse<SortBy>(g.SortBy, out var gs) ? gs : SortBy.Playlist) }, tx);
+            await c.ExecuteAsync("INSERT OR IGNORE INTO custom_group_channel(groupId,channelId,sortOrder) SELECT @gid, id, @o FROM channel WHERE providerId=@providerId AND remoteId=@r",
+                g.Channels.Select((r, o) => new { gid, providerId, r, o }), tx);
+        }
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (var f in b.Favourites)
+        {
+            var (kind, table) = f.Kind switch { "Live" => (0, "channel"), "Movie" => (1, "movie"), _ => (2, "series") };
+            await c.ExecuteAsync($"INSERT OR IGNORE INTO favourite(providerId,kind,itemId,addedAt,sortOrder) SELECT @providerId,@kind,id,@now,0 FROM {table} WHERE providerId=@providerId AND remoteId=@r",
+                new { providerId, kind, now, r = f.RemoteId }, tx);
+        }
+        foreach (var p in b.Progress)
+        {
+            var (kind, table) = p.Kind == "Movie" ? (1, "movie") : (2, "series");
+            await c.ExecuteAsync($"""
+                INSERT OR REPLACE INTO progress(providerId,kind,itemId,episode,positionMs,durationMs,updatedAt,completed)
+                SELECT @providerId,@kind,id,@ep,@pos,@dur,@upd,@done FROM {table} WHERE providerId=@providerId AND remoteId=@r
+                """, new { providerId, kind, r = p.RemoteId, ep = p.Episode, pos = p.PositionMs, dur = p.DurationMs, upd = p.UpdatedAt, done = p.Completed }, tx);
+        }
+        await tx.CommitAsync(ct);
+    }
+}

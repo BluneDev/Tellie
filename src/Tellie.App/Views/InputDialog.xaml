@@ -1,0 +1,19 @@
+<Window x:Class="Tellie.App.Views.InputDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tellie" Width="520" Height="360" WindowStartupLocation="CenterOwner"
+        WindowStyle="None" AllowsTransparency="True" Background="#99000000" ResizeMode="NoResize" ShowInTaskbar="False"
+        Foreground="{DynamicResource TvText}" FontFamily="{DynamicResource TvFont}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Border x:Name="Panel" Width="420" Background="{DynamicResource TvMenu}" CornerRadius="12" Padding="20"
+            HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+            <TextBlock x:Name="Heading" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TvMuted}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Body" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <TextBox x:Name="Box" Style="{StaticResource TvField}" Visibility="Collapsed" KeyDown="Box_KeyDown"/>
+            <PasswordBox x:Name="Secret" Style="{StaticResource TvSecret}" Visibility="Collapsed" KeyDown="Box_KeyDown"/>
+            <Button x:Name="Yes" Style="{StaticResource TvItem}" Padding="14,7" Margin="0,12,0,2" Click="Yes_Click"/>
+            <Button x:Name="No" Style="{StaticResource TvItem}" Padding="14,7" Click="No_Click"/>
+        </StackPanel>
+    </Border>
+</Window>

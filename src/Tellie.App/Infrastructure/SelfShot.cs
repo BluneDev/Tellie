@@ -1,0 +1,63 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace Tellie.App.Infrastructure;
+
+/// <summary>
+/// Developer aid: "Tellie.exe --shot out.png [--page live] [--delay 4]" renders the main window's WPF visuals to a PNG and exits.
+/// "--do a,b" opens parts of the screen (menu, rail, full...) on the way there.
+/// </summary>
+public static class SelfShot
+{
+    public static bool TryParse(string[] args, out string path, out string? page, out double delay)
+    {
+        path = ""; page = null; delay = 4;
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--shot" && i + 1 < args.Length) path = args[++i];
+            else if (args[i] == "--page" && i + 1 < args.Length) page = args[++i];
+            else if (args[i] == "--delay" && i + 1 < args.Length) double.TryParse(args[++i], System.Globalization.CultureInfo.InvariantCulture, out delay);
+        }
+        return path.Length > 0;
+    }
+
+    public static void Schedule(Window w, string path, double delay, Action<string?>? navigate, string? page, string[] args)
+    {
+        if (page != null) navigate?.Invoke(page);
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(delay) };
+        t.Tick += (_, _) =>
+        {
+            t.Stop();
+            try
+            {
+                var shot = Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault() as Window ?? w;
+                var dpi = VisualTreeHelper.GetDpi(shot);
+                var wpx = (int)Math.Ceiling(shot.ActualWidth * dpi.DpiScaleX); var hpx = (int)Math.Ceiling(shot.ActualHeight * dpi.DpiScaleY);
+                var rtb = new RenderTargetBitmap(wpx, hpx, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+                rtb.Render((Visual)shot.Content);
+                var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                using var fs = File.Create(path); enc.Save(fs);
+            }
+            catch (Exception ex) { File.WriteAllText(path + ".error.txt", ex.ToString()); }
+            Application.Current.Shutdown();
+        };
+        t.Start();
+        var i = Array.IndexOf(args, "--do");
+        if (i < 0 || i + 1 >= args.Length) return;
+        var steps = new Queue<string>(args[i + 1].Split(','));
+        var d = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        d.Tick += (_, _) =>
+        {
+            if (steps.Count == 0) { d.Stop(); return; }
+            var step = steps.Dequeue();
+            if (step == "tabs") ((ShellWindow)w).GoToNav();   // highlight the current tab
+            else if (step == "popout") ((ShellWindow)w).PopOut();
+            else if (step == "popbar") Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault()?.ShowControls();
+            else (((ShellWindow)w).CurrentPage)?.Debug(step);
+        };
+        d.Start();
+    }
+}

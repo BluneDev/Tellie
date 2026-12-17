@@ -1,0 +1,12 @@
+﻿<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Authors>Ry</Authors>
+    <Company>Personal</Company>
+    <Product>Tellie</Product>
+    <Copyright>GPL-3.0. Portions Copyright (C) 2026 Jonathan Whittall; see NOTICE.</Copyright>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,252 @@
+using Dapper;
+using Tellie.Core.Models;
+using Microsoft.Data.Sqlite;
+
+namespace Tellie.Data;
+
+public sealed class CatalogueData
+{
+    public List<Category> Categories { get; set; } = new();
+    public List<Channel> Channels { get; set; } = new();
+    public List<Movie> Movies { get; set; } = new();
+    public List<Series> Series { get; set; } = new();
+    /// <summary>Kinds that were actually fetched. Content of other kinds is left alone.</summary>
+    public HashSet<Kind> Kinds { get; set; } = new();
+}
+
+/// <summary>Categories, channels, movies, series and episodes, plus the per-channel user edits kept across syncs.</summary>
+public sealed class CatalogueRepository
+{
+    private readonly Database _db;
+    public CatalogueRepository(Database db) => _db = db;
+
+    // ---------- sync ----------
+
+    /// <summary>
+    /// Replaces a playlist's catalogue. Rows are upserted by (provider, remote id) so every user edit (custom name,
+    /// number, hidden, parental lock, merge, ordering, favourites, progress) survives; rows no longer in the playlist go.
+    /// </summary>
+    public async Task SaveCatalogueAsync(long providerId, CatalogueData data, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
+
+        foreach (var kind in data.Kinds)
+        {
+            var cats = data.Categories.Where(x => x.Kind == kind).DistinctBy(x => x.RemoteId).ToList();
+            await c.ExecuteAsync("""
+                INSERT INTO category(providerId,kind,remoteId,name,sortOrder) VALUES(@ProviderId,@Kind,@RemoteId,@Name,@SortOrder)
+                ON CONFLICT(providerId,kind,remoteId) DO UPDATE SET name=excluded.name, sortOrder=excluded.sortOrder
+                """, cats.Select(x => new { ProviderId = providerId, Kind = (int)kind, x.RemoteId, x.Name, x.SortOrder }), tx);
+            await DeleteMissing(c, tx, "category", providerId, cats.Select(x => x.RemoteId), "kind=" + (int)kind);
+        }
+        var catIds = (await c.QueryAsync<Category>("SELECT * FROM category WHERE providerId=@providerId", new { providerId }, tx))
+            .ToDictionary(x => (x.Kind, x.RemoteId), x => x.Id);
+        long? Cat(Kind k, string? rid) => rid != null && catIds.TryGetValue((k, rid), out var id) ? id : null;
+
+        if (data.Kinds.Contains(Kind.Live))
+        {
+            var chs = data.Channels.DistinctBy(x => x.RemoteId).ToList();
+            await c.ExecuteAsync("""
+                INSERT INTO channel(providerId,categoryId,remoteId,name,logo,number,tvgId,epgChannelId,streamUrl,drmType,drmKey,archiveDays,catchupSource)
+                VALUES(@ProviderId,@CategoryId,@RemoteId,@Name,@Logo,@Number,@TvgId,@EpgChannelId,@StreamUrl,@DrmType,@DrmKey,@ArchiveDays,@CatchupSource)
+                ON CONFLICT(providerId,remoteId) DO UPDATE SET categoryId=excluded.categoryId, name=excluded.name, logo=excluded.logo,
+                  number=excluded.number, tvgId=excluded.tvgId, epgChannelId=excluded.epgChannelId, streamUrl=excluded.streamUrl,
+                  drmType=excluded.drmType, drmKey=excluded.drmKey, archiveDays=excluded.archiveDays, catchupSource=excluded.catchupSource
+                """, chs.Select(x => new
+                {
+                    ProviderId = providerId, CategoryId = Cat(Kind.Live, x.CategoryRemoteId), x.RemoteId, x.Name, x.Logo, x.Number,
+                    x.TvgId, x.EpgChannelId, x.StreamUrl, x.DrmType, x.DrmKey, x.ArchiveDays, x.CatchupSource,
+                }), tx);
+            await DeleteMissing(c, tx, "channel", providerId, chs.Select(x => x.RemoteId));
+        }
+        if (data.Kinds.Contains(Kind.Movie))
+        {
+            var ms = data.Movies.DistinctBy(x => x.RemoteId).ToList();
+            await c.ExecuteAsync("""
+                INSERT INTO movie(providerId,categoryId,remoteId,name,poster,year,rating,streamUrl,addedAt)
+                VALUES(@ProviderId,@CategoryId,@RemoteId,@Name,@Poster,@Year,@Rating,@StreamUrl,@AddedAt)
+                ON CONFLICT(providerId,remoteId) DO UPDATE SET categoryId=excluded.categoryId, name=excluded.name, poster=excluded.poster,
+                  year=excluded.year, rating=excluded.rating, streamUrl=excluded.streamUrl, addedAt=excluded.addedAt
+                """, ms.Select(x => new { ProviderId = providerId, CategoryId = Cat(Kind.Movie, x.CategoryRemoteId), x.RemoteId, x.Name, x.Poster, x.Year, x.Rating, x.StreamUrl, x.AddedAt }), tx);
+            await DeleteMissing(c, tx, "movie", providerId, ms.Select(x => x.RemoteId));
+        }
+        if (data.Kinds.Contains(Kind.Series))
+        {
+            var ss = data.Series.DistinctBy(x => x.RemoteId).ToList();
+            await c.ExecuteAsync("""
+                INSERT INTO series(providerId,categoryId,remoteId,name,poster,year,rating,addedAt,backdrop,plot,genre)
+                VALUES(@ProviderId,@CategoryId,@RemoteId,@Name,@Poster,@Year,@Rating,@AddedAt,@Backdrop,@Plot,@Genre)
+                ON CONFLICT(providerId,remoteId) DO UPDATE SET categoryId=excluded.categoryId, name=excluded.name, poster=excluded.poster,
+                  year=excluded.year, rating=excluded.rating, addedAt=excluded.addedAt,
+                  backdrop=COALESCE(excluded.backdrop, backdrop), plot=COALESCE(excluded.plot, plot), genre=COALESCE(excluded.genre, genre)
+                """, ss.Select(x => new { ProviderId = providerId, CategoryId = Cat(Kind.Series, x.CategoryRemoteId), x.RemoteId, x.Name, x.Poster, x.Year, x.Rating, x.AddedAt, x.Backdrop, x.Plot, x.Genre }), tx);
+            await DeleteMissing(c, tx, "series", providerId, ss.Select(x => x.RemoteId));
+        }
+        await c.ExecuteAsync("UPDATE provider SET lastSync=@now WHERE id=@providerId", new { providerId, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, tx);
+        await tx.CommitAsync(ct);
+    }
+
+    private static async Task DeleteMissing(SqliteConnection c, SqliteTransaction tx, string table, long providerId, IEnumerable<string> keep, string? extra = null)
+    {
+        await c.ExecuteAsync("CREATE TEMP TABLE IF NOT EXISTS keep_ids(remoteId TEXT PRIMARY KEY) WITHOUT ROWID; DELETE FROM keep_ids;", transaction: tx);
+        await c.ExecuteAsync("INSERT OR IGNORE INTO keep_ids(remoteId) VALUES(@r)", keep.Select(r => new { r }), tx);
+        var where = $"providerId=@providerId AND remoteId NOT IN (SELECT remoteId FROM keep_ids)" + (extra != null ? $" AND {extra}" : "");
+        await c.ExecuteAsync($"DELETE FROM {table} WHERE {where}", new { providerId }, tx);
+    }
+
+    // ---------- categories ----------
+
+    public async Task<List<Category>> GetCategoriesAsync(long? providerId, Kind kind, bool includeHidden = false, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        var countSql = kind switch
+        {
+            Kind.Live => "(SELECT COUNT(*) FROM channel x WHERE x.categoryId=c.id AND x.mergedInto IS NULL AND (@all=1 OR x.hidden=0))",
+            Kind.Movie => "(SELECT COUNT(*) FROM movie x WHERE x.categoryId=c.id)",
+            _ => "(SELECT COUNT(*) FROM series x WHERE x.categoryId=c.id)",
+        };
+        var rows = await c.QueryAsync<Category>($"""
+            SELECT c.*, {countSql} AS Count FROM category c JOIN provider p ON p.id=c.providerId
+            WHERE c.kind=@kind AND p.enabled=1 AND (@pid IS NULL OR c.providerId=@pid) AND (@all=1 OR c.hidden=0)
+            ORDER BY c.pinned DESC, c.providerId, c.sortOrder, c.name
+            """, new { kind = (int)kind, pid = providerId, all = includeHidden ? 1 : 0 });
+        return rows.Where(r => includeHidden || r.Count > 0).ToList();
+    }
+
+    public async Task UpdateCategoryAsync(long id, bool? hidden = null, bool? pinned = null, bool? parentalLock = null, SortBy? sortBy = null, int? sortOrder = null)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync("""
+            UPDATE category SET hidden=COALESCE(@hidden,hidden), pinned=COALESCE(@pinned,pinned), parentalLock=COALESCE(@lock,parentalLock),
+              sortBy=COALESCE(@sortBy,sortBy), sortOrder=COALESCE(@sortOrder,sortOrder) WHERE id=@id
+            """, new { id, hidden, pinned, @lock = parentalLock, sortBy = (int?)sortBy, sortOrder });
+    }
+
+    // ---------- channels ----------
+
+    public async Task<List<Channel>> GetChannelsAsync(long categoryId, bool includeHidden = false, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        return (await c.QueryAsync<Channel>(
+            "SELECT * FROM channel WHERE categoryId=@categoryId AND mergedInto IS NULL AND (@all=1 OR hidden=0) ORDER BY COALESCE(customNumber,number,2147483647), id",
+            new { categoryId, all = includeHidden ? 1 : 0 })).ToList();
+    }
+
+    public async Task<List<Channel>> GetAllChannelsAsync(long? providerId = null, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        return (await c.QueryAsync<Channel>(
+            "SELECT ch.* FROM channel ch JOIN provider p ON p.id=ch.providerId WHERE p.enabled=1 AND (@pid IS NULL OR ch.providerId=@pid)", new { pid = providerId })).ToList();
+    }
+
+    public async Task<Channel?> GetChannelAsync(long id)
+    {
+        await using var c = await _db.OpenAsync();
+        return await c.QuerySingleOrDefaultAsync<Channel>("SELECT * FROM channel WHERE id=@id", new { id });
+    }
+
+    /// <summary>Sources merged into a head channel, best quality first (the head plays first, then these as fallbacks).</summary>
+    public async Task<List<Channel>> GetMergeSourcesAsync(long headId)
+    {
+        await using var c = await _db.OpenAsync();
+        return (await c.QueryAsync<Channel>("SELECT * FROM channel WHERE mergedInto=@headId", new { headId })).ToList();
+    }
+
+    public async Task UpdateChannelAsync(Channel ch)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync("""
+            UPDATE channel SET customName=@CustomName, customLogo=@CustomLogo, customNumber=@CustomNumber, hidden=@Hidden,
+              epgOffsetMinutes=@EpgOffsetMinutes, sortOrder=@SortOrder, parentalLock=@ParentalLock, builtinLogo=@BuiltinLogo, epgLogo=@EpgLogo
+            WHERE id=@Id
+            """, ch);
+    }
+
+    public async Task SetMergesAsync(long providerId, IEnumerable<(long Member, long Head)> merges)
+    {
+        await using var c = await _db.OpenAsync();
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
+        await c.ExecuteAsync("UPDATE channel SET mergedInto=NULL, mergeHead=0 WHERE providerId=@providerId", new { providerId }, tx);
+        var list = merges.ToList();
+        await c.ExecuteAsync("UPDATE channel SET mergedInto=@Head WHERE id=@Member", list.Select(m => new { m.Member, m.Head }), tx);
+        await c.ExecuteAsync("UPDATE channel SET mergeHead=1 WHERE id=@Head", list.Select(m => new { m.Head }).Distinct(), tx);
+        await tx.CommitAsync();
+    }
+
+    public async Task SetChannelOrderAsync(IReadOnlyList<long> orderedIds)
+    {
+        await using var c = await _db.OpenAsync();
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
+        await c.ExecuteAsync("UPDATE channel SET sortOrder=@o WHERE id=@id", orderedIds.Select((id, o) => new { id, o }), tx);
+        await tx.CommitAsync();
+    }
+
+    // ---------- movies and series ----------
+
+    private static string Order(VodSortKey s) => s switch
+    {
+        VodSortKey.Az => "name COLLATE NOCASE",
+        VodSortKey.Added => "addedAt DESC",
+        _ => "id",
+    };
+
+    public enum VodSortKey { Playlist, Az, Added }
+
+    public async Task<List<Movie>> GetMoviesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
+    {
+        await using var c = await _db.OpenAsync();
+        return (await c.QueryAsync<Movie>($"""
+            SELECT m.* FROM movie m JOIN provider p ON p.id=m.providerId
+            WHERE p.enabled=1 AND (@cat IS NULL OR m.categoryId=@cat) AND (@pid IS NULL OR m.providerId=@pid)
+            ORDER BY {Order(sort)} LIMIT @limit
+            """, new { cat = categoryId, pid = providerId, limit })).ToList();
+    }
+
+    public async Task<List<Series>> GetSeriesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
+    {
+        await using var c = await _db.OpenAsync();
+        return (await c.QueryAsync<Series>($"""
+            SELECT s.* FROM series s JOIN provider p ON p.id=s.providerId
+            WHERE p.enabled=1 AND (@cat IS NULL OR s.categoryId=@cat) AND (@pid IS NULL OR s.providerId=@pid)
+            ORDER BY {Order(sort)} LIMIT @limit
+            """, new { cat = categoryId, pid = providerId, limit })).ToList();
+    }
+
+    public async Task<Movie?> GetMovieAsync(long id)
+    {
+        await using var c = await _db.OpenAsync();
+        return await c.QuerySingleOrDefaultAsync<Movie>("SELECT * FROM movie WHERE id=@id", new { id });
+    }
+
+    public async Task<Series?> GetSeriesByIdAsync(long id)
+    {
+        await using var c = await _db.OpenAsync();
+        return await c.QuerySingleOrDefaultAsync<Series>("SELECT * FROM series WHERE id=@id", new { id });
+    }
+
+    public async Task SaveMovieDetailAsync(Movie m)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync("""UPDATE movie SET backdrop=@Backdrop, plot=@Plot, genre=@Genre, director=@Director, "cast"=@Cast, durationSecs=@DurationSecs, poster=COALESCE(poster,@Poster), year=COALESCE(year,@Year) WHERE id=@Id""", m);
+    }
+
+    public async Task SaveSeriesDetailAsync(Series s, IReadOnlyList<Episode> episodes)
+    {
+        await using var c = await _db.OpenAsync();
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
+        await c.ExecuteAsync("UPDATE series SET backdrop=@Backdrop, plot=@Plot, genre=@Genre, poster=COALESCE(poster,@Poster) WHERE id=@Id", s, tx);
+        await c.ExecuteAsync("DELETE FROM episode WHERE seriesId=@id", new { id = s.Id }, tx);
+        await c.ExecuteAsync("""
+            INSERT INTO episode(seriesId,remoteId,season,number,title,plot,thumb,durationSecs,streamUrl)
+            VALUES(@SeriesId,@RemoteId,@Season,@Number,@Title,@Plot,@Thumb,@DurationSecs,@StreamUrl)
+            """, episodes.Select(e => new { SeriesId = s.Id, e.RemoteId, e.Season, e.Number, e.Title, e.Plot, e.Thumb, e.DurationSecs, e.StreamUrl }), tx);
+        await tx.CommitAsync();
+    }
+
+    public async Task<List<Episode>> GetEpisodesAsync(long seriesId)
+    {
+        await using var c = await _db.OpenAsync();
+        return (await c.QueryAsync<Episode>("SELECT * FROM episode WHERE seriesId=@seriesId ORDER BY season, number", new { seriesId })).ToList();
+    }
+}

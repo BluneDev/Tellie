@@ -1,0 +1,173 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Tellie.Core.Settings;
+
+public enum ThemeId
+{
+    CelestialGlass, CelestialQ, CelestialPlus, CelestialRetro, TvFriend, Teletext, LiquidGlass, Xcube360, Gamestation,
+}
+
+public enum ThemeColour { Default, Purple, Teal, Green, Red, Graphite, Custom }
+public enum VideoAspect { Auto, Wide16x9, Standard4x3, Fill }
+public enum LogoKind { Playlist, OpenSource, Pack, Epg }
+public enum GuideKind { Playlist, User, OpenSource }
+public enum VodSort { Playlist, Az, Added }
+public enum MergeBy { Resolution, Latency }
+public enum UnlockFor { App, Hour, Always }
+
+/// <summary>
+/// App-wide settings, a Windows subset of the original's ~150 keys (see docs/feature-spec.md section 6).
+/// Stored as JSON next to the database. Secrets (PIN, SMB, API keys) are never part of this class's backup.
+/// </summary>
+public sealed class AppSettings
+{
+    // Look
+    public ThemeId Theme { get; set; } = ThemeId.CelestialGlass;
+    public ThemeColour ThemeColour { get; set; } = ThemeColour.Default;
+    public bool ThemeDark { get; set; }
+    /// <summary>accent,background,text,accentText as RRGGBB, any may be empty.</summary>
+    public string CustomColours { get; set; } = "";
+    public int GuideRows { get; set; } = 7;
+    public bool ShowChannelNumbers { get; set; } = true;
+    public bool WideGuideNames { get; set; }
+    public bool MarkPlaying { get; set; }
+    public bool Clock24h { get; set; } = true;
+    public bool ShowClock { get; set; } = true;
+
+    // Behaviour
+    public bool LastChannelOnStart { get; set; } = true;
+    public long? LastLiveChannelId { get; set; }
+    public bool ConfirmExit { get; set; }
+    public bool OkFullScreen { get; set; }
+    public bool VodTabs { get; set; } = true;
+    public bool SportsTab { get; set; } = true;
+    public bool StartMinimisedToTray { get; set; }
+    public bool CloseToTray { get; set; }
+    public bool ShowRecent { get; set; } = true;
+
+    // Guide
+    public int EpgUpdateIntervalHours { get; set; } = 12;
+    public bool EpgUpdateOnStart { get; set; } = true;
+    public int EpgDaysToKeep { get; set; } = 7;
+    public int EpgPastDays { get; set; } = 1;
+    public List<GuideKind> GuideOrder { get; set; } = new() { GuideKind.Playlist, GuideKind.User, GuideKind.OpenSource };
+    public List<LogoKind> LogoOrder { get; set; } = new() { LogoKind.Playlist, LogoKind.OpenSource };
+    public bool BorrowSiblingGuide { get; set; } = true;
+    public bool UseOpenSourceGuide { get; set; }
+    public List<string> OpenSourceGuideFiles { get; set; } = new();
+    public string LogoPackFolder { get; set; } = "";
+
+    // Channels
+    public bool MergeChannels { get; set; }
+    public bool MergeAcross { get; set; }
+    public MergeBy MergeBy { get; set; } = MergeBy.Resolution;
+    public bool RemoveNameSymbols { get; set; }
+    public bool HideHeaderChannels { get; set; }
+    public VodSort VodSort { get; set; } = VodSort.Playlist;
+    public int PlaylistUpdateHours { get; set; } = 24;
+
+    // Playback
+    public VideoAspect VideoAspect { get; set; } = VideoAspect.Auto;
+    public int AudioDelayMs { get; set; }
+    public int BufferSeconds { get; set; }
+    public bool SubtitlesOn { get; set; }
+    public string? SubtitleLanguage { get; set; }
+    public bool HardwareDecoding { get; set; } = true;
+    public bool CatchUpOn { get; set; } = true;
+    public int Volume { get; set; } = 100;
+    public bool AutoplayNext { get; set; } = true;
+
+    // Recording
+    public bool RecordingOn { get; set; } = true;
+    public string RecordFolder { get; set; } = "";
+    public int StartEarlyMin { get; set; } = 2;
+    public int EndLateMin { get; set; } = 5;
+    public bool KeepAwake { get; set; } = true;
+
+    // SportsHub
+    public List<string> SportsLeagues { get; set; } = new() { "soccer/eng.1", "soccer/uefa.champions" };
+    public List<string> SportsTeams { get; set; } = new();
+    public bool SpoilerFree { get; set; }
+    public bool SportsReminders { get; set; }
+
+    // Parental. PinHash / WordHash are hashes, never the PIN itself, and are not written to backups.
+    public bool ParentalOn { get; set; }
+    public string? PinHash { get; set; }
+    public string? WordHash { get; set; }
+    public int AgeLimit { get; set; } = 12;
+    public bool LockUnrated { get; set; }
+    public bool LockSettings { get; set; }
+    public UnlockFor UnlockFor { get; set; } = UnlockFor.App;
+
+    /// <summary>Clamps values to the ranges the UI offers, so a hand-edited file cannot break the app.</summary>
+    public AppSettings Clamped()
+    {
+        EpgUpdateIntervalHours = new[] { 6, 12, 24, 48 }.Contains(EpgUpdateIntervalHours) ? EpgUpdateIntervalHours : 12;
+        PlaylistUpdateHours = new[] { 6, 12, 24, 48 }.Contains(PlaylistUpdateHours) ? PlaylistUpdateHours : 24;
+        EpgDaysToKeep = Math.Clamp(EpgDaysToKeep, 1, 14);
+        EpgPastDays = Math.Clamp(EpgPastDays, 0, 7);
+        GuideRows = Math.Clamp(GuideRows, 4, 15);
+        StartEarlyMin = Math.Clamp(StartEarlyMin, 0, 30);
+        EndLateMin = Math.Clamp(EndLateMin, 0, 60);
+        AudioDelayMs = Math.Clamp(AudioDelayMs, -1000, 1000);
+        BufferSeconds = Math.Clamp(BufferSeconds, 0, 60);
+        Volume = Math.Clamp(Volume, 0, 200);
+        AgeLimit = Math.Clamp(AgeLimit, 0, 21);
+        return this;
+    }
+
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public AppSettings Clone() => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this, Json), Json)!;
+}
+
+/// <summary>Reads and writes settings.json atomically.</summary>
+public sealed class SettingsStore
+{
+    private readonly string _path;
+    private readonly object _gate = new();
+    public AppSettings Current { get; private set; } = new();
+    public event Action<AppSettings>? Changed;
+
+    public SettingsStore(string path)
+    {
+        _path = path;
+        Load();
+    }
+
+    private void Load()
+    {
+        try
+        {
+            if (File.Exists(_path))
+                Current = (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), AppSettings.Json) ?? new()).Clamped();
+        }
+        catch (Exception ex) when (ex is JsonException or IOException)
+        {
+            // A corrupt file is kept for inspection and replaced by defaults.
+            try { File.Move(_path, _path + ".bad", overwrite: true); } catch (IOException) { }
+            Current = new AppSettings();
+        }
+    }
+
+    public void Update(Action<AppSettings> change)
+    {
+        lock (_gate)
+        {
+            var next = Current.Clone();
+            change(next);
+            Current = next.Clamped();
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            var tmp = _path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(Current, AppSettings.Json));
+            File.Move(tmp, _path, overwrite: true);
+        }
+        Changed?.Invoke(Current);
+    }
+}

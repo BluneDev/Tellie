@@ -1,0 +1,9 @@
+<UserControl x:Class="Tellie.App.Views.SportsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <Grid>
+        <StackPanel x:Name="Pills" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="24,62,0,0"/>
+        <Grid x:Name="Body" Margin="24,98,24,12"/>
+    </Grid>
+</UserControl>

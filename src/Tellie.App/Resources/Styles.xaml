@@ -1,0 +1,235 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Tellie.App.Controls">
+
+    <!-- The focusable "thing you can press": white with dark text when focused, like the remote's highlight. -->
+    <Style x:Key="TvBase" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="c:Tv.HoverFocus" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{Binding Path=(c:Tv.Radius), RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Border x:Name="Hi" Background="{DynamicResource TvFocus}" Opacity="0"
+                                CornerRadius="{Binding Path=(c:Tv.Radius), RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Border Padding="{TemplateBinding Padding}" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard><DoubleAnimation Storyboard.TargetName="Hi" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.09"/></Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard><DoubleAnimation Storyboard.TargetName="Hi" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/></Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Top navigation tab -->
+    <Style x:Key="TvTab" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="Padding" Value="13,5"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
+        <Setter Property="c:Tv.Radius" Value="15"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Style.Triggers>
+            <Trigger Property="c:Tv.Selected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+            </Trigger>
+            <!-- Last, so the dark text also wins on the current item while it has the white highlight. -->
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Page pills (SportsHub, days, seasons) -->
+    <Style x:Key="TvPill" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="Padding" Value="14,6"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
+        <Setter Property="Background" Value="{DynamicResource TvWashFaint}"/>
+        <Setter Property="c:Tv.Radius" Value="15"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Style.Triggers>
+            <Trigger Property="c:Tv.Selected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+            </Trigger>
+            <!-- Last, so the dark text also wins on the current item while it has the white highlight. -->
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Play / Favourite buttons -->
+    <Style x:Key="TvButton" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="Padding" Value="16,8"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+        <Setter Property="c:Tv.Radius" Value="6"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <!-- Settings and recordings rows -->
+    <Style x:Key="TvRow" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="Padding" Value="14,9"/>
+        <Setter Property="Margin" Value="0,0,0,6"/>
+        <Setter Property="MinHeight" Value="44"/>
+        <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+        <Setter Property="c:Tv.Radius" Value="10"/>
+    </Style>
+
+    <!-- Settings group list, menus, category rail -->
+    <Style x:Key="TvItem" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="Padding" Value="11,8"/>
+        <Setter Property="Margin" Value="0,0,0,3"/>
+        <Setter Property="c:Tv.Radius" Value="5"/>
+        <Setter Property="FontSize" Value="14"/>
+    </Style>
+
+    <Style x:Key="TvGroupItem" TargetType="Button" BasedOn="{StaticResource TvItem}">
+        <Setter Property="Padding" Value="14,9"/>
+        <Setter Property="Margin" Value="0,0,0,2"/>
+        <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
+        <Setter Property="c:Tv.Radius" Value="8"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Style.Triggers>
+            <Trigger Property="c:Tv.Selected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+            </Trigger>
+            <!-- Last, so the dark text also wins on the current item while it has the white highlight. -->
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A poster, tile or card that grows a white frame instead of turning white -->
+    <Style x:Key="TvFrame" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="c:Tv.HoverFocus" Value="True"/>
+        <Setter Property="c:Tv.Radius" Value="8"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" BorderThickness="2" BorderBrush="Transparent" Padding="3" Background="Transparent" RenderTransformOrigin="0.5,0.5"
+                            CornerRadius="{Binding Path=(c:Tv.Radius), RelativeSource={RelativeSource TemplatedParent}}">
+                        <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TvFocus}"/>
+                            <Setter Property="Panel.ZIndex" Value="1"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.06" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.06" Duration="0:0:0.16"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.16"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TvField" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TvText}"/>
+        <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="c:Tv.Radius" Value="8"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent"
+                            CornerRadius="{Binding Path=(c:Tv.Radius), RelativeSource={RelativeSource TemplatedParent}}">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TvFocus}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TvSecret" TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TvText}"/>
+        <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent" CornerRadius="8">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TvFocus}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Thin, quiet scroll bar for the few places that show one -->
+    <Style TargetType="ScrollViewer" x:Key="TvScroll">
+        <Setter Property="VerticalScrollBarVisibility" Value="Hidden"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
+</ResourceDictionary>

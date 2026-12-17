@@ -1,0 +1,662 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Tellie.App.Controls;
+using Tellie.App.Services;
+using Tellie.App.ViewModels;
+using Tellie.Core.Models;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Tellie.App.Views;
+
+/// <summary>Movies and Series: artwork, the focused title, a row of posters per category, and the detail screen.</summary>
+public partial class VodView : UserControl, ITvPage
+{
+    private const double PosterWidth = 110, PosterHeight = 165, RowHeight = 222;
+
+    private VodViewModel? _vm;
+    private CategoryItem? _picked;                 // a category chosen from the rail; null = rows of all of them
+    private readonly List<Row> _rows = new();
+    private int _rowTicket;
+    private bool _gridDirty;
+    private readonly DispatcherTimer _detailDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private VodItem? _focused;
+    private Button? _lastPoster;
+
+    private sealed class Row
+    {
+        public required CategoryItem Category;
+        public required StackPanel Host;
+        public required StackPanel Posters;
+        public List<VodItem>? Items;
+        public bool Loading;
+        public int Current;
+    }
+
+    public VodView()
+    {
+        InitializeComponent();
+        SearchIcon.Content = Tv.Icon(Icons.Search, 12);
+        Search.TextChanged += (_, _) =>
+        {
+            SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (_vm != null) { _vm.Filter = Search.Text; ShowList(); }
+        };
+        CategoryPill.Click += (_, _) => OpenRail();
+        RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
+        RowScroll.ScrollChanged += (_, _) => FillVisibleRows();
+        SizeChanged += (_, _) => { PadRows(); FillVisibleRows(); };
+        _detailDelay.Tick += async (_, _) =>
+        {
+            _detailDelay.Stop();
+            if (_focused?.Model is not Movie m || _vm == null) return;
+            var item = _focused;
+            var full = await _vm.DetailAsync(m);
+            if (ReferenceEquals(item, _focused)) ShowHero(full.Name, full.Year, full.Rating, full.Genre, full.DurationSecs, full.Plot, full.Backdrop ?? full.Poster);
+        };
+        DataContextChanged += (_, _) => Attach(DataContext as VodViewModel);
+        Loaded += (_, _) => Tint();
+        Loaded += (_, _) => Service<DownloadService>().Changed += DownloadsChanged;
+        Unloaded += (_, _) => Service<DownloadService>().Changed -= DownloadsChanged;
+    }
+
+    private void Tint()
+    {
+        if (TryFindResource("TvPageColor") is not Color page) return;
+        Color At(double a) => Color.FromArgb((byte)(a * 255), page.R, page.G, page.B);
+        BackdropSide.Fill = new LinearGradientBrush(new GradientStopCollection { new(At(1), 0), new(At(0.85), 0.22), new(At(0.2), 0.6), new(At(0), 1) }, new Point(0, 0), new Point(1, 0));
+        BackdropBottom.Fill = new LinearGradientBrush(new GradientStopCollection { new(At(0), 0.45), new(At(0.6), 0.75), new(At(1), 1) }, new Point(0, 0), new Point(0, 1));
+    }
+
+    private void Attach(VodViewModel? vm)
+    {
+        if (vm == null || _vm != null) return;
+        _vm = vm;
+        vm.Categories.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(RebuildRowsOnce, DispatcherPriority.DataBind);
+        vm.Items.CollectionChanged += OnItemsChanged;
+        vm.PropertyChanged += OnVmChanged;
+        SearchHint.Text = $"Search {AllName}…";
+        CategoryPill.Content = "◀ " + AllName;
+        RebuildRowsOnce();
+    }
+
+    private string Noun => _vm?.IsSeries == true ? "series" : "movies";
+    private string AllName => _vm?.IsSeries == true ? "All Series" : "All Movies";
+
+    private void OnVmChanged(object? s, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(VodViewModel.DetailOpen): if (_vm!.DetailOpen) ShowDetail(); else HideDetail(); break;
+            case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
+                if (_vm!.DetailOpen) QueueDetail(); break;
+            case nameof(VodViewModel.NoContent): ShowList(); break;
+        }
+    }
+
+    // ---- Rows of posters -----------------------------------------------------------------------------------------
+
+    private int _rebuild;
+
+    private async void RebuildRowsOnce()
+    {
+        if (_vm == null) return;
+        var ticket = ++_rebuild;
+        await Task.Delay(60);
+        if (ticket != _rebuild) return;
+
+        _rows.Clear();
+        RowStack.Children.Clear();
+        _rowTicket++;
+        var special = _vm.Categories.Where(c => c.Key is "fav" or "continue").ToList();
+        foreach (var category in special)
+        {
+            var items = await _vm.QueryAsync(category);
+            if (ticket != _rebuild) return;
+            if (items.Count > 0) AddRow(category, items);
+        }
+        foreach (var category in _vm.Categories.Where(c => c.Category != null && c.Count > 0)) AddRow(category, null);
+        PadRows();
+        ShowList();
+        _ = Dispatcher.BeginInvoke(() => { FillVisibleRows(); if (IsKeyboardFocusWithin || Keyboard.FocusedElement is Window) FocusDefault(); }, DispatcherPriority.Loaded);
+    }
+
+    private void AddRow(CategoryItem category, List<VodItem>? items)
+    {
+        var posters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 40, 4) };
+        var scroll = new ScrollViewer
+        {
+            Content = posters, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Focusable = false, Height = PosterHeight + 22,
+        };
+        scroll.PreviewMouseWheel += (_, e) =>
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Shift) { scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta); e.Handled = true; }
+        };
+        var title = Tv.Text(category.Name.Length == 0 ? "Uncategorised" : category.Name, 14, FontWeights.SemiBold).With(margin: new Thickness(8, 0, 0, 0), height: 18);
+        var host = Tv.Column(title, scroll);
+        host.Height = RowHeight;
+        var row = new Row { Category = category, Host = host, Posters = posters, Items = items };
+        _rows.Add(row);
+        RowStack.Children.Add(host);
+        if (items != null) AddPosters(row, 14);
+    }
+
+    private void AddPosters(Row row, int upTo)
+    {
+        if (row.Items == null) return;
+        for (var i = row.Posters.Children.Count; i < Math.Min(upTo, row.Items.Count); i++)
+        {
+            var poster = Poster(row.Items[i]);
+            var index = i;
+            poster.GotKeyboardFocus += (_, _) =>
+            {
+                row.Current = index;
+                AddPosters(row, index + 14);
+                var at = _rows.IndexOf(row);
+                Dispatcher.BeginInvoke(() => RowScroll.ScrollToVerticalOffset(at * RowHeight), DispatcherPriority.Input);
+                FillRows(at, at + 2);
+            };
+            poster.Margin = new Thickness(3, 0, 3, 0);
+            row.Posters.Children.Add(poster);
+        }
+    }
+
+    private void PadRows() => RowStack.Margin = new Thickness(0, 0, 0, Math.Max(0, ActualHeight - 256 - RowHeight));
+
+    private void FillVisibleRows()
+    {
+        if (_rows.Count == 0) return;
+        var first = (int)(RowScroll.VerticalOffset / RowHeight);
+        FillRows(first, first + 3);
+    }
+
+    private async void FillRows(int first, int last)
+    {
+        if (_vm == null) return;
+        var ticket = _rowTicket;
+        for (var i = Math.Max(0, first); i <= last && i < _rows.Count; i++)
+        {
+            var row = _rows[i];
+            if (row.Items != null || row.Loading) continue;
+            row.Loading = true;
+            var items = await _vm.CanShowAsync(row.Category) ? await _vm.QueryAsync(row.Category) : new List<VodItem>();
+            if (ticket != _rowTicket) return;
+            row.Items = items;
+            if (items.Count == 0)
+                row.Posters.Children.Add(Tv.Button("TvButton", "Locked — enter PIN", () => Pick(row.Category), new Thickness(8, 60, 0, 0)));
+            else AddPosters(row, 14);
+        }
+    }
+
+    private Button Poster(VodItem item)
+    {
+        var box = new Grid { Width = PosterWidth, Height = PosterHeight, Clip = new RectangleGeometry(new Rect(0, 0, PosterWidth, PosterHeight), 6, 6) };
+        box.SetResourceReference(Panel.BackgroundProperty, "TvCard");
+        box.Children.Add(new TextBlock
+        {
+            Text = item.Name, FontSize = 11, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, MaxHeight = 48,
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(7),
+        });
+        box.Children.Add(LogoImage.For(item.Poster, 240, Stretch.UniformToFill));
+        if (item.Progress > 0)
+        {
+            var bar = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Bottom };
+            bar.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255)) });
+            var fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, Width = PosterWidth * item.Progress };
+            fill.SetResourceReference(Border.BackgroundProperty, "TvAccent");
+            bar.Children.Add(fill);
+            box.Children.Add(bar);
+        }
+        var button = Tv.Button("TvFrame", box, () => _ = _vm!.OpenCommand.ExecuteAsync(item));
+        button.Tag = item;
+        button.VerticalAlignment = VerticalAlignment.Top;
+        button.GotKeyboardFocus += (_, _) => { _lastPoster = button; Focused(item); };
+        button.MouseRightButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            TvMenu.Show(item.Name, new[]
+            {
+                new MenuEntry("Open", () => _ = _vm!.OpenCommand.ExecuteAsync(item)),
+                new MenuEntry(item.IsFavourite ? "Remove from Favourites" : "Add to Favourites", () => _ = ToggleFavouriteAsync(item)),
+            });
+        };
+        return button;
+    }
+
+    private async Task ToggleFavouriteAsync(VodItem item)
+    {
+        await _vm!.ToggleFavouriteItemAsync(item);
+        RebuildRowsOnce();
+    }
+
+    // ---- What is showing: rows, or the grid for one category or a search --------------------------------------------
+
+    private bool GridMode => _picked != null || Search.Text.Trim().Length > 0;
+
+    private void ShowList()
+    {
+        if (_vm == null) return;
+        var grid = GridMode;
+        RowScroll.Visibility = grid ? Visibility.Collapsed : Visibility.Visible;
+        GridScroll.Visibility = grid ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Text = _vm.NoContent ? $"There are no {Noun} in your playlists."
+            : grid && _vm.Items.Count == 0 && !_vm.Loading ? _picked != null && _vm.EmptyText.Length > 0 ? _vm.EmptyText : "No matches" : "";
+        if (grid) FillGrid();
+    }
+
+    private void OnItemsChanged(object? s, NotifyCollectionChangedEventArgs e)
+    {
+        if (_gridDirty) return;
+        _gridDirty = true;
+        Dispatcher.BeginInvoke(() => { _gridDirty = false; if (GridMode) ShowList(); }, DispatcherPriority.DataBind);
+    }
+
+    private void FillGrid()
+    {
+        var items = _vm!.Items;
+        var same = PosterGrid.Children.Count <= items.Count && PosterGrid.Children.OfType<Button>().Select((b, i) => ReferenceEquals(b.Tag, items[i])).All(x => x);
+        if (!same) { PosterGrid.Children.Clear(); GridScroll.ScrollToTop(); }
+        for (var i = PosterGrid.Children.Count; i < items.Count; i++)
+        {
+            var poster = Poster(items[i]);
+            var index = i;
+            poster.HorizontalAlignment = HorizontalAlignment.Center;
+            poster.GotKeyboardFocus += (_, _) => { if (index > _vm.Items.Count - 30 && _vm.CanShowMore) _vm.ShowMoreCommand.Execute(null); };
+            PosterGrid.Children.Add(poster);
+        }
+    }
+
+    // ---- Hero -------------------------------------------------------------------------------------------------------
+
+    private void Focused(VodItem item)
+    {
+        if (ReferenceEquals(item, _focused)) return;
+        _focused = item;
+        if (item.Model is Movie m) ShowHero(m.Name, m.Year, m.Rating, m.Genre, m.DurationSecs, m.Plot, m.Backdrop ?? m.Poster);
+        else if (item.Model is Series s) ShowHero(s.Name, s.Year, s.Rating, s.Genre, null, s.Plot, s.Backdrop ?? s.Poster);
+        _detailDelay.Stop(); _detailDelay.Start();
+    }
+
+    private void ShowHero(string name, int? year, double? rating, string? genre, int? seconds, string? plot, string? backdrop)
+    {
+        Hero.Children.Clear();
+        AddHeading(Hero, name, year, rating, genre, seconds, plot, titleLines: 1);
+        BackdropImage.Address = backdrop;
+        Motion.Pulse(Hero);
+    }
+
+    private void AddHeading(Panel into, string name, int? year, double? rating, string? genre, int? seconds, string? plot, int titleLines, string? extra = null)
+    {
+        into.Children.Add(new TextBlock
+        {
+            Text = name, FontSize = 40, FontWeight = FontWeights.ExtraBold, LineHeight = 44, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            TextWrapping = titleLines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxHeight = 44 * titleLines, TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        var meta = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 7, 0, 0) };
+        void Add(string text, string? brush = null) => meta.Children.Add(Tv.Text(text, 12, brush: brush).With(margin: new Thickness(0, 0, 8, 0)));
+        if (year != null) Add(year.ToString()!);
+        if (extra != null) Add(extra);
+        if (seconds is > 0) Add(seconds >= 3600 ? $"{seconds / 3600}h {seconds % 3600 / 60}m" : $"{seconds / 60}m");
+        if (rating is > 0) Add($"★ {rating:0.0}", "TvAccent");
+        if (!string.IsNullOrWhiteSpace(genre)) Add(genre.Replace(", ", " · "));
+        into.Children.Add(meta);
+        if (!string.IsNullOrWhiteSpace(plot))
+            into.Children.Add(new TextBlock
+            {
+                Text = plot, FontSize = 12.5, LineHeight = 18, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 54,
+                TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.84, Margin = new Thickness(0, 9, 0, 0),
+            });
+    }
+
+    // ---- Detail -----------------------------------------------------------------------------------------------------
+
+    private bool _detailQueued;
+
+    private void ShowDetail()
+    {
+        Detail.Visibility = Visibility.Visible;
+        Browse.Visibility = Visibility.Collapsed;
+        (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
+        QueueDetail();
+    }
+
+    private void HideDetail()
+    {
+        Detail.Visibility = Visibility.Collapsed;
+        Browse.Visibility = Visibility.Visible;
+        (Window.GetWindow(this) as ShellWindow)?.ShowNav(true);
+        if (_focused != null) { var f = _focused; _focused = null; Focused(f); }
+        Tv.FocusLater(_lastPoster);
+    }
+
+    private void QueueDetail()
+    {
+        if (_detailQueued) return;
+        _detailQueued = true;
+        Dispatcher.BeginInvoke(() => { _detailQueued = false; if (_vm!.DetailOpen) _ = BuildDetailAsync(); }, DispatcherPriority.Background);
+    }
+
+    private int _detailTicket;
+
+    private async Task BuildDetailAsync()
+    {
+        var vm = _vm!;
+        var item = vm.Selected;
+        if (item == null) return;
+        var ticket = ++_detailTicket;
+        var watched = await vm.IsMovieWatchedAsync();
+        if (ticket != _detailTicket) return;
+
+        var had = Detail.IsKeyboardFocusWithin;
+        var focusedLabel = (Keyboard.FocusedElement as Button)?.Content as string;
+        DetailHead.Children.Clear();
+        _download = null;
+        DetailBottom.Children.Clear();
+        Button? primary = null;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, -300, 0) };   // wider than the text above
+        Button Add(string label, Action click)
+        {
+            var b = Tv.Button("TvButton", label, click, new Thickness(0, 0, 8, 0));
+            buttons.Children.Add(b);
+            primary ??= b;
+            return b;
+        }
+        var favourite = vm.DetailFavourite ? "★  Favourited" : "☆  Favourite";
+
+        if (vm.Movie is { } m && !vm.IsSeries)
+        {
+            AddHeading(DetailHead, m.Name, m.Year, m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2);
+            BackdropImage.Address = m.Backdrop ?? m.Poster;
+            var credits = string.Join("  ·  ", new[] { m.Director == null ? null : "Director: " + m.Director, m.Cast == null ? null : "Cast: " + m.Cast }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (credits.Length > 0) DetailHead.Children.Add(Tv.Muted(credits, 10.5).With(margin: new Thickness(0, 9, 0, 0)));
+            var resume = vm.ResumeText.Length > 0;
+            Add(resume ? "▶  " + vm.ResumeText : "▶  Play", () => _ = vm.PlayMovieCommand.ExecuteAsync(null));
+            if (resume) Add("From start", () => _ = vm.PlayMovieFromStartCommand.ExecuteAsync(null));
+            if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "⤓  Download");
+            Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
+            Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
+            DetailHead.Children.Add(buttons);
+
+            var category = vm.CategoryOf(item);
+            if (category != null)
+            {
+                var more = (await vm.QueryAsync(category)).Where(x => x.Id != item.Id).Take(20).ToList();
+                if (ticket != _detailTicket) return;
+                if (more.Count > 0)
+                {
+                    DetailBottom.Children.Add(Tv.Text("More like this", 14, FontWeights.SemiBold));
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 6, 40, 4) };
+                    foreach (var other in more) { var p = Poster(other); p.Margin = new Thickness(3, 4, 3, 4); row.Children.Add(p); }
+                    DetailBottom.Children.Add(new ScrollViewer { Content = row, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false });
+                }
+            }
+        }
+        else if (vm.Series is { } s)
+        {
+            var seasons = vm.Seasons.Count;
+            AddHeading(DetailHead, s.Name, s.Year, s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons");
+            BackdropImage.Address = s.Backdrop ?? s.Poster;
+            var next = vm.Episodes.FirstOrDefault(e => e.Progress > 0 && !e.Watched) ?? vm.Episodes.FirstOrDefault(e => !e.Watched) ?? vm.Episodes.FirstOrDefault();
+            Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = vm.ContinueSeriesCommand.ExecuteAsync(null));
+            Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
+            if (next != null) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
+            if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"⤓  Download E{next.Episode.Number}");
+            DetailHead.Children.Add(buttons);
+
+            if (vm.DetailLoading) DetailBottom.Children.Add(Tv.Muted("Loading episodes…", 12));
+            else
+            {
+                var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+                foreach (var n in vm.Seasons)
+                {
+                    var season = n;
+                    var tab = Tv.Button("TvPill", $"Season {n}", () => vm.Season = season, new Thickness(0, 0, 6, 0));
+                    Tv.SetSelected(tab, n == vm.Season);
+                    tab.GotKeyboardFocus += (_, _) => vm.Season = season;
+                    tabs.Children.Add(tab);
+                }
+                DetailBottom.Children.Add(tabs);
+                var episodes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-5, 0, 40, 0) };
+                foreach (var e in vm.SeasonEpisodes) episodes.Children.Add(EpisodeCard(e, s.Backdrop));
+                DetailBottom.Children.Add(new ScrollViewer { Content = episodes, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false });
+            }
+        }
+
+        // Keep the focus where it was through a refresh; otherwise it starts on Play.
+        if (!had) Tv.FocusLater(primary);
+        else
+        {
+            var again = buttons.Children.OfType<Button>().FirstOrDefault(b => (b.Content as string) == focusedLabel)
+                ?? Tv.Descendant<Button>(DetailBottom, b => (b.Content as string) == focusedLabel);
+            if (again != null) Tv.FocusLater(again);
+            else _ = Dispatcher.BeginInvoke(() => (Tv.Descendant<Button>(DetailBottom, b => (b.Content as string) == focusedLabel) ?? primary)?.Focus(), DispatcherPriority.Loaded);
+        }
+    }
+
+    private async Task MarkMovieAsync(bool watched)
+    {
+        await _vm!.SetMovieWatchedAsync(watched);
+        QueueDetail();
+    }
+
+    private async Task MarkEpisodeAsync(EpisodeItem episode)
+    {
+        await _vm!.MarkWatchedCommand.ExecuteAsync(episode);
+        QueueDetail();
+    }
+
+    // ---- Downloads ---------------------------------------------------------------------------------------------------
+
+    private static T Service<T>() where T : notnull => App.Services.GetRequiredService<T>();
+
+    private Button? _download;
+    private Func<string>? _downloadLabel;
+
+    /// <summary>A button that follows one download: start it, watch it (press to cancel), then play the file.</summary>
+    private void FollowDownload(Button button, long providerId, string title, string url, string idle)
+    {
+        var service = Service<DownloadService>();
+        var path = service.PathFor(title, url);
+        _download = button;
+        _downloadLabel = () => service.StateOf(path) switch
+        {
+            DownloadState.Done => "✓  Downloaded",
+            DownloadState.Queued => "Waiting…",
+            DownloadState.Active => service.Find(path) is { Total: > 0 } d ? $"Downloading {d.Done * 100 / d.Total}%" : "Downloading…",
+            DownloadState.Failed => "Try download again",
+            _ => idle,
+        };
+        button.Content = _downloadLabel();
+        button.Click += (_, _) =>
+        {
+            switch (service.StateOf(path))
+            {
+                case DownloadState.Done:
+                    Service<PlaybackService>().PlayFile(path, title);
+                    Service<IPlayerHost>().ShowFull();
+                    break;
+                case DownloadState.Queued or DownloadState.Active when service.Find(path) is { } running:
+                    TvMenu.Show(title, new[] { new MenuEntry("Cancel download", () => service.Cancel(running)) });
+                    break;
+                default:
+                    _ = service.AddAsync(providerId, title, url);
+                    break;
+            }
+        };
+    }
+
+    private void DownloadsChanged()
+    {
+        if (_download != null && _downloadLabel != null) _download.Content = _downloadLabel();
+    }
+
+    private static string DownloadTitle(Movie m) => m.Year is int y && !m.Name.Contains(y.ToString()) ? $"{m.Name} ({y})" : m.Name;
+
+    private static string DownloadTitle(Series s, Episode e) =>
+        $"{s.Name} S{e.Season:00}E{e.Number:00}" + (string.IsNullOrWhiteSpace(e.Title) ? "" : " " + e.Title);
+
+    private Button EpisodeCard(EpisodeItem e, string? fallback)
+    {
+        var thumb = new Grid { Width = 210, Height = 118, Clip = new RectangleGeometry(new Rect(0, 0, 210, 118), 6, 6) };
+        thumb.SetResourceReference(Panel.BackgroundProperty, "TvCard");
+        thumb.Children.Add(LogoImage.For(e.Thumb ?? fallback, 420, Stretch.UniformToFill));
+        Border Chip(string text, HorizontalAlignment h, VerticalAlignment v) => new()
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 1, 5, 2),
+            Margin = new Thickness(7), HorizontalAlignment = h, VerticalAlignment = v, Child = Tv.Text(text, 9, FontWeights.Bold),
+        };
+        thumb.Children.Add(Chip("E" + e.Episode.Number, HorizontalAlignment.Left, VerticalAlignment.Bottom));
+        if (e.Duration.Length > 0) thumb.Children.Add(Chip(e.Duration, HorizontalAlignment.Right, VerticalAlignment.Bottom));
+        if (e.Watched) thumb.Children.Add(Chip("✓", HorizontalAlignment.Right, VerticalAlignment.Top));
+        if (e.Progress > 0)
+        {
+            var fill = new Border { Height = 3, Width = 210 * e.Progress, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+            fill.SetResourceReference(Border.BackgroundProperty, "TvAccent");
+            thumb.Children.Add(fill);
+        }
+        var button = Tv.Button("TvFrame", thumb, () => _ = _vm!.PlayEpisodeCommand.ExecuteAsync(e));
+        button.MouseRightButtonUp += (_, args) =>
+        {
+            args.Handled = true;
+            TvMenu.Show($"Season {e.Episode.Season} · Episode {e.Episode.Number}", new[]
+            {
+                new MenuEntry("Play", () => _ = _vm!.PlayEpisodeCommand.ExecuteAsync(e)),
+                new MenuEntry(e.Watched ? "Mark unwatched" : "Mark watched", () => _ = MarkEpisodeAsync(e)),
+                new MenuEntry("Download", () => { if (_vm!.Series is { } series) _ = Service<DownloadService>().AddAsync(series.ProviderId, DownloadTitle(series, e.Episode), e.Episode.StreamUrl); }),
+            });
+        };
+        var title = Tv.Text(e.Title, 12, FontWeights.SemiBold).With(margin: new Thickness(5, 6, 0, 2), width: 210);
+        var plot = new TextBlock { Text = e.Plot ?? "", FontSize = 9.5, LineHeight = 13, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 26, Width = 210, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.62, Margin = new Thickness(5, 0, 0, 0) };
+        var card = Tv.Column(button, title, plot);
+        card.Width = 224;
+        var holder = new Button { Content = card, Focusable = false };
+        holder.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
+        return holder;
+    }
+
+    // ---- Category rail ------------------------------------------------------------------------------------------------
+
+    private void OpenRail()
+    {
+        if (_vm == null) return;
+        RailItems.Children.Clear();
+        Button? current = null;
+        void Add(string label, int count, CategoryItem? category)
+        {
+            var row = new DockPanel();
+            if (count > 0)
+            {
+                var n = Tv.Text(count.ToString(), 11, opacity: 0.65).With(v: VerticalAlignment.Center, margin: new Thickness(8, 0, 0, 0));
+                DockPanel.SetDock(n, Dock.Right);
+                row.Children.Add(n);
+            }
+            row.Children.Add(Tv.Text(label, 14));
+            var button = Tv.Button("TvItem", row, () => { Pick(category); CloseRail(); });
+            if (category?.Key == _picked?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
+            RailItems.Children.Add(button);
+        }
+        Add("All", 0, null);
+        foreach (var c in _vm.Categories.Where(c => c.Key != "all")) Add(c.Name.Length == 0 ? "Uncategorised" : c.Name, c.Count, c);
+        Rail.Visibility = Visibility.Visible;
+        (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
+        Tv.FocusLater(current ?? RailItems.Children.OfType<Button>().FirstOrDefault());
+    }
+
+    private void Pick(CategoryItem? category)
+    {
+        if (_vm == null) return;
+        _picked = category;
+        CategoryPill.Content = "◀ " + (category?.Name ?? AllName);
+        SearchHint.Text = $"Search {category?.Name ?? AllName}…";
+        PosterGrid.Children.Clear();
+        _vm.SelectedCategory = category ?? _vm.Categories.FirstOrDefault(c => c.Key == "all");
+        ShowList();
+    }
+
+    private void CloseRail()
+    {
+        Rail.Visibility = Visibility.Collapsed;
+        (Window.GetWindow(this) as ShellWindow)?.ShowNav(true);
+        Dispatcher.BeginInvoke(FocusDefault, DispatcherPriority.Loaded);
+    }
+
+    // ---- Keys -----------------------------------------------------------------------------------------------------------
+
+    public bool HandleKey(Key key, ModifierKeys mods)
+    {
+        if (Rail.Visibility == Visibility.Visible)
+        {
+            if (key == Key.Right) { CloseRail(); return true; }
+            return key == Key.Left;
+        }
+        if (Detail.Visibility == Visibility.Visible || Keyboard.FocusedElement is not Button { Tag: VodItem } poster) return false;
+
+        if (GridMode)
+        {
+            var at = PosterGrid.Children.IndexOf(poster);
+            if (key == Key.Left && at >= 0 && at % 7 == 0) { OpenRail(); return true; }
+            if (key == Key.Up && at >= 0 && at < 7) { Search.Focus(); return true; }
+            return false;
+        }
+
+        var r = _rows.FindIndex(x => x.Posters.Children.Contains(poster));
+        if (r < 0) return false;
+        var row = _rows[r];
+        var i = row.Posters.Children.IndexOf(poster);
+        switch (key)
+        {
+            case Key.Left when i == 0: OpenRail(); return true;
+            case Key.Right when i == row.Posters.Children.Count - 1: return true;
+            case Key.Up when r == 0: Search.Focus(); return true;
+            case Key.Up: FocusRow(r - 1); return true;
+            case Key.Down: FocusRow(r + 1); return true;
+        }
+        return false;
+    }
+
+    private void FocusRow(int index)
+    {
+        if (index < 0 || index >= _rows.Count) return;
+        var row = _rows[index];
+        var posters = row.Posters.Children.OfType<Button>().ToList();
+        if (posters.Count > 0) { posters[Math.Min(row.Current, posters.Count - 1)].Focus(); return; }
+        FillRows(index, index + 1);
+        RowScroll.ScrollToVerticalOffset(index * RowHeight);
+    }
+
+    public bool HandleBack()
+    {
+        if (Rail.Visibility == Visibility.Visible) { CloseRail(); return true; }
+        if (_vm?.DetailOpen == true) { _vm.CloseDetailCommand.Execute(null); return true; }
+        if (Search.Text.Length > 0) { Search.Text = ""; FocusDefault(); return true; }
+        if (_picked != null) { Pick(null); Dispatcher.BeginInvoke(FocusDefault, DispatcherPriority.Loaded); return true; }
+        return false;
+    }
+
+    public void FocusDefault()
+    {
+        if (_vm?.DetailOpen == true) return;
+        var target = GridMode
+            ? PosterGrid.Children.OfType<Button>().FirstOrDefault()
+            : _rows.SelectMany(r => r.Posters.Children.OfType<Button>()).FirstOrDefault();
+        if (target != null) target.Focus();
+        else CategoryPill.Focus();
+    }
+
+    public void Debug(string what)
+    {
+        switch (what)
+        {
+            case "rail": OpenRail(); break;
+            case "grid" when _vm != null: Pick(_vm.Categories.FirstOrDefault(c => c.Category != null)); break;
+            case "open" when _focused != null: _ = _vm!.OpenCommand.ExecuteAsync(_focused); break;
+            case "focus": FocusDefault(); break;
+            case "download": _download?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); break;
+        }
+    }
+}
