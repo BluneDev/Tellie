@@ -409,6 +409,8 @@ public partial class LiveTvView : UserControl, ITvPage
         switch (what)
         {
             case "rail": OpenRail(); break;
+            case "drag": Guide.Drag(-900, -300); break;
+            case "wheel": Tv.TurnWheel(Guide, -360); break;
             case "menu" when Guide.Channel is { } c: ShowChannelMenu(c, Guide.Programme); break;
             case "play" when Guide.Channel is { } c: _ = OnActivatedAsync(c, Guide.Programme); break;
             case "full": Service<IPlayerHost>().ShowFull(); break;

@@ -112,6 +112,25 @@ public static class Tv
         return track;
     }
 
+    /// <summary>Turns the mouse wheel over an element, as Windows would.</summary>
+    public static void TurnWheel(UIElement over, int delta)
+    {
+        var first = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+        over.RaiseEvent(first);
+        if (!first.Handled) over.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = UIElement.MouseWheelEvent });
+    }
+
+    /// <summary>
+    /// A sideways row moves with the wheel only while Shift is held; otherwise the page it sits in scrolls. Left alone,
+    /// the row would swallow the wheel although it cannot scroll up or down.
+    /// </summary>
+    public static void SidewaysWheel(ScrollViewer row) => row.PreviewMouseWheel += (_, e) =>
+    {
+        e.Handled = true;
+        if (Keyboard.Modifiers == ModifierKeys.Shift) row.ScrollToHorizontalOffset(row.HorizontalOffset - e.Delta);
+        else (row.Parent as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent });
+    };
+
     public static StackPanel Row(params UIElement[] children)
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal };

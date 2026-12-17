@@ -46,6 +46,7 @@ public partial class SettingsView : UserControl, ITvPage
         }
         Leave.Click += (_, _) => Service<ShellViewModel>().Navigate("live");
         DataContextChanged += (_, _) => Attach(DataContext as SettingsViewModel);
+        Unloaded += (_, _) => _vm?.ApplyCategoryChoices();
         Loaded += (_, _) =>
         {
             (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
@@ -84,6 +85,7 @@ public partial class SettingsView : UserControl, ITvPage
     private void Show(string group)
     {
         if (_lists.FormOpen) _lists.CancelCommand.Execute(null);
+        _vm?.ApplyCategoryChoices();
         _group = group;
         _sub = null;
         foreach (var (key, button) in _groups) Tv.SetSelected(button, key == group);
@@ -105,6 +107,7 @@ public partial class SettingsView : UserControl, ITvPage
     private void Up()
     {
         var from = _sub;
+        _vm?.ApplyCategoryChoices();
         _sub = null;
         Build();
         Tv.FocusLater(Rows.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == from) ?? Rows.Children.OfType<Button>().FirstOrDefault());
@@ -275,6 +278,7 @@ public partial class SettingsView : UserControl, ITvPage
                 break;
 
             case "channels":
+                BuildStrips();
                 Heading("Duplicates");
                 Note("Channels with the same name (HD, FHD, 4K) are shown once. If the best copy fails, the next one is tried automatically.");
                 Toggle("Merge Duplicate Channels", "Show each channel once", vm.MergeChannels, v => vm.MergeChannels = v);
@@ -434,6 +438,21 @@ public partial class SettingsView : UserControl, ITvPage
         Row("Remove", "Deletes it and everything loaded from it", null, () => _ = _lists.DeleteCommand.ExecuteAsync(item));
     }
 
+    /// <summary>Words to take out of names, for each playlist.</summary>
+    private void BuildStrips()
+    {
+        foreach (var item in _lists.Items)
+        {
+            Heading(_lists.Items.Count > 1 ? $"Remove Words from Names · {item.Name}" : "Remove Words from Names");
+            Label("From channel names, comma separated (for example VIP:, UK:)");
+            Field(item.NameStrip, "strip" + item.Provider.Id, v => item.NameStrip = v);
+            Label("From category names, comma separated");
+            Field(item.CategoryStrip, "category-strip" + item.Provider.Id, v => item.CategoryStrip = v);
+            var apply = Row("Apply and Reload", Describe(item), null, () => _ = _lists.ApplyStripsCommand.ExecuteAsync(item), "apply" + item.Provider.Id);
+            Follow(item, ((StackPanel)((DockPanel)apply.Content).Children[^1]).Children.OfType<TextBlock>().Last());
+        }
+    }
+
     private TextBox Field(string value, string tag, Action<string> set)
     {
         var box = new TextBox { Text = value, Tag = tag, Margin = new Thickness(0, 0, 0, 10) };
@@ -474,10 +493,6 @@ public partial class SettingsView : UserControl, ITvPage
         var guides = Field(f.ExtraGuides, "guides-field", v => f.ExtraGuides = v);
         guides.AcceptsReturn = true;
         guides.MinHeight = 56;
-        Label("Remove from channel names, comma separated (for example UK:, |HD|)");
-        Field(f.NameStrip, "strip", v => f.NameStrip = v);
-        Label("Remove from category names, comma separated");
-        Field(f.CategoryStrip, "category-strip", v => f.CategoryStrip = v);
         Toggle("Load Live TV", "Channels", f.LoadLive, v => f.LoadLive = v);
         Toggle("Load Movies", "Films on demand", f.LoadMovies, v => f.LoadMovies = v);
         Toggle("Load Series", "Box sets", f.LoadSeries, v => f.LoadSeries = v);
@@ -529,11 +544,26 @@ public partial class SettingsView : UserControl, ITvPage
         if (vm.Categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
         Row("Hide All", "Then switch on the ones you want", null, () => Set(vm.Categories, false), "hideall");
         Row("Show All", null, null, () => Set(vm.Categories, true), "showall");
-        foreach (var c in vm.Categories)
-            Row(c.Name, c.Channels == 1 ? "1 channel" : $"{c.Channels} channels", Tv.Switch(c.Shown), () => Set(new[] { c }, !c.Shown), "cat" + c.Id);
+        foreach (var c in vm.Categories) CategoryRow(c, c.Channels == 1 ? "1 channel" : $"{c.Channels} channels");
         if (vm.HiddenVodCategories.Count > 0) Note("Hidden in Movies and Series. Switch one on to bring it back.");
-        foreach (var c in vm.HiddenVodCategories)
-            Row(c.Name, null, Tv.Switch(c.Shown), () => Set(new[] { c }, !c.Shown), "cat" + c.Id);
+        foreach (var c in vm.HiddenVodCategories) CategoryRow(c, null);
+    }
+
+    /// <summary>One category with its switch. Turning it redraws the switch alone, not the hundreds of rows around it.</summary>
+    private void CategoryRow(CategoryChoice category, string? description)
+    {
+        Button? row = null;
+        row = Row(category.Name, description, Tv.Switch(category.Shown), async () =>
+        {
+            await _vm!.ShowCategoriesAsync(new[] { category }, !category.Shown);
+            var content = (DockPanel)row!.Content;
+            var old = (FrameworkElement)content.Children[0];
+            var now = Tv.Switch(category.Shown);
+            DockPanel.SetDock(now, Dock.Right);
+            now.Margin = old.Margin;
+            content.Children.RemoveAt(0);
+            content.Children.Insert(0, now);
+        }, "cat" + category.Id);
     }
 
     private void BuildThemes()

@@ -8,11 +8,17 @@ using Tellie.Core.Sports;
 
 namespace Tellie.App.Views;
 
-/// <summary>SportsHub: page pills, the focused game, a row of games per competition, followed teams and tables.</summary>
+/// <summary>SportsHub: the followed team's home page, the games of a day, league tables and the settings.</summary>
 public partial class SportsView : UserControl, ITvPage
 {
     private SportsViewModel? _vm;
-    private string _page = "games";
+    private string _page = "home";
+    private string _section = "teams";
+    private string? _team;
+    private string? _visit;                 // a team being looked at, on the "team" page
+    private League? _visitFrom;
+    private string _back = "home";
+    private League? _homeLeague;
     private int _ticket;
     private League? _tableLeague, _teamLeague;
     private Grid? _hero;
@@ -59,7 +65,7 @@ public partial class SportsView : UserControl, ITvPage
         var sport = Tv.Button("TvPill", $"Sport: {_vm!.Sport} ▾", ChooseSport);
         _pills["sport"] = sport;
         Pills.Children.Add(sport);
-        foreach (var (key, label) in new[] { ("games", "Games"), ("nextgame", "Next game"), ("teams", "Favourite teams"), ("leagues", "Favourite competitions"), ("standings", "Standings"), ("settings", "SportsHub settings") })
+        foreach (var (key, label) in new[] { ("home", "Home"), ("games", "Games"), ("standings", "Standings"), ("settings", "SportsHub settings") })
         {
             var pill = Tv.Button("TvPill", label, () => Go(key));
             Tv.SetSelected(pill, key == _page);
@@ -100,12 +106,11 @@ public partial class SportsView : UserControl, ITvPage
         if (!keepFocus) Motion.Pulse(Body);
         switch (_page)
         {
+            case "home": await ShowHomeAsync(ticket); break;
+            case "team": await ShowTeamAsync(ticket); break;
             case "games": await ShowGamesAsync(ticket); break;
-            case "nextgame": await ShowNextAsync(ticket); break;
-            case "teams": await ShowTeamsAsync(ticket); break;
-            case "leagues": ShowLeagues(); break;
             case "standings": await ShowStandingsAsync(ticket); break;
-            case "settings": ShowOptions(); break;
+            case "settings": await ShowSettingsAsync(ticket); break;
         }
         if (ticket != _ticket || !had || focusKey == null) return;
         _ = Dispatcher.BeginInvoke(() => Tv.Descendant<Button>(Body, b => b.Tag as string == focusKey)?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -156,10 +161,7 @@ public partial class SportsView : UserControl, ITvPage
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var g in results[i]) row.Children.Add(Card(g));
             var scroll = Scroll(row, horizontal: true);
-            scroll.PreviewMouseWheel += (_, e) =>
-            {
-                if (Keyboard.Modifiers == ModifierKeys.Shift) { scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta); e.Handled = true; }
-            };
+            Tv.SidewaysWheel(scroll);
             scroll.Margin = new Thickness(0, 0, 0, 6);
             list.Children.Add(scroll);
         }
@@ -288,36 +290,349 @@ public partial class SportsView : UserControl, ITvPage
     {
         var vm = _vm!;
         var entries = g.Channels.Take(12).Select(c => new MenuEntry("Watch on " + c.DisplayName, () => _ = vm.WatchChannelCommand.ExecuteAsync(c))).ToList();
-        if (entries.Count == 0) entries.Add(new MenuEntry("None of your channels shows this game"));
+        if (entries.Count == 0 && g.Game.State != GameState.Post) entries.Add(new MenuEntry("None of your channels shows this game"));
         if (g.CanRemind) entries.Add(new MenuEntry("Remind me", () => _ = vm.RemindCommand.ExecuteAsync(g)));
         if (g.ScoreHidden) entries.Add(new MenuEntry("Show score", () => { g.ScoreHidden = false; _ = ShowAsync(keepFocus: true); }));
+        var league = EspnClient.Leagues.FirstOrDefault(l => l.Key == g.Game.LeagueKey);
+        if (league != null && SportsViewModel.HasTable(league) || g.Game.LeagueKey.StartsWith("soccer/"))
+            foreach (var side in new[] { g.Home, g.Away }.Where(t => _page != "team" || t != _visit))
+                entries.Add(new MenuEntry("View " + side, () => Visit(side, league)));
         entries.Add(new MenuEntry((g.HomeFavourite ? "Stop following " : "Follow ") + g.Home, () => vm.ToggleTeamCommand.Execute(g.Home)));
         entries.Add(new MenuEntry((g.AwayFavourite ? "Stop following " : "Follow ") + g.Away, () => vm.ToggleTeamCommand.Execute(g.Away)));
         TvMenu.Show($"{g.Home} v {g.Away}", entries);
     }
 
-    // ---- Next game -------------------------------------------------------------------------------------------------
+    // ---- Home ------------------------------------------------------------------------------------------------------
 
-    private async Task ShowNextAsync(int ticket)
+    private static TextBlock Section(string text) => Tv.Text(text, 14, FontWeights.SemiBold).With(margin: new Thickness(4, 12, 0, 6));
+
+    private async Task ShowHomeAsync(int ticket)
     {
         var vm = _vm!;
-        var stack = new StackPanel { Margin = new Thickness(12, 12, 6, 12) };
+        var stack = new StackPanel { Margin = new Thickness(12, 10, 6, 12) };
         var panel = Panel(Scroll(stack));
         panel.Margin = new Thickness(0, 6, 0, 0);
         Body.Children.Add(panel);
-        if (vm.Teams.Count == 0) { stack.Children.Add(Tv.Muted("Follow a team first, under Favourite teams.", 13)); return; }
-        stack.Children.Add(Tv.Muted("Looking for the next game…", 13));
 
+        var featured = vm.FeaturedAsync();
+        if (vm.Teams.Count == 0)
+        {
+            var choose = Tv.Button("TvPill", "Choose your team", () => { _section = "teams"; Go("settings"); });
+            choose.HorizontalAlignment = HorizontalAlignment.Left;
+            choose.Tag = "choose";
+            _firstCard = choose;
+            stack.Children.Add(Tv.Text("Make this your home page", 18, FontWeights.Bold).With(margin: new Thickness(4, 4, 0, 4)));
+            stack.Children.Add(Tv.Muted("Follow a team to see its next game, form and league table here.", 12).With(margin: new Thickness(4, 0, 0, 10)));
+            stack.Children.Add(choose);
+            var alone = new StackPanel();
+            stack.Children.Add(alone);
+            await ShowFeaturedAsync(alone, featured, ticket);
+            return;
+        }
+
+        var loading = Tv.Muted("Loading your team…", 13).With(margin: new Thickness(4, 4, 0, 0));
+        stack.Children.Add(loading);
         var next = await vm.NextGamesAsync();
         if (ticket != _ticket) return;
+        // The team playing soonest, unless another has been picked.
+        if (_team == null || !vm.Teams.Contains(_team)) _team = next.OrderBy(n => n.Game?.Game.Start ?? DateTimeOffset.MaxValue).Select(n => n.Team).First();
+        var game = next.FirstOrDefault(n => n.Team == _team).Game;
+        var page = await vm.TeamPageAsync(_team, game);
+        if (ticket != _ticket) return;
+        _homeLeague = page.League;
         stack.Children.Clear();
-        foreach (var (team, g) in next.OrderBy(n => n.Game?.Game.Start ?? DateTimeOffset.MaxValue))
+
+        if (vm.Teams.Count > 1)
         {
-            if (g == null) { stack.Children.Add(Tv.Muted(vm.ScoresProblem ?? $"No game found for {team} in the next three months.", 13).With(margin: new Thickness(4, 0, 0, 10))); continue; }
-            var card = NextCard(g);
-            _firstCard ??= card;
-            stack.Children.Add(card);
+            var chips = new WrapPanel();
+            foreach (var t in vm.Teams)
+            {
+                var team = t;
+                var chip = Tv.Button("TvPill", t, () => { _team = team; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 6, 8));
+                chip.Tag = "chip" + t;
+                Tv.SetSelected(chip, t == _team);
+                chips.Children.Add(chip);
+            }
+            stack.Children.Add(chips);
         }
+        var soon = TeamBody(stack, page, game);
+        await ShowFeaturedAsync(soon, featured, ticket);
+    }
+
+    // ---- Any team's page ------------------------------------------------------------------------------------------
+
+    private void Visit(string team, League? from)
+    {
+        if (_page != "team") _back = _page;
+        _visit = team;
+        _visitFrom = from;
+        Go("team");
+    }
+
+    private void LeaveTeam()
+    {
+        Go(_back);
+        if (_pills.TryGetValue(_back, out var pill)) Tv.FocusLater(pill);
+    }
+
+    private async Task ShowTeamAsync(int ticket)
+    {
+        var vm = _vm!;
+        var team = _visit!;
+        var stack = new StackPanel { Margin = new Thickness(12, 10, 6, 12) };
+        var panel = Panel(Scroll(stack));
+        panel.Margin = new Thickness(0, 6, 0, 0);
+        Body.Children.Add(panel);
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var back = Tv.Button("TvPill", "‹ Back", LeaveTeam);
+        back.Tag = "back";
+        var follow = Tv.Button("TvPill", vm.IsFavouriteTeam(team) ? "★ Following" : "☆ Follow", () => vm.ToggleTeamCommand.Execute(team));
+        follow.Tag = "follow";
+        buttons.Children.Add(back);
+        buttons.Children.Add(follow);
+        stack.Children.Add(buttons);
+        _firstCard = follow;
+        var loading = Tv.Muted($"Loading {team}…", 13).With(margin: new Thickness(4, 4, 0, 0));
+        stack.Children.Add(loading);
+
+        var game = (await vm.NextGamesAsync(new[] { team })).FirstOrDefault().Game;
+        if (ticket != _ticket) return;
+        var page = await vm.TeamPageAsync(team, game, _visitFrom);
+        if (ticket != _ticket) return;
+        stack.Children.Remove(loading);
+        TeamBody(stack, page, game);
+        _firstCard = follow;
+        follow.Focus();
+    }
+
+    /// <summary>Header, next game, fixtures, results and table. Returns the space under the next game.</summary>
+    private StackPanel TeamBody(StackPanel stack, TeamPage page, GameItem? game)
+    {
+        var vm = _vm!;
+        stack.Children.Add(TeamHeader(page));
+
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
+        var left = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
+        var right = new StackPanel();
+        Grid.SetColumn(right, 1);
+        columns.Children.Add(left);
+        columns.Children.Add(right);
+        stack.Children.Add(columns);
+
+        left.Children.Add(Section(game?.IsLive == true ? "Playing now" : "Next game"));
+        if (game == null) left.Children.Add(Tv.Muted(vm.ScoresProblem ?? "No game found in the next three months.", 12).With(margin: new Thickness(4, 0, 0, 0)));
+        else
+        {
+            var card = NextCard(game);
+            _firstCard = card;
+            left.Children.Add(card);
+        }
+        var soon = new StackPanel();
+        left.Children.Add(soon);
+        if (page.Upcoming.Count > 0)
+        {
+            left.Children.Add(Section("Coming up"));
+            foreach (var g in page.Upcoming) left.Children.Add(FixtureRow(g, g.Game.Start.LocalDateTime.ToString("ddd d MMM"), detail: false));
+        }
+        if (page.Results.Count > 0)
+        {
+            left.Children.Add(Section("Recent results"));
+            foreach (var g in page.Results) left.Children.Add(FixtureRow(g, g.Game.Start.LocalDateTime.ToString("ddd d MMM"), detail: false));
+        }
+
+        if (page.League != null)
+        {
+            right.Children.Add(Section(page.League.Name));
+            right.Children.Add(Table(page.Table, page.Team, compact: true, page.League));
+        }
+        return soon;
+    }
+
+    private async Task ShowFeaturedAsync(StackPanel into, Task<List<GameItem>> featured, int ticket)
+    {
+        var games = await featured;
+        if (ticket != _ticket || games.Count == 0) return;
+        into.Children.Add(Section("Featured games"));
+        foreach (var day in games.GroupBy(g => g.Game.Start.LocalDateTime.Date))
+        {
+            var name = day.Key == DateTime.Today ? "Today" : day.Key == DateTime.Today.AddDays(1) ? "Tomorrow" : day.Key.ToString("dddd d MMMM");
+            into.Children.Add(Tv.Muted(name, 11).With(margin: new Thickness(4, 2, 0, 4)));
+            foreach (var g in day) into.Children.Add(FixtureRow(g, g.IsLive ? g.Game.StatusText : g.Game.Start.LocalDateTime.ToString("HH:mm"), detail: true));
+        }
+    }
+
+    /// <summary>Badge, name, where the team stands and how it has been playing.</summary>
+    private Border TeamHeader(TeamPage page)
+    {
+        var vm = _vm!;
+        var row = page.Row;
+        var dock = new DockPanel();
+
+        var badge = new Grid { Width = 64, Height = 64, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+        badge.Children.Add(LogoImage.For(row?.Logo, 140, Stretch.Uniform));
+        DockPanel.SetDock(badge, Dock.Left);
+        dock.Children.Add(badge);
+
+        var tiles = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        void Tile(string value, string label) => tiles.Children.Add(Tv.Column(
+            Tv.Text(value, 18, FontWeights.Bold).With(h: HorizontalAlignment.Center),
+            Tv.Muted(label, 10).With(h: HorizontalAlignment.Center)).With(margin: new Thickness(10, 0, 4, 0)));
+        if (row != null)
+        {
+            Tile(Ordinal(row.Rank), "Position");
+            Tile(row.Points, "Points");
+            Tile($"{row.Won}-{row.Drawn}-{row.Lost}", "W-D-L");
+            if (page.Info.Stat("pointsFor") + page.Info.Stat("pointsAgainst") > 0) Tile($"{page.Info.Stat("pointsFor")}:{page.Info.Stat("pointsAgainst")}", "Goals");
+            if (row.GoalDiff.Length > 0) Tile(row.GoalDiff, "Difference");
+        }
+        DockPanel.SetDock(tiles, Dock.Right);
+        dock.Children.Add(tiles);
+
+        var about = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        about.Children.Add(Tv.Text(page.Team, 22, FontWeights.Bold));
+        var summary = string.Join(" · ", new[] { page.Info.Summary, TableGap.Describe(page.Table, page.Team) }.Where(s => s.Length > 0));
+        if (summary.Length > 0) about.Children.Add(Tv.Text(summary, 12, opacity: 0.8).With(margin: new Thickness(0, 2, 0, 0)));
+        if (page.Info.Stats.ContainsKey("homeWins"))
+            about.Children.Add(Tv.Muted($"Home W{page.Info.Stat("homeWins")} D{page.Info.Stat("homeTies")} L{page.Info.Stat("homeLosses")}   ·   " +
+                $"Away W{page.Info.Stat("awayWins")} D{page.Info.Stat("awayTies")} L{page.Info.Stat("awayLosses")}", 11).With(margin: new Thickness(0, 2, 0, 0)));
+        if (page.Form.Length > 0 && !vm.SpoilerFree)
+        {
+            var form = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var result in page.Form)
+            {
+                var letter = Tv.Text(result.ToString(), 10, FontWeights.Bold).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center);
+                letter.Foreground = Brushes.White;
+                form.Children.Add(new Border
+                {
+                    Width = 18, Height = 18, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 4, 0), Child = letter,
+                    Background = new SolidColorBrush(result == 'W' ? Color.FromRgb(0x16, 0x9B, 0x4A) : result == 'L' ? Color.FromRgb(0xD0, 0x3B, 0x3B) : Color.FromRgb(0x77, 0x77, 0x88)),
+                });
+            }
+            about.Children.Add(form);
+        }
+        dock.Children.Add(about);
+
+        var header = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 0, 6, 0), Child = dock };
+        header.SetResourceReference(Border.BackgroundProperty, "TvCell");
+        return header;
+    }
+
+    private static string Ordinal(int n) => n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+    /// <summary>One fixture or result on a line.</summary>
+    private Button FixtureRow(GameItem g, string when, bool detail)
+    {
+        var grid = new Grid();
+        foreach (var width in new[] { 74.0, 0, 22, 46, 22, 0 })
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void Put(UIElement e, int column, int line = 0) { Grid.SetColumn(e, column); Grid.SetRow(e, line); grid.Children.Add(e); }
+        void Badge(string? logo, int column)
+        {
+            var box = new Grid { Width = 16, Height = 16 };
+            box.Children.Add(LogoImage.For(logo, 40, Stretch.Uniform));
+            Put(box, column);
+        }
+        Put(Tv.Text(when, 11, brush: g.IsLive ? "TvAccent" : null, opacity: 0.8).With(v: VerticalAlignment.Center), 0);
+        Put(Tv.Text(g.Home, 12, g.HomeFavourite ? FontWeights.Bold : FontWeights.Normal).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Right, margin: new Thickness(0, 0, 6, 0)), 1);
+        Badge(g.HomeLogo, 2);
+        Put(Tv.Text(g.Game.State == GameState.Pre ? "v" : $"{g.HomeScore} – {g.AwayScore}", 12, FontWeights.Bold).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center), 3);
+        Badge(g.AwayLogo, 4);
+        Put(Tv.Text(g.Away, 12, g.AwayFavourite ? FontWeights.Bold : FontWeights.Normal).With(v: VerticalAlignment.Center, margin: new Thickness(6, 0, 0, 0)), 5);
+        if (detail)
+        {
+            var on = g.HasChannels ? (g.ChannelsAreGuesses ? "Possibly on " : "On ") + g.ChannelsText : "";
+            var under = Tv.Text(string.Join(" · ", new[] { g.League, on }.Where(s => s.Length > 0)), 10, opacity: 0.65).With(margin: new Thickness(74, 2, 0, 0));
+            Grid.SetColumnSpan(under, 6);
+            Put(under, 0, 1);
+        }
+
+        var button = Tv.Button("TvBase", grid, () =>
+        {
+            if (g.IsLive && g.HasChannels) _ = _vm!.WatchCommand.ExecuteAsync(g);
+            else GameMenu(g);
+        });
+        button.SetResourceReference(BackgroundProperty, "TvCell");
+        Tv.SetRadius(button, new CornerRadius(8));
+        button.Padding = new Thickness(10, 6, 10, 6); button.Margin = new Thickness(0, 0, 0, 4);
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Tag = "fixture" + g.Game.Id + when;
+        button.MouseRightButtonUp += (_, e) => { e.Handled = true; GameMenu(g); };
+        return button;
+    }
+
+    // ---- Tables ----------------------------------------------------------------------------------------------------
+
+    /// <summary>A league table with its promotion and relegation places marked. Compact leaves out W, D and L.</summary>
+    private StackPanel Table(IReadOnlyList<StandingRow> rows, string? highlight, bool compact, League? league)
+    {
+        var vm = _vm!;
+        var table = new StackPanel();
+        var numbers = compact ? new[] { "P", "GD", "Pts" } : new[] { "P", "W", "D", "L", "GD", "Pts" };
+        // Leagues without points are ranked on the share of games won.
+        if (rows.Count > 0 && rows[0].Points.Contains('.')) numbers[^1] = "Win%";
+
+        Grid Line(string rank, Brush? zone, UIElement? badge, string team, FontWeight weight, string[] cells)
+        {
+            var g = new Grid { Height = compact ? 22 : 26 };
+            foreach (var width in new[] { 26.0, 5, 24, 0 }.Concat(cells.Select(_ => compact ? 32.0 : 40.0)))
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
+            void Put(UIElement e, int column) { Grid.SetColumn(e, column); g.Children.Add(e); }
+            Put(Tv.Text(rank, 11).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center), 0);
+            if (zone != null) Put(new Border { Width = 3, Background = zone, Margin = new Thickness(0, 3, 0, 3), CornerRadius = new CornerRadius(2) }, 1);
+            if (badge != null) Put(badge, 2);
+            Put(Tv.Text(team, compact ? 11 : 12, weight).With(v: VerticalAlignment.Center), 3);
+            for (var i = 0; i < cells.Length; i++)
+                Put(Tv.Text(cells[i], 11, i == cells.Length - 1 ? FontWeights.Bold : weight).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center), 4 + i);
+            return g;
+        }
+
+        var header = Line("#", null, null, "", FontWeights.Normal, numbers);
+        header.Opacity = 0.65;
+        header.Margin = new Thickness(6, 0, 6, 0);
+        table.Children.Add(header);
+        var group = "";
+        foreach (var r in rows)
+        {
+            if (r.Group != group && rows.Any(x => x.Group != rows[0].Group)) table.Children.Add(Tv.Muted(r.Group, 11).With(margin: new Thickness(8, 6, 0, 2)));
+            group = r.Group;
+            var badge = new Grid { Width = 14, Height = 14 };
+            badge.Children.Add(LogoImage.For(r.Logo, 36, Stretch.Uniform));
+            var cells = compact
+                ? new[] { r.Played.ToString(), r.GoalDiff, r.Points }
+                : new[] { r.Played.ToString(), r.Won.ToString(), r.Drawn.ToString(), r.Lost.ToString(), r.GoalDiff, r.Points };
+            var line = Line(r.Rank.ToString(), Zone(r), badge, r.Team, r.Team == highlight ? FontWeights.Bold : FontWeights.Normal, cells);
+            var fill = r.Team == highlight || highlight == null && vm.IsFavouriteTeam(r.Team) ? "TvTrack" : "TvWashFaint";
+            var button = Tv.Button("TvBase", line, () => Visit(r.Team, league));
+            button.SetResourceReference(Control.BackgroundProperty, fill);
+            button.Padding = new Thickness(6, 0, 6, 0); button.Margin = new Thickness(0, 0, 0, compact ? 2 : 3);
+            Tv.SetRadius(button, new CornerRadius(6));
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Tag = "row" + r.Team;
+            table.Children.Add(button);
+        }
+
+        // What the coloured marks mean.
+        var key = new WrapPanel { Margin = new Thickness(6, 6, 0, 0) };
+        foreach (var r in rows.Where(r => r.ZoneColour.Length > 0).DistinctBy(r => r.ZoneColour))
+        {
+            if (Zone(r) is not { } colour) continue;
+            key.Children.Add(Tv.Row(new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(2), Background = colour, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center },
+                Tv.Muted(r.Zone, 10)).With(margin: new Thickness(0, 0, 12, 4)));
+        }
+        table.Children.Add(key);
+        return table;
+    }
+
+    private static Brush? Zone(StandingRow r)
+    {
+        if (r.ZoneColour.Length == 0) return null;
+        try { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(r.ZoneColour)); }
+        catch (FormatException) { return null; }
     }
 
     private Button NextCard(GameItem g)
@@ -355,6 +670,29 @@ public partial class SportsView : UserControl, ITvPage
         return card;
     }
 
+    // ---- Settings ----------------------------------------------------------------------------------------------------
+
+    private async Task ShowSettingsAsync(int ticket)
+    {
+        Body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
+        Body.RowDefinitions.Add(new RowDefinition());
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+        foreach (var (key, label) in new[] { ("teams", "My teams"), ("leagues", "My competitions"), ("options", "Options") })
+        {
+            var tab = Tv.Button("TvPill", label, () => { _section = key; _ = ShowAsync(keepFocus: true); });
+            tab.Tag = "section" + key;
+            Tv.SetSelected(tab, key == _section);
+            tabs.Children.Add(tab);
+        }
+        Body.Children.Add(tabs);
+        var host = new Grid();
+        Grid.SetRow(host, 1);
+        Body.Children.Add(host);
+        if (_section == "leagues") ShowLeagues(host);
+        else if (_section == "options") ShowOptions(host);
+        else await ShowTeamsAsync(host, ticket);
+    }
+
     // ---- Favourite competitions and options ------------------------------------------------------------------------
 
     private static Button SwitchRow(string label, bool on, Action click, string tag)
@@ -372,7 +710,7 @@ public partial class SportsView : UserControl, ITvPage
         return button;
     }
 
-    private void ShowLeagues()
+    private void ShowLeagues(Grid host)
     {
         var vm = _vm!;
         var stack = new StackPanel { Margin = new Thickness(12, 10, 6, 10) };
@@ -386,10 +724,10 @@ public partial class SportsView : UserControl, ITvPage
         }
         var panel = Panel(Scroll(stack));
         panel.Margin = new Thickness(0, 6, 0, 0);
-        Body.Children.Add(panel);
+        host.Children.Add(panel);
     }
 
-    private void ShowOptions()
+    private void ShowOptions(Grid host)
     {
         var vm = _vm!;
         var stack = new StackPanel { Margin = new Thickness(12, 12, 6, 12), Width = 460, HorizontalAlignment = HorizontalAlignment.Left };
@@ -398,18 +736,18 @@ public partial class SportsView : UserControl, ITvPage
         stack.Children.Add(SwitchRow("Remind me before my teams play", vm.SportsReminders, () => vm.SportsReminders = !vm.SportsReminders, "remind"));
         var panel = Panel(stack);
         panel.Margin = new Thickness(0, 6, 0, 0);
-        Body.Children.Add(panel);
+        host.Children.Add(panel);
     }
 
     // ---- Favourite teams --------------------------------------------------------------------------------------------
 
-    private async Task ShowTeamsAsync(int ticket)
+    private async Task ShowTeamsAsync(Grid host, int ticket)
     {
         var vm = _vm!;
         var leagues = vm.Leagues;
         _teamLeague ??= leagues.FirstOrDefault();
-        Body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(223) });
-        Body.ColumnDefinitions.Add(new ColumnDefinition());
+        host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(223) });
+        host.ColumnDefinitions.Add(new ColumnDefinition());
 
         var side = new StackPanel { Margin = new Thickness(8) };
         foreach (var l in leagues)
@@ -423,13 +761,13 @@ public partial class SportsView : UserControl, ITvPage
         }
         var sidePanel = Panel(Scroll(side));
         sidePanel.Margin = new Thickness(0, 6, 14, 0);
-        Body.Children.Add(sidePanel);
+        host.Children.Add(sidePanel);
 
         var main = new StackPanel { Margin = new Thickness(12, 12, 6, 12) };
         var mainPanel = Panel(Scroll(main));
         mainPanel.Margin = new Thickness(0, 6, 0, 0);
         Grid.SetColumn(mainPanel, 1);
-        Body.Children.Add(mainPanel);
+        host.Children.Add(mainPanel);
 
         main.Children.Add(Tv.Text("Your teams (select one to remove it)", 13, FontWeights.Medium));
         var mine = new WrapPanel { Margin = new Thickness(0, 6, 0, 8) };
@@ -482,64 +820,44 @@ public partial class SportsView : UserControl, ITvPage
     private async Task ShowStandingsAsync(int ticket)
     {
         var vm = _vm!;
-        var leagues = vm.Leagues;
-        _tableLeague ??= leagues.FirstOrDefault();
-        Body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
-        Body.RowDefinitions.Add(new RowDefinition());
-        if (_tableLeague == null) return;
+        // The followed team's own league is on the home page, so it goes last here.
+        var leagues = vm.Leagues.Where(SportsViewModel.HasTable).OrderBy(l => l == _homeLeague ? 1 : 0).ToList();
+        if (_tableLeague == null || !leagues.Contains(_tableLeague)) _tableLeague = leagues.FirstOrDefault();
+        if (_tableLeague == null)
+        {
+            Body.Children.Add(Panel(Tv.Muted("This sport has no league table.", 13).With(margin: new Thickness(16))));
+            return;
+        }
+        Body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        Body.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var pick = Tv.Button("TvPill", _tableLeague.Name + " ▾", () => TvMenu.Show("Competition",
-            leagues.Select(l => new MenuEntry(l.Name, () => { _tableLeague = l; _ = ShowAsync(keepFocus: true); }, Ticked: l == _tableLeague)).ToList()));
-        pick.Tag = "pick";
-        pick.HorizontalAlignment = HorizontalAlignment.Left; pick.VerticalAlignment = VerticalAlignment.Center;
-        Body.Children.Add(pick);
+        var side = new StackPanel { Margin = new Thickness(8) };
+        foreach (var l in leagues)
+        {
+            var league = l;
+            var pill = Tv.Button("TvPill", l.Name, () => { _tableLeague = league; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 0, 5));
+            pill.Tag = "table" + l.Key;
+            pill.HorizontalAlignment = HorizontalAlignment.Left;
+            Tv.SetSelected(pill, l == _tableLeague);
+            side.Children.Add(pill);
+        }
+        var sidePanel = Panel(Scroll(side));
+        sidePanel.Margin = new Thickness(0, 6, 14, 0);
+        Body.Children.Add(sidePanel);
 
-        var table = new DockPanel { Margin = new Thickness(12, 8, 12, 8) };
-        var panel = Panel(table);
-        Grid.SetRow(panel, 1);
+        var main = new StackPanel { Margin = new Thickness(12, 10, 6, 10) };
+        var panel = Panel(Scroll(main));
+        panel.Margin = new Thickness(0, 6, 0, 0);
+        Grid.SetColumn(panel, 1);
         Body.Children.Add(panel);
         var note = Tv.Muted("Loading table…", 12);
-        table.Children.Add(note);
+        main.Children.Add(note);
 
         var rows = await vm.StandingsForAsync(_tableLeague);
         if (ticket != _ticket) return;
         if (rows.Count == 0) { note.Text = "No table for this competition, or the score service could not be reached."; return; }
-        table.Children.Clear();
-
-        static Grid Line(string rank, UIElement? badge, string team, FontWeight weight, params string[] numbers)
-        {
-            var g = new Grid { Height = 26 };
-            void Column(double width) => g.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
-            Column(34); Column(26); Column(230);
-            foreach (var _ in numbers) Column(40);
-            Column(0);
-            void Put(UIElement e, int column) { System.Windows.Controls.Grid.SetColumn(e, column); g.Children.Add(e); }
-            Put(Tv.Text(rank, 12).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center), 0);
-            if (badge != null) Put(badge, 1);
-            Put(Tv.Text(team, 12).With(v: VerticalAlignment.Center), 2);
-            for (var i = 0; i < numbers.Length; i++)
-                Put(Tv.Text(numbers[i], 12, i == numbers.Length - 1 ? weight : null).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center), 3 + i);
-            return g;
-        }
-
-        var header = Line("#", null, "", FontWeights.Bold, "P", "W", "D", "L", "Pts");
-        header.Opacity = 0.65;
-        DockPanel.SetDock(header, Dock.Top);
-        table.Children.Add(header);
-        var body = new StackPanel();
-        foreach (var r in rows)
-        {
-            var badge = new Grid { Width = 16, Height = 16 };
-            badge.Children.Add(LogoImage.For(r.Logo, 40, Stretch.Uniform));
-            var line = Line(r.Rank.ToString(), badge, r.Team, FontWeights.Bold,
-                r.Played.ToString(), r.Won.ToString(), r.Drawn.ToString(), r.Lost.ToString(), r.Points);
-            var button = Tv.Button("TvBase", line, () => vm.ToggleTeamCommand.Execute(r.Team));
-            button.SetResourceReference(Control.BackgroundProperty, vm.IsFavouriteTeam(r.Team) ? "TvTrack" : "TvWashFaint");
-            button.Margin = new Thickness(0, 0, 0, 3);
-            button.Tag = "row" + r.Team;
-            body.Children.Add(button);
-        }
-        table.Children.Add(Scroll(body));
+        main.Children.Clear();
+        main.Children.Add(Table(rows, highlight: null, compact: false, _tableLeague));
     }
 
     // ---- Keys ---------------------------------------------------------------------------------------------------------
@@ -553,9 +871,10 @@ public partial class SportsView : UserControl, ITvPage
 
     public bool HandleBack()
     {
-        if (_page == "games") return false;
-        Go("games");
-        Tv.FocusLater(_pills["games"]);
+        if (_page == "home") return false;
+        if (_page == "team") { LeaveTeam(); return true; }
+        Go("home");
+        Tv.FocusLater(_pills["home"]);
         return true;
     }
 
@@ -567,8 +886,10 @@ public partial class SportsView : UserControl, ITvPage
 
     public void Debug(string what)
     {
-        if (what.StartsWith("sample=")) { _vm!.SampleFolder = what[7..]; _ = ShowAsync(keepFocus: false); }
+        if (what.StartsWith("team=")) Visit(what[5..], null);
+        else if (what.StartsWith("sample=")) { _vm!.SampleFolder = what[7..]; _ = ShowAsync(keepFocus: false); }
         else if (what == "focus") FocusDefault();
+        else if (what is "teams" or "leagues" or "options") { _section = what; Go("settings"); }
         else if (_pills.ContainsKey(what)) Go(what);
     }
 }

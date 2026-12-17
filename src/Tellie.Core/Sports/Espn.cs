@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Tellie.Core.Epg;
 using Tellie.Core.Models;
 
@@ -19,7 +21,16 @@ public sealed record Game(
     public bool IsLive => State == GameState.In;
 }
 
-public sealed record StandingRow(int Rank, string Team, string? Logo, int Played, int Won, int Drawn, int Lost, string Points);
+public sealed record StandingRow(int Rank, string Team, string? Logo, int Played, int Won, int Drawn, int Lost, string Points)
+{
+    public string Id { get; init; } = "";
+    public string GoalDiff { get; init; } = "";
+    /// <summary>What finishing here earns, such as "Promotion" or "Relegation", and ESPN's colour for it.</summary>
+    public string Zone { get; init; } = "";
+    public string ZoneColour { get; init; } = "";
+    /// <summary>The conference or group, in tables that have more than one.</summary>
+    public string Group { get; init; } = "";
+}
 
 /// <summary>
 /// ESPN's public site API plus the jolpi.ca Ergast mirror for F1 tables. These are undocumented endpoints and can change;
@@ -48,6 +59,7 @@ public sealed class EspnClient
     };
 
     private readonly HttpClient _http;
+    private readonly ConcurrentDictionary<string, (DateTime At, string Json)> _recent = new();
     public EspnClient(HttpClient http) => _http = http;
 
     public async Task<List<Game>> GetGamesAsync(League league, DateOnly? date = null, CancellationToken ct = default)
@@ -85,6 +97,19 @@ public sealed class EspnClient
         return found;
     }
 
+    /// <summary>A team's results this season, or with <paramref name="upcoming"/> its league fixtures to come.</summary>
+    public async Task<List<Game>> GetScheduleAsync(League league, string teamId, bool upcoming, CancellationToken ct = default)
+    {
+        var json = await TryGet($"{SiteApi}/site/v2/sports/{league.Key}/teams/{teamId}/schedule" + (upcoming ? "?fixture=true" : ""), ct).ConfigureAwait(false);
+        return json == null ? new() : ParseScoreboard(json, league);
+    }
+
+    public async Task<TeamInfo> GetTeamAsync(League league, string teamId, CancellationToken ct = default)
+    {
+        var json = await TryGet($"{SiteApi}/site/v2/sports/{league.Key}/teams/{teamId}", ct).ConfigureAwait(false);
+        return json == null ? TeamInfo.None : ParseTeam(json);
+    }
+
     public async Task<List<StandingRow>> GetStandingsAsync(League league, CancellationToken ct = default)
     {
         var url = $"{SiteApi}/v2/sports/{league.Key}/standings";
@@ -104,11 +129,15 @@ public sealed class EspnClient
 
     private async Task<string?> TryGet(string url, CancellationToken ct)
     {
+        if (_recent.TryGetValue(url, out var had) && had.At > DateTime.UtcNow.AddMinutes(-1)) return had.Json;
         try
         {
             using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
             Problem = resp.IsSuccessStatusCode ? null : $"The scores service refused the request (error {(int)resp.StatusCode}).";
-            return resp.IsSuccessStatusCode ? await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false) : null;
+            if (!resp.IsSuccessStatusCode) return null;
+            var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            _recent[url] = (DateTime.UtcNow, json);
+            return json;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
@@ -138,13 +167,14 @@ public sealed class EspnClient
                         Str(team, "id") ?? Str(t, "id") ?? "",
                         Str(team, "displayName") ?? Str(team, "name") ?? "TBC",
                         Str(team, "abbreviation") ?? Str(team, "shortDisplayName") ?? "",
-                        Str(t, "score"), Str(team, "logo") ?? Str(team, "flag"),
+                        Str(t, "score") ?? (t.TryGetProperty("score", out var sc) ? Str(sc, "displayValue") : null),
+                        Str(team, "logo") ?? FirstLogo(team) ?? Str(team, "flag"),
                         t.TryGetProperty("winner", out var w) && w.ValueKind == JsonValueKind.True);
                     if (side == "away") away = comp; else home ??= comp;
                 }
                 if (home == null) continue;
                 away ??= new Competitor("", "", "", null, null, false);
-                var status = e.TryGetProperty("status", out var st) && st.TryGetProperty("type", out var ty) ? ty : default;
+                var status = (e.TryGetProperty("status", out var st) || c.TryGetProperty("status", out st)) && st.TryGetProperty("type", out var ty) ? ty : default;
                 var state = Str(status, "state") switch { "in" => GameState.In, "post" => GameState.Post, _ => GameState.Pre };
                 var broadcasts = new List<string>();
                 if (c.TryGetProperty("broadcasts", out var bs) && bs.ValueKind == JsonValueKind.Array)
@@ -170,7 +200,7 @@ public sealed class EspnClient
         try
         {
             using var doc = JsonDocument.Parse(json);
-            foreach (var entries in FindEntries(doc.RootElement))
+            foreach (var (group, entries) in FindEntries(doc.RootElement, ""))
             {
                 var i = 0;
                 foreach (var en in entries.EnumerateArray())
@@ -185,27 +215,49 @@ public sealed class EspnClient
                             stats[name] = Str(s, "displayValue") ?? Str(s, "value") ?? "";
                         }
                     int N(string k) => stats.TryGetValue(k, out var v) && int.TryParse(v, out var n) ? n : 0;
+                    var note = en.TryGetProperty("note", out var nt) ? nt : default;
                     rows.Add(new StandingRow(
                         stats.TryGetValue("rank", out var rk) && int.TryParse(rk, out var rkn) ? rkn : i,
                         Str(team, "displayName") ?? "?", Str(team, "logos") ?? FirstLogo(team),
                         N("gamesPlayed"), N("wins"), N("ties") + N("draws"), N("losses"),
-                        stats.GetValueOrDefault("points") ?? stats.GetValueOrDefault("championshipPts") ?? stats.GetValueOrDefault("winPercent") ?? ""));
+                        stats.GetValueOrDefault("points") ?? stats.GetValueOrDefault("championshipPts") ?? stats.GetValueOrDefault("winPercent") ?? "")
+                    {
+                        Id = Str(team, "id") ?? "", GoalDiff = stats.GetValueOrDefault("pointDifferential") ?? "", Group = group,
+                        Zone = Str(note, "description")?.Trim() ?? "", ZoneColour = Str(note, "color") ?? "",
+                    });
                 }
-                if (rows.Count > 0) break; // first group only: groups would need their own headings
             }
         }
         catch (JsonException) { }
-        return rows.OrderBy(r => r.Rank).ToList();
+        var groups = rows.Select(r => r.Group).Distinct().ToList();
+        return rows.OrderBy(r => groups.IndexOf(r.Group)).ThenBy(r => r.Rank).ToList();
     }
 
-    private static IEnumerable<JsonElement> FindEntries(JsonElement root)
+    public static TeamInfo ParseTeam(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("team", out var team)) return TeamInfo.None;
+            var stats = new Dictionary<string, double>();
+            if (team.TryGetProperty("record", out var record) && record.TryGetProperty("items", out var items) && items.GetArrayLength() > 0
+                && items[0].TryGetProperty("stats", out var all))
+                foreach (var s in all.EnumerateArray())
+                    if (Str(s, "name") is { } name && s.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.Number)
+                        stats[name] = value.GetDouble();
+            return new TeamInfo(Str(team, "standingSummary") ?? "", stats);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return TeamInfo.None; }
+    }
+
+    private static IEnumerable<(string Group, JsonElement Entries)> FindEntries(JsonElement root, string group)
     {
         if (root.ValueKind == JsonValueKind.Object)
         {
-            if (root.TryGetProperty("standings", out var s) && s.TryGetProperty("entries", out var en) && en.ValueKind == JsonValueKind.Array) yield return en;
+            if (root.TryGetProperty("standings", out var s) && s.TryGetProperty("entries", out var en) && en.ValueKind == JsonValueKind.Array) yield return (group, en);
             if (root.TryGetProperty("children", out var ch) && ch.ValueKind == JsonValueKind.Array)
                 foreach (var c in ch.EnumerateArray())
-                    foreach (var x in FindEntries(c)) yield return x;
+                    foreach (var x in FindEntries(c, Str(c, "name") ?? group)) yield return x;
         }
     }
 
@@ -273,8 +325,16 @@ public static class SportsChannelMatcher
     {
         if (!game.LeagueKey.StartsWith("soccer/", StringComparison.Ordinal)) return Enumerable.Empty<Channel>();
         var clubs = new[] { game.Home.Name, game.Away.Name }.Select(NameNormaliser.Normalise).Where(n => n.Length >= 5).ToList();
-        return channels.Where(c => { var name = NameNormaliser.Normalise(c.Name); return clubs.Any(club => name.Contains(club, StringComparison.Ordinal)); });
+        return channels.Where(c =>
+        {
+            var name = NameNormaliser.Normalise(c.Name);
+            bool Named(string club) => name.Contains(club, StringComparison.Ordinal);
+            // A channel named for a fixture ("20:00 Us v Them") shows that fixture only, so it must name both sides.
+            return Fixture.IsMatch(c.Name) ? clubs.Count == 2 && clubs.All(Named) : clubs.Any(Named);
+        });
     }
+
+    private static readonly Regex Fixture = new(@"\d{1,2}:\d{2}|\bvs?\b", RegexOptions.IgnoreCase);
 
     /// <summary>A programme title that names both teams (e.g. "Arsenal v Chelsea") also counts.</summary>
     public static bool ProgrammeMatches(Game game, string programmeTitle)
