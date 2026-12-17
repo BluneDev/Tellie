@@ -217,7 +217,9 @@ public partial class SettingsView : UserControl, ITvPage
             case "playlist": BuildPlaylist(); return;
             case "guides": BuildGuideFiles(); return;
             case "hidden": BuildHidden(); return;
-            case "categories": BuildCategories(); return;
+            case "categories": BuildCategories("Live TV Categories", vm => vm.Categories, "channel"); return;
+            case "moviecategories": BuildCategories("Movie Categories", vm => vm.MovieCategories, "film"); return;
+            case "seriescategories": BuildCategories("Series Categories", vm => vm.SeriesCategories, "series"); return;
             case "themes": BuildThemes(); return;
             case "leagues": BuildLeagues(); return;
         }
@@ -288,7 +290,9 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Tidy Channel Names", "Strip symbols from channel names", vm.RemoveNameSymbols, v => vm.RemoveNameSymbols = v);
                 Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
                 Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
-                Go("Categories", "Choose which of your provider's live TV categories are shown", () => _ = OpenCategoriesAsync(), "categories");
+                Go("Live TV Categories", "Choose which of your provider's categories are shown", () => _ = OpenCategoriesAsync("categories"), "categories");
+                Go("Movie Categories", "Choose which film categories are shown", () => _ = OpenCategoriesAsync("moviecategories"), "moviecategories");
+                Go("Series Categories", "Choose which series categories are shown", () => _ = OpenCategoriesAsync("seriescategories"), "seriescategories");
                 break;
 
             case "vod":
@@ -532,24 +536,24 @@ public partial class SettingsView : UserControl, ITvPage
         if (vm.HiddenChannels.Count == 0) Row("Back", null, null, Up);
     }
 
-    private async Task OpenCategoriesAsync()
+    private async Task OpenCategoriesAsync(string page)
     {
         await _vm!.LoadCategoryChoicesAsync();
-        Open("categories");
+        Open(page);
     }
 
-    private void BuildCategories()
+    private void BuildCategories(string title, Func<SettingsViewModel, List<CategoryChoice>> list, string thing)
     {
         var vm = _vm!;
         async void Set(IEnumerable<CategoryChoice> which, bool shown) { await vm.ShowCategoriesAsync(which, shown); Queue(); }
-        Title("Categories");
-        if (vm.Categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
-        Row("Hide All", "Then switch on the ones you want", null, () => Set(vm.Categories, false), "hideall");
-        Row("Show All", null, null, () => Set(vm.Categories, true), "showall");
+        Title(title);
+        var categories = list(vm);
+        if (categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
+        Row("Hide All", "Then switch on the ones you want", null, () => Set(categories, false), "hideall");
+        Row("Show All", null, null, () => Set(categories, true), "showall");
         Note("Right-click a category to rename it.");
-        foreach (var c in vm.Categories) CategoryRow(c, c.Channels == 1 ? "1 channel" : $"{c.Channels} channels");
-        if (vm.HiddenVodCategories.Count > 0) Note("Hidden in Movies and Series. Switch one on to bring it back.");
-        foreach (var c in vm.HiddenVodCategories) CategoryRow(c, null);
+        // "series" is the same for one and for many.
+        foreach (var c in categories) CategoryRow(c, c.Count == 1 || thing == "series" ? $"{c.Count} {thing}" : $"{c.Count} {thing}s");
     }
 
     /// <summary>One category with its switch. Turning it redraws the switch alone, not the hundreds of rows around it.</summary>
@@ -651,7 +655,7 @@ public partial class SettingsView : UserControl, ITvPage
         if (_groups.ContainsKey(what)) { Show(what); _groups[what].Focus(); }
         else if (what == "rows") FocusFirstRow();
         else if (what == "add") _lists.NewCommand.Execute(null);
-        else if (what == "categories") _ = OpenCategoriesAsync();
+        else if (what.EndsWith("categories", StringComparison.Ordinal)) _ = OpenCategoriesAsync(what);
         else Open(what);
     }
 }

@@ -165,6 +165,32 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task All_movies_and_all_series_leave_out_hidden_categories()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = new CatalogueData { Kinds = { Kind.Movie, Kind.Series } };
+        foreach (var n in new[] { "Keep", "Drop" })
+        {
+            d.Categories.Add(new Category { Kind = Kind.Movie, RemoteId = "m" + n, Name = n });
+            d.Categories.Add(new Category { Kind = Kind.Series, RemoteId = "s" + n, Name = n });
+            d.Movies.Add(new Movie { RemoteId = "m" + n, Name = n + " film", CategoryRemoteId = "m" + n, StreamUrl = "http://h/m" + n });
+            d.Series.Add(new Series { RemoteId = "s" + n, Name = n + " show", CategoryRemoteId = "s" + n });
+        }
+        d.Movies.Add(new Movie { RemoteId = "loose", Name = "Loose film", StreamUrl = "http://h/loose" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        var drop = (await f.Cat.GetCategoriesAsync(pid, Kind.Movie)).Concat(await f.Cat.GetCategoriesAsync(pid, Kind.Series)).Where(c => c.Name == "Drop").ToList();
+
+        await f.Cat.SetCategoriesHiddenAsync(drop.Select(c => c.Id).ToList(), true);
+
+        var az = CatalogueRepository.VodSortKey.Az;
+        Assert.Equal(new[] { "Keep film", "Loose film" }, (await f.Cat.GetMoviesAsync(null, pid, az)).Select(m => m.Name));
+        Assert.Equal(new[] { "Keep show" }, (await f.Cat.GetSeriesAsync(null, pid, az)).Select(s => s.Name));
+        // Asked for by name, a category still gives what is in it.
+        Assert.Single(await f.Cat.GetMoviesAsync(drop.Single(c => c.Kind == Kind.Movie).Id, pid, az));
+    }
+
+    [Fact]
     public async Task A_category_order_of_your_own_survives_a_playlist_refresh()
     {
         using var f = new Fixture();

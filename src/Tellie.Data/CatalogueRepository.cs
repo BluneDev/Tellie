@@ -223,12 +223,16 @@ public sealed class CatalogueRepository
 
     public enum VodSortKey { Playlist, Az, Added, Rating, Year }
 
+    // "All" leaves out what is in a hidden category; asked for by name, a category still gives what is in it.
+    private const string NotHidden = "(@cat IS NOT NULL OR categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE hidden=1))";
+
     public async Task<List<Movie>> GetMoviesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
     {
         await using var c = await _db.OpenAsync();
         return (await c.QueryAsync<Movie>($"""
             SELECT * FROM movie
             WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
+              AND {NotHidden}
             ORDER BY {Order(sort)} LIMIT @limit
             """, new { cat = categoryId, pid = providerId, limit })).ToList();
     }
@@ -239,6 +243,7 @@ public sealed class CatalogueRepository
         return (await c.QueryAsync<Series>($"""
             SELECT * FROM series
             WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
+              AND {NotHidden}
             ORDER BY {Order(sort)} LIMIT @limit
             """, new { cat = categoryId, pid = providerId, limit })).ToList();
     }
