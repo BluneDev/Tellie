@@ -66,7 +66,7 @@ public static class SelfShot
             else if (step == "state")
             {
                 var engine = ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Engine;
-                File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}', window {(w.IsVisible ? "open" : "in tray")}, picture {(Services.VideoStage.Current?.Showing == true ? "on screen" : "off")}{Environment.NewLine}");
+                File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}', window {(!w.IsVisible ? "hidden" : w.WindowState == WindowState.Minimized ? "minimised" : "open")}, picture {(Services.VideoStage.Current?.Showing == true ? "on screen" : "off")}{Environment.NewLine}");
             }
             else if (step == "osd") ((ShellWindow)w).PlayerHost.Peek();
             else if (step == "more") ((ShellWindow)w).PlayerHost.ShowMoreMenu();
@@ -79,6 +79,9 @@ public static class SelfShot
                 ((System.Windows.Controls.TextBox)asking.FindName("Box")).Text = step[5..].Replace('_', ' ');
                 ((System.Windows.Controls.Button)asking.FindName("Yes")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             }
+            // Highlights a button as hovering would, found by the start of its tooltip.
+            else if (step.StartsWith("focustip=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.ToolTip is string tip && tip.StartsWith(step[9..], StringComparison.Ordinal)) is { } hovered)
+                System.Windows.Input.Keyboard.Focus(hovered);
             else if (step == "screen") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.ToggleFullscreenCommand.Execute(null);
             else if (step == "max") w.WindowState = WindowState.Maximized;
             else if (step == "min") w.WindowState = WindowState.Minimized;

@@ -260,8 +260,8 @@ public partial class PlayerView : UserControl
     // ---- Buttons and cards -------------------------------------------------------------------------------------
     // The transport sits in the middle, sound and picture to the right, the rest to the left.
 
-    private static readonly Brush Red = Fill(0xD6, 0x33, 0x4C), Green = Fill(0x1E, 0x8E, 0x5A),
-        Blue = Fill(0x2F, 0x6F, 0xD6), Purple = Fill(0x7C, 0x4D, 0xD6);
+    // Every button has the same see-through background; red is only for recording.
+    private static readonly Brush Red = Fill(0xD6, 0x33, 0x4C);
 
     private static Brush Fill(byte r, byte g, byte b)
     {
@@ -270,10 +270,9 @@ public partial class PlayerView : UserControl
         return brush;
     }
 
-    private const double ButtonSize = 38;
+    private const double ButtonSize = 32;
 
-    // The white highlight of the chosen button is drawn over its colour, so it still shows.
-    private Button Control(Panel row, object content, string tip, Action click, Brush? colour = null)
+    private Button Control(Panel row, object content, string tip, Action click)
     {
         var button = Tv.Button("TvButton", content, () => { click(); _hide.Stop(); _hide.Start(); });
         button.ToolTip = tip;
@@ -283,14 +282,13 @@ public partial class PlayerView : UserControl
         button.Padding = new Thickness(0);
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         button.VerticalContentAlignment = VerticalAlignment.Center;
-        if (colour != null) button.Background = colour;
         row.Children.Add(button);
         return button;
     }
 
     /// <summary>The circling arrow with the number of seconds beside it.</summary>
     private static StackPanel Skip(string icon) =>
-        Tv.Row(Tv.Icon(icon, 12), new TextBlock { Text = "10", FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(3, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        Tv.Row(Tv.Icon(icon, 10), new TextBlock { Text = "10", FontSize = 9, FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
 
     private void BuildControls()
     {
@@ -302,27 +300,24 @@ public partial class PlayerView : UserControl
 
         _recordButton = live ? Control(LeftRow, RecordDot(false), "Record this channel", () => vm.RecordNowCommand.Execute(null)) : null;
 
-        // Pause sits in the middle of the window: the gap after Forward is as wide as Stop and its spacing before Back.
-        var stop = Control(CentreRow, Tv.Icon(Icons.Stop, 13), "Stop", () => vm.StopCommand.Execute(null), Red);
-        stop.Margin = new Thickness(3, 0, StopGap, 0);
-        Control(CentreRow, Skip(Icons.Back10), "Back 10 seconds", () => vm.SeekBackCommand.Execute(null), Blue);
-        _playButton = Control(CentreRow, Tv.Icon(Icons.Pause, 14), "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null), Green);
-        Control(CentreRow, Skip(Icons.Forward), "Forward 10 seconds", () => vm.SeekForwardCommand.Execute(null), Blue);
+        // Pause sits in the middle of the window: the space after Forward is as wide as Stop.
+        Control(CentreRow, Tv.Icon(Icons.Stop, 11), "Stop", () => vm.StopCommand.Execute(null));
+        Control(CentreRow, Skip(Icons.Back10), "Back 10 seconds", () => vm.SeekBackCommand.Execute(null));
+        _playButton = Control(CentreRow, Tv.Icon(Icons.Pause, 12), "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null));
+        Control(CentreRow, Skip(Icons.Forward), "Forward 10 seconds", () => vm.SeekForwardCommand.Execute(null));
 
-        CentreRow.Children.Add(new Border { Width = ButtonSize + 3 + StopGap });
+        CentreRow.Children.Add(new Border { Width = ButtonSize + 6 });
 
-        Control(RightRow, Tv.Icon(Icons.PopOut, 13), "Pop-out window (P)", PopOut);
-        Control(RightRow, Tv.Icon(Icons.Fullscreen, 13), "Full screen (F)", () => vm.ToggleFullscreenCommand.Execute(null));
-        _muteButton = Control(RightRow, Tv.Icon(Icons.Volume, 13), "Volume (M mutes)", ToggleVolume, Purple);
+        Control(RightRow, Tv.Icon(Icons.PopOut, 11), "Pop-out window (P)", PopOut);
+        Control(RightRow, Tv.Icon(Icons.Fullscreen, 11), "Full screen (F)", () => vm.ToggleFullscreenCommand.Execute(null));
+        _muteButton = Control(RightRow, Tv.Icon(Icons.Volume, 11), "Volume (M mutes)", ToggleVolume);
         AddVolumePopup(vm);
-        Control(RightRow, Tv.Icon(Icons.More, 14), "Subtitles, audio, picture shape and more", ShowMoreMenu);
+        Control(RightRow, Tv.Icon(Icons.More, 12), "Subtitles, audio, picture shape and more", ShowMoreMenu);
 
         RefreshButtons();
         var all = AllButtons();
         if (focused >= 0 && focused < all.Count) Tv.FocusLater(all[focused]);
     }
-
-    private const double StopGap = 14;
 
     private List<Button> AllButtons() =>
         LeftRow.Children.OfType<Button>().Concat(CentreRow.Children.OfType<Button>()).Concat(RightRow.Children.OfType<Button>()).ToList();
@@ -330,8 +325,8 @@ public partial class PlayerView : UserControl
     private void RefreshButtons()
     {
         if (_vm == null) return;
-        if (_playButton != null) _playButton.Content = Tv.Icon(_vm.IsPaused ? Icons.Play : Icons.Pause, 14);
-        if (_muteButton != null) _muteButton.Content = Tv.Icon(_vm.Muted ? Icons.Muted : Icons.Volume, 13);
+        if (_playButton != null) _playButton.Content = Tv.Icon(_vm.IsPaused ? Icons.Play : Icons.Pause, 12);
+        if (_muteButton != null) _muteButton.Content = Tv.Icon(_vm.Muted ? Icons.Muted : Icons.Volume, 11);
         if (_recordButton != null)
         {
             // A red dot to start; a white dot on red while it records.
@@ -361,7 +356,7 @@ public partial class PlayerView : UserControl
     {
         var slider = new Slider
         {
-            Style = (Style)Resources["VolumeSlider"], Orientation = Orientation.Vertical, Minimum = 0, Maximum = 200, Height = 120,
+            Style = (Style)Resources["VolumeSlider"], Orientation = Orientation.Vertical, Minimum = 0, Maximum = 200, Height = 100,
             SmallChange = 5, LargeChange = 10, Value = vm.Muted ? 0 : vm.Volume, IsMoveToPointEnabled = true,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
@@ -407,7 +402,7 @@ public partial class PlayerView : UserControl
     private void PopOut() => (Window.GetWindow(this) as ShellWindow)?.PopOut();
 
     private static System.Windows.Shapes.Ellipse RecordDot(bool recording) =>
-        new() { Width = 14, Height = 14, Fill = recording ? Brushes.White : Red };
+        new() { Width = 12, Height = 12, Fill = recording ? Brushes.White : Red };
 
     /// <summary>What is used now and then, behind the three dots.</summary>
     internal void ShowMoreMenu()
@@ -473,21 +468,21 @@ public partial class PlayerView : UserControl
         if (ticket != _cardTicket) return;
         Cards.Children.Clear();
 
-        var settings = Card(Tv.Icon(Icons.Settings, 18).With(h: HorizontalAlignment.Center), 40, () => Service<IPlayerHost>().Navigate("settings"));
+        var settings = Card(Tv.Icon(Icons.Settings, 13).With(h: HorizontalAlignment.Center), 32, () => Service<IPlayerHost>().Navigate("settings"));
         Cards.Children.Add(settings);
         Cards.Children.Add(new Border { Width = 1, Background = new SolidColorBrush(Color.FromArgb(0x4D, 255, 255, 255)), Margin = new Thickness(0, 6, 10, 6) });
         foreach (var (channel, now) in rows)
         {
-            var text = Tv.Column(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 11, FontWeights.SemiBold),
-                new TextBlock { Text = now, FontSize = 10, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis });
+            var text = Tv.Column(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 10, FontWeights.SemiBold),
+                new TextBlock { Text = now, FontSize = 9, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis });
             text.VerticalAlignment = VerticalAlignment.Center;
-            var logo = LogoImage.For(ChannelLogos.For(channel), 120).With(width: 30, height: 22, margin: new Thickness(0, 0, 6, 0));
+            var logo = LogoImage.For(ChannelLogos.For(channel), 120).With(width: 24, height: 17, margin: new Thickness(0, 0, 6, 0));
             var content = new DockPanel();
             DockPanel.SetDock(logo, Dock.Left);
             content.Children.Add(logo);
             content.Children.Add(text);
             var picked = channel;
-            Cards.Children.Add(Card(content, 150, () => _ = Service<PlaybackService>().PlayChannelAsync(picked)));
+            Cards.Children.Add(Card(content, 136, () => _ = Service<PlaybackService>().PlayChannelAsync(picked)));
         }
     }
 
@@ -495,7 +490,7 @@ public partial class PlayerView : UserControl
     {
         var card = Tv.Button("TvItem", content, click, new Thickness(0, 0, 10, 0));
         card.Width = width;
-        card.Padding = new Thickness(6, 4, 6, 4);
+        card.Padding = new Thickness(6, 2, 6, 2);
         card.Background = new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255));
         Tv.SetRadius(card, new CornerRadius(6));
         return card;

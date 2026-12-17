@@ -541,8 +541,9 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
             if (visible == null || visible.Count == 0)
             {
                 var empty = new Rect(ChannelCol, y, width - ChannelCol - 2, rowHeight);
-                dc.DrawRoundedRectangle(cursorRow ? Res("TvCursor") : Tint(strength), cursorRow ? new Pen(Ink(0xCC), 1) : null, empty, round, round);
-                if (list != null) DrawMiddle(dc, Text("No guide information", 12, muted, FontWeights.Normal), ChannelCol + 10, y, rowHeight);
+                dc.DrawRoundedRectangle(channel.IsPlaying ? OnAir : cursorRow ? Res("TvCursor") : Tint(strength), cursorRow ? new Pen(Ink(0xCC), 1) : null, empty, round, round);
+                if (channel.IsPlaying) PlayMark(dc, ChannelCol + 10, y + rowHeight / 2);
+                if (list != null) DrawMiddle(dc, Text("No guide information", 12, channel.IsPlaying ? Brushes.White : muted, FontWeights.Normal), ChannelCol + (channel.IsPlaying ? 23 : 10), y, rowHeight);
                 dc.Pop();
                 continue;
             }
@@ -557,9 +558,10 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
                 var past = Local(p.Stop) <= now;
                 var here = cursorRow && p.Start <= Ms(_cursorTime) && p.Stop > Ms(_cursorTime);
                 var rect = new Rect(x + 0.5, y + 0.5, w - 1, rowHeight - 1);
-                var edge = here ? new Pen(Ink(0xCC), 1) : Modern ? null : new Pen(Ink((byte)(past ? 0x14 : 0x29)), 1);
-                dc.DrawRoundedRectangle(here ? Res("TvCursor") : Tint(past ? strength * 0.55 : strength), edge, rect, round, round);
-                if (Modern && !past && start <= now)
+                var onAir = channel.IsPlaying && !past && start <= now; // what is being watched this minute
+                var edge = here ? new Pen(Ink(0xCC), onAir ? 2 : 1) : onAir ? OnAirEdge : Modern ? null : new Pen(Ink((byte)(past ? 0x14 : 0x29)), 1);
+                dc.DrawRoundedRectangle(onAir ? OnAir : here ? Res("TvCursor") : Tint(past ? strength * 0.55 : strength), edge, rect, round, round);
+                if (Modern && !past && start <= now && !onAir)
                 {
                     // How far through the current programme we are.
                     var played = ChannelCol + (now - _windowStart).TotalMinutes * DpPerMin + shiftX - rect.X;
@@ -574,8 +576,10 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
                 }
                 if (w > 14)
                 {
-                    var title = Text(p.Title, 12.5, past && !here ? Ink(0x8C) : text, here ? FontWeights.SemiBold : FontWeights.Normal, Math.Max(1, w - (w > 40 ? 20 : 8)));
-                    DrawMiddle(dc, title, x + (w > 40 ? 10 : 4), y, rowHeight);
+                    var mark = onAir && w > 40 ? 13 : 0;
+                    if (mark > 0) PlayMark(dc, x + 10, y + rowHeight / 2);
+                    var title = Text(p.Title, 12.5, onAir ? Brushes.White : past && !here ? Ink(0x8C) : text, here || onAir ? FontWeights.SemiBold : FontWeights.Normal, Math.Max(1, w - (w > 40 ? 20 : 8) - mark));
+                    DrawMiddle(dc, title, x + (w > 40 ? 10 : 4) + mark, y, rowHeight);
                 }
                 if (Recordings.Contains((channel.Id, p.Start))) dc.DrawEllipse(Solid(255, 0xE5, 0x39, 0x35), null, new Point(x + w - 7, y + 7), 3, 3);
                 else if (Reminders.Contains((channel.Id, p.Start))) dc.DrawEllipse(Res("TvAccent"), null, new Point(x + w - 7, y + 7), 3, 3);
@@ -607,11 +611,12 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
         if (hasLogo && !LogoImage.TryGet(channel.Logo!, 96, out logo)) _ = LogoThenRedraw(channel.Logo!);
         hasLogo = logo != null;
 
-        var filled = cursor && !hasLogo;
+        var playing = channel.IsPlaying;
+        var filled = cursor && !hasLogo && !playing;
         var round = Modern ? 9 : 5;
-        dc.DrawRoundedRectangle(filled ? focus : cell, null, rect, round, round);
-        if (cursor && hasLogo) dc.DrawRoundedRectangle(null, new Pen(focus, 1.5), new Rect(rect.X + 0.75, rect.Y + 0.75, rect.Width - 1.5, rect.Height - 1.5), round, round);
-        var ink = filled ? onFocus : text;
+        dc.DrawRoundedRectangle(playing ? OnAir : filled ? focus : cell, playing ? OnAirEdge : null, rect, round, round);
+        if (cursor && (hasLogo || playing)) dc.DrawRoundedRectangle(null, new Pen(focus, playing ? 2.5 : 1.5), new Rect(rect.X + 0.75, rect.Y + 0.75, rect.Width - 1.5, rect.Height - 1.5), round, round);
+        var ink = filled ? onFocus : playing ? Brushes.White : text;
 
         var left = 11.0;
         var right = rect.Right - 11;
@@ -627,7 +632,7 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
         }
         if (ShowNumbers && channel.Number.Length > 0)
         {
-            var number = Text(channel.Number, 12, filled ? onFocus : muted, FontWeights.Normal);
+            var number = Text(channel.Number, 12, filled ? onFocus : playing ? Brushes.White : muted, FontWeights.Normal);
             right -= number.Width;
             DrawMiddle(dc, number, right, y, rowHeight);
             right -= 5;
@@ -643,12 +648,38 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
             right -= 5;
         }
         var label = (channel.Locked ? "🔒 " : "") + (channel.IsFavourite ? "★ " : "") + channel.Name;
-        var colour = channel.IsPlaying && !filled ? Res("TvAccent") : ink;
+        if (playing) { PlayMark(dc, left, y + rowHeight / 2); left += 13; }
+        var weight = playing ? FontWeights.Bold : FontWeights.Normal;
         var room = Math.Max(10, right - left);
-        var name = Text(label, 14, colour, FontWeights.Normal);
+        var name = Text(label, 14, ink, weight);
         // A name too long for one line goes onto two, a little smaller.
-        if (name.Width > room) name = Text(label, 12, colour, FontWeights.Normal, room, rowHeight >= 30 ? 2 : 1);
+        if (name.Width > room) name = Text(label, 12, ink, weight, room, rowHeight >= 30 ? 2 : 1);
         DrawMiddle(dc, name, left, y, rowHeight);
+    }
+
+    // The channel being watched is filled green, the same in every theme, with a pale edge so it shows on the green one too.
+    private static readonly Brush OnAir = Frozen(0xFF, 0x1E, 0x8E, 0x5A);
+    private static readonly Pen OnAirEdge = new(Frozen(0x99, 0xFF, 0xFF, 0xFF), 1);
+
+    private static SolidColorBrush Frozen(byte a, byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>A small white "playing" triangle.</summary>
+    private static void PlayMark(DrawingContext dc, double x, double middle)
+    {
+        var shape = new StreamGeometry();
+        using (var at = shape.Open())
+        {
+            at.BeginFigure(new Point(x, middle - 5), true, true);
+            at.LineTo(new Point(x + 8, middle), true, false);
+            at.LineTo(new Point(x, middle + 5), true, false);
+        }
+        shape.Freeze();
+        dc.DrawGeometry(Brushes.White, null, shape);
     }
 
     private async Task LogoThenRedraw(string address)
