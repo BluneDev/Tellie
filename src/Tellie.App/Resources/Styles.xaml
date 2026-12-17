@@ -244,5 +244,7 @@
         <Setter Property="VerticalScrollBarVisibility" Value="Hidden"/>
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
         <Setter Property="Focusable" Value="False"/>
+        <!-- So the wheel and dragging work between the items too, not only on them. -->
+        <Setter Property="Background" Value="Transparent"/>
     </Style>
 </ResourceDictionary>
