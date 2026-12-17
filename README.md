@@ -2,7 +2,9 @@
 
 <h1 align="center">Tellie</h1>
 
-<p align="center">A native Windows TV player, ported from <a href="https://github.com/majorleeevil/imd-tv">IMD TV for Android TV</a> (GPL-3.0).</p>
+<p align="center"><strong>A TV experience on Windows:</strong> live TV, films, series and sport from your own playlists.</p>
+
+<p align="center">Ported from <a href="https://github.com/majorleeevil/imd-tv">IMD TV for Android TV</a> (GPL-3.0).</p>
 
 **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 or M3U) from a source you are entitled to use. It is a personal-use project.
