@@ -105,6 +105,33 @@ public class ChannelRulesTests
     }
 
     [Fact]
+    public void Strips_each_entry_of_a_comma_separated_list_whatever_its_case()
+    {
+        Assert.Equal("Sky Sports", ChannelRules.StripNames("UK: Sky Sports SD", "uk:, SD"));
+        Assert.Equal("Sky Sports", ChannelRules.StripNames("UK: Sky Sports |HD|", "UK:\n|HD|"));
+    }
+
+    [Theory]
+    [InlineData("UK: BBC ONE EAST W ◉", "BBC ONE EAST W")]
+    [InlineData("UK: ITV 1 +1 ◉", "ITV 1 +1")]                  // "+" means something
+    [InlineData("UK| GENERAL ᴴᴰ/ᴿᴬᵂ", "GENERAL")]              // the pattern still matches: "|" is not removed first
+    [InlineData("UK| SPORT ⁶⁰ᶠᵖˢ ⁽ᴮᴷ⁾", "SPORT")]
+    [InlineData("VIP: TNT SPORT 3 SD ʰᵉᵛᶜ", "VIP: TNT SPORT 3 SD")]
+    [InlineData("#### GENERAL HD/4K ####", "GENERAL HD/4K")]
+    [InlineData("ASIA| UK", "ASIA UK")]
+    [InlineData("UK: Café ⚽ Live", "Café Live")]                // accents stay
+    [InlineData("VIP: TNT SPORTS 1 ᴿᴬᵂ ⁵⁰ FPS", "VIP: TNT SPORTS 1")]   // the unit goes with its raised number
+    public void Takes_prefixes_and_decoration_out_of_names(string raw, string clean) =>
+        Assert.Equal(clean, ChannelRules.StripNames(raw, "UK:,UK|", removeSymbols: true));
+
+    [Fact]
+    public void Categories_that_would_end_up_with_the_same_name_keep_their_raised_tags_as_plain_text()
+    {
+        var names = ChannelRules.CleanCategoryNames(new[] { "UK| GENERAL ᴴᴰ/ᴿᴬᵂ", "UK| GENERAL ʰᵉᵛᶜ", "UK| KIDS ᴴᴰ" }, "UK|", removeSymbols: true);
+        Assert.Equal(new[] { "GENERAL HD/RAW", "GENERAL HEVC", "KIDS" }, names);
+    }
+
+    [Fact]
     public void Strips_names_and_survives_bad_regex()
     {
         Assert.Equal("BBC One", ChannelRules.StripNames("UK| BBC One", "UK|"));
@@ -198,7 +225,7 @@ public class SettingsTests
             Assert.Equal(-1000, s.Current.AudioDelayMs);
             Assert.Equal(ThemeId.Xcube360, new SettingsStore(path).Current.Theme);
             File.WriteAllText(path, "{ broken");
-            Assert.Equal(ThemeId.CelestialGlass, new SettingsStore(path).Current.Theme);
+            Assert.Equal(ThemeId.Purple, new SettingsStore(path).Current.Theme);
             Assert.True(File.Exists(path + ".bad"));
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }

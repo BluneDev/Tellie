@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Tellie.App.Infrastructure;
 
@@ -56,8 +57,20 @@ public static class SelfShot
             if (step == "tabs") ((ShellWindow)w).GoToNav();   // highlight the current tab
             else if (step == "popout") ((ShellWindow)w).PopOut();
             else if (step == "popbar") Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault()?.ShowControls();
+            else if (step == "next") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.NextChannelCommand.Execute(null);
+            else if (step.StartsWith("ch") && long.TryParse(step.AsSpan(2), out var id)) _ = PlayAsync(id);
+            else if (step == "screen") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.ToggleFullscreenCommand.Execute(null);
+            else if (step == "max") w.WindowState = WindowState.Maximized;
+            else if (step == "min") w.WindowState = WindowState.Minimized;
+            else if (step == "restore") w.WindowState = WindowState.Normal;
             else (((ShellWindow)w).CurrentPage)?.Debug(step);
         };
         d.Start();
+    }
+
+    private static async Task PlayAsync(long channelId)
+    {
+        if (await App.Services.GetRequiredService<Tellie.Data.CatalogueRepository>().GetChannelAsync(channelId) is { } channel)
+            await App.Services.GetRequiredService<Services.PlaybackService>().PlayChannelAsync(channel);
     }
 }

@@ -126,9 +126,8 @@ public partial class LiveTvView : UserControl, ITvPage
     /// <summary>The picture: flush and faded into the background as in the original, or (trial look) a rounded card clear of the text.</summary>
     private void ArrangePicture(bool card, double guideTop)
     {
-        _feather ??= (FeatherAcross.OpacityMask, FeatherDown.OpacityMask);
-        FeatherAcross.OpacityMask = card ? null : _feather.Value.Across;
-        FeatherDown.OpacityMask = card ? null : _feather.Value.Down;
+        Picture.Feather = !card;
+        Picture.Corner = card ? 12 : 0;
         // Below the window buttons and above the guide, 16:9.
         var high = card ? Math.Max(150, guideTop - 48) : 300;
         Preview.Width = card ? Math.Round(high * 16 / 9) : 530;
@@ -140,8 +139,6 @@ public partial class LiveTvView : UserControl, ITvPage
         TopShade.Visibility = card ? Visibility.Collapsed : Visibility.Visible;
         Hero.Width = card && ActualWidth > 0 ? Math.Clamp(ActualWidth - Preview.Width - 14 - 24 - 16, 360, 575) : 575;
     }
-
-    private (System.Windows.Media.Brush Across, System.Windows.Media.Brush Down)? _feather;
 
     private void UpdateState()
     {
@@ -346,11 +343,33 @@ public partial class LiveTvView : UserControl, ITvPage
             var picked = category;
             var button = Tv.Button("TvItem", row, () => { _vm.SelectedCategory = picked; CloseRail(); });
             if (picked.Key == _vm.SelectedCategory?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
+            if (picked.Category != null)
+            {
+                void Menu() => TvMenu.Show(picked.Name, new[] { new MenuEntry("Hide category", () => _ = HideAsync(picked, button)) });
+                button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
+                button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
+            }
             RailItems.Children.Add(button);
         }
         (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
         Rail.Visibility = Visibility.Visible;
         Tv.FocusLater(current ?? RailItems.Children.OfType<Button>().FirstOrDefault());
+    }
+
+    /// <summary>Hides a category and leaves the panel open, so several can go one after another.</summary>
+    private async Task HideAsync(CategoryItem category, Button line)
+    {
+        await _vm!.HideCategoryAsync(category);
+        DropLine(line);
+    }
+
+    private void DropLine(Button line)
+    {
+        var at = RailItems.Children.IndexOf(line);
+        if (at < 0) return;
+        RailItems.Children.RemoveAt(at);
+        Tv.FocusLater(RailItems.Children.OfType<Button>().ElementAtOrDefault(RailItems.Children.Cast<UIElement>().Take(at).Count(c => c is Button))
+            ?? RailItems.Children.OfType<Button>().LastOrDefault());
     }
 
     private void CloseRail()

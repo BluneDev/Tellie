@@ -142,7 +142,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         {
             Directory.CreateDirectory(AppPaths.Snapshots);
             var path = Path.Combine(AppPaths.Snapshots, $"Tellie {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png");
-            if (VideoFrameSource.Current?.Snapshot(path) == true) { Flash("Picture saved"); _status.Info("Picture saved to " + path); }
+            if (VideoStage.Current?.Snapshot(path) == true) { Flash("Picture saved"); _status.Info("Picture saved to " + path); }
         }
         catch (Exception ex) { _status.Error("Could not save the picture: " + ex.Message); }
     }

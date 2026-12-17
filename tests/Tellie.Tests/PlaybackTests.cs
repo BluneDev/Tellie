@@ -36,6 +36,27 @@ public class ReconnectingStreamTests
         return ms.ToArray();
     }
 
+    private sealed class Tracked : MemoryStream
+    {
+        public readonly TaskCompletionSource Closed = new();
+        public Tracked() : base(Packets(0, 10)) { }
+        protected override void Dispose(bool disposing) { Closed.TrySetResult(); base.Dispose(disposing); }
+    }
+
+    [Fact]
+    public async Task Closes_a_connection_that_arrives_after_the_channel_was_left()
+    {
+        // Flicking past a channel: the provider answers just as we give up on it. Some allow only one connection.
+        var answer = new TaskCompletionSource<Stream>();
+        var s = new ReconnectingStream(_ => answer.Task, Fast());
+        var reading = s.ReadAsync(new byte[1000].AsMemory()).AsTask();
+        s.Dispose();
+        var connection = new Tracked();
+        answer.SetResult(connection);
+        Assert.Equal(0, await reading.WaitAsync(TimeSpan.FromSeconds(5)));
+        await connection.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     [Fact]
     public async Task Continues_across_a_closed_connection_without_repeating_the_overlap()
     {

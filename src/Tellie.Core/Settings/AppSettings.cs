@@ -13,7 +13,7 @@ public enum ThemeColour { Default, Purple, Teal, Green, Red, Graphite, Custom }
 public enum VideoAspect { Auto, Wide16x9, Standard4x3, Fill }
 public enum LogoKind { Playlist, OpenSource, Pack, Epg }
 public enum GuideKind { Playlist, User, OpenSource }
-public enum VodSort { Playlist, Az, Added }
+public enum VodSort { Playlist, Az, Added, Rating, Year }
 public enum MergeBy { Resolution, Latency }
 public enum UnlockFor { App, Hour, Always }
 
@@ -24,7 +24,7 @@ public enum UnlockFor { App, Hour, Always }
 public sealed class AppSettings
 {
     // Look
-    public ThemeId Theme { get; set; } = ThemeId.CelestialGlass;
+    public ThemeId Theme { get; set; } = ThemeId.Purple;
     public ThemeColour ThemeColour { get; set; } = ThemeColour.Default;
     public bool ThemeDark { get; set; }
     /// <summary>accent,background,text,accentText as RRGGBB, any may be empty.</summary>
@@ -48,6 +48,8 @@ public sealed class AppSettings
     public bool StartMinimisedToTray { get; set; }
     public bool CloseToTray { get; set; }
     public bool ShowRecent { get; set; } = true;
+    /// <summary>The row of recently watched channels over the picture while live TV plays.</summary>
+    public bool PlayerRecent { get; set; } = true;
 
     // Guide
     public int EpgUpdateIntervalHours { get; set; } = 12;

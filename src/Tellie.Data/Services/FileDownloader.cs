@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Tellie.Core.Net;
 
 namespace Tellie.Data.Services;
 
@@ -64,10 +65,14 @@ public static class FileDownloader
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient http, string url, string? userAgent, long from, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        if (!string.IsNullOrEmpty(userAgent)) request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
-        if (from > 0) request.Headers.Range = new RangeHeaderValue(from, null);
-        return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var (response, _) = await Redirects.SendAsync(http, new Uri(url), address =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, address);
+            if (!string.IsNullOrEmpty(userAgent)) request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+            if (from > 0) request.Headers.Range = new RangeHeaderValue(from, null);
+            return request;
+        }, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        return response;
     }
 
     private static async Task<long> CopyAsync(Stream from, Stream to, long done, long? total, IProgress<(long, long?)>? progress, CancellationToken ct)

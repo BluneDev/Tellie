@@ -214,6 +214,7 @@ public partial class SettingsView : UserControl, ITvPage
             case "playlist": BuildPlaylist(); return;
             case "guides": BuildGuideFiles(); return;
             case "hidden": BuildHidden(); return;
+            case "categories": BuildCategories(); return;
             case "themes": BuildThemes(); return;
             case "leagues": BuildLeagues(); return;
         }
@@ -244,6 +245,7 @@ public partial class SettingsView : UserControl, ITvPage
             case "live":
                 Heading("Playing");
                 Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
+                Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
                 Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
                 Toggle("Last Channel on Start", "Open the last live channel full screen when the app starts", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
                 Heading("Lists");
@@ -282,11 +284,12 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Tidy Channel Names", "Strip symbols from channel names", vm.RemoveNameSymbols, v => vm.RemoveNameSymbols = v);
                 Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
                 Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
+                Go("Categories", "Choose which of your provider's live TV categories are shown", () => _ = OpenCategoriesAsync(), "categories");
                 break;
 
             case "vod":
                 Heading("Browsing");
-                Choice("Sort By", "The order of posters", All<VodSort>(), vm.VodSort, v => vm.VodSort = v);
+                Choice("Sort By", "The order of posters", All<VodSort>().Select(o => (VodView.SortName(o.Item2), o.Item2)), vm.VodSort, v => vm.VodSort = v);
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
                 break;
 
@@ -473,6 +476,8 @@ public partial class SettingsView : UserControl, ITvPage
         guides.MinHeight = 56;
         Label("Remove from channel names, comma separated (for example UK:, |HD|)");
         Field(f.NameStrip, "strip", v => f.NameStrip = v);
+        Label("Remove from category names, comma separated");
+        Field(f.CategoryStrip, "category-strip", v => f.CategoryStrip = v);
         Toggle("Load Live TV", "Channels", f.LoadLive, v => f.LoadLive = v);
         Toggle("Load Movies", "Films on demand", f.LoadMovies, v => f.LoadMovies = v);
         Toggle("Load Series", "Box sets", f.LoadSeries, v => f.LoadSeries = v);
@@ -508,6 +513,27 @@ public partial class SettingsView : UserControl, ITvPage
         if (vm.HiddenChannels.Count == 0) Note("No channels are hidden.");
         foreach (var h in vm.HiddenChannels) Row(h.Name, null, Tv.Text("Show again", 13), () => _ = vm.UnhideCommand.ExecuteAsync(h), "h" + h.Channel.Id);
         if (vm.HiddenChannels.Count == 0) Row("Back", null, null, Up);
+    }
+
+    private async Task OpenCategoriesAsync()
+    {
+        await _vm!.LoadCategoryChoicesAsync();
+        Open("categories");
+    }
+
+    private void BuildCategories()
+    {
+        var vm = _vm!;
+        async void Set(IEnumerable<CategoryChoice> which, bool shown) { await vm.ShowCategoriesAsync(which, shown); Queue(); }
+        Title("Categories");
+        if (vm.Categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
+        Row("Hide All", "Then switch on the ones you want", null, () => Set(vm.Categories, false), "hideall");
+        Row("Show All", null, null, () => Set(vm.Categories, true), "showall");
+        foreach (var c in vm.Categories)
+            Row(c.Name, c.Channels == 1 ? "1 channel" : $"{c.Channels} channels", Tv.Switch(c.Shown), () => Set(new[] { c }, !c.Shown), "cat" + c.Id);
+        if (vm.HiddenVodCategories.Count > 0) Note("Hidden in Movies and Series. Switch one on to bring it back.");
+        foreach (var c in vm.HiddenVodCategories)
+            Row(c.Name, null, Tv.Switch(c.Shown), () => Set(new[] { c }, !c.Shown), "cat" + c.Id);
     }
 
     private void BuildThemes()
@@ -586,6 +612,7 @@ public partial class SettingsView : UserControl, ITvPage
         if (_groups.ContainsKey(what)) { Show(what); _groups[what].Focus(); }
         else if (what == "rows") FocusFirstRow();
         else if (what == "add") _lists.NewCommand.Execute(null);
+        else if (what == "categories") _ = OpenCategoriesAsync();
         else Open(what);
     }
 }

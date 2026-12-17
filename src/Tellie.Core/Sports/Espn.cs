@@ -27,7 +27,7 @@ public sealed record StandingRow(int Rank, string Team, string? Logo, int Played
 /// </summary>
 public sealed class EspnClient
 {
-    public const string SiteApi = "https://site.api.espn.com/apis";
+    public const string SiteApi = "https://site.web.api.espn.com/apis"; // site.api refuses apps (403)
 
     public static readonly IReadOnlyList<League> Leagues = new League[]
     {
@@ -57,6 +57,34 @@ public sealed class EspnClient
         return json == null ? new() : ParseScoreboard(json, league);
     }
 
+    /// <summary>A whole month of a competition. ESPN accepts a month or a day here, but not a range of dates.</summary>
+    public async Task<List<Game>> GetMonthAsync(League league, DateOnly month, CancellationToken ct = default)
+    {
+        var json = await TryGet($"{SiteApi}/site/v2/sports/{league.Key}/scoreboard?dates={month:yyyyMM}", ct).ConfigureAwait(false);
+        return json == null ? new() : ParseScoreboard(json, league);
+    }
+
+    /// <summary>
+    /// Each team's next game, looking up to three months ahead: football and followed competitions first,
+    /// the other sports only for a team not found there.
+    /// </summary>
+    public async Task<Dictionary<string, Game?>> GetNextGamesAsync(IReadOnlyList<string> teams, IReadOnlyCollection<string> followed,
+        DateTimeOffset now, CancellationToken ct = default)
+    {
+        var found = teams.Distinct().ToDictionary(t => t, _ => (Game?)null);
+        var likely = Leagues.Where(l => l.Sport == "Football" || followed.Contains(l.Key)).ToList();
+        foreach (var leagues in new[] { likely, Leagues.Except(likely).ToList() })
+            for (var ahead = 0; ahead < 3; ahead++)
+            {
+                var missing = found.Where(f => f.Value == null).Select(f => f.Key).ToList();
+                if (missing.Count == 0) return found;
+                var month = DateOnly.FromDateTime(now.LocalDateTime).AddMonths(ahead);
+                var games = (await Task.WhenAll(leagues.Select(l => GetMonthAsync(l, month, ct))).ConfigureAwait(false)).SelectMany(g => g).ToList();
+                foreach (var team in missing) found[team] = NextGames.For(team, games, now);
+            }
+        return found;
+    }
+
     public async Task<List<StandingRow>> GetStandingsAsync(League league, CancellationToken ct = default)
     {
         var url = $"{SiteApi}/v2/sports/{league.Key}/standings";
@@ -67,17 +95,26 @@ public sealed class EspnClient
     public async Task<List<StandingRow>> GetF1DriversAsync(CancellationToken ct = default)
     {
         var json = await TryGet("https://api.jolpi.ca/ergast/f1/current/driverStandings.json", ct).ConfigureAwait(false);
-        return json == null ? new() : ParseErgastDrivers(json);
+        var rows = json == null ? new() : ParseErgastDrivers(json);
+        return rows.Count > 0 ? rows : await GetStandingsAsync(Leagues.First(l => l.Key == "racing/f1"), ct).ConfigureAwait(false);
     }
+
+    /// <summary>Why the last request brought nothing back, in words for the screen; null when it was answered.</summary>
+    public string? Problem { get; private set; }
 
     private async Task<string?> TryGet(string url, CancellationToken ct)
     {
         try
         {
             using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
+            Problem = resp.IsSuccessStatusCode ? null : $"The scores service refused the request (error {(int)resp.StatusCode}).";
             return resp.IsSuccessStatusCode ? await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false) : null;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException) { return null; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+        {
+            Problem = "The scores service could not be reached.";
+            return null;
+        }
     }
 
     public static List<Game> ParseScoreboard(string json, League league)
@@ -139,7 +176,7 @@ public sealed class EspnClient
                 foreach (var en in entries.EnumerateArray())
                 {
                     i++;
-                    var team = en.TryGetProperty("team", out var t) ? t : default;
+                    var team = en.TryGetProperty("team", out var t) ? t : en.TryGetProperty("athlete", out var a) ? a : default; // F1 and other individual sports
                     var stats = new Dictionary<string, string>();
                     if (en.TryGetProperty("stats", out var ss) && ss.ValueKind == JsonValueKind.Array)
                         foreach (var s in ss.EnumerateArray())
@@ -152,7 +189,7 @@ public sealed class EspnClient
                         stats.TryGetValue("rank", out var rk) && int.TryParse(rk, out var rkn) ? rkn : i,
                         Str(team, "displayName") ?? "?", Str(team, "logos") ?? FirstLogo(team),
                         N("gamesPlayed"), N("wins"), N("ties") + N("draws"), N("losses"),
-                        stats.GetValueOrDefault("points") ?? stats.GetValueOrDefault("winPercent") ?? ""));
+                        stats.GetValueOrDefault("points") ?? stats.GetValueOrDefault("championshipPts") ?? stats.GetValueOrDefault("winPercent") ?? ""));
                 }
                 if (rows.Count > 0) break; // first group only: groups would need their own headings
             }
@@ -203,6 +240,19 @@ public sealed class EspnClient
     }
 }
 
+/// <summary>A followed team's next fixture.</summary>
+public static class NextGames
+{
+    /// <summary>The game being played now, or else the soonest still to come.</summary>
+    public static Game? For(string team, IEnumerable<Game> games, DateTimeOffset now) => games
+        .Where(g => (g.Home.Name == team || g.Away.Name == team) && (g.State == GameState.In || g.State == GameState.Pre && g.Start > now.AddHours(-3)))
+        .OrderBy(g => g.State == GameState.In ? 0 : 1).ThenBy(g => g.Start)
+        .FirstOrDefault();
+
+    public static string Countdown(DateTimeOffset start, DateTimeOffset now) =>
+        (start.LocalDateTime.Date - now.LocalDateTime.Date).Days switch { <= 0 => "Today", 1 => "Tomorrow", var days => $"In {days} days" };
+}
+
 /// <summary>Finds which of the user's channels is showing a game.</summary>
 public static class SportsChannelMatcher
 {
@@ -216,6 +266,14 @@ public static class SportsChannelMatcher
             var n = NameNormaliser.Normalise(c.Name);
             return keys.Any(k => n.Contains(k, StringComparison.Ordinal) || (n.Length >= 4 && k.Contains(n, StringComparison.Ordinal)));
         });
+    }
+
+    /// <summary>Some providers give each football club a channel of its own, named after it.</summary>
+    public static IEnumerable<Channel> ByClubName(Game game, IEnumerable<Channel> channels)
+    {
+        if (!game.LeagueKey.StartsWith("soccer/", StringComparison.Ordinal)) return Enumerable.Empty<Channel>();
+        var clubs = new[] { game.Home.Name, game.Away.Name }.Select(NameNormaliser.Normalise).Where(n => n.Length >= 5).ToList();
+        return channels.Where(c => { var name = NameNormaliser.Normalise(c.Name); return clubs.Any(club => name.Contains(club, StringComparison.Ordinal)); });
     }
 
     /// <summary>A programme title that names both teams (e.g. "Arsenal v Chelsea") also counts.</summary>

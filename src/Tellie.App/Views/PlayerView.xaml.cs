@@ -194,7 +194,7 @@ public partial class PlayerView : UserControl
         Logo.Address = np?.Logo;
         SeekRow.Visibility = live || np == null ? Visibility.Collapsed : Visibility.Visible;
         LiveLine.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
-        CardScroll.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
+        CardScroll.Visibility = live && RecentOn ? Visibility.Visible : Visibility.Collapsed;
 
         Programme? now = null, next = null;
         if (live && np!.Channel != null)
@@ -290,6 +290,7 @@ public partial class PlayerView : UserControl
         Control("Subtitles", ShowSubtitleMenu);
         Control("Aspect", vm.CycleAspect);
         _recordButton = live ? Control("Record", () => vm.RecordNowCommand.Execute(null)) : null;
+        if (live) Control(RecentOn ? "Hide recent" : "Show recent", ToggleRecent);
         Control(Icons.PopOut, "Pop-out window (P)", PopOut);
         Control(Icons.Camera, "Save a picture (Ctrl+S)", () => vm.SnapshotCommand.Execute(null));
         Control(Icons.Fullscreen, "Full screen (F)", () => vm.ToggleFullscreenCommand.Execute(null));
@@ -303,6 +304,16 @@ public partial class PlayerView : UserControl
         if (_playButton != null) _playButton.Content = Tv.Icon(_vm.IsPaused ? Icons.Play : Icons.Pause, 13);
         if (_muteButton != null) _muteButton.Content = Tv.Icon(_vm.Muted ? Icons.Muted : Icons.Volume, 13);
         if (_recordButton != null) _recordButton.Content = _vm.IsRecording ? "Stop recording" : "Record";
+    }
+
+    private static bool RecentOn => Service<SettingsStore>().Current.PlayerRecent;
+
+    private void ToggleRecent()
+    {
+        Service<SettingsStore>().Update(s => s.PlayerRecent = !s.PlayerRecent);
+        BuildControls();
+        _ = UpdateInfoAsync();
+        _ = LoadCardsAsync();
     }
 
     private void PopOut() => (Window.GetWindow(this) as ShellWindow)?.PopOut();
@@ -338,7 +349,7 @@ public partial class PlayerView : UserControl
     private async Task LoadCardsAsync()
     {
         var ticket = ++_cardTicket;
-        if (_vm?.Playback.Current?.Kind != PlaybackKind.Live) { Cards.Children.Clear(); return; }
+        if (_vm?.Playback.Current?.Kind != PlaybackKind.Live || !RecentOn) { Cards.Children.Clear(); return; }
         var recent = await Service<UserDataRepository>().GetRecentChannelsAsync(12);
         var guide = Service<EpgRepository>();
         var rows = new List<(Channel Channel, string Now)>();
@@ -350,21 +361,21 @@ public partial class PlayerView : UserControl
         if (ticket != _cardTicket) return;
         Cards.Children.Clear();
 
-        var settings = Card(Tv.Icon(Icons.Settings, 26).With(h: HorizontalAlignment.Center), 56, () => Service<IPlayerHost>().Navigate("settings"));
+        var settings = Card(Tv.Icon(Icons.Settings, 18).With(h: HorizontalAlignment.Center), 40, () => Service<IPlayerHost>().Navigate("settings"));
         Cards.Children.Add(settings);
-        Cards.Children.Add(new Border { Width = 1, Background = new SolidColorBrush(Color.FromArgb(0x4D, 255, 255, 255)), Margin = new Thickness(0, 8, 10, 8) });
+        Cards.Children.Add(new Border { Width = 1, Background = new SolidColorBrush(Color.FromArgb(0x4D, 255, 255, 255)), Margin = new Thickness(0, 6, 10, 6) });
         foreach (var (channel, now) in rows)
         {
-            var text = Tv.Column(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 12, FontWeights.SemiBold),
-                new TextBlock { Text = now, FontSize = 11, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, MaxHeight = 30, TextTrimming = TextTrimming.CharacterEllipsis });
+            var text = Tv.Column(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 11, FontWeights.SemiBold),
+                new TextBlock { Text = now, FontSize = 10, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis });
             text.VerticalAlignment = VerticalAlignment.Center;
-            var logo = LogoImage.For(channel.DisplayLogo, 120).With(width: 48, height: 34, margin: new Thickness(0, 0, 8, 0));
+            var logo = LogoImage.For(channel.DisplayLogo, 120).With(width: 30, height: 22, margin: new Thickness(0, 0, 6, 0));
             var content = new DockPanel();
             DockPanel.SetDock(logo, Dock.Left);
             content.Children.Add(logo);
             content.Children.Add(text);
             var picked = channel;
-            Cards.Children.Add(Card(content, 190, () => _ = Service<PlaybackService>().PlayChannelAsync(picked)));
+            Cards.Children.Add(Card(content, 150, () => _ = Service<PlaybackService>().PlayChannelAsync(picked)));
         }
     }
 
@@ -372,7 +383,7 @@ public partial class PlayerView : UserControl
     {
         var card = Tv.Button("TvItem", content, click, new Thickness(0, 0, 10, 0));
         card.Width = width;
-        card.Padding = new Thickness(8);
+        card.Padding = new Thickness(6, 4, 6, 4);
         card.Background = new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255));
         Tv.SetRadius(card, new CornerRadius(6));
         return card;

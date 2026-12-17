@@ -3,8 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:Tellie.App.Views"
         xmlns:c="clr-namespace:Tellie.App.Controls"
+        xmlns:s="clr-namespace:Tellie.App.Services"
         Title="Tellie" Width="1280" Height="720" MinWidth="960" MinHeight="540"
-        WindowStartupLocation="CenterScreen" Background="Black"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Foreground="{DynamicResource TvText}" FontFamily="{DynamicResource TvFont}" FontSize="12"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextHintingMode="Animated" UseLayoutRounding="False"
         PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing">
@@ -12,11 +13,13 @@
         <WindowChrome CaptionHeight="34" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Grid x:Name="Root">
+        <!-- The window is see-through so the video window behind it can show; these backgrounds are cut away there. -->
+        <Rectangle Fill="Black" s:VideoStage.Backdrop="True"/>
         <!-- Everything is laid out in the original's dp on a canvas of at least 960x540 and scaled to the window. -->
         <Grid x:Name="Stage" ClipToBounds="True">
             <Grid x:Name="Pages">
-                <Rectangle Fill="{DynamicResource TvBg}"/>
-                <Rectangle Fill="{DynamicResource TvGlow}"/>
+                <Rectangle Fill="{DynamicResource TvBg}" s:VideoStage.Backdrop="True"/>
+                <Rectangle Fill="{DynamicResource TvGlow}" s:VideoStage.Backdrop="True"/>
                 <ContentControl x:Name="PageHost" Focusable="False" IsTabStop="False"/>
                 <!-- Backdrop of the side menu in the trial layout. -->
                 <Rectangle x:Name="NavShade" Width="76" HorizontalAlignment="Left" Fill="{DynamicResource TvWashFaint}" IsHitTestVisible="False" Visibility="Collapsed"/>

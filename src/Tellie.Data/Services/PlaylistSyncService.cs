@@ -90,13 +90,19 @@ public sealed class PlaylistSyncService
         }
 
         progress?.Report("Tidying names…");
+        // Before tidying: the #### that marks a separator is itself tidied away.
+        if (s.HideHeaderChannels) data.Channels.RemoveAll(c => ChannelRules.IsHeaderChannel(c.Name));
         foreach (var c in data.Channels)
         {
             c.Name = ChannelRules.StripNames(c.Name, p.NameStrip, s.RemoveNameSymbols);
             if (c.Name.Length == 0) c.Name = c.RemoteId;
         }
-        foreach (var c in data.Categories) c.Name = ChannelRules.StripNames(c.Name, p.CategoryStrip);
-        if (s.HideHeaderChannels) data.Channels.RemoveAll(c => ChannelRules.IsHeaderChannel(c.Name));
+        foreach (var group in data.Categories.GroupBy(c => c.Kind))
+        {
+            var list = group.ToList();
+            var names = ChannelRules.CleanCategoryNames(list.Select(c => c.Name).ToList(), p.CategoryStrip, s.RemoveNameSymbols);
+            for (var i = 0; i < list.Count; i++) if (names[i].Length > 0) list[i].Name = names[i];
+        }
 
         progress?.Report("Saving…");
         await _cat.SaveCatalogueAsync(p.Id, data, ct);

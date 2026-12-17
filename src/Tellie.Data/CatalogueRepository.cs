@@ -188,17 +188,23 @@ public sealed class CatalogueRepository
     {
         VodSortKey.Az => "name COLLATE NOCASE",
         VodSortKey.Added => "addedAt DESC",
+        VodSortKey.Rating => "CAST(rating AS REAL) DESC, name COLLATE NOCASE",
+        // The year of release, or failing that the one in the title, as in "Name (2025)".
+        VodSortKey.Year => """
+            COALESCE(NULLIF(year, 0), CASE WHEN instr(name, '(20') > 0 THEN CAST(substr(name, instr(name, '(20') + 1, 4) AS INTEGER)
+                                            WHEN instr(name, '(19') > 0 THEN CAST(substr(name, instr(name, '(19') + 1, 4) AS INTEGER) END) DESC, addedAt DESC
+            """,
         _ => "id",
     };
 
-    public enum VodSortKey { Playlist, Az, Added }
+    public enum VodSortKey { Playlist, Az, Added, Rating, Year }
 
     public async Task<List<Movie>> GetMoviesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
     {
         await using var c = await _db.OpenAsync();
         return (await c.QueryAsync<Movie>($"""
-            SELECT m.* FROM movie m JOIN provider p ON p.id=m.providerId
-            WHERE p.enabled=1 AND (@cat IS NULL OR m.categoryId=@cat) AND (@pid IS NULL OR m.providerId=@pid)
+            SELECT * FROM movie
+            WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
             ORDER BY {Order(sort)} LIMIT @limit
             """, new { cat = categoryId, pid = providerId, limit })).ToList();
     }
@@ -207,8 +213,8 @@ public sealed class CatalogueRepository
     {
         await using var c = await _db.OpenAsync();
         return (await c.QueryAsync<Series>($"""
-            SELECT s.* FROM series s JOIN provider p ON p.id=s.providerId
-            WHERE p.enabled=1 AND (@cat IS NULL OR s.categoryId=@cat) AND (@pid IS NULL OR s.providerId=@pid)
+            SELECT * FROM series
+            WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
             ORDER BY {Order(sort)} LIMIT @limit
             """, new { cat = categoryId, pid = providerId, limit })).ToList();
     }

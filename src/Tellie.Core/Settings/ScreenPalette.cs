@@ -24,8 +24,8 @@ public static class ScreenPalettes
             "#FF33363F", "#FF1C1E25", "#FF121318", "#000000", "#141519", "#F5070709", "#F7111216", "#FFB020"),
         [ThemeId.White] = new("White", false, "#FFFFFF", "#F5F7FB", "#E9EDF5", "#141D4ED8", "#101828", "#1D4ED8", "#FFFFFF",
             "#331D4ED8", "#FFDFE5F1", "#FFECEFF6", "#F5F7FB", "#FFFFFF", "#FAFFFFFF", "#FCFFFFFF", "#1D4ED8"),
-        [ThemeId.Purple] = new("Purple", true, "#160930", "#31176F", "#4C29A0", "#4DB794FF", "#F5F0FF", "#F4EEFF", "#160930",
-            "#8C9C85C8", "#8C7650D6", "#596040B8", "#130828", "#27135A", "#F0120726", "#F21D0E3E", "#FFC53D"),
+        [ThemeId.Purple] = new("Purple", true, "#160833", "#290F52", "#431454", "#59B03FCC", "#F8F3FF", "#F7F1FF", "#2A1065",
+            "#8CB794E8", "#8C7444D6", "#595A32A8", "#0E051D", "#200D3E", "#F00E0420", "#F2180A32", "#A974FF"),
         [ThemeId.Slate] = new("Slate", true, "#0E1115", "#1F252E", "#323B47", "#268FA3BF", "#EEF1F5", "#EEF1F5", "#0E1115",
             "#8C8593A6", "#8C4A576A", "#593D4858", "#0E1115", "#1E242D", "#F00B0E12", "#F2171C23", "#5EEAD4"),
     };

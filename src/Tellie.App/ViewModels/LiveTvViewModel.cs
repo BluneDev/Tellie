@@ -146,6 +146,17 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     partial void OnSelectedCategoryChanged(CategoryItem? value) { if (value != null) _ = LoadChannelsAsync(value); }
     partial void OnFilterChanged(string value) => ApplyFilter();
 
+    /// <summary>Right-click on a category: takes it off the list. Settings → Categories brings it back.</summary>
+    public async Task HideCategoryAsync(CategoryItem item)
+    {
+        if (item.Category is not { } category) return;
+        await _cat.UpdateCategoryAsync(category.Id, hidden: true);
+        Categories.Remove(item);
+        if (SelectedCategory == item) SelectedCategory = Categories.FirstOrDefault(c => c.Key == "all");
+        else if (SelectedCategory is { Key: "all" } all) await LoadChannelsAsync(all); // its channels leave "All channels" too
+        _status.Info($"Hidden: {item.Name}. Settings → Channels & Categories brings it back.");
+    }
+
     private async Task LoadChannelsAsync(CategoryItem cat)
     {
         var ticket = ++_loadTicket;
@@ -158,7 +169,10 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             {
                 case "fav": list = await _user.GetFavouriteChannelsAsync(); break;
                 case "recent": list = await _user.GetRecentChannelsAsync(); break;
-                case "all": list = (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null).ToList(); list = ChannelRules.Sort(list, SortBy.Playlist).ToList(); break;
+                case "all":
+                    var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
+                    list = (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null && !(c.CategoryId is long id && off.Contains(id))).ToList();
+                    list = ChannelRules.Sort(list, SortBy.Playlist).ToList(); break;
                 default:
                     if (cat.Group != null) list = await _user.GetGroupChannelsAsync(cat.Group.Id);
                     else { list = await _cat.GetChannelsAsync(cat.Category!.Id); list = ChannelRules.Sort(list, cat.Category.SortBy).ToList(); }

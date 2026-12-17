@@ -14,7 +14,8 @@ namespace Tellie.App.Controls;
 /// </summary>
 public sealed class GuideGrid : FrameworkElement
 {
-    private const double ChannelCol = 195, DpPerMin = 5.9, HeaderHeight = 25;
+    // Wider than the original's 195: provider names such as "UK: SKY SPORTS MAIN EVENT SD" were cut off.
+    private const double ChannelCol = 290, DpPerMin = 5.9, HeaderHeight = 25;
     public const double RowPitch = 38;
 
     private IReadOnlyList<ChannelItem> _channels = Array.Empty<ChannelItem>();
@@ -328,12 +329,12 @@ public sealed class GuideGrid : FrameworkElement
         return brush;
     }
 
-    private FormattedText Text(string s, double size, Brush brush, FontWeight weight, double maxWidth = 0)
+    private FormattedText Text(string s, double size, Brush brush, FontWeight weight, double maxWidth = 0, int lines = 1)
     {
         var family = (FontFamily)(TryFindResource("TvFont") ?? new FontFamily("Segoe UI"));
         var text = new FormattedText(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal), size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        if (maxWidth > 0) { text.MaxTextWidth = maxWidth; text.MaxLineCount = 1; text.Trimming = TextTrimming.CharacterEllipsis; }
+        if (maxWidth > 0) { text.MaxTextWidth = maxWidth; text.MaxLineCount = lines;text.Trimming = TextTrimming.CharacterEllipsis; }
         return text;
     }
 
@@ -508,7 +509,11 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
             right -= 5;
         }
         var label = (channel.Locked ? "🔒 " : "") + (channel.IsFavourite ? "★ " : "") + channel.Name;
-        var name = Text(label, 14, channel.IsPlaying && !filled ? Res("TvAccent") : ink, FontWeights.Normal, Math.Max(10, right - left));
+        var colour = channel.IsPlaying && !filled ? Res("TvAccent") : ink;
+        var room = Math.Max(10, right - left);
+        var name = Text(label, 14, colour, FontWeights.Normal);
+        // A name too long for one line goes onto two, a little smaller.
+        if (name.Width > room) name = Text(label, 12, colour, FontWeights.Normal, room, rowHeight >= 30 ? 2 : 1);
         DrawMiddle(dc, name, left, y, rowHeight);
     }
 

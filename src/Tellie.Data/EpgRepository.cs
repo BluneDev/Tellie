@@ -1,4 +1,5 @@
 using Dapper;
+using Tellie.Core.Channels;
 using Tellie.Core.Epg;
 using Tellie.Core.Models;
 using Tellie.Core.Parsing;
@@ -200,6 +201,7 @@ public sealed class EpgRepository
                 (result.TryGetValue(p.ChannelId, out var l) ? l : result[p.ChannelId] = new()).Add(p);
             }
         }
+        foreach (var id in result.Keys.ToList()) result[id] = Schedule.WithoutOverlaps(result[id]);
         return result;
     }
 

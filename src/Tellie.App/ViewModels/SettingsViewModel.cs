@@ -43,6 +43,15 @@ public sealed partial class HiddenChannelItem : ObservableObject
     public string Name => Channel.DisplayName;
 }
 
+/// <summary>One of the provider's live TV categories, and whether it is shown.</summary>
+public sealed class CategoryChoice
+{
+    public long Id { get; init; }
+    public string Name { get; init; } = "";
+    public int Channels { get; init; }
+    public bool Shown { get; set; }
+}
+
 /// <summary>Every setting reads from and writes to the settings file straight away, so there is no Save button to forget.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -64,6 +73,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<SelectableItem> LeagueChoices { get; } = new();
     public ObservableCollection<SelectableItem> GuideFiles { get; } = new();
     public ObservableCollection<HiddenChannelItem> HiddenChannels { get; } = new();
+    public List<CategoryChoice> Categories { get; private set; } = new();
+    /// <summary>Movie and series categories hidden by right-click, listed so they can be switched back on.</summary>
+    public List<CategoryChoice> HiddenVodCategories { get; private set; } = new();
 
     public Array AspectOptions { get; } = Enum.GetValues(typeof(VideoAspect));
     public Array ColourOptions { get; } = Enum.GetValues(typeof(ThemeColour));
@@ -117,6 +129,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ShowClock { get => S.ShowClock; set => Set(s => s.ShowClock = value); }
     public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
     public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
+    public bool PlayerRecent { get => S.PlayerRecent; set => Set(s => s.PlayerRecent = value); }
     public bool SportsTab { get => S.SportsTab; set => Set(s => s.SportsTab = value); }
     public bool LastChannelOnStart { get => S.LastChannelOnStart; set => Set(s => s.LastChannelOnStart = value); }
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
@@ -235,6 +248,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand] private async Task RefreshHidden() { _index.Invalidate(); await LoadHiddenAsync(); }
+
+    public async Task LoadCategoryChoicesAsync()
+    {
+        HiddenVodCategories = (await _cat.GetCategoriesAsync(null, Kind.Movie, includeHidden: true))
+            .Concat(await _cat.GetCategoriesAsync(null, Kind.Series, includeHidden: true))
+            .Where(c => c.Hidden)
+            .Select(c => new CategoryChoice { Id = c.Id, Name = (c.Kind == Kind.Movie ? "Movies · " : "Series · ") + c.Name, Channels = c.Count })
+            .ToList();
+        Categories = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true))
+            .Where(c => c.Count > 0).OrderBy(c => c.ProviderId).ThenBy(c => c.SortOrder)
+            .Select(c => new CategoryChoice { Id = c.Id, Name = c.Name, Channels = c.Count, Shown = !c.Hidden }).ToList();
+    }
+
+    public async Task ShowCategoriesAsync(IEnumerable<CategoryChoice> categories, bool shown)
+    {
+        foreach (var c in categories.Where(c => c.Shown != shown).ToList())
+        {
+            c.Shown = shown;
+            await _cat.UpdateCategoryAsync(c.Id, hidden: !shown);
+        }
+        _index.NotifyCatalogueChanged();
+    }
 
     private async Task ReapplyMergesAsync()
     {

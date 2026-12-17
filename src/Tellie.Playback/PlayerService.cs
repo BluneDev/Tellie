@@ -1,6 +1,7 @@
 using LibVLCSharp.Shared;
 using LibVLCSharp.Shared.Structures;
 using Microsoft.Extensions.Logging;
+using Tellie.Core.Net;
 
 namespace Tellie.Playback;
 
@@ -28,14 +29,32 @@ public sealed class PlayerService : IDisposable
 
     private readonly ILogger? _log;
     private LibVLC? _vlc;
-    private ReconnectingStream? _liveStream;
+    private LoopbackRelay? _liveStream;
     private PlayRequest? _current;
     private bool _triedDirect;
+    private volatile bool _switching; // stopping only to start the next stream: not news for the screen
     private int _generation;
+    private static readonly TimeSpan SwitchGap = TimeSpan.FromMilliseconds(500);
+    private bool _streaming;   // something was asked for and not stopped since
+    private int _audioDelayMs;
+    private int _messages;     // engine complaints logged for this stream
+
+    // What the video engine complains about, in the app's log: without it a blank picture leaves no trace.
+    private void OnEngineLog(object? sender, LogEventArgs e)
+    {
+        if (e.Level < LibVLCSharp.Shared.LogLevel.Warning || Interlocked.Increment(ref _messages) > 30) return;
+        var text = System.Text.RegularExpressions.Regex.Replace(e.Message ?? "", @"\w+://\S+", "<address>"); // addresses carry logins
+        _log?.LogWarning("Video engine ({Module}): {Message}", e.Module, text);
+    }
 
     public MediaPlayer Player { get; private set; } = null!;
-    /// <summary>Decoded video frames; the UI draws these.</summary>
+    /// <summary>
+    /// The window to draw into, straight from the graphics card. When none is set (self test), decoded frames come
+    /// back through <see cref="Frames"/> instead. Set it before the first Play.
+    /// </summary>
+    public IntPtr OutputWindow { get; set; }
     public VideoFrameBuffer Frames { get; } = new();
+    private bool _framesAttached;
     /// <summary>Forced aspect ratio ("16:9", "4:3", "stretch") or null to follow the stream.</summary>
     public string? Aspect { get; private set; }
     public event Action? AspectChanged;
@@ -60,12 +79,15 @@ public sealed class PlayerService : IDisposable
             {
                 if (!_initialised) { LibVLCSharp.Shared.Core.Initialize(); _initialised = true; }
             }
-            _vlc = new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--quiet");
+            var options = new List<string> { "--no-video-title-show", "--no-snapshot-preview", "--quiet" };
+            // For automated checks. Muting instead would be remembered by Windows for the next time the app is opened.
+            if (Environment.GetEnvironmentVariable("TELLIE_SILENT") == "1") options.Add("--no-audio");
+            _vlc = new LibVLC(options.ToArray());
+            _vlc.Log += OnEngineLog;
             Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };
-            Frames.Attach(Player);
             Player.Playing += (_, _) => Set(PlayerState.Playing);
             Player.Paused += (_, _) => Set(PlayerState.Paused);
-            Player.Stopped += (_, _) => { if (State != PlayerState.Error) Set(PlayerState.Idle); };
+            Player.Stopped += (_, _) => { if (!_switching && State != PlayerState.Error) Set(PlayerState.Idle); };
             Player.EndReached += (_, _) => OnEnded();
             Player.EncounteredError += (_, _) => OnError();
             Player.Buffering += (_, e) => { BufferingPercent?.Invoke((int)e.Cache); if (e.Cache < 100 && State != PlayerState.Paused) Set(PlayerState.Buffering); else if (State == PlayerState.Buffering) Set(PlayerState.Playing); };
@@ -130,18 +152,51 @@ public sealed class PlayerService : IDisposable
     private void Start(PlayRequest req, bool retry)
     {
         if (_vlc == null) return;
-        _generation++;
+        var generation = ++_generation;
         _current = req;
         LastError = null;
         Set(PlayerState.Opening);
         ReleaseLiveStream();
+        // LibVLC keeps the last stream's video output for the next one, and with hardware decoding into our buffer the
+        // reused output draws solid green. Stopping first gives every stream a new one.
+        _switching = true;
+        try { Player.Stop(); }
+        finally { _switching = false; }
 
+        var wait = _streaming ? SwitchGap : TimeSpan.Zero;
+        _streaming = true;
+        OpenAfter(wait, req, generation);
+    }
+
+    /// <summary>
+    /// Opens the new stream once the old one has had a moment to let go: of the picture, and of its connection at a
+    /// provider that allows only one. Flicking quickly through channels only ever opens the one you stop on.
+    /// </summary>
+    private async void OpenAfter(TimeSpan wait, PlayRequest req, int generation)
+    {
+        try
+        {
+            if (wait > TimeSpan.Zero) await Task.Delay(wait); // carries on where it was called from
+            if (generation == _generation) Open(req);
+        }
+        catch (Exception ex)
+        {
+            _log?.LogError(ex, "The stream could not be opened");
+            LastError = "This stream could not be played.";
+            Set(PlayerState.Error);
+        }
+    }
+
+    private void Open(PlayRequest req)
+    {
+        if (_vlc == null) return;
+        _messages = 0;
         Media media;
         if (UsesReconnectingInput(req))
         {
             var uri = new Uri(req.Url);
-            _liveStream = new ReconnectingStream(ct => OpenHttpAsync(uri, req.UserAgent, ct), log: _log);
-            media = new Media(_vlc, new StreamMediaInput(_liveStream));
+            _liveStream = new LoopbackRelay(new ReconnectingStream(ct => OpenHttpAsync(uri, req.UserAgent, ct), log: _log));
+            media = new Media(_vlc, _liveStream.Url);
         }
         else
         {
@@ -152,19 +207,31 @@ public sealed class PlayerService : IDisposable
         media.AddOption(":http-reconnect");
         if (!req.IsLive && req.StartMs > 1000) media.AddOption($":start-time={req.StartMs / 1000.0:0.###}".Replace(',', '.'));
         Player.EnableHardwareDecoding = req.HardwareDecoding;
+        if (OutputWindow != IntPtr.Zero)
+        {
+            Player.Hwnd = OutputWindow;
+            Player.EnableMouseInput = false; // the app's own window on top handles these
+            Player.EnableKeyInput = false;
+        }
+        else if (!_framesAttached) { Frames.Attach(Player); _framesAttached = true; }
         var old = Player.Media;
         Player.Media = media;
         old?.Dispose();
         Player.Play();
+        if (_audioDelayMs != 0) Player.SetAudioDelay(_audioDelayMs * 1000L);
     }
 
-    private static readonly HttpClient LiveHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2), AutomaticDecompression = System.Net.DecompressionMethods.None }) { Timeout = Timeout.InfiniteTimeSpan };
+    // No draining: leaving a channel must close its connection at once, not after reading more of it.
+    private static readonly HttpClient LiveHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2), AutomaticDecompression = System.Net.DecompressionMethods.None, MaxResponseDrainSize = 0 }) { Timeout = Timeout.InfiniteTimeSpan };
 
     private static async Task<Stream> OpenHttpAsync(Uri uri, string? userAgent, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, uri);
-        req.Headers.TryAddWithoutValidation("User-Agent", string.IsNullOrWhiteSpace(userAgent) ? "VLC/3.0.20 LibVLC/3.0.20" : userAgent);
-        var resp = await LiveHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var (resp, _) = await Redirects.SendAsync(LiveHttp, uri, address =>
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, address);
+            req.Headers.TryAddWithoutValidation("User-Agent", string.IsNullOrWhiteSpace(userAgent) ? "VLC/3.0.20 LibVLC/3.0.20" : userAgent);
+            return req;
+        }, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         resp.EnsureSuccessStatusCode();
         return await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
     }
@@ -175,6 +242,7 @@ public sealed class PlayerService : IDisposable
     {
         _generation++;
         _current = null;
+        _streaming = false;
         if (_vlc != null) Task.Run(() => { try { Player.Stop(); } catch (Exception ex) { _log?.LogDebug(ex, "Stop failed"); } ReleaseLiveStream(); });
         Set(PlayerState.Idle);
     }
@@ -205,6 +273,24 @@ public sealed class PlayerService : IDisposable
     /// <summary>Aspect ratio: null or "" = as the stream says, else "16:9", "4:3" or "stretch".</summary>
     public void SetAspect(string? ratio) { Aspect = string.IsNullOrEmpty(ratio) ? null : ratio; AspectChanged?.Invoke(); }
 
+    /// <summary>The shape the engine draws into <see cref="OutputWindow"/>: "w:h", or null for the stream's own.</summary>
+    public void SetDrawnAspect(string? ratio) => Player.AspectRatio = ratio;
+
+    public bool Snapshot(string path) => Player.TakeSnapshot(0, path, 0, 0);
+
+    /// <summary>Pictures shown and dropped since this stream started.</summary>
+    public (int Shown, int Lost) PictureCounts()
+    {
+        try
+        {
+            using var media = Player?.Media;
+            if (media == null) return (0, 0);
+            var s = media.Statistics;
+            return (s.DisplayedPictures, s.LostPictures);
+        }
+        catch (Exception ex) { _log?.LogDebug(ex, "Statistics not available"); return (0, 0); }
+    }
+
     /// <summary>Width over height of the playing picture, allowing for non-square pixels. Null until known.</summary>
     public double? SourceAspect()
     {
@@ -226,7 +312,7 @@ public sealed class PlayerService : IDisposable
     }
 
     /// <summary>Audio delay in milliseconds (positive delays the sound).</summary>
-    public void SetAudioDelayMs(int ms) => Player.SetAudioDelay(ms * 1000L);
+    public void SetAudioDelayMs(int ms) { _audioDelayMs = ms; Player.SetAudioDelay(ms * 1000L); }
     public void SetSubtitleDelayMs(int ms) => Player.SetSpuDelay(ms * 1000L);
     public void SetRate(float rate) => Player.SetRate(Math.Clamp(rate, 0.25f, 4f));
 

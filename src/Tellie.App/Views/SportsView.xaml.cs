@@ -59,7 +59,7 @@ public partial class SportsView : UserControl, ITvPage
         var sport = Tv.Button("TvPill", $"Sport: {_vm!.Sport} ▾", ChooseSport);
         _pills["sport"] = sport;
         Pills.Children.Add(sport);
-        foreach (var (key, label) in new[] { ("games", "Games"), ("teams", "Favourite teams"), ("leagues", "Favourite competitions"), ("standings", "Standings"), ("settings", "SportsHub settings") })
+        foreach (var (key, label) in new[] { ("games", "Games"), ("nextgame", "Next game"), ("teams", "Favourite teams"), ("leagues", "Favourite competitions"), ("standings", "Standings"), ("settings", "SportsHub settings") })
         {
             var pill = Tv.Button("TvPill", label, () => Go(key));
             Tv.SetSelected(pill, key == _page);
@@ -101,6 +101,7 @@ public partial class SportsView : UserControl, ITvPage
         switch (_page)
         {
             case "games": await ShowGamesAsync(ticket); break;
+            case "nextgame": await ShowNextAsync(ticket); break;
             case "teams": await ShowTeamsAsync(ticket); break;
             case "leagues": ShowLeagues(); break;
             case "standings": await ShowStandingsAsync(ticket); break;
@@ -164,7 +165,7 @@ public partial class SportsView : UserControl, ITvPage
         }
         if (_firstCard == null)
         {
-            var why = vm.OnlyFavourites ? "No games for your favourite teams on this day." : "No games on this day, or the score service could not be reached.";
+            var why = vm.ScoresProblem ?? (vm.OnlyFavourites ? "No games for your favourite teams on this day." : "No games on this day in the competitions shown.");
             list.Children.Add(Tv.Muted(why, 13).With(margin: new Thickness(6, 8, 0, 0)));
             ShowHero(null);
         }
@@ -293,6 +294,65 @@ public partial class SportsView : UserControl, ITvPage
         entries.Add(new MenuEntry((g.HomeFavourite ? "Stop following " : "Follow ") + g.Home, () => vm.ToggleTeamCommand.Execute(g.Home)));
         entries.Add(new MenuEntry((g.AwayFavourite ? "Stop following " : "Follow ") + g.Away, () => vm.ToggleTeamCommand.Execute(g.Away)));
         TvMenu.Show($"{g.Home} v {g.Away}", entries);
+    }
+
+    // ---- Next game -------------------------------------------------------------------------------------------------
+
+    private async Task ShowNextAsync(int ticket)
+    {
+        var vm = _vm!;
+        var stack = new StackPanel { Margin = new Thickness(12, 12, 6, 12) };
+        var panel = Panel(Scroll(stack));
+        panel.Margin = new Thickness(0, 6, 0, 0);
+        Body.Children.Add(panel);
+        if (vm.Teams.Count == 0) { stack.Children.Add(Tv.Muted("Follow a team first, under Favourite teams.", 13)); return; }
+        stack.Children.Add(Tv.Muted("Looking for the next game…", 13));
+
+        var next = await vm.NextGamesAsync();
+        if (ticket != _ticket) return;
+        stack.Children.Clear();
+        foreach (var (team, g) in next.OrderBy(n => n.Game?.Game.Start ?? DateTimeOffset.MaxValue))
+        {
+            if (g == null) { stack.Children.Add(Tv.Muted(vm.ScoresProblem ?? $"No game found for {team} in the next three months.", 13).With(margin: new Thickness(4, 0, 0, 10))); continue; }
+            var card = NextCard(g);
+            _firstCard ??= card;
+            stack.Children.Add(card);
+        }
+    }
+
+    private Button NextCard(GameItem g)
+    {
+        var content = new DockPanel();
+        var badges = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 0) };
+        foreach (var logo in new[] { g.HomeLogo, g.AwayLogo })
+        {
+            var box = new Grid { Width = 46, Height = 46, Margin = new Thickness(0, 0, 8, 0) };
+            box.Children.Add(LogoImage.For(logo, 100, Stretch.Uniform));
+            badges.Children.Add(box);
+        }
+        DockPanel.SetDock(badges, Dock.Left);
+        content.Children.Add(badges);
+
+        var when = g.IsLive ? "Live now · " + g.Game.StatusText : $"{NextGames.Countdown(g.Game.Start, DateTimeOffset.Now)} · {g.When}";
+        var on = g.HasChannels ? (g.ChannelsAreGuesses ? "Possibly on " : "On ") + g.ChannelsText : "No channel found yet";
+        content.Children.Add(Tv.Column(
+            Tv.Text($"{g.Home} v {g.Away}", 17, FontWeights.Bold),
+            Tv.Text(when, 13, FontWeights.Medium, g.IsLive ? "TvAccent" : null).With(margin: new Thickness(0, 4, 0, 0)),
+            Tv.Text(string.Join(" · ", new[] { g.League, g.Venue }.Where(s => s.Length > 0)), 11, opacity: 0.75).With(margin: new Thickness(0, 4, 0, 0)),
+            Tv.Text(on, 11, opacity: 0.75).With(margin: new Thickness(0, 3, 0, 0))));
+
+        var card = Tv.Button("TvBase", content, () =>
+        {
+            if (g.IsLive && g.HasChannels) _ = _vm!.WatchCommand.ExecuteAsync(g);
+            else GameMenu(g);
+        });
+        card.SetResourceReference(BackgroundProperty, "TvCell");
+        Tv.SetRadius(card, new CornerRadius(12));
+        card.Padding = new Thickness(16, 12, 16, 12); card.Margin = new Thickness(0, 0, 6, 8);
+        card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        card.Tag = "next" + g.Game.Id;
+        card.MouseRightButtonUp += (_, e) => { e.Handled = true; GameMenu(g); };
+        return card;
     }
 
     // ---- Favourite competitions and options ------------------------------------------------------------------------
