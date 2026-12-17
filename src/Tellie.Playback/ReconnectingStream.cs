@@ -74,6 +74,8 @@ public sealed class ReconnectingStream : Stream
                 if (_cur == null)
                 {
                     _cur = await _open(link.Token).ConfigureAwait(false);
+                    // We may have been disposed while the provider was answering: close it, or it stays open.
+                    if (_cts.IsCancellationRequested) { _cur.Dispose(); _cur = null; break; }
                     if (_everDelivered) await SkipOverlapAsync(link.Token).ConfigureAwait(false);
                     if (_pending != null) continue;
                 }

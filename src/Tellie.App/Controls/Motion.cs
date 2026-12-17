@@ -21,6 +21,9 @@ public static class Motion
 
     private static DoubleAnimation Animation(double from, double to, int ms) => new(from, to, Ms(ms)) { EasingFunction = Ease };
 
+    // Fades ease at both ends: easing out alone reaches most of the way at once, which reads as a flash.
+    private static DoubleAnimation Fade(double from, double to, int ms) => new(from, to, Ms(ms)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+
     // ---- Appearing: c:Motion.Appear="True", optionally with a distance to slide in from ------------------------------
 
     public static readonly DependencyProperty AppearProperty = DependencyProperty.RegisterAttached("Appear", typeof(bool), typeof(Motion), new PropertyMetadata(false, OnAppearSet));
@@ -43,13 +46,13 @@ public static class Motion
     private static void Enter(FrameworkElement element)
     {
         if (!Enabled) return;
-        element.BeginAnimation(UIElement.OpacityProperty, Release(Animation(0, element.Opacity, 200)));
+        element.BeginAnimation(UIElement.OpacityProperty, Release(Fade(0, element.Opacity, 420)));
         double x = GetFromX(element), y = GetFromY(element);
         if (x == 0 && y == 0) return;
         var move = new TranslateTransform();
         element.RenderTransform = move;
-        move.BeginAnimation(TranslateTransform.XProperty, Animation(x, 0, 260));
-        move.BeginAnimation(TranslateTransform.YProperty, Animation(y, 0, 260));
+        move.BeginAnimation(TranslateTransform.XProperty, Animation(x, 0, 460));
+        move.BeginAnimation(TranslateTransform.YProperty, Animation(y, 0, 460));
     }
 
     // Lets go of the property when finished, so code that sets it afterwards is obeyed.
@@ -76,7 +79,7 @@ public static class Motion
         var ticket = new object();
         Leaving.AddOrUpdate(element, ticket);
         element.IsHitTestVisible = false;
-        var fade = Animation(element.Opacity, 0, 220);
+        var fade = Fade(element.Opacity, 0, 320);
         fade.Completed += (_, _) =>
         {
             if (!Leaving.TryGetValue(element, out var current) || current != ticket) return;
@@ -90,7 +93,7 @@ public static class Motion
     public static void Pulse(UIElement element)
     {
         if (!Enabled || !element.IsVisible) return;
-        element.BeginAnimation(UIElement.OpacityProperty, Release(Animation(0.25, element.Opacity, 220)));
+        element.BeginAnimation(UIElement.OpacityProperty, Release(Fade(0, element.Opacity, 420)));
     }
 
     // ---- Gliding lists ---------------------------------------------------------------------------------------------

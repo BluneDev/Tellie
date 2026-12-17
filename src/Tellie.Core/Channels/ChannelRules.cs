@@ -39,14 +39,51 @@ public static class ChannelRules
         return result;
     }
 
-    /// <summary>Applies a playlist's name clean-up list: one entry per line, text removed from every name.</summary>
-    public static string StripNames(string name, string stripList, bool removeSymbols = false)
+    /// <summary>
+    /// Applies a playlist's name clean-up list (comma or line separated text removed from every name) and, with
+    /// <paramref name="removeSymbols"/>, takes out decoration: raised tags, emblems, runs of #### and dividing bars.
+    /// </summary>
+    public static string StripNames(string name, string stripList, bool removeSymbols = false) =>
+        Clean(name, stripList, removeSymbols, keepTags: false);
+
+    /// <summary>
+    /// Cleans category names together: where dropping the raised tags would leave two with the same name
+    /// (the HD and HEVC versions of one group, say), those keep their tags as ordinary text.
+    /// </summary>
+    public static IReadOnlyList<string> CleanCategoryNames(IReadOnlyList<string> names, string stripList, bool removeSymbols)
     {
-        if (removeSymbols) name = NameNormaliser.StripSymbols(name);
-        foreach (var raw in stripList.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            name = Regex.Replace(name, Regex.Escape(raw), "", RegexOptions.IgnoreCase);
-        return Regex.Replace(name, @"\s{2,}", " ").Trim(' ', '-', ':', '|');
+        var clean = names.Select(n => Clean(n, stripList, removeSymbols, keepTags: false)).ToList();
+        var shared = clean.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < clean.Count; i++)
+            if (shared.Contains(clean[i])) clean[i] = Clean(names[i], stripList, removeSymbols, keepTags: true);
+        return clean;
     }
+
+    private static string Clean(string name, string stripList, bool removeSymbols, bool keepTags)
+    {
+        // The user's own entries first, so that "UK|" still matches before the bar is tidied away.
+        foreach (var raw in stripList.Split(new[] { ',', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            name = Regex.Replace(name, Regex.Escape(raw), "", RegexOptions.IgnoreCase);
+        if (removeSymbols) name = Undecorate(name, keepTags);
+        return Regex.Replace(name, @"\s{2,}", " ").Trim(' ', '-', ':', '|', '/');
+    }
+
+    private static string Undecorate(string name, bool keepTags)
+    {
+        if (!keepTags) name = Regex.Replace(name, @"[\u2070-\u209F\u00B2\u00B3\u00B9]+\s*FPS\b", "", RegexOptions.IgnoreCase);
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (keepTags) words = words.Select(w => string.Concat(w.Select(c => IsRaised(c) ? c.ToString().Normalize(System.Text.NormalizationForm.FormKC).ToUpperInvariant() : c.ToString()))).ToList();
+        else words.RemoveAll(w => w.Any(IsRaised) && w.All(c => IsRaised(c) || !char.IsLetterOrDigit(c))); // e.g. ᴴᴰ/ᴿᴬᵂ
+        var text = new string(string.Join(' ', words).Where(c => keepTags || !IsRaised(c))
+            // ASCII symbols such as + and & carry meaning; others are emblems.
+            .Select(c => c == '|' || c > 127 && char.IsSymbol(c) || char.IsSurrogate(c) ? ' ' : c).ToArray());
+        return Regex.Replace(text, @"[#*=~_•▬━]{2,}", " ");
+    }
+
+    /// <summary>Superscript and small-capital letters and digits, used by providers as quality tags.</summary>
+    private static bool IsRaised(char c) =>
+        c is >= '\u02B0' and <= '\u02FF' or >= '\u1D2C' and <= '\u1D7F' or >= '\u1D9B' and <= '\u1DBF' or >= '\u2070' and <= '\u209F'
+            or '\u00B2' or '\u00B3' or '\u00B9' or '\u2C7C' or '\u2C7D';
 
     public static string ApplyRules(string name, IEnumerable<NameRule> rules)
     {

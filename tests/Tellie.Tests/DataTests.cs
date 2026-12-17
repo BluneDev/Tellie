@@ -149,6 +149,26 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task Movies_and_series_can_be_ordered_by_rating_or_release_year()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = new CatalogueData { Kinds = { Kind.Movie, Kind.Series } };
+        d.Categories.Add(new Category { Kind = Kind.Movie, RemoteId = "m", Name = "Films" });
+        d.Categories.Add(new Category { Kind = Kind.Series, RemoteId = "s", Name = "Shows" });
+        // Films often have no year of their own, only one in the title.
+        foreach (var (id, name, rating) in new[] { ("1", "Old (1999)", 9.0), ("2", "Unknown", 5.0), ("3", "New (2025) (US)", 2.0) })
+            d.Movies.Add(new Movie { RemoteId = id, Name = name, Rating = rating, CategoryRemoteId = "m", StreamUrl = "u" });
+        d.Series.Add(new Series { RemoteId = "4", Name = "Earlier", Year = 2001, CategoryRemoteId = "s" });
+        d.Series.Add(new Series { RemoteId = "5", Name = "Later", Year = 2024, CategoryRemoteId = "s" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+
+        Assert.Equal(new[] { "New (2025) (US)", "Old (1999)", "Unknown" }, (await f.Cat.GetMoviesAsync(null, pid, CatalogueRepository.VodSortKey.Year)).Select(m => m.Name));
+        Assert.Equal(new[] { "Old (1999)", "Unknown", "New (2025) (US)" }, (await f.Cat.GetMoviesAsync(null, pid, CatalogueRepository.VodSortKey.Rating)).Select(m => m.Name));
+        Assert.Equal(new[] { "Later", "Earlier" }, (await f.Cat.GetSeriesAsync(null, pid, CatalogueRepository.VodSortKey.Year)).Select(m => m.Name));
+    }
+
+    [Fact]
     public async Task Movies_series_and_episode_cache_roundtrip()
     {
         using var f = new Fixture();

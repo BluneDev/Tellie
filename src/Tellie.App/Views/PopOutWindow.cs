@@ -32,7 +32,8 @@ public sealed class PopOutWindow : Window
         Width = 480; Height = 270; MinWidth = 260; MinHeight = 146;
         Left = SystemParameters.WorkArea.Right - Width - 16;
         Top = SystemParameters.WorkArea.Bottom - Height - 16;
-        Background = Brushes.Black;
+        AllowsTransparency = true; // the video window behind shows through
+        Background = Brushes.Transparent;
         SetResourceReference(FontFamilyProperty, "TvFont");
 
         _bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 10), Opacity = 0 };
@@ -44,7 +45,10 @@ public sealed class PopOutWindow : Window
         Add(Icons.Close, "Stop and close", Close);
 
         var root = new Grid();
-        root.Children.Add(new VideoSurface());
+        var backdrop = new System.Windows.Shapes.Rectangle { Fill = Brushes.Black };
+        Services.VideoStage.SetBackdrop(backdrop, true);
+        root.Children.Add(backdrop);
+        root.Children.Add(new VideoSurface { Priority = 2 });
         root.Children.Add(_bar);
         Content = root;
 

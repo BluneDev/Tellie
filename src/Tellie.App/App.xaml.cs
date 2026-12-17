@@ -71,7 +71,7 @@ public partial class App : Application
             };
 
             Services.GetRequiredService<PlaybackService>().NowPlayingChanged += np => _playing = np?.Title;
-            Services.GetRequiredService<VideoFrameSource>();
+            Services.GetRequiredService<VideoStage>();
             DemoSeed.Run(Services, e.Args);
             var shell = Services.GetRequiredService<ShellWindow>();
             MainWindow = shell;
@@ -135,7 +135,7 @@ public partial class App : Application
         s.AddSingleton<DownloadService>();
         s.AddSingleton<PlayerService>(p => new PlayerService(p.GetService<ILogger<PlayerService>>()));
         s.AddSingleton<PlaybackService>();
-        s.AddSingleton<VideoFrameSource>();
+        s.AddSingleton<VideoStage>();
         s.AddSingleton<PlayerViewModel>();
         s.AddSingleton<PlaylistsViewModel>(); s.AddSingleton<LiveTvViewModel>(); s.AddSingleton<SearchViewModel>(); s.AddSingleton<RecordingsViewModel>(); s.AddSingleton<SportsViewModel>(); s.AddSingleton<SettingsViewModel>();
         s.AddSingleton<MaintenanceService>();

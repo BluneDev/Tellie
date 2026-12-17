@@ -90,6 +90,15 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
 
     public async Task ReloadAsync() => await LoadCategoriesAsync();
 
+    /// <summary>Right-click on a category: takes it off the list.</summary>
+    public async Task HideCategoryAsync(CategoryItem item)
+    {
+        if (item.Category is not { } category) return;
+        await _cat.UpdateCategoryAsync(category.Id, hidden: true);
+        Categories.Remove(item);
+        _status.Info($"Hidden: {item.Name}. Settings → Channels & Categories brings it back.");
+    }
+
     private async Task LoadCategoriesAsync()
     {
         var provs = (await _providers.AllAsync()).Where(p => p.Enabled && p.Loads(_kind)).ToList();
@@ -109,9 +118,13 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
     partial void OnSelectedCategoryChanged(CategoryItem? value) { if (value != null) _ = LoadItemsAsync(value); }
     partial void OnFilterChanged(string value) => Rebuild();
 
-    private VodSortKeyAlias Sort => _settings.Current.VodSort switch { VodSort.Az => VodSortKeyAlias.Az, VodSort.Added => VodSortKeyAlias.Added, _ => VodSortKeyAlias.Playlist };
-    private enum VodSortKeyAlias { Playlist, Az, Added }
-    private CatalogueRepository.VodSortKey RepoSort => (CatalogueRepository.VodSortKey)(int)Sort;
+    public VodSort SortOrder => _settings.Current.VodSort;
+    private CatalogueRepository.VodSortKey RepoSort => Enum.Parse<CatalogueRepository.VodSortKey>(SortOrder.ToString());
+
+    public void SetSort(VodSort sort) => _settings.Update(s => s.VodSort = sort);
+
+    /// <summary>Lists what is on screen again, in the order now chosen.</summary>
+    public void Resort() { if (SelectedCategory is { } category) _ = LoadItemsAsync(category); }
 
     /// <summary>The titles of one category, favourites or continue watching, for a row or the grid.</summary>
     public async Task<List<VodItem>> QueryAsync(CategoryItem cat)

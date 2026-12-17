@@ -1,3 +1,4 @@
+using Tellie.Core.Net;
 using Tellie.Core.Parsing;
 using Microsoft.Extensions.Logging;
 
@@ -45,12 +46,18 @@ public sealed class StreamRecorder
 
     private async Task<Stream> OpenAsync(string url, string agent, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.TryAddWithoutValidation("User-Agent", agent);
-        var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var (resp, _) = await SendAsync(url, agent, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         resp.EnsureSuccessStatusCode();
         return await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
     }
+
+    private Task<(HttpResponseMessage, Uri)> SendAsync(string url, string agent, HttpCompletionOption completion, CancellationToken ct) =>
+        Redirects.SendAsync(_http, new Uri(url), address =>
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, address);
+            req.Headers.TryAddWithoutValidation("User-Agent", agent);
+            return req;
+        }, completion, ct);
 
     private async Task<(long, int, string?)> RecordTsAsync(string url, Stream file, string agent, CancellationToken ct, Action<long>? progress)
     {
@@ -77,8 +84,8 @@ public sealed class StreamRecorder
         {
             while (!ct.IsCancellationRequested)
             {
-                var text = await GetTextAsync(playlistUrl, agent, ct).ConfigureAwait(false);
-                var pl = HlsPlaylist.Parse(text, new Uri(playlistUrl));
+                var (text, address) = await GetTextAsync(playlistUrl, agent, ct).ConfigureAwait(false);
+                var pl = HlsPlaylist.Parse(text, address);
                 if (pl.IsMaster) { playlistUrl = pl.Best!.Uri; continue; }
                 if (pl.Encrypted) return (total, 0, "This channel is encrypted, so it cannot be recorded.");
                 if (pl.HasSeparateRenditions && total == 0) _log?.LogWarning("HLS channel has separate audio renditions; the recording may have no sound");
@@ -103,12 +110,12 @@ public sealed class StreamRecorder
         return (total, 0, total == 0 && !ct.IsCancellationRequested ? "Nothing could be read from the stream." : null);
     }
 
-    private async Task<string> GetTextAsync(string url, string agent, CancellationToken ct)
+    /// <summary>The playlist and the address it came from: its segments are listed relative to that.</summary>
+    private async Task<(string, Uri)> GetTextAsync(string url, string agent, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.TryAddWithoutValidation("User-Agent", agent);
-        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        var (response, address) = await SendAsync(url, agent, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        using var resp = response;
         resp.EnsureSuccessStatusCode();
-        return await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        return (await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false), address);
     }
 }

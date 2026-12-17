@@ -9,6 +9,7 @@ using Tellie.App.Controls;
 using Tellie.App.Services;
 using Tellie.App.ViewModels;
 using Tellie.Core.Models;
+using Tellie.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Tellie.App.Views;
@@ -47,6 +48,8 @@ public partial class VodView : UserControl, ITvPage
             if (_vm != null) { _vm.Filter = Search.Text; ShowList(); }
         };
         CategoryPill.Click += (_, _) => OpenRail();
+        SortPill.Click += (_, _) => ShowSortMenu();
+        Loaded += (_, _) => ApplySort(); // the order may have been changed on the other tab or in Settings
         RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
         RowScroll.ScrollChanged += (_, _) => FillVisibleRows();
         SizeChanged += (_, _) => { PadRows(); FillVisibleRows(); };
@@ -76,11 +79,37 @@ public partial class VodView : UserControl, ITvPage
     {
         if (vm == null || _vm != null) return;
         _vm = vm;
+        _sortShown = vm.SortOrder;
+        SortPill.Content = SortName(vm.SortOrder);
         vm.Categories.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(RebuildRowsOnce, DispatcherPriority.DataBind);
         vm.Items.CollectionChanged += OnItemsChanged;
         vm.PropertyChanged += OnVmChanged;
         SearchHint.Text = $"Search {AllName}…";
         CategoryPill.Content = "◀ " + AllName;
+        RebuildRowsOnce();
+    }
+
+    private VodSort _sortShown;
+
+    public static string SortName(VodSort sort) => sort switch
+    {
+        VodSort.Az => "A\u2013Z", VodSort.Added => "Newest added", VodSort.Year => "Newest release", VodSort.Rating => "Top rated", _ => "Provider order",
+    };
+
+    private void ShowSortMenu()
+    {
+        if (_vm == null) return;
+        var vm = _vm;
+        TvMenu.Show("Sort by", new[] { VodSort.Playlist, VodSort.Added, VodSort.Year, VodSort.Rating, VodSort.Az }
+            .Select(s => new MenuEntry(SortName(s), () => { vm.SetSort(s); ApplySort(); }, Ticked: s == vm.SortOrder, Current: s == vm.SortOrder)).ToList());
+    }
+
+    private void ApplySort()
+    {
+        if (_vm == null || _vm.SortOrder == _sortShown) return;
+        _sortShown = _vm.SortOrder;
+        SortPill.Content = SortName(_sortShown);
+        _vm.Resort();
         RebuildRowsOnce();
     }
 
@@ -563,6 +592,12 @@ public partial class VodView : UserControl, ITvPage
             row.Children.Add(Tv.Text(label, 14));
             var button = Tv.Button("TvItem", row, () => { Pick(category); CloseRail(); });
             if (category?.Key == _picked?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
+            if (category?.Category != null)
+            {
+                void Menu() => TvMenu.Show(label, new[] { new MenuEntry("Hide category", () => _ = HideAsync(category, button)) });
+                button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
+                button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
+            }
             RailItems.Children.Add(button);
         }
         Add("All", 0, null);
@@ -581,6 +616,17 @@ public partial class VodView : UserControl, ITvPage
         PosterGrid.Children.Clear();
         _vm.SelectedCategory = category ?? _vm.Categories.FirstOrDefault(c => c.Key == "all");
         ShowList();
+    }
+
+    private async Task HideAsync(CategoryItem category, Button line)
+    {
+        var open = _picked?.Key == category.Key;
+        await _vm!.HideCategoryAsync(category);
+        if (open) Pick(null); // what was on screen has just been hidden
+        var at = RailItems.Children.IndexOf(line);
+        if (at < 0) return;
+        RailItems.Children.RemoveAt(at);
+        Tv.FocusLater(RailItems.Children.OfType<Button>().ElementAtOrDefault(at) ?? RailItems.Children.OfType<Button>().LastOrDefault());
     }
 
     private void CloseRail()
@@ -658,6 +704,7 @@ public partial class VodView : UserControl, ITvPage
         switch (what)
         {
             case "rail": OpenRail(); break;
+            case "sort": ShowSortMenu(); break;
             case "grid" when _vm != null: Pick(_vm.Categories.FirstOrDefault(c => c.Category != null)); break;
             case "open" when _focused != null: _ = _vm!.OpenCommand.ExecuteAsync(_focused); break;
             case "focus": FocusDefault(); break;

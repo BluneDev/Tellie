@@ -46,6 +46,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private bool _hls;
     [ObservableProperty] private string _extraGuides = "";
     [ObservableProperty] private string _nameStrip = "";
+    [ObservableProperty] private string _categoryStrip = "";
     [ObservableProperty] private bool _loadLive = true;
     [ObservableProperty] private bool _loadMovies = true;
     [ObservableProperty] private bool _loadSeries = true;
@@ -69,7 +70,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private void New()
     {
         EditingId = 0; Name = ""; IsXtream = true; Url = ""; Username = ""; Password = ""; UserAgent = ""; Hls = false;
-        ExtraGuides = ""; NameStrip = ""; LoadLive = LoadMovies = LoadSeries = true; CatchUpOffset = 0; FormError = ""; FormOpen = true;
+        ExtraGuides = ""; NameStrip = ""; CategoryStrip = ""; LoadLive = LoadMovies = LoadSeries = true; CatchUpOffset = 0; FormError = ""; FormOpen = true;
     }
 
     [RelayCommand]
@@ -77,7 +78,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     {
         var p = item.Provider;
         EditingId = p.Id; Name = p.Name; IsXtream = p.Type == ProviderType.Xtream; Url = p.Url; Username = p.Username ?? ""; Password = p.Password ?? "";
-        UserAgent = p.UserAgent ?? ""; Hls = p.StreamFormat == StreamFormat.Hls; ExtraGuides = p.EpgUrls; NameStrip = p.NameStrip;
+        UserAgent = p.UserAgent ?? ""; Hls = p.StreamFormat == StreamFormat.Hls; ExtraGuides = p.EpgUrls; NameStrip = p.NameStrip; CategoryStrip = p.CategoryStrip;
         LoadLive = p.Loads(Kind.Live); LoadMovies = p.Loads(Kind.Movie); LoadSeries = p.Loads(Kind.Series); CatchUpOffset = p.CatchUpOffsetMinutes;
         FormError = ""; FormOpen = true;
     }
@@ -100,7 +101,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         p.Url = Url.Trim(); p.Username = IsXtream ? Username.Trim() : null; p.Password = IsXtream ? Password : null;
         p.UserAgent = string.IsNullOrWhiteSpace(UserAgent) ? null : UserAgent.Trim();
         p.StreamFormat = Hls ? StreamFormat.Hls : StreamFormat.Ts;
-        p.EpgUrls = ExtraGuides.Trim(); p.NameStrip = NameStrip.Trim(); p.ContentOff = string.Join(",", off); p.CatchUpOffsetMinutes = CatchUpOffset;
+        p.EpgUrls = ExtraGuides.Trim(); p.NameStrip = NameStrip.Trim(); p.CategoryStrip = CategoryStrip.Trim(); p.ContentOff = string.Join(",", off); p.CatchUpOffsetMinutes = CatchUpOffset;
         var id = await _repo.SaveAsync(p);
         FormOpen = false;
         await ReloadAsync();

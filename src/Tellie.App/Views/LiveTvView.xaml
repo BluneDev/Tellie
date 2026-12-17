@@ -6,25 +6,15 @@
     <Grid x:Name="Root">
         <!-- Picture: flush top right, feathered into the background on the left and at the bottom. -->
         <Grid x:Name="Preview" Width="530" Height="300" HorizontalAlignment="Right" VerticalAlignment="Top">
-            <Border x:Name="FeatherAcross" Background="Transparent">
-                <Border.OpacityMask>
+            <c:VideoSurface x:Name="Picture"/>
+            <!-- Keeps the tabs readable over the picture; faded at the left along with it. -->
+            <Rectangle x:Name="TopShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False">
+                <Rectangle.OpacityMask>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                         <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#FF000000" Offset="0.45"/>
                     </LinearGradientBrush>
-                </Border.OpacityMask>
-                <Border x:Name="FeatherDown" Background="Transparent">
-                    <Border.OpacityMask>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#FF000000" Offset="0.6"/><GradientStop Color="#00000000" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Border.OpacityMask>
-                    <Grid>
-                        <c:VideoSurface/>
-                        <!-- Keeps the tabs readable over the picture; faded at the left and bottom along with it. -->
-                        <Rectangle x:Name="TopShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False"/>
-                    </Grid>
-                </Border>
-            </Border>
+                </Rectangle.OpacityMask>
+            </Rectangle>
             <Border x:Name="LiveBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,52,45,0" CornerRadius="10"
                     Background="#59000000" Padding="7,3">
                 <StackPanel Orientation="Horizontal">
