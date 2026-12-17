@@ -70,6 +70,15 @@ public static class SelfShot
             }
             else if (step == "osd") ((ShellWindow)w).PlayerHost.Peek();
             else if (step == "more") ((ShellWindow)w).PlayerHost.ShowMoreMenu();
+            else if (step.StartsWith("clicktag=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Tag as string == step[9..]) is { } tagged)
+                tagged.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            else if (step == "pickrename" && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Tag is Tellie.App.Controls.MenuEntry { Label: "Rename category" }) is { } entry)
+                w.Dispatcher.BeginInvoke(() => entry.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))); // the prompt waits, so not from inside this tick
+            else if (step.StartsWith("type=") && Application.Current.Windows.OfType<Tellie.App.Views.InputDialog>().FirstOrDefault() is { } asking)
+            {
+                ((System.Windows.Controls.TextBox)asking.FindName("Box")).Text = step[5..].Replace('_', ' ');
+                ((System.Windows.Controls.Button)asking.FindName("Yes")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }
             else if (step == "screen") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.ToggleFullscreenCommand.Execute(null);
             else if (step == "max") w.WindowState = WindowState.Maximized;
             else if (step == "min") w.WindowState = WindowState.Minimized;

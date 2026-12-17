@@ -344,14 +344,19 @@ public partial class LiveTvView : UserControl, ITvPage
                 DockPanel.SetDock(count, Dock.Right);
                 row.Children.Add(count);
             }
-            row.Children.Add(Tv.Text(category.Name, 14));
+            var label = Tv.Text(category.Name, 14);
+            row.Children.Add(label);
             var picked = category;
             var button = Tv.Button("TvItem", row, () => { _vm.SelectedCategory = picked; CloseRail(); });
             button.Tag = picked;
             if (picked.Key == _vm.SelectedCategory?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
             if (picked.Category != null)
             {
-                void Menu() => TvMenu.Show(picked.Name, new[] { new MenuEntry("Hide category", () => _ = HideAsync(picked, button)) });
+                void Menu() => TvMenu.Show(picked.Name, new[]
+                {
+                    new MenuEntry("Rename category", () => _ = RenameAsync(picked, label)),
+                    new MenuEntry("Hide category", () => _ = HideAsync(picked, button)),
+                });
                 button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
                 button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
             }
@@ -364,6 +369,13 @@ public partial class LiveTvView : UserControl, ITvPage
 
     private void SaveRailOrder() =>
         _ = _vm!.ReorderCategoriesAsync(RailItems.Children.OfType<Button>().Select(b => b.Tag).OfType<CategoryItem>().Where(c => c.Category != null).ToList());
+
+    private async Task RenameAsync(CategoryItem category, TextBlock label)
+    {
+        await _vm!.RenameCategoryAsync(category);
+        label.Text = category.Name;
+        if (category.Key == _vm.SelectedCategory?.Key) CategoryPill.Content = "◀ " + category.Name;
+    }
 
     /// <summary>Hides a category and leaves the panel open, so several can go one after another.</summary>
     private async Task HideAsync(CategoryItem category, Button line)
@@ -418,6 +430,11 @@ public partial class LiveTvView : UserControl, ITvPage
         switch (what)
         {
             case "rail": OpenRail(); break;
+            case "catmenu": // the panel, with its first category right-clicked
+                OpenRail();
+                Dispatcher.BeginInvoke(() => RailItems.Children.OfType<Button>().FirstOrDefault(b => b.Tag is CategoryItem { Category: not null })
+                    ?.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right) { RoutedEvent = UIElement.MouseRightButtonUpEvent }), System.Windows.Threading.DispatcherPriority.Background);
+                break;
             case "drag": Guide.Drag(-900, -300); break;
             case "carry": Guide.CarryBy(2); break;
             // the first category in the open panel goes two places down, as if dragged, and the panel is reopened

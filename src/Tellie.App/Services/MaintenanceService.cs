@@ -105,10 +105,12 @@ public sealed class MaintenanceService : IDisposable
     {
         var s = _settings.Current;
         var existing = (await _user.GetRemindersAsync()).Where(r => r.ChannelId == 0).Select(r => (r.ProgrammeStart, r.Title)).ToHashSet();
-        foreach (var key in s.SportsLeagues.ToList())
+        // The followed competitions, and wherever a searched-for team plays.
+        var leagues = EspnClient.Leagues.Where(l => s.SportsLeagues.Contains(l.Key))
+            .Concat(s.SportsTeamRefs.Where(r => s.SportsTeams.Contains(r.Key)).Select(r => EspnClient.LeagueFor(r.Value.League)))
+            .DistinctBy(l => l.Key).ToList();
+        foreach (var league in leagues)
         {
-            var league = EspnClient.Leagues.FirstOrDefault(l => l.Key == key);
-            if (league == null) continue;
             foreach (var day in new[] { 0, 1 })
                 foreach (var g in await _espn.GetGamesAsync(league, DateOnly.FromDateTime(DateTime.Today.AddDays(day))))
                 {

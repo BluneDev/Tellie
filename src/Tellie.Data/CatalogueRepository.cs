@@ -122,6 +122,13 @@ public sealed class CatalogueRepository
             """, new { id, hidden, pinned, @lock = parentalLock, sortBy = (int?)sortBy, sortOrder });
     }
 
+    /// <summary>Gives a category your own name; an empty one goes back to the playlist's.</summary>
+    public async Task RenameCategoryAsync(long id, string? name)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync("UPDATE category SET customName=@name WHERE id=@id", new { id, name = string.IsNullOrWhiteSpace(name) ? null : name.Trim() });
+    }
+
     /// <summary>Switches several categories off or on in one write.</summary>
     public async Task SetCategoriesHiddenAsync(IReadOnlyCollection<long> ids, bool hidden)
     {

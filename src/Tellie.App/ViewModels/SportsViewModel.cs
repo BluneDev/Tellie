@@ -135,7 +135,9 @@ public sealed partial class SportsViewModel : ObservableObject
     /// <summary>Every followed team with its next game, and the channels the guide or the broadcaster points to.</summary>
     public async Task<List<(string Team, GameItem? Game)>> NextGamesAsync(IReadOnlyList<string>? teams = null)
     {
-        var next = await _espn.GetNextGamesAsync(teams ?? Teams, _settings.Current.SportsLeagues, DateTimeOffset.Now);
+        var asked = teams ?? Teams;
+        var homes = asked.Select(HomeSlug).OfType<string>().ToList();
+        var next = await _espn.GetNextGamesAsync(asked, _settings.Current.SportsLeagues, DateTimeOffset.Now, homeLeagues: homes);
         var channels = await ShownChannelsAsync();
         var result = new List<(string, GameItem?)>();
         foreach (var (team, game) in next)
@@ -147,10 +149,10 @@ public sealed partial class SportsViewModel : ObservableObject
     }
 
     /// <summary>Competitions with a table worth showing; cups, tours and fight nights have none.</summary>
-    public static bool HasTable(League l) => l.Key is not ("soccer/eng.fa" or "tennis/atp" or "tennis/wta" or "mma/ufc" or "golf/pga");
+    public static bool HasTable(League l) => l.Key is not ("soccer/eng.fa" or "soccer/eng.league_cup" or "tennis/atp" or "tennis/wta" or "mma/ufc" or "golf/pga");
 
     private static readonly string[] DomesticFootball =
-        { "soccer/eng.1", "soccer/eng.2", "soccer/sco.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/usa.1" };
+        { "soccer/eng.1", "soccer/eng.2", "soccer/eng.3", "soccer/eng.4", "soccer/eng.5", "soccer/sco.1", "soccer/sco.2", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/usa.1" };
 
     /// <summary>The league a team plays in week to week, found by looking for it in the tables.</summary>
     private async Task<(League? League, List<StandingRow> Table)> HomeLeagueAsync(string team, string? nextLeague, League? from)
@@ -160,8 +162,10 @@ public sealed partial class SportsViewModel : ObservableObject
         var others = EspnClient.Leagues.Where(l => l.Sport != "Football").Select(l => l.Key).OrderByDescending(followed.Contains);
         // A game in another sport says where to look first.
         var keys = (nextLeague != null && !nextLeague.StartsWith("soccer/") ? new[] { nextLeague } : Array.Empty<string>())
-            .Concat(domestic).Concat(others).Concat(from == null ? Array.Empty<string>() : new[] { from.Key }).Distinct();
-        foreach (var league in keys.Select(k => EspnClient.Leagues.FirstOrDefault(l => l.Key == k)).OfType<League>().Where(HasTable))
+            .Concat(domestic).Concat(others).Concat(from == null ? Array.Empty<string>() : new[] { from.Key });
+        // A team found by searching says where it plays, so look there first.
+        if (HomeSlug(team) is { } home) keys = keys.Prepend(EspnClient.LeagueFor(home).Key);
+        foreach (var league in keys.Distinct().Select(EspnClient.LeagueFor).Where(HasTable))
         {
             var table = await StandingsForAsync(league);
             if (table.Any(r => r.Team == team)) return (league, table);
@@ -294,10 +298,22 @@ public sealed partial class SportsViewModel : ObservableObject
         _settings.Update(s => { if (!s.SportsLeagues.Remove(league.Key)) s.SportsLeagues.Add(league.Key); });
     }
 
+    private string? HomeSlug(string team) => _settings.Current.SportsTeamRefs.GetValueOrDefault(team)?.League;
+
+    public Task<List<TeamHit>> SearchTeamsAsync(string query) => _espn.SearchTeamsAsync(query);
+
+    /// <summary>Follows or drops a team found by searching, remembering where it plays.</summary>
+    public void ToggleFound(TeamHit hit) => _settings.Update(s =>
+    {
+        if (s.SportsTeams.Remove(hit.Name)) { s.SportsTeamRefs.Remove(hit.Name); return; }
+        s.SportsTeams.Add(hit.Name);
+        s.SportsTeamRefs[hit.Name] = new TeamRef(hit.Id, hit.League);
+    });
+
     [RelayCommand]
     private void ToggleTeam(string? team)
     {
         if (string.IsNullOrEmpty(team)) return;
-        _settings.Update(s => { if (!s.SportsTeams.Remove(team)) s.SportsTeams.Add(team); });
+        _settings.Update(s => { if (s.SportsTeams.Remove(team)) s.SportsTeamRefs.Remove(team); else s.SportsTeams.Add(team); });
     }
 }

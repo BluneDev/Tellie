@@ -546,6 +546,7 @@ public partial class SettingsView : UserControl, ITvPage
         if (vm.Categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
         Row("Hide All", "Then switch on the ones you want", null, () => Set(vm.Categories, false), "hideall");
         Row("Show All", null, null, () => Set(vm.Categories, true), "showall");
+        Note("Right-click a category to rename it.");
         foreach (var c in vm.Categories) CategoryRow(c, c.Channels == 1 ? "1 channel" : $"{c.Channels} channels");
         if (vm.HiddenVodCategories.Count > 0) Note("Hidden in Movies and Series. Switch one on to bring it back.");
         foreach (var c in vm.HiddenVodCategories) CategoryRow(c, null);
@@ -566,6 +567,12 @@ public partial class SettingsView : UserControl, ITvPage
             content.Children.RemoveAt(0);
             content.Children.Insert(0, now);
         }, "cat" + category.Id);
+        void Menu() => TvMenu.Show(category.Name, new[]
+        {
+            new MenuEntry("Rename category", async () => { await _vm!.RenameCategoryAsync(category); Queue(); }),
+        });
+        row.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
+        row.KeyDown += (_, e) => { if (e.Key == Key.Apps) { e.Handled = true; Menu(); } };
     }
 
     private void BuildThemes()

@@ -647,13 +647,18 @@ public partial class VodView : UserControl, ITvPage
                 DockPanel.SetDock(n, Dock.Right);
                 row.Children.Add(n);
             }
-            row.Children.Add(Tv.Text(label, 14));
+            var text = Tv.Text(label, 14);
+            row.Children.Add(text);
             var button = Tv.Button("TvItem", row, () => { Pick(category); CloseRail(); });
             button.Tag = category;
             if (category?.Key == _picked?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
             if (category?.Category != null)
             {
-                void Menu() => TvMenu.Show(label, new[] { new MenuEntry("Hide category", () => _ = HideAsync(category, button)) });
+                void Menu() => TvMenu.Show(category.Name, new[]
+                {
+                    new MenuEntry("Rename category", () => _ = RenameAsync(category, text)),
+                    new MenuEntry("Hide category", () => _ = HideAsync(category, button)),
+                });
                 button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
                 button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
             }
@@ -675,6 +680,16 @@ public partial class VodView : UserControl, ITvPage
         PosterGrid.Children.Clear();
         _vm.SelectedCategory = category ?? _vm.Categories.FirstOrDefault(c => c.Key == "all");
         ShowList();
+    }
+
+    private async Task RenameAsync(CategoryItem category, TextBlock label)
+    {
+        var before = category.Name;
+        await _vm!.RenameCategoryAsync(category);
+        if (category.Name == before) return;
+        label.Text = category.Name;
+        if (_picked?.Key == category.Key) Pick(category); // the headings carry the name too
+        else if (_picked == null) Pick(null);
     }
 
     private async Task HideAsync(CategoryItem category, Button line)

@@ -32,7 +32,7 @@ public sealed partial class ChannelItem : ObservableObject
 public sealed class CategoryItem
 {
     public string Key { get; init; } = "";
-    public string Name { get; init; } = "";
+    public string Name { get; set; } = "";
     public string Icon { get; init; } = "";
     public int Count { get; set; }
     public Category? Category { get; init; }
@@ -124,7 +124,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
                     Categories.Add(new CategoryItem { Key = "g" + g.Id, Name = g.Name, Icon = "◆", Group = g, ProviderName = multi ? p.Name : null });
                 var cats = await _cat.GetCategoriesAsync(p.Id, Kind.Live); // already in your order
                 foreach (var c in cats)
-                    Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.Name, Icon = c.Pinned ? "📌" : c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
+                    Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.DisplayName, Icon = c.Pinned ? "📌" : c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
             }
             SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
             if (first && !_started) { _started = true; await RestoreLastAsync(); }
@@ -416,6 +416,11 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     }
 
     /// <summary>Takes the order the category list was dragged into.</summary>
+    public async Task RenameCategoryAsync(CategoryItem item)
+    {
+        if (item.Category is { } category && await CategoryRename.AskAsync(category.Id, item.Name, _cat) is { } name) item.Name = name;
+    }
+
     public Task ReorderCategoriesAsync(IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order, _cat);
 
     [RelayCommand]

@@ -94,6 +94,8 @@ public sealed class AppSettings
     // SportsHub
     public List<string> SportsLeagues { get; set; } = new() { "soccer/eng.1", "soccer/uefa.champions" };
     public List<string> SportsTeams { get; set; } = new();
+    /// <summary>Where each team followed from a search plays, by the team's name.</summary>
+    public Dictionary<string, Sports.TeamRef> SportsTeamRefs { get; set; } = new();
     public bool SpoilerFree { get; set; }
     public bool SportsReminders { get; set; }
     public int SportsReminderMinutes { get; set; } = 15; // before kick-off
