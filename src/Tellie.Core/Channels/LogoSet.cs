@@ -12,6 +12,10 @@ public static partial class LogoSet
     [GeneratedRegex(@"^\s*[A-Z]{2,4}\s*[:|]\s*")] private static partial Regex CountryPrefix();
     [GeneratedRegex(@"\b(london|north|south|east|west|midlands|yorkshire)\b", RegexOptions.IgnoreCase)] private static partial Regex Region();
     [GeneratedRegex(@"\+\s*1\b")] private static partial Regex PlusOne();
+    [GeneratedRegex(@"[\s&*#|•·\-]+$")] private static partial Regex Trailing();
+    // A name of two words or more followed by a number: "SKY SPORTS 2 HD".
+    [GeneratedRegex(@"^\s*(?<family>[^\d\W]+(?:\s+[^\d\W]+)+)\s+\d{1,2}(?:\s+(?:SD|HD|FHD|UHD|4K))?\W*$", RegexOptions.IgnoreCase)]
+    private static partial Regex Numbered();
 
     /// <summary>Normalised name to the picture's path, for one country.</summary>
     public static IReadOnlyDictionary<string, string> Build(IEnumerable<string> paths, string country)
@@ -31,7 +35,7 @@ public static partial class LogoSet
 
     public static string? Match(IReadOnlyDictionary<string, string> set, string channelName)
     {
-        var name = CountryPrefix().Replace(channelName, "");
+        var name = Trailing().Replace(CountryPrefix().Replace(channelName, ""), "");
         foreach (var candidate in Candidates(name))
         {
             var key = NameNormaliser.Normalise(candidate);
@@ -52,5 +56,13 @@ public static partial class LogoSet
         }
         yield return Region().Replace(name, " ");
         if (name.Contains('/')) yield return name.Split('/')[0]; // "BBC 4 / CBEEBIES": one picture for two channels
+
+        // Last, the family's own picture for a numbered channel that has none: the number is in the name beside it.
+        if (Numbered().Match(name) is { Success: true } numbered)
+        {
+            var family = numbered.Groups["family"].Value;
+            yield return family + " icon"; // the plain mark; the bare name can be a badge for one quality
+            yield return family;
+        }
     }
 }

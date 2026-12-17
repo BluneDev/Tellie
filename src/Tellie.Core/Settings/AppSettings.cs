@@ -112,8 +112,8 @@ public sealed class AppSettings
     /// <summary>Clamps values to the ranges the UI offers, so a hand-edited file cannot break the app.</summary>
     public AppSettings Clamped()
     {
-        EpgUpdateIntervalHours = new[] { 6, 12, 24, 48 }.Contains(EpgUpdateIntervalHours) ? EpgUpdateIntervalHours : 12;
-        PlaylistUpdateHours = new[] { 6, 12, 24, 48 }.Contains(PlaylistUpdateHours) ? PlaylistUpdateHours : 24;
+        EpgUpdateIntervalHours = new[] { 0, 6, 12, 24, 48, 72 }.Contains(EpgUpdateIntervalHours) ? EpgUpdateIntervalHours : 12;
+        PlaylistUpdateHours = new[] { 0, 6, 12, 24, 48, 72, 168 }.Contains(PlaylistUpdateHours) ? PlaylistUpdateHours : 24;
         EpgDaysToKeep = Math.Clamp(EpgDaysToKeep, 1, 14);
         EpgPastDays = Math.Clamp(EpgPastDays, 0, 7);
         GuideRows = Math.Clamp(GuideRows, 4, 15);
