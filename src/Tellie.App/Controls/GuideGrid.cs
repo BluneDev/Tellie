@@ -31,6 +31,8 @@ public sealed class GuideGrid : FrameworkElement
     public HashSet<(long Channel, long Start)> Reminders { get; } = new();
     public HashSet<(long Channel, long Start)> Recordings { get; } = new();
     public bool ShowNumbers { get; set; } = true;
+    /// <summary>The trial look: rounder, borderless cells, progress through the current programme, a coloured now line.</summary>
+    public bool Modern { get; set; }
     public int Rows { get; set; } = 7;
 
     public event Action? CursorChanged;
@@ -335,7 +337,15 @@ public sealed class GuideGrid : FrameworkElement
         return text;
     }
 
-    private void DrawMiddle(DrawingContext dc, FormattedText t, double x, double top, double height) => dc.DrawText(t, new Point(x, top + (height - t.Height) / 2));
+    /// <summary>The text colour, see-through: light lines on dark themes and dark lines on light ones.</summary>
+    private Brush Ink(byte alpha)
+    {
+        var c = TryFindResource("TvTextColor") is Color text ? text : Colors.White;
+        return Solid(alpha, c.R, c.G, c.B);
+    }
+
+    private void DrawMiddle(
+DrawingContext dc, FormattedText t, double x, double top, double height) => dc.DrawText(t, new Point(x, top + (height - t.Height) / 2));
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -363,11 +373,13 @@ public sealed class GuideGrid : FrameworkElement
             dc.DrawText(label, new Point(x, HeaderHeight - 4 - label.Height));
         }
         dc.Pop();
-        dc.DrawRectangle(Solid(0x33, 255, 255, 255), null, new Rect(0, HeaderHeight - 1, width, 1));
+        if (!Modern) dc.DrawRectangle(Ink(0x33), null, new Rect(0, HeaderHeight - 1, width, 1));
 
         var rows = VisibleRows;
         var pitch = Pitch;
-        var rowHeight = pitch - (rows > 5 ? 2 : 4);
+        var rowHeight = pitch - (Modern ? 5 : rows > 5 ? 2 : 4);
+        var round = Modern ? 9 : 4;
+        var strength = TryFindResource("TvGuideStrength") is double g ? g : 0.35;
         var focused = IsKeyboardFocused;
         var now = DateTime.Now;
         var missing = new List<long>();
@@ -394,7 +406,7 @@ public sealed class GuideGrid : FrameworkElement
             if (visible == null || visible.Count == 0)
             {
                 var empty = new Rect(ChannelCol, y, width - ChannelCol - 2, rowHeight);
-                dc.DrawRoundedRectangle(cursorRow ? Solid(0x8C, 0x78, 0x91, 0xAA) : Tint(0.35), cursorRow ? new Pen(Solid(0xCC, 255, 255, 255), 1) : null, empty, 4, 4);
+                dc.DrawRoundedRectangle(cursorRow ? Res("TvCursor") : Tint(strength), cursorRow ? new Pen(Ink(0xCC), 1) : null, empty, round, round);
                 if (list != null) DrawMiddle(dc, Text("No guide information", 12, muted, FontWeights.Normal), ChannelCol + 10, y, rowHeight);
                 dc.Pop();
                 continue;
@@ -410,11 +422,24 @@ public sealed class GuideGrid : FrameworkElement
                 var past = Local(p.Stop) <= now;
                 var here = cursorRow && p.Start <= Ms(_cursorTime) && p.Stop > Ms(_cursorTime);
                 var rect = new Rect(x + 0.5, y + 0.5, w - 1, rowHeight - 1);
-                dc.DrawRoundedRectangle(here ? Solid(0x8C, 0x78, 0x91, 0xAA) : Tint(past ? 0.19 : 0.35),
-                    new Pen(here ? Solid(0xCC, 255, 255, 255) : Solid((byte)(past ? 0x14 : 0x29), 255, 255, 255), 1), rect, 4, 4);
+                var edge = here ? new Pen(Ink(0xCC), 1) : Modern ? null : new Pen(Ink((byte)(past ? 0x14 : 0x29)), 1);
+                dc.DrawRoundedRectangle(here ? Res("TvCursor") : Tint(past ? strength * 0.55 : strength), edge, rect, round, round);
+                if (Modern && !past && start <= now)
+                {
+                    // How far through the current programme we are.
+                    var played = ChannelCol + (now - _windowStart).TotalMinutes * DpPerMin + shiftX - rect.X;
+                    if (played > 0)
+                    {
+                        dc.PushClip(new RectangleGeometry(rect, round, round));
+                        dc.PushOpacity(0.28);
+                        dc.DrawRectangle(Res("TvAccent"), null, new Rect(rect.X, rect.Y, Math.Min(played, rect.Width), rect.Height));
+                        dc.Pop();
+                        dc.Pop();
+                    }
+                }
                 if (w > 14)
                 {
-                    var title = Text(p.Title, 12.5, past && !here ? Solid(0x8C, 255, 255, 255) : text, here ? FontWeights.SemiBold : FontWeights.Normal, Math.Max(1, w - (w > 40 ? 20 : 8)));
+                    var title = Text(p.Title, 12.5, past && !here ? Ink(0x8C) : text, here ? FontWeights.SemiBold : FontWeights.Normal, Math.Max(1, w - (w > 40 ? 20 : 8)));
                     DrawMiddle(dc, title, x + (w > 40 ? 10 : 4), y, rowHeight);
                 }
                 if (Recordings.Contains((channel.Id, p.Start))) dc.DrawEllipse(Solid(255, 0xE5, 0x39, 0x35), null, new Point(x + w - 7, y + 7), 3, 3);
@@ -426,7 +451,15 @@ public sealed class GuideGrid : FrameworkElement
         dc.Pop();
         var nowX = ChannelCol + (now - _windowStart).TotalMinutes * DpPerMin + shiftX;
         var drawn = Math.Min(rows, _channels.Count - _top);
-        if (nowX >= ChannelCol && nowX < width && drawn > 0) dc.DrawRectangle(Solid(0xB3, 255, 255, 255), null, new Rect(nowX, HeaderHeight, 1, drawn * pitch));
+        if (nowX >= ChannelCol && nowX < width && drawn > 0) {
+            if (!Modern) dc.DrawRectangle(Ink(0xB3), null, new Rect(nowX, HeaderHeight, 1, drawn * pitch));
+            else
+            {
+                dc.DrawRectangle(Res("TvAccent"), null, new Rect(nowX - 1, HeaderHeight - 2, 2, drawn * pitch));
+                dc.DrawEllipse(Res("TvAccent"), null, new Point(nowX, HeaderHeight - 2), 3.5, 3.5);
+            }
+        }
+
 
         if (missing.Count > 0) _ = FetchAsync(missing);
     }
@@ -440,8 +473,9 @@ public sealed class GuideGrid : FrameworkElement
         hasLogo = logo != null;
 
         var filled = cursor && !hasLogo;
-        dc.DrawRoundedRectangle(filled ? focus : cell, null, rect, 5, 5);
-        if (cursor && hasLogo) dc.DrawRoundedRectangle(null, new Pen(focus, 1.5), new Rect(rect.X + 0.75, rect.Y + 0.75, rect.Width - 1.5, rect.Height - 1.5), 5, 5);
+        var round = Modern ? 9 : 5;
+        dc.DrawRoundedRectangle(filled ? focus : cell, null, rect, round, round);
+        if (cursor && hasLogo) dc.DrawRoundedRectangle(null, new Pen(focus, 1.5), new Rect(rect.X + 0.75, rect.Y + 0.75, rect.Width - 1.5, rect.Height - 1.5), round, round);
         var ink = filled ? onFocus : text;
 
         var left = 11.0;
@@ -450,6 +484,7 @@ public sealed class GuideGrid : FrameworkElement
         {
             var boxHeight = Math.Max(8, rowHeight - 6);
             var box = new Rect(left, y + 3, boxHeight * 1.6, boxHeight);
+            if (TryFindResource("TvLogoBack") is Brush back) dc.DrawRoundedRectangle(back, null, new Rect(box.X - 3, box.Y, box.Width + 6, box.Height), 4, 4);
             var scale = Math.Min(box.Width / logo!.Width, box.Height / logo.Height);
             var w = logo.Width * scale; var h = logo.Height * scale;
             dc.DrawImage(logo, new Rect(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h));

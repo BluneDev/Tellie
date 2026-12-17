@@ -115,11 +115,33 @@ public partial class LiveTvView : UserControl, ITvPage
         Guide.Rows = settings.GuideRows;
         var height = ActualHeight > 0 ? ActualHeight : 540;
         var top = Math.Clamp(height - 12 - 25 - settings.GuideRows * GuideGrid.RowPitch, 236, height - 12 - 25 - 4 * GuideGrid.RowPitch);
+        ArrangePicture(settings.ModernLayout, top);
+        Guide.Modern = settings.ModernLayout;
         Guide.Margin = new Thickness(24, top, 0, 12);
         CategoryLine.Margin = new Thickness(24, top - 20, 0, 0);
         Empty.Margin = new Thickness(24, top + 40, 24, 0);
         Guide.InvalidateVisual();
     }
+
+    /// <summary>The picture: flush and faded into the background as in the original, or (trial look) a rounded card clear of the text.</summary>
+    private void ArrangePicture(bool card, double guideTop)
+    {
+        _feather ??= (FeatherAcross.OpacityMask, FeatherDown.OpacityMask);
+        FeatherAcross.OpacityMask = card ? null : _feather.Value.Across;
+        FeatherDown.OpacityMask = card ? null : _feather.Value.Down;
+        // Below the window buttons and above the guide, 16:9.
+        var high = card ? Math.Max(150, guideTop - 48) : 300;
+        Preview.Width = card ? Math.Round(high * 16 / 9) : 530;
+        Preview.Height = high;
+        Preview.Margin = card ? new Thickness(0, 38, 14, 0) : new Thickness(0);
+        Preview.Clip = card ? new System.Windows.Media.RectangleGeometry(new Rect(0, 0, Preview.Width, high), 12, 12) : null;
+        LiveBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 52, 45, 0);
+        // The tabs run across the flush picture; the card sits clear of everything.
+        TopShade.Visibility = card ? Visibility.Collapsed : Visibility.Visible;
+        Hero.Width = card && ActualWidth > 0 ? Math.Clamp(ActualWidth - Preview.Width - 14 - 24 - 16, 360, 575) : 575;
+    }
+
+    private (System.Windows.Media.Brush Across, System.Windows.Media.Brush Down)? _feather;
 
     private void UpdateState()
     {
@@ -199,12 +221,16 @@ public partial class LiveTvView : UserControl, ITvPage
         if (programme?.AgeRating is int age) yield return age + "+";
     }
 
-    internal static Border Badge(string text) => new()
+    internal static Border Badge(string text)
     {
-        BorderThickness = new Thickness(1), BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xB3, 255, 255, 255)),
-        CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 1, 4, 1), Margin = new Thickness(0, 0, 7, 0),
-        VerticalAlignment = VerticalAlignment.Center, Child = Tv.Text(text, 10, FontWeights.SemiBold),
-    };
+        var badge = new Border
+        {
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 1, 4, 1), Margin = new Thickness(0, 0, 7, 0),
+            VerticalAlignment = VerticalAlignment.Center, Child = Tv.Text(text, 10, FontWeights.SemiBold),
+        };
+        badge.SetResourceReference(Border.BorderBrushProperty, "TvMuted");
+        return badge;
+    }
 
     // ---- Actions -------------------------------------------------------------------------------------------
 

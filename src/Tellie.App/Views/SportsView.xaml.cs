@@ -33,12 +33,13 @@ public partial class SportsView : UserControl, ITvPage
         };
     }
 
-    private static Border Panel(UIElement? child = null) => new()
+    private static Border Panel(UIElement? child = null)
     {
-        CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1), Child = child,
-        Background = new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)),
-        BorderBrush = new SolidColorBrush(Color.FromArgb(0x22, 255, 255, 255)),
-    };
+        var panel = new Border { CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1), Child = child };
+        panel.SetResourceReference(Border.BackgroundProperty, "TvWashFaint");
+        panel.SetResourceReference(Border.BorderBrushProperty, "TvWash");
+        return panel;
+    }
 
     private static ScrollViewer Scroll(UIElement content, bool horizontal = false)
     {
@@ -473,7 +474,7 @@ public partial class SportsView : UserControl, ITvPage
             var line = Line(r.Rank.ToString(), badge, r.Team, FontWeights.Bold,
                 r.Played.ToString(), r.Won.ToString(), r.Drawn.ToString(), r.Lost.ToString(), r.Points);
             var button = Tv.Button("TvBase", line, () => vm.ToggleTeamCommand.Execute(r.Team));
-            button.Background = new SolidColorBrush(Color.FromArgb((byte)(vm.IsFavouriteTeam(r.Team) ? 0x30 : 0x0C), 255, 255, 255));
+            button.SetResourceReference(Control.BackgroundProperty, vm.IsFavouriteTeam(r.Team) ? "TvTrack" : "TvWashFaint");
             button.Margin = new Thickness(0, 0, 0, 3);
             button.Tag = "row" + r.Team;
             body.Children.Add(button);

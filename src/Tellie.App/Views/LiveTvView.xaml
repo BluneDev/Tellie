@@ -6,19 +6,23 @@
     <Grid x:Name="Root">
         <!-- Picture: flush top right, feathered into the background on the left and at the bottom. -->
         <Grid x:Name="Preview" Width="530" Height="300" HorizontalAlignment="Right" VerticalAlignment="Top">
-            <Border Background="Transparent">
+            <Border x:Name="FeatherAcross" Background="Transparent">
                 <Border.OpacityMask>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                         <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#FF000000" Offset="0.45"/>
                     </LinearGradientBrush>
                 </Border.OpacityMask>
-                <Border Background="Transparent">
+                <Border x:Name="FeatherDown" Background="Transparent">
                     <Border.OpacityMask>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Color="#FF000000" Offset="0.6"/><GradientStop Color="#00000000" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.OpacityMask>
-                    <c:VideoSurface/>
+                    <Grid>
+                        <c:VideoSurface/>
+                        <!-- Keeps the tabs readable over the picture; faded at the left and bottom along with it. -->
+                        <Rectangle x:Name="TopShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False"/>
+                    </Grid>
                 </Border>
             </Border>
             <Border x:Name="LiveBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,52,45,0" CornerRadius="10"
@@ -32,17 +36,17 @@
 
         <StackPanel x:Name="Hero" Width="575" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,80,0,0">
             <DockPanel Height="47">
-                <Border x:Name="LogoBox" DockPanel.Dock="Left" Width="60" Height="43" Margin="0,0,12,0" Padding="4">
+                <Border x:Name="LogoBox" DockPanel.Dock="Left" Width="60" Height="43" Margin="0,0,12,0" Padding="4" CornerRadius="7" Background="{DynamicResource TvLogoBack}">
                     <c:LogoImage x:Name="HeroLogo" DecodeWidth="200"/>
                 </Border>
                 <TextBlock x:Name="HeroTitle" FontSize="31" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
             <WrapPanel x:Name="HeroMeta" Margin="0,2,0,0" MinHeight="17"/>
             <TextBlock x:Name="HeroText" FontSize="14" LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="38"
-                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="#EAF0FF" Margin="0,1,0,0"/>
+                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TvText}" Margin="0,1,0,0"/>
             <Grid x:Name="ProgressTrack" Width="210" Height="2.5" HorizontalAlignment="Left" Margin="0,9,0,0">
-                <Rectangle Fill="#24FFFFFF"/>
-                <Rectangle x:Name="ProgressFill" Fill="White" HorizontalAlignment="Left"/>
+                <Rectangle Fill="{DynamicResource TvTrack}"/>
+                <Rectangle x:Name="ProgressFill" Fill="{DynamicResource TvText}" HorizontalAlignment="Left"/>
             </Grid>
         </StackPanel>
 

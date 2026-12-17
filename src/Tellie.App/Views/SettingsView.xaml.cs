@@ -168,7 +168,7 @@ public partial class SettingsView : UserControl, ITvPage
         }
         content.Children.Add(text);
         var row = Tv.Button("TvRow", content, click);
-        row.Background = new SolidColorBrush(Color.FromArgb(0x16, 255, 255, 255));
+        row.SetResourceReference(Control.BackgroundProperty, "TvWashFaint");
         row.Padding = new Thickness(18, 8, 18, 8);
         row.Tag = tag ?? title;
         Rows.Children.Add(row);
@@ -312,10 +312,11 @@ public partial class SettingsView : UserControl, ITvPage
 
             case "appearance":
                 Heading("Theme");
-                Go("Theme", (vm.SelectedTheme?.Name ?? "") + " · themes change colours; their own layouts are not built yet", () => Open("themes"), "themes");
+                Go("Theme", (vm.SelectedTheme?.Name ?? "") + " · the first seven are colour themes", () => Open("themes"), "themes");
                 Choice("Accent Colour", "Highlights and switches", All<ThemeColour>(), vm.ThemeColour, v => vm.ThemeColour = v);
                 Ask("Custom Colours", "Used when the accent is Custom: #background #panel #accent", vm.CustomColours, v => vm.CustomColours = v);
                 Toggle("Dark Variant", "Where the theme has one", vm.ThemeDark, v => vm.ThemeDark = v);
+                Toggle("New Look (trial)", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
                 Heading("Clock");
                 Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);
                 Toggle("24-Hour Clock", "19:30 rather than 7:30 PM", vm.Clock24h, v => vm.Clock24h = v);

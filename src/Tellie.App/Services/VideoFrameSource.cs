@@ -54,7 +54,9 @@ public sealed class VideoFrameSource
     {
         // Coalesced: if the UI is still busy with the last frame, this one is simply skipped.
         if (Interlocked.Exchange(ref _pending, 1) == 1) return;
-        Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Render, Present);
+        // Background, the timers' own priority: at Render priority a heavy stream queues its next frame before anything
+        // lower gets a turn, so the clock, the notices and the minute update never run.
+        Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Background, Present);
     }
 
     private void Present()

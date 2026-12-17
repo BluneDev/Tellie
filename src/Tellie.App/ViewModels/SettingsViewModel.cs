@@ -88,7 +88,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         _store = store; _parental = parental; _epgSvc = epgSvc; _logos = logos; _backup = backup; _sync = sync; _providers = providers; _index = index;
         _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _log = log;
         foreach (var t in ThemeService.All)
-            Themes.Add(new ThemeCard { Id = t.Id, Name = t.Name, Bg = t.Bg, Panel = t.Panel2, Accent = t.Accent, Text = t.Text });
+        {
+            // A colour theme's tile shows what the screen will look like, not the base colours behind it.
+            var p = ScreenPalettes.For(t.Id);
+            Themes.Add(p == null
+                ? new ThemeCard { Id = t.Id, Name = t.Name, Bg = t.Bg, Panel = t.Panel2, Accent = t.Accent, Text = t.Text }
+                : new ThemeCard { Id = t.Id, Name = t.Name, Bg = p.Middle, Panel = Contrast.Over(p.Cell, p.Middle), Accent = p.Accent, Text = p.Text });
+        }
         _selectedTheme = Themes.FirstOrDefault(t => t.Id == store.Current.Theme);
         foreach (var l in EspnClient.Leagues)
             LeagueChoices.Add(new SelectableItem { Key = l.Key, Name = l.Name, Note = l.Sport, IsOn = store.Current.SportsLeagues.Contains(l.Key), Changed = OnLeagueToggled });
@@ -107,6 +113,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ThemeDark { get => S.ThemeDark; set => Set(s => s.ThemeDark = value); }
     public string CustomColours { get => S.CustomColours; set => Set(s => s.CustomColours = value ?? ""); }
     public bool ShowChannelNumbers { get => S.ShowChannelNumbers; set => Set(s => s.ShowChannelNumbers = value); }
+    public bool ModernLayout { get => S.ModernLayout; set => Set(s => s.ModernLayout = value); }
     public bool ShowClock { get => S.ShowClock; set => Set(s => s.ShowClock = value); }
     public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
     public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
