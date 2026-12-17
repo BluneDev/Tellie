@@ -17,12 +17,13 @@ public sealed class AppLifecycle
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
     private readonly DownloadService _downloads;
+    private readonly UpdateService _updates;
     private readonly ILogger<AppLifecycle>? _log;
     public TrayService? Tray { get; private set; }
 
     public AppLifecycle(RecordingService recordings, MaintenanceService maintenance, ParentalService parental, PlaybackService playback, RecordingRepository recRepo,
-        SettingsStore settings, StatusService status, DownloadService downloads, ILogger<AppLifecycle>? log = null)
-    { _recordings = recordings; _maintenance = maintenance; _parental = parental; _playback = playback; _recRepo = recRepo; _settings = settings; _status = status; _downloads = downloads; _log = log; }
+        SettingsStore settings, StatusService status, DownloadService downloads, UpdateService updates, ILogger<AppLifecycle>? log = null)
+    { _recordings = recordings; _maintenance = maintenance; _parental = parental; _playback = playback; _recRepo = recRepo; _settings = settings; _status = status; _downloads = downloads; _updates = updates; _log = log; }
 
     public void Start(ShellWindow shell)
     {
@@ -42,6 +43,7 @@ public sealed class AppLifecycle
             catch (Exception ex) { _log?.LogError(ex, "Recording scheduler did not start"); }
         });
         _maintenance.Start();
+        _ = Task.Run(_updates.CheckAsync);
     }
 
     /// <summary>True lets the window close. With "keep running in the tray" the first close only hides the window.</summary>
