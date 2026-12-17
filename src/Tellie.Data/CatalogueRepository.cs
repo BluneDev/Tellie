@@ -100,14 +100,13 @@ public sealed class CatalogueRepository
     public async Task<List<Category>> GetCategoriesAsync(long? providerId, Kind kind, bool includeHidden = false, CancellationToken ct = default)
     {
         await using var c = await _db.OpenAsync(ct);
-        var countSql = kind switch
-        {
-            Kind.Live => "(SELECT COUNT(*) FROM channel x WHERE x.categoryId=c.id AND x.mergedInto IS NULL AND (@all=1 OR x.hidden=0))",
-            Kind.Movie => "(SELECT COUNT(*) FROM movie x WHERE x.categoryId=c.id)",
-            _ => "(SELECT COUNT(*) FROM series x WHERE x.categoryId=c.id)",
-        };
+        // Films and series run to hundreds of thousands and have no index on the category alone, so they are
+        // counted once and matched up; counting category by category read the whole table each time.
+        var (count, join) = kind == Kind.Live
+            ? ("(SELECT COUNT(*) FROM channel x WHERE x.categoryId=c.id AND x.mergedInto IS NULL AND (@all=1 OR x.hidden=0))", "")
+            : ("COALESCE(n.titles,0)", $"LEFT JOIN (SELECT categoryId, COUNT(*) AS titles FROM {(kind == Kind.Movie ? "movie" : "series")} GROUP BY categoryId) n ON n.categoryId=c.id");
         var rows = await c.QueryAsync<Category>($"""
-            SELECT c.*, {countSql} AS Count FROM category c JOIN provider p ON p.id=c.providerId
+            SELECT c.*, {count} AS Count FROM category c JOIN provider p ON p.id=c.providerId {join}
             WHERE c.kind=@kind AND p.enabled=1 AND (@pid IS NULL OR c.providerId=@pid) AND (@all=1 OR c.hidden=0)
             ORDER BY c.pinned DESC, c.providerId, c.sortOrder, c.name
             """, new { kind = (int)kind, pid = providerId, all = includeHidden ? 1 : 0 });
@@ -121,6 +120,15 @@ public sealed class CatalogueRepository
             UPDATE category SET hidden=COALESCE(@hidden,hidden), pinned=COALESCE(@pinned,pinned), parentalLock=COALESCE(@lock,parentalLock),
               sortBy=COALESCE(@sortBy,sortBy), sortOrder=COALESCE(@sortOrder,sortOrder) WHERE id=@id
             """, new { id, hidden, pinned, @lock = parentalLock, sortBy = (int?)sortBy, sortOrder });
+    }
+
+    /// <summary>Switches several categories off or on in one write.</summary>
+    public async Task SetCategoriesHiddenAsync(IReadOnlyCollection<long> ids, bool hidden)
+    {
+        await using var c = await _db.OpenAsync();
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
+        await c.ExecuteAsync("UPDATE category SET hidden=@hidden WHERE id=@id", ids.Select(id => new { id, hidden }), tx);
+        await tx.CommitAsync();
     }
 
     // ---------- channels ----------

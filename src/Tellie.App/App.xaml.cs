@@ -149,6 +149,12 @@ public partial class App : Application
 
     private static IEnumerable<NavItem> Pages(IServiceProvider p)
     {
+        yield return new NavItem("live", "Live", Icons.Live, () => p.GetRequiredService<LiveTvViewModel>());
+        yield return new NavItem("movies", "Movies", Icons.Movies, () => ActivatorUtilities.CreateInstance<VodViewModel>(p, Kind.Movie));
+        yield return new NavItem("series", "Series", Icons.Series, () => ActivatorUtilities.CreateInstance<VodViewModel>(p, Kind.Series));
+        yield return new NavItem("sports", "SportsHub", Icons.Sports, () => p.GetRequiredService<SportsViewModel>());
+        yield return new NavItem("recordings", "Recordings", Icons.Recordings, () => p.GetRequiredService<RecordingsViewModel>());
+        yield return new NavItem("settings", "Settings", Icons.Settings, () => p.GetRequiredService<SettingsViewModel>());
         yield return new NavItem("search", "Search", Icons.Search, () =>
         {
             var vm = p.GetRequiredService<SearchViewModel>();
@@ -161,12 +167,6 @@ public partial class App : Application
             };
             return vm;
         });
-        yield return new NavItem("live", "Live", Icons.Live, () => p.GetRequiredService<LiveTvViewModel>());
-        yield return new NavItem("movies", "Movies", Icons.Movies, () => ActivatorUtilities.CreateInstance<VodViewModel>(p, Kind.Movie));
-        yield return new NavItem("series", "Series", Icons.Series, () => ActivatorUtilities.CreateInstance<VodViewModel>(p, Kind.Series));
-        yield return new NavItem("recordings", "Recordings", Icons.Recordings, () => p.GetRequiredService<RecordingsViewModel>());
-        yield return new NavItem("sports", "SportsHub", Icons.Sports, () => p.GetRequiredService<SportsViewModel>());
-        yield return new NavItem("settings", "Settings", Icons.Settings, () => p.GetRequiredService<SettingsViewModel>());
     }
 
     private void OnUiException(object sender, DispatcherUnhandledExceptionEventArgs e)

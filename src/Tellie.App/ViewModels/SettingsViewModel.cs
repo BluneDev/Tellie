@@ -263,11 +263,20 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public async Task ShowCategoriesAsync(IEnumerable<CategoryChoice> categories, bool shown)
     {
-        foreach (var c in categories.Where(c => c.Shown != shown).ToList())
-        {
-            c.Shown = shown;
-            await _cat.UpdateCategoryAsync(c.Id, hidden: !shown);
-        }
+        var changed = categories.Where(c => c.Shown != shown).ToList();
+        if (changed.Count == 0) return;
+        foreach (var c in changed) c.Shown = shown;
+        await _cat.SetCategoriesHiddenAsync(changed.Select(c => c.Id).ToList(), !shown);
+        _categoriesChanged = true;
+    }
+
+    private bool _categoriesChanged;
+
+    /// <summary>Tells the other screens once, when the list is left: reloading them all after every switch is slow.</summary>
+    public void ApplyCategoryChoices()
+    {
+        if (!_categoriesChanged) return;
+        _categoriesChanged = false;
         _index.NotifyCatalogueChanged();
     }
 

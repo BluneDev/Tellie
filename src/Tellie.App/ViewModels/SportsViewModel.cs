@@ -44,6 +44,10 @@ public sealed partial class GameItem : ObservableObject
     partial void OnScoreHiddenChanged(bool value) { OnPropertyChanged(nameof(HomeScore)); OnPropertyChanged(nameof(AwayScore)); }
 }
 
+/// <summary>Everything the home page shows about one followed team.</summary>
+public sealed record TeamPage(string Team, League? League, IReadOnlyList<StandingRow> Table, StandingRow? Row, TeamInfo Info,
+    IReadOnlyList<GameItem> Upcoming, IReadOnlyList<GameItem> Results, string Form);
+
 public sealed class DayChoice { public int Offset { get; init; } public string Label { get; init; } = ""; }
 
 /// <summary>SportsHub: which competitions and teams are followed, the games on a day, and the channels showing them.</summary>
@@ -128,9 +132,9 @@ public sealed partial class SportsViewModel : ObservableObject
     }
 
     /// <summary>Every followed team with its next game, and the channels the guide or the broadcaster points to.</summary>
-    public async Task<List<(string Team, GameItem? Game)>> NextGamesAsync()
+    public async Task<List<(string Team, GameItem? Game)>> NextGamesAsync(IReadOnlyList<string>? teams = null)
     {
-        var next = await _espn.GetNextGamesAsync(Teams, _settings.Current.SportsLeagues, DateTimeOffset.Now);
+        var next = await _espn.GetNextGamesAsync(teams ?? Teams, _settings.Current.SportsLeagues, DateTimeOffset.Now);
         var channels = await ShownChannelsAsync();
         var result = new List<(string, GameItem?)>();
         foreach (var (team, game) in next)
@@ -139,6 +143,72 @@ public sealed partial class SportsViewModel : ObservableObject
             result.Add((team, Item(game, channels, await GuideChannelsAsync(game, channels), IsFavouriteTeam(game.Home.Name), IsFavouriteTeam(game.Away.Name))));
         }
         return result;
+    }
+
+    /// <summary>Competitions with a table worth showing; cups, tours and fight nights have none.</summary>
+    public static bool HasTable(League l) => l.Key is not ("soccer/eng.fa" or "tennis/atp" or "tennis/wta" or "mma/ufc" or "golf/pga");
+
+    private static readonly string[] DomesticFootball =
+        { "soccer/eng.1", "soccer/eng.2", "soccer/sco.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/usa.1" };
+
+    /// <summary>The league a team plays in week to week, found by looking for it in the tables.</summary>
+    private async Task<(League? League, List<StandingRow> Table)> HomeLeagueAsync(string team, string? nextLeague, League? from)
+    {
+        var followed = _settings.Current.SportsLeagues;
+        var domestic = DomesticFootball.OrderByDescending(followed.Contains);
+        var others = EspnClient.Leagues.Where(l => l.Sport != "Football").Select(l => l.Key).OrderByDescending(followed.Contains);
+        // A game in another sport says where to look first.
+        var keys = (nextLeague != null && !nextLeague.StartsWith("soccer/") ? new[] { nextLeague } : Array.Empty<string>())
+            .Concat(domestic).Concat(others).Concat(from == null ? Array.Empty<string>() : new[] { from.Key }).Distinct();
+        foreach (var league in keys.Select(k => EspnClient.Leagues.FirstOrDefault(l => l.Key == k)).OfType<League>().Where(HasTable))
+        {
+            var table = await StandingsForAsync(league);
+            if (table.Any(r => r.Team == team)) return (league, table);
+        }
+        return (null, new());
+    }
+
+    /// <param name="from">The table the team was picked from, for one that plays in no league listed here.</param>
+    public async Task<TeamPage> TeamPageAsync(string team, GameItem? next, League? from = null)
+    {
+        var (league, table) = await HomeLeagueAsync(team, next?.Game.LeagueKey, from);
+        var row = table.FirstOrDefault(r => r.Team == team);
+        if (league == null || row == null || row.Id.Length == 0)
+            return new TeamPage(team, league, table, row, TeamInfo.None, Array.Empty<GameItem>(), Array.Empty<GameItem>(), "");
+
+        var info = _espn.GetTeamAsync(league, row.Id);
+        var played = _espn.GetScheduleAsync(league, row.Id, upcoming: false);
+        var ahead = _espn.GetScheduleAsync(league, row.Id, upcoming: true);
+        await Task.WhenAll(info, played, ahead);
+
+        var channels = await ShownChannelsAsync();
+        GameItem Plain(Game g) => Item(g, channels, Array.Empty<Channel>(), IsFavouriteTeam(g.Home.Name), IsFavouriteTeam(g.Away.Name));
+        var upcoming = ahead.Result.Where(g => g.State == GameState.Pre && g.Id != next?.Game.Id && g.Start > (next?.Game.Start ?? DateTimeOffset.Now))
+            .OrderBy(g => g.Start).Take(4).Select(Plain).ToList();
+        var results = played.Result.Where(g => g.State == GameState.Post).OrderByDescending(g => g.Start).Take(5).Select(Plain).ToList();
+        return new TeamPage(team, league, table, row, info.Result, upcoming, results, TeamForm.Of(team, played.Result));
+    }
+
+    /// <summary>The games worth a look today and over the next three days, from the followed competitions.</summary>
+    public async Task<List<GameItem>> FeaturedAsync()
+    {
+        var leagues = EspnClient.Leagues.Where(IsFavouriteLeague).ToList();
+        if (leagues.Count == 0) leagues = EspnClient.Leagues.Where(l => l.Key is "soccer/eng.1" or "soccer/uefa.champions").ToList();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var months = new[] { today, today.AddDays(3) }.Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().ToList();
+        var games = Task.WhenAll(leagues.SelectMany(l => months.Select(m => _espn.GetMonthAsync(l, m))));
+        var tables = Task.WhenAll(leagues.Where(HasTable).Select(StandingsForAsync));
+        await Task.WhenAll(games, tables);
+
+        var places = new Dictionary<string, int>();
+        foreach (var r in tables.Result.SelectMany(t => t)) places.TryAdd(r.Team, r.Rank);
+        var picked = FeaturedGames.Pick(games.Result.SelectMany(g => g), places, Teams, DateTimeOffset.Now);
+
+        var channels = await ShownChannelsAsync();
+        var items = new List<GameItem>();
+        foreach (var g in picked)
+            items.Add(Item(g, channels, await GuideChannelsAsync(g, channels), IsFavouriteTeam(g.Home.Name), IsFavouriteTeam(g.Away.Name)));
+        return items;
     }
 
     /// <summary>The channels in the categories that are switched on.</summary>
@@ -162,7 +232,8 @@ public sealed partial class SportsViewModel : ObservableObject
     {
         // Without the three-letter codes: "SHE" is also inside plenty of ordinary words.
         var names = game with { Home = game.Home with { Abbrev = "" }, Away = game.Away with { Abbrev = "" } };
-        var programmes = await _epg.SearchProgrammesAsync(game.Home.Name, game.Start.AddMinutes(-15), game.Start.AddMinutes(90), 200);
+        // Off the screen's thread: the guide is large and SQLite does its reading where it is called.
+        var programmes = await Task.Run(() => _epg.SearchProgrammesAsync(game.Home.Name, game.Start.AddMinutes(-15), game.Start.AddMinutes(90), 200));
         var ids = programmes.Where(p => SportsChannelMatcher.ProgrammeMatches(names, p.Title)).Select(p => p.ChannelId).ToHashSet();
         return channels.Where(c => ids.Contains(c.Id));
     }

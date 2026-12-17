@@ -27,6 +27,10 @@ public sealed class GuideGrid : FrameworkElement
     private bool _enterDown;
     private int _generation;
     private Point _lastPointer;
+    private Point? _press;                 // where the left button went down, while it is down
+    private int _pressTop;
+    private DateTime _pressStart;
+    private bool _dragging;
 
     public Func<IReadOnlyCollection<long>, Task<Dictionary<long, List<Programme>>>>? Load { get; set; }
     public HashSet<(long Channel, long Start)> Reminders { get; } = new();
@@ -259,9 +263,44 @@ public sealed class GuideGrid : FrameworkElement
         return true;
     }
 
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        (_press, _pressTop, _pressStart, _dragging) = (e.GetPosition(this), _top, _windowStart, false);
+    }
+
+    /// <summary>Pulls the guide: up and down through channels, sideways through time in half hours.</summary>
+    public void Drag(double x, double y)
+    {
+        (_pressTop, _pressStart) = (_top, _windowStart);
+        Pull(x, y);
+    }
+
+    private void Pull(double x, double y)
+    {
+        if (Pitch <= 0) return;
+        var top = Math.Clamp(_pressTop - (int)Math.Round(y / Pitch), 0, Math.Max(0, _channels.Count - VisibleRows));
+        var start = _pressStart.AddMinutes(-30 * (int)Math.Round(x / (30 * DpPerMin)));
+        if (start < DateTime.Now.AddDays(-7) || start > DateTime.Now.AddDays(7)) start = _windowStart;
+        if (top == _top && start == _windowStart) return;
+        if (start != _windowStart) _cursorTime = start > DateTime.Now ? start.AddMinutes(1) : DateTime.Now;
+        _row = Math.Clamp(_row + (top - _top), 0, Math.Max(0, _channels.Count - 1));
+        (_top, _windowStart) = (top, start);
+        Changed();
+    }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (e.LeftButton != MouseButtonState.Pressed) (_press, _dragging) = (null, false); // let go somewhere else
+        if (_press is { } from && e.LeftButton == MouseButtonState.Pressed)
+        {
+            var by = e.GetPosition(this) - from;
+            if (!_dragging && by.Length < 6) return;
+            if (!_dragging) { _dragging = true; CaptureMouse(); }
+            Pull(by.X, by.Y);
+            return;
+        }
         var window = Window.GetWindow(this);
         var screen = e.GetPosition(window);
         if ((screen - _lastPointer).Length < 2) return;
@@ -276,6 +315,9 @@ public sealed class GuideGrid : FrameworkElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
+        var dragged = _dragging;
+        (_press, _dragging) = (null, false);
+        if (dragged) { ReleaseMouseCapture(); e.Handled = true; return; } // a drag is not a click
         if (!Hit(e.GetPosition(this), out var row, out var programme, out var time)) return;
         _row = row; _cursorTime = time;
         Focus(); Changed();

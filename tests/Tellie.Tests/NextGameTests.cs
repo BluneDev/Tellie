@@ -36,10 +36,12 @@ public class NextGameTests
     [Fact]
     public void Finds_the_club_channels_of_the_two_teams_in_a_football_match()
     {
-        var channels = new[] { "CHAMP: WEST BROMWICH ALBION", "L1: SHEFFIELD WEDNESDAY", "BBC RADIO SHEFFIELD", "CHAMP: SHEFFIELD UNITED" }
+        var channels = new[] { "CHAMP: WEST BROMWICH ALBION", "L1: SHEFFIELD WEDNESDAY", "BBC RADIO SHEFFIELD", "CHAMP: SHEFFIELD UNITED",
+            "PSF03 16:00 Sheffield United vs Strasbourg", "EFL 04 20:00 West Bromwich Albion v Sheffield United" }
             .Select((n, i) => new Tellie.Core.Models.Channel { Id = i + 1, Name = n }).ToList();
         var game = Match("West Bromwich Albion", "Sheffield United", Now.AddDays(1));
-        Assert.Equal(new long[] { 1, 4 }, SportsChannelMatcher.ByClubName(game, channels).Select(c => c.Id));
+        // An event channel for another fixture does not count, though one for this fixture does.
+        Assert.Equal(new long[] { 1, 4, 6 }, SportsChannelMatcher.ByClubName(game, channels).Select(c => c.Id));
         // A country would match half the list, so only football clubs are looked for this way.
         Assert.Empty(SportsChannelMatcher.ByClubName(game with { LeagueKey = "cricket/8676" }, channels));
     }

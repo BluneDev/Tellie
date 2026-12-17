@@ -92,10 +92,7 @@ public partial class SearchView : UserControl, ITvPage
         {
             Content = row, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
         };
-        scroll.PreviewMouseWheel += (_, e) =>
-        {
-            if (Keyboard.Modifiers == ModifierKeys.Shift) { scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta); e.Handled = true; }
-        };
+        Tv.SidewaysWheel(scroll);
         Sections.Children.Add(scroll);
     }
 

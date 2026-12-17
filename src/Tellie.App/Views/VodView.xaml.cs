@@ -162,9 +162,12 @@ public partial class VodView : UserControl, ITvPage
             Content = posters, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false, Height = PosterHeight + 22,
         };
-        scroll.PreviewMouseWheel += (_, e) =>
+        Tv.SidewaysWheel(scroll);
+        // More titles as the end comes into view, however the row is being moved.
+        scroll.ScrollChanged += (_, e) =>
         {
-            if (Keyboard.Modifiers == ModifierKeys.Shift) { scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta); e.Handled = true; }
+            if (e.HorizontalChange > 0 && e.HorizontalOffset + e.ViewportWidth > e.ExtentWidth - 600 && _rows.FirstOrDefault(r => r.Posters == posters) is { } here)
+                AddPosters(here, posters.Children.Count + 14);
         };
         var title = Tv.Text(category.Name.Length == 0 ? "Uncategorised" : category.Name, 14, FontWeights.SemiBold).With(margin: new Thickness(8, 0, 0, 0), height: 18);
         var host = Tv.Column(title, scroll);
@@ -187,7 +190,9 @@ public partial class VodView : UserControl, ITvPage
                 row.Current = index;
                 AddPosters(row, index + 14);
                 var at = _rows.IndexOf(row);
-                Dispatcher.BeginInvoke(() => RowScroll.ScrollToVerticalOffset(at * RowHeight), DispatcherPriority.Input);
+                // Not on a mouse press, which would pull the row out from under a drag.
+                if (Mouse.LeftButton != MouseButtonState.Pressed)
+                    Dispatcher.BeginInvoke(() => RowScroll.ScrollToVerticalOffset(at * RowHeight), DispatcherPriority.Input);
                 FillRows(at, at + 2);
             };
             poster.Margin = new Thickness(3, 0, 3, 0);
@@ -704,6 +709,8 @@ public partial class VodView : UserControl, ITvPage
         switch (what)
         {
             case "rail": OpenRail(); break;
+            case "drag": if (_rows.Count > 0 && _rows[0].Posters.Children.Count > 0) DragScroll.Nudge(_rows[0].Posters.Children[0], -900, 0); break;
+            case "wheel": if (_rows.Count > 0 && _rows[0].Posters.Children.Count > 0) Tv.TurnWheel((UIElement)_rows[0].Posters.Children[0], -360); break;
             case "sort": ShowSortMenu(); break;
             case "grid" when _vm != null: Pick(_vm.Categories.FirstOrDefault(c => c.Category != null)); break;
             case "open" when _focused != null: _ = _vm!.OpenCommand.ExecuteAsync(_focused); break;

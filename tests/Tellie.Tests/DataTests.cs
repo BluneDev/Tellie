@@ -130,6 +130,22 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task Many_categories_are_switched_off_and_on_in_one_go()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = Fixture.Data("A");
+        d.Categories.Add(new Category { Kind = Kind.Live, RemoteId = "2", Name = "Two" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        var ids = (await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).Select(c => c.Id).ToList();
+
+        await f.Cat.SetCategoriesHiddenAsync(ids, true);
+        Assert.All(await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true), c => Assert.True(c.Hidden));
+        await f.Cat.SetCategoriesHiddenAsync(ids.Take(1).ToList(), false);
+        Assert.Single((await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).Where(c => !c.Hidden));
+    }
+
+    [Fact]
     public async Task Merged_channels_are_hidden_from_lists_and_listed_as_sources()
     {
         using var f = new Fixture();
@@ -166,6 +182,24 @@ public class CatalogueRepositoryTests
         Assert.Equal(new[] { "New (2025) (US)", "Old (1999)", "Unknown" }, (await f.Cat.GetMoviesAsync(null, pid, CatalogueRepository.VodSortKey.Year)).Select(m => m.Name));
         Assert.Equal(new[] { "Old (1999)", "Unknown", "New (2025) (US)" }, (await f.Cat.GetMoviesAsync(null, pid, CatalogueRepository.VodSortKey.Rating)).Select(m => m.Name));
         Assert.Equal(new[] { "Later", "Earlier" }, (await f.Cat.GetSeriesAsync(null, pid, CatalogueRepository.VodSortKey.Year)).Select(m => m.Name));
+    }
+
+    [Fact]
+    public async Task Each_film_and_series_category_counts_its_own_titles()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = new CatalogueData { Kinds = { Kind.Movie, Kind.Series } };
+        foreach (var (kind, id) in new[] { (Kind.Movie, "a"), (Kind.Movie, "b"), (Kind.Movie, "empty"), (Kind.Series, "s") })
+            d.Categories.Add(new Category { Kind = kind, RemoteId = id, Name = id });
+        foreach (var (id, category) in new[] { ("1", "a"), ("2", "a"), ("3", "b") })
+            d.Movies.Add(new Movie { RemoteId = id, Name = id, CategoryRemoteId = category, StreamUrl = "u" });
+        d.Series.Add(new Series { RemoteId = "4", Name = "4", CategoryRemoteId = "s" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+
+        Assert.Equal(new[] { ("a", 2), ("b", 1) }, (await f.Cat.GetCategoriesAsync(pid, Kind.Movie)).Select(c => (c.Name, c.Count)));
+        Assert.Equal(new[] { ("s", 1) }, (await f.Cat.GetCategoriesAsync(pid, Kind.Series)).Select(c => (c.Name, c.Count)));
+        Assert.Equal(0, (await f.Cat.GetCategoriesAsync(pid, Kind.Movie, includeHidden: true)).Single(c => c.Name == "empty").Count);
     }
 
     [Fact]

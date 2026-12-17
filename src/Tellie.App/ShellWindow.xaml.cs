@@ -36,6 +36,7 @@ public partial class ShellWindow : Window
         InitializeComponent();
         TvMenu.Attach(Overlay);
         BuildNav();
+        DragScroll.Install(this);
         BuildCaptionButtons();
         ShowToast();
         vm.PropertyChanged += OnVmChanged;
@@ -70,48 +71,45 @@ public partial class ShellWindow : Window
         var side = s.ModernLayout;
         Nav.Orientation = side ? Orientation.Vertical : Orientation.Horizontal;
         Nav.Width = side ? SideMenu : double.NaN;
-        Nav.Margin = side ? new Thickness(0) : new Thickness(8, 12, 0, 0);
+        Nav.Margin = side ? new Thickness(0) : new Thickness(24, 22, 0, 0);
         PageHost.Margin = new Thickness(side ? SideMenu : 0, 0, 0, 0);
         NavShade.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
         _logo.Width = _logo.Height = side ? 34 : 24;
-        _logo.Margin = side ? new Thickness(0, 16, 0, 14) : new Thickness(0);
+        _logo.Margin = side ? new Thickness(0, 16, 0, 14) : new Thickness(0, 0, 14, 0);
         var wasFocused = _tabs.FirstOrDefault(t => t.Value.IsKeyboardFocused).Key;
         Nav.Children.Clear();
         _tabs.Clear();
         Detach(_clock);
-        Detach(_logo);
-        // Across the top, the time sits under the logo, in a column of their own beside the tabs.
-        var corner = side ? (Panel)Nav : new StackPanel { Width = 46, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top };
-        corner.Children.Add(_logo);
-        if (!side) Nav.Children.Add(corner);
+        Nav.Children.Add(_logo);
         foreach (var item in _vm.Pages)
         {
             if (item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab) continue;
             var icon = Tv.Icon(item.Icon, side ? 17 : 14);
             var label = Tv.Text(item.Title, side ? 9 : 12, FontWeights.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0));
             if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
-            var content = side ? Tv.Column(icon, label) : Tv.Row(icon, label);
+            // Search is just the magnifying glass.
+            var content = item.Key == "search" ? (UIElement)icon : side ? Tv.Column(icon, label) : Tv.Row(icon, label);
             var tab = Tv.Button("TvTab", content, () => _vm.Selected = item);
             Tv.SetSelected(tab, _vm.Selected == item);
             if (side) { tab.Padding = new Thickness(0, 7, 0, 6); tab.Margin = new Thickness(7, 0, 7, 3); Tv.SetRadius(tab, new CornerRadius(10)); }
-            if (!side) tab.VerticalAlignment = VerticalAlignment.Top;
+            if (item.Key == "search") tab.ToolTip = item.Title;
             _tabs[item.Key] = tab;
             Nav.Children.Add(tab);
         }
         SetClock();
-        _clock.Margin = side ? new Thickness(0, 14, 0, 0) : new Thickness(0, 3, 0, 0);
-        _clock.HorizontalAlignment = HorizontalAlignment.Center;
-        _clock.TextAlignment = TextAlignment.Center;
-        _clock.FontSize = side ? 10 : 9;
-        corner.Children.Add(_clock);
+        _clock.Margin = side ? new Thickness(0, 14, 0, 0) : new Thickness(14, 0, 0, 0); _clock.VerticalAlignment = VerticalAlignment.Center;
+        _clock.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _clock.TextAlignment = side ? TextAlignment.Center : TextAlignment.Left;
+        _clock.FontSize = side ? 10 : 12;
+        Nav.Children.Add(_clock);
         if (wasFocused != null && _tabs.TryGetValue(wasFocused, out var again)) Tv.FocusLater(again);
     }
 
-    /// <summary>The time above the date.</summary>
+    /// <summary>The time and date on one line, or one above the other in the narrow side menu.</summary>
     private void SetClock()
     {
         var text = _vm.ShowClock ? _vm.Clock : "";
-        _clock.Text = text.Replace("  ", "\n");
+        _clock.Text = _settings.Current.ModernLayout ? text.Replace("  ", "\n") : text;
     }
 
     private static void Detach(FrameworkElement e)
