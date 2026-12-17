@@ -59,6 +59,14 @@ public static class SelfShot
             else if (step == "popbar") Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault()?.ShowControls();
             else if (step == "next") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.NextChannelCommand.Execute(null);
             else if (step.StartsWith("ch") && long.TryParse(step.AsSpan(2), out var id)) _ = PlayAsync(id);
+            else if (step == "close") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.CloseCommand.Execute(null);
+            else if (step == "back") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.SeekBackCommand.Execute(null);
+            else if (step == "state")
+            {
+                var engine = ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Engine;
+                File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}'{Environment.NewLine}");
+            }
+            else if (step == "osd") ((ShellWindow)w).PlayerHost.Peek();
             else if (step == "screen") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.ToggleFullscreenCommand.Execute(null);
             else if (step == "max") w.WindowState = WindowState.Maximized;
             else if (step == "min") w.WindowState = WindowState.Minimized;

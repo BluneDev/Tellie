@@ -12,6 +12,47 @@
         <SolidColorBrush x:Key="TvOnFocus" Color="#0A1753"/>
         <SolidColorBrush x:Key="TvWash" Color="#1FFFFFFF"/>
         <SolidColorBrush x:Key="TvWashFaint" Color="#12FFFFFF"/>
+        <!-- A thin track with a round white knob. -->
+        <Style x:Key="SliderPart" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent"><Border Height="6" CornerRadius="3" Background="{TemplateBinding Background}"/></Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="VolumeSlider" TargetType="Slider">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Height="22" Background="Transparent">
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource SliderPart}" Background="White" Command="Slider.DecreaseLarge"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource SliderPart}" Background="#55FFFFFF" Command="Slider.IncreaseLarge"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="16" Height="16">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="White" StrokeThickness="3" Stroke="White"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Stroke" Value="#9B6BF0"/></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <Grid x:Name="Root" Background="Transparent">
         <Rectangle Fill="Black" s:VideoStage.Backdrop="True"/>
@@ -65,7 +106,12 @@
                     <Rectangle x:Name="LiveFill" Fill="White" HorizontalAlignment="Left"/>
                 </Grid>
 
-                <StackPanel x:Name="ControlRow" Orientation="Horizontal" Margin="48,10,48,0"/>
+                <Grid Margin="48,10,48,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><StackPanel x:Name="LeftRow" Orientation="Horizontal"/></Viewbox>
+                    <StackPanel x:Name="CentreRow" Grid.Column="1" Orientation="Horizontal"/>
+                    <Viewbox Grid.Column="2" StretchDirection="DownOnly" HorizontalAlignment="Right"><StackPanel x:Name="RightRow" Orientation="Horizontal"/></Viewbox>
+                </Grid>
 
                 <ScrollViewer x:Name="CardScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,12,0,0" Focusable="False">
                     <StackPanel x:Name="Cards" Orientation="Horizontal" Height="44" Margin="48,0"/>

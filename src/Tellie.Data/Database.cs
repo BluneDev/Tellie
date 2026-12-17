@@ -49,7 +49,7 @@ public sealed class Database
         }
     }
 
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     /// <summary>Append new migrations; never edit a released one.</summary>
     private static readonly string[] Migrations =
@@ -158,5 +158,7 @@ public sealed class Database
 
         CREATE VIRTUAL TABLE search_fts USING fts5(name, kind UNINDEXED, itemId UNINDEXED, providerId UNINDEXED, tokenize='unicode61 remove_diacritics 2');
         """,
+        // 2: your own order for categories, kept apart from the provider's, which every refresh rewrites
+        "ALTER TABLE category ADD COLUMN userOrder INTEGER;",
     };
 }

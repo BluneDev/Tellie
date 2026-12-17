@@ -44,9 +44,19 @@ public static class Tv
 
     private static void OnHoverFocus(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not UIElement el) return;
+        if (d is not FrameworkElement el) return;
         el.MouseMove -= Hover;
-        if (e.NewValue is true) el.MouseMove += Hover;
+        el.RequestBringIntoView -= StayPut;
+        if (e.NewValue is not true) return;
+        el.MouseMove += Hover;
+        el.RequestBringIntoView += StayPut;
+    }
+
+    // What the pointer is on is already in view. Scrolling to it would move it out from under the pointer before it
+    // could be clicked.
+    private static void StayPut(object sender, RequestBringIntoViewEventArgs e)
+    {
+        if (ByPointer || Mouse.LeftButton == MouseButtonState.Pressed) e.Handled = true;
     }
 
     private static void Hover(object sender, MouseEventArgs e)
@@ -58,8 +68,19 @@ public static class Tv
         if (_lastPointer is not { } last) { _lastPointer = p; return; }
         if ((p - last).Length < 2) return;
         _lastPointer = p;
-        el.Focus();
+        PointAt(el);
     }
+
+    /// <summary>What the pointer resting on an element does: it takes the focus.</summary>
+    public static void PointAt(UIElement el)
+    {
+        ByPointer = true;
+        try { el.Focus(); }
+        finally { ByPointer = false; }
+    }
+
+    /// <summary>True while the pointer is what is giving the focus, so lists must not scroll to follow it.</summary>
+    public static bool ByPointer { get; private set; }
 
     public static TextBlock Text(string text, double size, FontWeight? weight = null, string? brush = null, double opacity = 1)
     {
@@ -187,6 +208,8 @@ public static class Icons
     public const string Sports = "F0 M12,2 a10,10 0 1 0 0.001,0 z M12.00,8.70 L15.14,10.98 L13.94,14.67 L10.06,14.67 L8.86,10.98 z M17.64,4.23 L18.48,6.80 L16.29,8.39 L14.10,6.80 L14.94,4.23 z M21.13,14.97 L18.94,16.56 L16.76,14.97 L17.59,12.40 L20.29,12.40 z M12.00,21.60 L9.81,20.01 L10.65,17.44 L13.35,17.44 L14.19,20.01 z M2.87,14.97 L3.71,12.40 L6.41,12.40 L7.24,14.97 L5.06,16.56 z M6.36,4.23 L9.06,4.23 L9.90,6.80 L7.71,8.39 L5.52,6.80 z";
     public const string Settings = "F0 M10.5,2 h3 l0.5,2.6 1.8,0.8 2.2,-1.5 2.1,2.1 -1.5,2.2 0.8,1.8 2.6,0.5 v3 l-2.6,0.5 -0.8,1.8 1.5,2.2 -2.1,2.1 -2.2,-1.5 -1.8,0.8 -0.5,2.6 h-3 l-0.5,-2.6 -1.8,-0.8 -2.2,1.5 -2.1,-2.1 1.5,-2.2 -0.8,-1.8 -2.6,-0.5 v-3 l2.6,-0.5 0.8,-1.8 -1.5,-2.2 2.1,-2.1 2.2,1.5 1.8,-0.8 z M12,8.5 a3.5,3.5 0 1 0 0,7 a3.5,3.5 0 1 0 0,-7 z";
 
+    public const string Chevron = "M8.2,5 L10,3.2 18.8,12 10,20.8 8.2,19 15.2,12 z";
+    public const string Recent = "F1 M12,3 a9,9 0 1 0 0,18 a9,9 0 1 0 0,-18 z M12,5 a7,7 0 1 1 0,14 a7,7 0 1 1 0,-14 z M11,7 h2 v5 l4,2.4 -1,1.7 -5,-3 z";
     public const string Play = "M8,5 L19,12 L8,19 z";
     public const string Pause = "M7,5 h4 v14 h-4 z M13,5 h4 v14 h-4 z";
     public const string Stop = "M6,6 h12 v12 h-12 z";

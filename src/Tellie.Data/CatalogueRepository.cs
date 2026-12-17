@@ -108,7 +108,7 @@ public sealed class CatalogueRepository
         var rows = await c.QueryAsync<Category>($"""
             SELECT c.*, {count} AS Count FROM category c JOIN provider p ON p.id=c.providerId {join}
             WHERE c.kind=@kind AND p.enabled=1 AND (@pid IS NULL OR c.providerId=@pid) AND (@all=1 OR c.hidden=0)
-            ORDER BY c.pinned DESC, c.providerId, c.sortOrder, c.name
+            ORDER BY c.pinned DESC, c.providerId, c.userOrder IS NULL, c.userOrder, c.sortOrder, c.name
             """, new { kind = (int)kind, pid = providerId, all = includeHidden ? 1 : 0 });
         return rows.Where(r => includeHidden || r.Count > 0).ToList();
     }
@@ -128,6 +128,15 @@ public sealed class CatalogueRepository
         await using var c = await _db.OpenAsync();
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
         await c.ExecuteAsync("UPDATE category SET hidden=@hidden WHERE id=@id", ids.Select(id => new { id, hidden }), tx);
+        await tx.CommitAsync();
+    }
+
+    /// <summary>Puts categories in this order, for good. Any the provider adds later come after them.</summary>
+    public async Task SetCategoryOrderAsync(IReadOnlyList<long> orderedIds)
+    {
+        await using var c = await _db.OpenAsync();
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
+        await c.ExecuteAsync("UPDATE category SET userOrder=@o WHERE id=@id", orderedIds.Select((id, o) => new { id, o }), tx);
         await tx.CommitAsync();
     }
 

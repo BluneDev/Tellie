@@ -203,6 +203,11 @@ public sealed class PlayerService : IDisposable
             media = new Media(_vlc, new Uri(req.Url));
             if (!string.IsNullOrWhiteSpace(req.UserAgent)) media.AddOption(":http-user-agent=" + req.UserAgent);
         }
+        Show(media, req);
+    }
+
+    private void Show(Media media, PlayRequest req)
+    {
         media.AddOption($":network-caching={Math.Clamp(req.NetworkCachingMs, 300, 30000)}");
         media.AddOption(":http-reconnect");
         if (!req.IsLive && req.StartMs > 1000) media.AddOption($":start-time={req.StartMs / 1000.0:0.###}".Replace(',', '.'));
@@ -250,6 +255,25 @@ public sealed class PlayerService : IDisposable
     public void Pause() { if (Player.IsPlaying) Player.SetPause(true); }
     public void Resume() { if (!Player.IsPlaying) Player.SetPause(false); }
     public void TogglePause() { if (Player.CanPause || State == PlayerState.Paused) Player.Pause(); }
+    /// <summary>A live channel that can be paused and wound back, because what has been received is kept.</summary>
+    public bool CanRewind => _liveStream != null && _vlc != null && _current != null;
+
+    /// <summary>Winds live TV back or forward. Returns how far behind live it now is, or null if it cannot be.</summary>
+    public TimeSpan? Rewind(TimeSpan by)
+    {
+        if (!CanRewind) return null;
+        var req = _current!;
+        var caching = Math.Clamp(req.NetworkCachingMs, 300, 30000);
+        _switching = true;
+        try { Player.Stop(); } // as when changing channel: the old picture output cannot be reused
+        finally { _switching = false; }
+        var behind = _liveStream!.Jump(by, TimeSpan.FromMilliseconds(caching));
+        Set(PlayerState.Opening);
+        var media = new Media(_vlc!, _liveStream.Url); // the same connection to the provider, read from another place
+        Show(media, req);
+        return behind;
+    }
+
     public bool CanSeek => !IsLive && Player.IsSeekable;
     public void SeekTo(long ms) { if (CanSeek) Player.Time = Math.Max(0, ms); }
     public void SeekBy(long deltaMs) { if (CanSeek) Player.Time = Math.Clamp(Player.Time + deltaMs, 0, Math.Max(0, Player.Length - 500)); }

@@ -112,10 +112,21 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand] private void PlayPause() { if (HasContent) Engine.TogglePause(); }
     [RelayCommand] private void ToggleMute() { Muted = !Muted; Flash(Muted ? "Muted" : "Sound on"); }
     [RelayCommand] private void ToggleFullscreen() { IsFullscreen = !IsFullscreen; FullscreenChanged?.Invoke(IsFullscreen); }
-    [RelayCommand] private void Close() { if (IsFullscreen) ToggleFullscreen(); else CloseRequested?.Invoke(); }
+    [RelayCommand]
+    private void Close()
+    {
+        if (IsFullscreen) { ToggleFullscreen(); return; }
+        // Leaving a film or an episode stops it and keeps the place; live TV carries on behind the guide.
+        if (_play.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode) _play.Stop();
+        CloseRequested?.Invoke();
+    }
     [RelayCommand] private void Stop() { _play.Stop(); CloseRequested?.Invoke(); }
-    [RelayCommand] private void SeekBack() { if (CanSeek) { Engine.SeekBy(-10_000); Flash("−10 s"); } }
-    [RelayCommand] private void SeekForward() { if (CanSeek) { Engine.SeekBy(30_000); Flash("+30 s"); } }
+    [RelayCommand] private void SeekBack() { if (CanSeek) { Engine.SeekBy(-10_000); Flash("−10 s"); } else Rewind(-10); }
+    [RelayCommand] private void SeekForward() { if (CanSeek) { Engine.SeekBy(10_000); Flash("+10 s"); } else Rewind(10); }
+    private void Rewind(int seconds)
+    {
+        if (Engine.Rewind(TimeSpan.FromSeconds(seconds)) is { } behind) Flash(behind.TotalSeconds < 5 ? "Live" : $"{behind.TotalSeconds:0} s behind live");
+    }
     [RelayCommand] private async Task NextChannel() { if (IsLive) await _play.ZapAsync(+1); }
     [RelayCommand] private async Task PreviousChannel() { if (IsLive) await _play.ZapAsync(-1); }
     [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(200, Volume + 5); Flash($"Volume {Volume}%"); }

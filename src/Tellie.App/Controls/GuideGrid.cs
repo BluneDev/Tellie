@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Tellie.App.ViewModels;
 using Tellie.Core.Models;
 
@@ -31,6 +32,8 @@ public sealed class GuideGrid : FrameworkElement
     private int _pressTop;
     private DateTime _pressStart;
     private bool _dragging;
+    private bool _held, _carrying;         // the button was held on a channel's name; the channel is being moved
+    private DispatcherTimer? _hold, _edge;
 
     public Func<IReadOnlyCollection<long>, Task<Dictionary<long, List<Programme>>>>? Load { get; set; }
     public HashSet<(long Channel, long Start)> Reminders { get; } = new();
@@ -47,6 +50,9 @@ public sealed class GuideGrid : FrameworkElement
     public event Action? LeftEdge;
     /// <summary>Up from the first row: the top tabs.</summary>
     public event Action? TopEdge;
+    /// <summary>Asked when a channel's name is held: may the list be put in another order?</summary>
+    public Func<bool>? MayReorder { get; set; }
+    public event Action<IReadOnlyList<ChannelItem>>? Reordered;
 
     public GuideGrid()
     {
@@ -62,6 +68,13 @@ public sealed class GuideGrid : FrameworkElement
 
     public void SetChannels(IReadOnlyList<ChannelItem> channels)
     {
+        // The same channels in the same order, as after moving one by hand: stay where you are.
+        if (channels.Count == _channels.Count && channels.Select(c => c.Id).SequenceEqual(_channels.Select(c => c.Id)))
+        {
+            _channels = channels;
+            InvalidateVisual();
+            return;
+        }
         var keep = Channel?.Id;
         _channels = channels;
         _noGlide = true;
@@ -266,7 +279,83 @@ public sealed class GuideGrid : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
-        (_press, _pressTop, _pressStart, _dragging) = (e.GetPosition(this), _top, _windowStart, false);
+        (_press, _pressTop, _pressStart, _dragging, _held) = (e.GetPosition(this), _top, _windowStart, false, false);
+        _hold?.Stop();
+        if (e.GetPosition(this).X >= ChannelCol || !Hit(e.GetPosition(this), out var row, out _, out _)) return;
+        _hold = new DispatcherTimer { Interval = HoldReorder.HoldFor };
+        _hold.Tick += (_, _) => Lift(row);
+        _hold.Start();
+    }
+
+    // ---- Moving a channel -------------------------------------------------------------------------------------
+
+    private void Lift(int row)
+    {
+        _hold?.Stop();
+        if (_press == null || _dragging || Mouse.LeftButton != MouseButtonState.Pressed || row >= _channels.Count) return;
+        _held = true; // whatever happens next, letting go is not a click
+        if (MayReorder?.Invoke() != true) return;
+        _carrying = true;
+        _channels = _channels.ToList(); // our own copy, to shuffle
+        _row = row;
+        CaptureMouse();
+        Focus();
+        Cursor = Cursors.SizeNS;
+        _edge = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        _edge.Tick += (_, _) => Carry(Mouse.GetPosition(this).Y, scroll: true);
+        _edge.Start();
+        Changed();
+    }
+
+    private void Carry(double y, bool scroll = false)
+    {
+        if (!_carrying || Pitch <= 0) return;
+        var rows = VisibleRows;
+        // Held at the top or bottom, the list runs on underneath.
+        if (scroll)
+        {
+            if (y < HeaderHeight + Pitch * 0.6 && _top > 0) _top--;
+            else if (y > ActualHeight - Pitch * 0.6 && _top + rows < _channels.Count) _top++;
+            else return;
+        }
+        var to = Math.Clamp(_top + (int)Math.Floor((y - HeaderHeight) / Pitch), _top, Math.Min(_channels.Count, _top + rows) - 1);
+        if (to != _row)
+        {
+            var list = (List<ChannelItem>)_channels;
+            var item = list[_row];
+            list.RemoveAt(_row);
+            list.Insert(to, item);
+            _row = to;
+        }
+        else if (!scroll) return;
+        _noGlide = true;
+        Changed();
+    }
+
+    private void PutDown()
+    {
+        if (!_carrying) return;
+        _carrying = false;
+        _edge?.Stop();
+        Cursor = null;
+        ReleaseMouseCapture();
+        Reordered?.Invoke(_channels);
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        PutDown();
+    }
+
+    /// <summary>Moves the channel under the cursor down a few places, as dragging it would. For screenshots.</summary>
+    public void CarryBy(int places)
+    {
+        if (MayReorder?.Invoke() != true || Channel == null) return;
+        _carrying = true;
+        _channels = _channels.ToList();
+        Carry(HeaderHeight + (_row - _top + places + 0.5) * Pitch);
+        PutDown();
     }
 
     /// <summary>Pulls the guide: up and down through channels, sideways through time in half hours.</summary>
@@ -292,12 +381,13 @@ public sealed class GuideGrid : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (e.LeftButton != MouseButtonState.Pressed) (_press, _dragging) = (null, false); // let go somewhere else
+        if (_carrying) { Carry(e.GetPosition(this).Y); return; }
+        if (e.LeftButton != MouseButtonState.Pressed) { (_press, _dragging) = (null, false); _hold?.Stop(); } // let go somewhere else
         if (_press is { } from && e.LeftButton == MouseButtonState.Pressed)
         {
             var by = e.GetPosition(this) - from;
-            if (!_dragging && by.Length < 6) return;
-            if (!_dragging) { _dragging = true; CaptureMouse(); }
+            if (_held || !_dragging && by.Length < DragScroll.Slack) return;
+            if (!_dragging) { _dragging = true; _hold?.Stop(); CaptureMouse(); }
             Pull(by.X, by.Y);
             return;
         }
@@ -315,8 +405,10 @@ public sealed class GuideGrid : FrameworkElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
-        var dragged = _dragging;
-        (_press, _dragging) = (null, false);
+        _hold?.Stop();
+        var (dragged, held) = (_dragging, _held);
+        (_press, _dragging, _held) = (null, false, false);
+        if (held) { PutDown(); e.Handled = true; return; }
         if (dragged) { ReleaseMouseCapture(); e.Handled = true; return; } // a drag is not a click
         if (!Hit(e.GetPosition(this), out var row, out var programme, out var time)) return;
         _row = row; _cursorTime = time;

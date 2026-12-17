@@ -21,6 +21,7 @@ public partial class SportsView : UserControl, ITvPage
     private League? _homeLeague;
     private int _ticket;
     private League? _tableLeague, _teamLeague;
+    private League? _upcomingLeague;    // null for all the followed competitions
     private Grid? _hero;
     private GameItem? _heroGame;
     private readonly Dictionary<string, Button> _pills = new();
@@ -65,7 +66,7 @@ public partial class SportsView : UserControl, ITvPage
         var sport = Tv.Button("TvPill", $"Sport: {_vm!.Sport} ▾", ChooseSport);
         _pills["sport"] = sport;
         Pills.Children.Add(sport);
-        foreach (var (key, label) in new[] { ("home", "Home"), ("games", "Games"), ("standings", "Standings"), ("settings", "SportsHub settings") })
+        foreach (var (key, label) in new[] { ("home", "Home"), ("games", "Games"), ("upcoming", "Upcoming"), ("standings", "Standings"), ("settings", "SportsHub settings") })
         {
             var pill = Tv.Button("TvPill", label, () => Go(key));
             Tv.SetSelected(pill, key == _page);
@@ -109,6 +110,7 @@ public partial class SportsView : UserControl, ITvPage
             case "home": await ShowHomeAsync(ticket); break;
             case "team": await ShowTeamAsync(ticket); break;
             case "games": await ShowGamesAsync(ticket); break;
+            case "upcoming": await ShowUpcomingAsync(ticket); break;
             case "standings": await ShowStandingsAsync(ticket); break;
             case "settings": await ShowSettingsAsync(ticket); break;
         }
@@ -458,8 +460,7 @@ public partial class SportsView : UserControl, ITvPage
         into.Children.Add(Section("Featured games"));
         foreach (var day in games.GroupBy(g => g.Game.Start.LocalDateTime.Date))
         {
-            var name = day.Key == DateTime.Today ? "Today" : day.Key == DateTime.Today.AddDays(1) ? "Tomorrow" : day.Key.ToString("dddd d MMMM");
-            into.Children.Add(Tv.Muted(name, 11).With(margin: new Thickness(4, 2, 0, 4)));
+            into.Children.Add(Tv.Muted(DayName(day.Key), 11).With(margin: new Thickness(4, 2, 0, 4)));
             foreach (var g in day) into.Children.Add(FixtureRow(g, g.IsLive ? g.Game.StatusText : g.Game.Start.LocalDateTime.ToString("HH:mm"), detail: true));
         }
     }
@@ -814,6 +815,64 @@ public partial class SportsView : UserControl, ITvPage
         }
         main.Children.Add(grid);
     }
+
+    // ---- Upcoming ----------------------------------------------------------------------------------------------------
+
+    private async Task ShowUpcomingAsync(int ticket)
+    {
+        var vm = _vm!;
+        var followed = vm.FollowedLeagues;
+        if (followed.Count == 0)
+        {
+            var choose = Tv.Button("TvPill", "Choose competitions", () => { _section = "leagues"; Go("settings"); });
+            choose.HorizontalAlignment = HorizontalAlignment.Left;
+            choose.Tag = "choose";
+            _firstCard = choose;
+            var ask = Panel(Tv.Column(Tv.Muted("Favourite a competition to see its fixtures here.", 13).With(margin: new Thickness(0, 0, 0, 10)), choose)
+                .With(margin: new Thickness(16)));
+            ask.Margin = new Thickness(0, 6, 0, 0);
+            Body.Children.Add(ask);
+            return;
+        }
+        if (_upcomingLeague != null && !followed.Contains(_upcomingLeague)) _upcomingLeague = null;
+        Body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        Body.ColumnDefinitions.Add(new ColumnDefinition());
+
+        var side = new StackPanel { Margin = new Thickness(8) };
+        foreach (var l in followed.Cast<League?>().Prepend(null))
+        {
+            var league = l;
+            var pill = Tv.Button("TvPill", l?.Name ?? "All favourites", () => { _upcomingLeague = league; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 0, 5));
+            pill.Tag = "upcoming" + l?.Key;
+            pill.HorizontalAlignment = HorizontalAlignment.Left;
+            Tv.SetSelected(pill, l == _upcomingLeague);
+            side.Children.Add(pill);
+        }
+        var sidePanel = Panel(Scroll(side));
+        sidePanel.Margin = new Thickness(0, 6, 14, 0);
+        Body.Children.Add(sidePanel);
+
+        var main = new StackPanel { Margin = new Thickness(12, 4, 6, 10) };
+        var panel = Panel(Scroll(main));
+        panel.Margin = new Thickness(0, 6, 0, 0);
+        Grid.SetColumn(panel, 1);
+        Body.Children.Add(panel);
+        var note = Tv.Muted("Loading fixtures…", 12).With(margin: new Thickness(4, 8, 0, 0));
+        main.Children.Add(note);
+
+        var games = await vm.UpcomingAsync(_upcomingLeague == null ? followed : new[] { _upcomingLeague });
+        if (ticket != _ticket) return;
+        if (games.Count == 0) { note.Text = vm.ScoresProblem ?? "Nothing is due in the next two weeks."; return; }
+        main.Children.Clear();
+        foreach (var day in games.GroupBy(g => g.Game.Start.LocalDateTime.Date))
+        {
+            main.Children.Add(Section(DayName(day.Key)));
+            foreach (var g in day) main.Children.Add(FixtureRow(g, g.IsLive ? g.Game.StatusText : g.Game.Start.LocalDateTime.ToString("HH:mm"), detail: true));
+        }
+    }
+
+    private static string DayName(DateTime day) =>
+        day == DateTime.Today ? "Today" : day == DateTime.Today.AddDays(1) ? "Tomorrow" : day.ToString("dddd d MMMM");
 
     // ---- Standings ---------------------------------------------------------------------------------------------------
 

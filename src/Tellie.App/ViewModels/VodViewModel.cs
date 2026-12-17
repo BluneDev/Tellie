@@ -30,6 +30,7 @@ public sealed partial class EpisodeItem : ObservableObject
 {
     public Episode Episode { get; }
     public EpisodeItem(Episode e) { Episode = e; }
+    public long SeenAt { get; set; }      // when it was last watched
     public string Label => $"S{Episode.Season:00}E{Episode.Number:00}";
     public string Title => string.IsNullOrWhiteSpace(Episode.Title) ? Label : Episode.Title;
     public string? Plot => Episode.Plot;
@@ -85,12 +86,86 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
         ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host)
     {
         _kind = kind; _cat = cat; _user = user; _providers = providers; _sync = sync; _play = play; _parental = parental; _settings = settings; _status = status; _host = host;
+        _play.NowPlayingChanged += np => { if (np == null) Ui.Post(() => _ = RefreshProgressAsync()); };
         _ = LoadCategoriesAsync();
+        _ = RefreshProgressAsync();
     }
 
     public async Task ReloadAsync() => await LoadCategoriesAsync();
 
     /// <summary>Right-click on a category: takes it off the list.</summary>
+    // ---- Resuming -------------------------------------------------------------------------------------------------
+
+    /// <summary>What the Resume button at the top of the page says; empty when nothing is part watched.</summary>
+    [ObservableProperty] private string _resumeLabel = "";
+    private Progress? _resumeFrom;
+
+    /// <summary>Reads again what is part watched, for the page and for the title that is open.</summary>
+    public async Task RefreshProgressAsync()
+    {
+        var label = "";
+        _resumeFrom = null;
+        foreach (var p in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
+        {
+            var name = _kind == Kind.Movie ? (await _cat.GetMovieAsync(p.ItemId))?.Name : (await _cat.GetSeriesByIdAsync(p.ItemId))?.Name;
+            if (name == null) continue; // gone from the playlist
+            _resumeFrom = p;
+            label = $"▶  Resume {name} · {TimeSpan.FromMilliseconds(p.PositionMs):h\\:mm\\:ss}";
+            break;
+        }
+        ResumeLabel = label;
+
+        if (!DetailOpen) return;
+        if (Movie != null) ResumeText = await MovieResumeAsync(Movie);
+        else if (Series != null)
+        {
+            var progress = await _user.GetSeriesProgressAsync(Series.ProviderId, Series.Id);
+            foreach (var ei in Episodes) Apply(ei, progress.FirstOrDefault(x => x.Episode == ei.Episode.RemoteId));
+            OnPropertyChanged(nameof(ResumeText)); // the page draws its buttons from the episodes: draw it again
+        }
+    }
+
+    private async Task<string> MovieResumeAsync(Movie m) =>
+        await _user.GetProgressAsync(m.ProviderId, Kind.Movie, m.Id) is { Completed: false, PositionMs: > 10_000 } p
+            ? $"Resume from {TimeSpan.FromMilliseconds(p.PositionMs):h\\:mm\\:ss}" : "";
+
+    private static void Apply(EpisodeItem item, Progress? p)
+    {
+        item.SeenAt = p?.UpdatedAt ?? 0;
+        item.Watched = p?.Completed == true;
+        item.Progress = p is { Completed: false, DurationMs: > 0 } ? Math.Clamp((double)p.PositionMs / p.DurationMs, 0, 1) : 0;
+    }
+
+    /// <summary>The episode to offer: the part-watched one seen last, else the first not yet watched.</summary>
+    public EpisodeItem? NextEpisode =>
+        Episodes.Where(e => e.Progress > 0 && !e.Watched).OrderByDescending(e => e.SeenAt).FirstOrDefault()
+        ?? Episodes.FirstOrDefault(e => !e.Watched) ?? Episodes.FirstOrDefault();
+
+    /// <summary>Carries on with the film or episode watched last.</summary>
+    public async Task ResumeLastAsync()
+    {
+        if (_resumeFrom is not { } from) return;
+        var movie = _kind == Kind.Movie ? await _cat.GetMovieAsync(from.ItemId) : null;
+        var series = _kind == Kind.Series ? await _cat.GetSeriesByIdAsync(from.ItemId) : null;
+        var categoryId = movie?.CategoryId ?? series?.CategoryId;
+        var locked = Categories.FirstOrDefault(c => c.Category != null && c.Category.Id == categoryId);
+        if (locked != null && !await CanShowAsync(locked) && !_parental.RequestUnlock($"\"{locked.Name}\" is locked.")) return;
+
+        if (movie != null) { if (await _play.PlayMovieAsync(movie, resume: true)) _host.ShowFull(); return; }
+        if (series == null) return;
+        var episodes = await _cat.GetEpisodesAsync(series.Id);
+        if (episodes.Count == 0)
+        {
+            try { episodes = await _sync.LoadEpisodesAsync(series); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { _status.Error("Could not load episodes: " + ex.Message); return; }
+        }
+        if (episodes.FirstOrDefault(e => e.RemoteId == from.Episode) is not { } episode) { _status.Error("That episode is no longer listed."); return; }
+        if (await _play.PlayEpisodeAsync(series, episodes, episode)) _host.ShowFull();
+    }
+
+    public Task ReorderCategoriesAsync(
+IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order, _cat);
+
     public async Task HideCategoryAsync(CategoryItem item)
     {
         if (item.Category is not { } category) return;
@@ -109,7 +184,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
         Categories.Add(new CategoryItem { Key = "all", Name = _kind == Kind.Movie ? "All movies" : "All series", Icon = "▦" });
         var multi = provs.Count > 1;
         foreach (var p in provs)
-            foreach (var c in (await _cat.GetCategoriesAsync(p.Id, _kind)).OrderByDescending(c => c.Pinned).ThenBy(c => c.SortOrder))
+            foreach (var c in await _cat.GetCategoriesAsync(p.Id, _kind)) // already in your order
                 Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.Name, Icon = c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
         NoContent = provs.Count == 0 || Categories.Count <= 3;
         SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
@@ -196,7 +271,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
                     foreach (var pr in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
                     {
                         object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(pr.ItemId) : await _cat.GetSeriesByIdAsync(pr.ItemId);
-                        if (m != null && !list.Any(x => ReferenceEquals(x, m))) list.Add(m);
+                        if (m != null && !list.Any(x => (x is Movie a ? a.Id : ((Series)x).Id) == pr.ItemId)) list.Add(m);
                     }
                     break;
                 case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
@@ -254,8 +329,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
             {
                 Movie = m;
                 if (m.Plot == null) { try { Movie = await _sync.LoadMovieDetailAsync(m); } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { _status.Error("Could not load details: " + ex.Message); } }
-                var p = await _user.GetProgressAsync(m.ProviderId, Kind.Movie, m.Id);
-                ResumeText = p is { Completed: false, PositionMs: > 10_000 } ? $"Resume from {TimeSpan.FromMilliseconds(p.PositionMs):h\\:mm\\:ss}" : "";
+                ResumeText = await MovieResumeAsync(m);
             }
             else if (item.Model is Series s)
             {
@@ -269,8 +343,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
                 foreach (var e in eps.OrderBy(e => e.Season).ThenBy(e => e.Number))
                 {
                     var ei = new EpisodeItem(e);
-                    var pr = prog.FirstOrDefault(x => x.Episode == e.RemoteId);
-                    if (pr != null) { ei.Watched = pr.Completed; if (pr.DurationMs > 0 && !pr.Completed) ei.Progress = Math.Clamp((double)pr.PositionMs / pr.DurationMs, 0, 1); }
+                    Apply(ei, prog.FirstOrDefault(x => x.Episode == e.RemoteId));
                     Episodes.Add(ei);
                 }
                 foreach (var n in eps.Select(e => e.Season).Distinct().OrderBy(n => n)) Seasons.Add(n);
@@ -321,7 +394,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
     private async Task ContinueSeries()
     {
         if (Series == null || Episodes.Count == 0) return;
-        var pick = Episodes.FirstOrDefault(e => e.Progress > 0 && !e.Watched) ?? Episodes.FirstOrDefault(e => !e.Watched) ?? Episodes[0];
+        var pick = NextEpisode ?? Episodes[0];
         await PlayEpisode(pick);
     }
 

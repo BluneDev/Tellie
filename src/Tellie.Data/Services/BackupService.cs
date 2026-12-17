@@ -38,9 +38,9 @@ public sealed class BackupService
                 "SELECT url AS Url, name AS Name, priority AS Priority, offsetMinutes AS OffsetMinutes FROM epg_source WHERE providerId=@id AND origin<>'PLAYLIST'", id))
                 .Select(x => new BEpgSource(UrlLogin.Strip(x.Url), x.Name, x.Priority, x.OffsetMinutes)).ToList();
             b.Categories = (await c.QueryAsync<CatRow>(
-                "SELECT kind AS Kind, remoteId AS RemoteId, hidden AS Hidden, sortOrder AS SortOrder, pinned AS Pinned, sortBy AS SortBy, parentalLock AS ParentalLock FROM category WHERE providerId=@id", id))
-                .Where(x => x.Hidden || x.Pinned || x.ParentalLock || x.SortBy != 0)
-                .Select(x => new BCategory(((Kind)x.Kind).ToString(), x.RemoteId, x.Hidden, x.SortOrder, x.Pinned, ((SortBy)x.SortBy).ToString(), x.ParentalLock)).ToList();
+                "SELECT kind AS Kind, remoteId AS RemoteId, hidden AS Hidden, sortOrder AS SortOrder, pinned AS Pinned, sortBy AS SortBy, parentalLock AS ParentalLock, userOrder AS UserOrder FROM category WHERE providerId=@id", id))
+                .Where(x => x.Hidden || x.Pinned || x.ParentalLock || x.SortBy != 0 || x.UserOrder != null)
+                .Select(x => new BCategory(((Kind)x.Kind).ToString(), x.RemoteId, x.Hidden, x.SortOrder, x.Pinned, ((SortBy)x.SortBy).ToString(), x.ParentalLock, x.UserOrder)).ToList();
             foreach (var g in await c.QueryAsync<CustomGroup>("SELECT * FROM custom_group WHERE providerId=@id ORDER BY sortOrder", id))
             {
                 var members = await c.QueryAsync<string>("SELECT ch.remoteId FROM custom_group_channel m JOIN channel ch ON ch.id=m.channelId WHERE m.groupId=@g ORDER BY m.sortOrder", new { g = g.Id });
@@ -50,6 +50,7 @@ public sealed class BackupService
                 SELECT f.kind AS Kind, COALESCE(ch.remoteId, m.remoteId, s.remoteId) AS RemoteId
                 FROM favourite f LEFT JOIN channel ch ON f.kind=0 AND ch.id=f.itemId LEFT JOIN movie m ON f.kind=1 AND m.id=f.itemId LEFT JOIN series s ON f.kind=2 AND s.id=f.itemId
                 WHERE f.providerId=@id AND COALESCE(ch.remoteId, m.remoteId, s.remoteId) IS NOT NULL
+                ORDER BY f.sortOrder
                 """, id)).Select(x => new BFavourite(((Kind)x.Kind).ToString(), x.RemoteId)));
             b.Progress.AddRange((await c.QueryAsync<ProgRow>("""
                 SELECT p.kind AS Kind, COALESCE(m.remoteId, s.remoteId) AS RemoteId, p.episode AS Episode,
@@ -82,7 +83,7 @@ public sealed class BackupService
 
     // Plain classes with setters: Dapper maps them whatever type SQLite infers for expression columns.
     private sealed class EpgRow { public string Url { get; set; } = ""; public string? Name { get; set; } public int Priority { get; set; } public int OffsetMinutes { get; set; } }
-    private sealed class CatRow { public int Kind { get; set; } public string RemoteId { get; set; } = ""; public bool Hidden { get; set; } public int SortOrder { get; set; } public bool Pinned { get; set; } public int SortBy { get; set; } public bool ParentalLock { get; set; } }
+    private sealed class CatRow { public int Kind { get; set; } public string RemoteId { get; set; } = ""; public bool Hidden { get; set; } public int SortOrder { get; set; } public bool Pinned { get; set; } public int SortBy { get; set; } public bool ParentalLock { get; set; } public int? UserOrder { get; set; } }
     private sealed class FavRow { public int Kind { get; set; } public string RemoteId { get; set; } = ""; }
     private sealed class ProgRow { public int Kind { get; set; } public string RemoteId { get; set; } = ""; public string Episode { get; set; } = ""; public long PositionMs { get; set; } public long DurationMs { get; set; } public long UpdatedAt { get; set; } public bool Completed { get; set; } }
     private sealed class NumRow { public string Channel { get; set; } = ""; public int Number { get; set; } }
@@ -122,8 +123,8 @@ public sealed class BackupService
         {
             var kind = Enum.TryParse<Kind>(cat.Kind, out var k) ? (int)k : 0;
             var sortBy = Enum.TryParse<SortBy>(cat.SortBy, out var sb) ? (int)sb : 0;
-            await c.ExecuteAsync("UPDATE category SET hidden=@h, pinned=@p, parentalLock=@l, sortBy=@sb, sortOrder=@so WHERE providerId=@providerId AND kind=@kind AND remoteId=@rid",
-                new { providerId, kind, rid = cat.RemoteId, h = cat.Hidden, p = cat.Pinned, l = cat.ParentalLock, sb = sortBy, so = cat.SortOrder }, tx);
+            await c.ExecuteAsync("UPDATE category SET hidden=@h, pinned=@p, parentalLock=@l, sortBy=@sb, sortOrder=@so, userOrder=@uo WHERE providerId=@providerId AND kind=@kind AND remoteId=@rid",
+                new { providerId, kind, rid = cat.RemoteId, h = cat.Hidden, p = cat.Pinned, l = cat.ParentalLock, sb = sortBy, so = cat.SortOrder, uo = cat.UserOrder }, tx);
         }
         await c.ExecuteAsync("UPDATE channel SET hidden=1 WHERE providerId=@providerId AND remoteId=@r", b.HiddenChannels.Select(r => new { providerId, r }), tx);
         await c.ExecuteAsync("UPDATE channel SET parentalLock=1 WHERE providerId=@providerId AND remoteId=@r", b.LockedChannels.Select(r => new { providerId, r }), tx);
@@ -142,11 +143,11 @@ public sealed class BackupService
         }
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        foreach (var f in b.Favourites)
+        foreach (var (f, order) in b.Favourites.Select((f, i) => (f, i)))
         {
             var (kind, table) = f.Kind switch { "Live" => (0, "channel"), "Movie" => (1, "movie"), _ => (2, "series") };
-            await c.ExecuteAsync($"INSERT OR IGNORE INTO favourite(providerId,kind,itemId,addedAt,sortOrder) SELECT @providerId,@kind,id,@now,0 FROM {table} WHERE providerId=@providerId AND remoteId=@r",
-                new { providerId, kind, now, r = f.RemoteId }, tx);
+            await c.ExecuteAsync($"INSERT OR IGNORE INTO favourite(providerId,kind,itemId,addedAt,sortOrder) SELECT @providerId,@kind,id,@now,@order FROM {table} WHERE providerId=@providerId AND remoteId=@r",
+                new { providerId, kind, now, order, r = f.RemoteId }, tx);
         }
         foreach (var p in b.Progress)
         {

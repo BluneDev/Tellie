@@ -30,6 +30,14 @@ public sealed class UserDataRepository
         return true;
     }
 
+    public async Task SetFavouriteOrderAsync(Kind kind, IReadOnlyList<long> orderedItemIds)
+    {
+        await using var c = await _db.OpenAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        await c.ExecuteAsync("UPDATE favourite SET sortOrder=@o WHERE kind=@k AND itemId=@id", orderedItemIds.Select((id, o) => new { id, o, k = (int)kind }), tx);
+        await tx.CommitAsync();
+    }
+
     public async Task<HashSet<long>> GetFavouriteIdsAsync(Kind kind)
     {
         await using var c = await _db.OpenAsync();

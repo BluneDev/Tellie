@@ -48,11 +48,16 @@ public partial class VodView : UserControl, ITvPage
             if (_vm != null) { _vm.Filter = Search.Text; ShowList(); }
         };
         CategoryPill.Click += (_, _) => OpenRail();
+        ResumePill.Click += (_, _) => _ = _vm!.ResumeLastAsync();
+        Loaded += (_, _) => _ = _vm?.RefreshProgressAsync(); // something may have been watched since
         SortPill.Click += (_, _) => ShowSortMenu();
         Loaded += (_, _) => ApplySort(); // the order may have been changed on the other tab or in Settings
         RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
         RowScroll.ScrollChanged += (_, _) => FillVisibleRows();
         PreviewMouseWheel += OnWheel;
+        HoldReorder.Attach(RailItems,
+            line => (line as Button)?.Tag is CategoryItem { Category: { } c } ? c.ProviderId.ToString() : null,
+            () => _ = _vm!.ReorderCategoriesAsync(RailItems.Children.OfType<Button>().Select(b => b.Tag).OfType<CategoryItem>().Where(c => c.Category != null).ToList()));
         SizeChanged += (_, _) => { PadRows(); FillVisibleRows(); };
         _detailDelay.Tick += async (_, _) =>
         {
@@ -87,6 +92,7 @@ public partial class VodView : UserControl, ITvPage
         vm.PropertyChanged += OnVmChanged;
         SearchHint.Text = $"Search {AllName}…";
         CategoryPill.Content = "◀ " + AllName;
+        ShowResume();
         RebuildRowsOnce();
     }
 
@@ -125,7 +131,16 @@ public partial class VodView : UserControl, ITvPage
             case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
                 if (_vm!.DetailOpen) QueueDetail(); break;
             case nameof(VodViewModel.NoContent): ShowList(); break;
+            case nameof(VodViewModel.ResumeLabel): ShowResume(); break;
         }
+    }
+
+    private void ShowResume()
+    {
+        var label = _vm?.ResumeLabel ?? "";
+        ResumePill.Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
+        ResumePill.ToolTip = label;
+        ResumePill.Visibility = label.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------
@@ -191,8 +206,8 @@ public partial class VodView : UserControl, ITvPage
                 row.Current = index;
                 AddPosters(row, index + 14);
                 var at = _rows.IndexOf(row);
-                // Not on a mouse press, which would pull the row out from under a drag.
-                if (Mouse.LeftButton != MouseButtonState.Pressed)
+                // Only for the keyboard: under the pointer it would pull the row away before it could be clicked.
+                if (!Tv.ByPointer && Mouse.LeftButton != MouseButtonState.Pressed)
                     Dispatcher.BeginInvoke(() => RowScroll.ScrollToVerticalOffset(at * RowHeight), DispatcherPriority.Input);
                 FillRows(at, at + 2);
             };
@@ -250,6 +265,7 @@ public partial class VodView : UserControl, ITvPage
             if (items.Count == 0)
                 row.Posters.Children.Add(Tv.Button("TvButton", "Locked — enter PIN", () => Pick(row.Category), new Thickness(8, 60, 0, 0)));
             else AddPosters(row, 14);
+            if (i == 0) Introduce(items.FirstOrDefault());
         }
     }
 
@@ -307,6 +323,7 @@ public partial class VodView : UserControl, ITvPage
         Empty.Text = _vm.NoContent ? $"There are no {Noun} in your playlists."
             : grid && _vm.Items.Count == 0 && !_vm.Loading ? _picked != null && _vm.EmptyText.Length > 0 ? _vm.EmptyText : "No matches" : "";
         if (grid) FillGrid();
+        Introduce(grid ? _vm.Items.FirstOrDefault() : _rows.FirstOrDefault()?.Items?.FirstOrDefault());
     }
 
     private void OnItemsChanged(object? s, NotifyCollectionChangedEventArgs e)
@@ -333,7 +350,13 @@ public partial class VodView : UserControl, ITvPage
 
     // ---- Hero -------------------------------------------------------------------------------------------------------
 
-    private void Focused(VodItem item)
+/// <summary>The space above the posters describes the highlighted title; before there is one, the first.</summary>
+    private void Introduce(VodItem? first)
+    {
+        if (first != null && Hero.Children.Count == 0) Focused(first);
+    }
+
+        private void Focused(VodItem item)
     {
         if (ReferenceEquals(item, _focused)) return;
         _focused = item;
@@ -461,7 +484,7 @@ public partial class VodView : UserControl, ITvPage
             var seasons = vm.Seasons.Count;
             AddHeading(DetailHead, s.Name, s.Year, s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons");
             BackdropImage.Address = s.Backdrop ?? s.Poster;
-            var next = vm.Episodes.FirstOrDefault(e => e.Progress > 0 && !e.Watched) ?? vm.Episodes.FirstOrDefault(e => !e.Watched) ?? vm.Episodes.FirstOrDefault();
+            var next = vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = vm.ContinueSeriesCommand.ExecuteAsync(null));
             Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
             if (next != null) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
@@ -622,6 +645,7 @@ public partial class VodView : UserControl, ITvPage
             }
             row.Children.Add(Tv.Text(label, 14));
             var button = Tv.Button("TvItem", row, () => { Pick(category); CloseRail(); });
+            button.Tag = category;
             if (category?.Key == _picked?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
             if (category?.Category != null)
             {
@@ -735,6 +759,11 @@ public partial class VodView : UserControl, ITvPage
         switch (what)
         {
             case "rail": OpenRail(); break;
+            case var w when w.StartsWith("byid="): _ = _vm!.OpenByIdAsync(long.Parse(w[5..])); break;
+            case "playmovie": _ = _vm!.PlayMovieCommand.ExecuteAsync(null); break;
+            case "resumelast": _ = _vm!.ResumeLastAsync(); break;
+            // as the pointer would, on the second poster of the second row
+            case "hover": if (_rows.Count > 1 && _rows[1].Posters.Children.Count > 1) Tv.PointAt((UIElement)_rows[1].Posters.Children[1]); break;
             case "drag": if (_rows.Count > 0 && _rows[0].Posters.Children.Count > 0) DragScroll.Nudge(_rows[0].Posters.Children[0], -900, 0); break;
             case "wheel": if (_rows.Count > 0 && _rows[0].Posters.Children.Count > 0) Tv.TurnWheel((UIElement)_rows[0].Posters.Children[0], -360); break;
             case "sort": ShowSortMenu(); break;

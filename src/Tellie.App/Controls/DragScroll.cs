@@ -14,6 +14,7 @@ public static class DragScroll
     private static Point _down, _from;
     private static double _x, _y;
     private static bool _across;
+    public const double Slack = 12; // a click may move this far; Windows' own 4 loses too many clicks
 
     public static bool Active => _target != null;
 
@@ -28,11 +29,12 @@ public static class DragScroll
         window.PreviewMouseMove += (_, e) =>
         {
             if (e.LeftButton != MouseButtonState.Pressed) { Stop(); return; }
+            if (HoldReorder.Active) return;
             if (_target == null)
             {
                 if (_pressed == null) return;
                 var moved = e.GetPosition(window) - _down;
-                if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                if (Math.Abs(moved.X) < Slack && Math.Abs(moved.Y) < Slack) return;
                 _across = Math.Abs(moved.X) > Math.Abs(moved.Y);
                 _target = Find(_pressed, _across);
                 _pressed = null;
