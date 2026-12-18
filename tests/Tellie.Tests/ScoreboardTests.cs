@@ -1,3 +1,4 @@
+using Tellie.Core.Models;
 using Tellie.Core.Sports;
 
 namespace Tellie.Tests;
@@ -156,5 +157,17 @@ public class LiveTableTests
         // Bravo 23 (+9) and Charlie 21 (+5): Charlie win 5-0 and Bravo draw 0-0 puts them on 24 and 24; Charlie's difference is +10, Bravo's +9.
         var table = Scoreboard.LiveTable(Table(), new[] { Live(Side("3", "Charlie", "5"), Side("4", "Delta", "0")), Live(Side("2", "Bravo", "0"), Side("1", "Alpha", "0")) });
         Assert.Equal("Charlie", table[1].Team);
+    }
+}
+
+public class JellyfinCategoryLabelTests
+{
+    [Fact]
+    public void Jellyfin_is_named_only_beside_categories_that_are_not_Jellyfin()
+    {
+        Assert.Equal("", Tellie.Core.Channels.CategoryLabels.JellyfinPrefix(ProviderType.Jellyfin, new[] { ProviderType.Jellyfin }));
+        Assert.Equal("", Tellie.Core.Channels.CategoryLabels.JellyfinPrefix(ProviderType.Jellyfin, new[] { ProviderType.Jellyfin, ProviderType.Jellyfin }));
+        Assert.Equal("Jellyfin: ", Tellie.Core.Channels.CategoryLabels.JellyfinPrefix(ProviderType.Jellyfin, new[] { ProviderType.Jellyfin, ProviderType.Xtream }));
+        Assert.Equal("", Tellie.Core.Channels.CategoryLabels.JellyfinPrefix(ProviderType.Xtream, new[] { ProviderType.Jellyfin, ProviderType.Xtream }));
     }
 }

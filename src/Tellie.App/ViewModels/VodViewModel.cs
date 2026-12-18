@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tellie.App.Infrastructure;
 using Tellie.App.Services;
+using Tellie.Core.Channels;
 using Tellie.Core.Models;
 using Tellie.Core.Settings;
 using Tellie.Data;
@@ -165,7 +166,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
 
     public async Task RenameCategoryAsync(CategoryItem item)
     {
-        if (item.Category is { } category && await CategoryRename.AskAsync(category.Id, item.Name, _cat) is { } name) item.Name = name;
+        if (item.Category is { } category && await CategoryRename.AskAsync(category.Id, category.DisplayName, _cat) is { } name) item.Name = item.Prefix + name;
     }
 
     public Task ReorderCategoriesAsync(
@@ -188,9 +189,14 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         Categories.Add(new CategoryItem { Key = "fav", Name = "Favourites", Icon = "★" });
         Categories.Add(new CategoryItem { Key = "all", Name = _kind == Kind.Movie ? "All movies" : "All series", Icon = "▦" });
         var multi = provs.Count > 1;
+        // A Jellyfin library is named as such only where it sits beside categories that are not Jellyfin's; on its own the name says enough.
+        var kinds = provs.Select(p => p.Type).ToList();
         foreach (var p in provs)
             foreach (var c in await _cat.GetCategoriesAsync(p.Id, _kind)) // already in your order
-                Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.DisplayName, Icon = c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
+            {
+                var prefix = CategoryLabels.JellyfinPrefix(p.Type, kinds);
+                Categories.Add(new CategoryItem { Key = "c" + c.Id, Prefix = prefix, Name = prefix + c.DisplayName, Icon = c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
+            }
         NoContent = provs.Count == 0 || Categories.Count <= 3;
         SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
     }

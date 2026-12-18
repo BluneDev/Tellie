@@ -20,3 +20,5 @@ Remote control on a TV comes first: every feature must work with the D-pad, OK, 
 | [ ] | Stalker import: pages in parallel, 60 s timeout with retry, progress count (0.2.16) | Android's Stalker code comes from the original; check how it pages. |
 | [ ] | Purple is the default theme and listed first (0.2.17) | |
 | n/a | Video see-through between channels (0.2.17) | Windows only: the picture is a separate window there. Android draws it in the app. |
+| [ ] | Guide: part-recorded programmes in a lighter red, full red only while recording (0.2.18) | Android's guide marks recordings; match the colours. |
+| [ ] | Jellyfin categories labelled "Jellyfin: " only when other kinds of category are listed too (0.2.18) | |
