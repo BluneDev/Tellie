@@ -50,7 +50,7 @@ remove them too.
 
 ## Features
 - **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background
-- **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and about two minutes of rewind on MPEG-TS channels
+- **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and pause plus about two minutes of rewind on MPEG-TS channels
 - **Arrange it your way:** rename or hide categories and channels, your own numbers and groups, hold and drag to reorder
 - **TV guide:** 7-day grid with catch-up, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
 - **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
@@ -65,7 +65,7 @@ remove them too.
 - **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and a trial side-menu look
 - **Backup and restore:** never includes your logins or PIN
 
-**Not done:** Stalker portals, Plex/Jellyfin/Emby/Stremio/SMB sources, pausing live TV to carry on later, Multi-Watch, DRM channels.
+**Not done:** Stalker portals, Plex/Jellyfin/Emby/Stremio/SMB sources, Multi-Watch, DRM channels.
 
 SportsHub reads ESPN's public web feed, which ESPN does not document or promise to keep: it can change or stop without
 warning, and it has no fixtures for some smaller leagues.
