@@ -12,10 +12,10 @@ public class ScreenPaletteTests
     }
 
     [Fact]
-    public void Offers_green_red_black_white_purple_and_slate_beside_the_blue_one()
+    public void Lists_purple_first_the_default_then_blue_green_red_black_white_and_slate()
     {
         Assert.Equal(
-            new[] { ThemeId.CelestialGlass, ThemeId.Green, ThemeId.Red, ThemeId.Black, ThemeId.White, ThemeId.Purple, ThemeId.Slate },
+            new[] { ThemeId.Purple, ThemeId.CelestialGlass, ThemeId.Green, ThemeId.Red, ThemeId.Black, ThemeId.White, ThemeId.Slate },
             ScreenPalettes.Colours);
         Assert.Null(ScreenPalettes.For(ThemeId.Teletext));
     }

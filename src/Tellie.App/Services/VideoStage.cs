@@ -127,7 +127,14 @@ public sealed class VideoStage
             .Where(s => s.IsVisible && s.ActualWidth >= 1 && s.ActualHeight >= 1 && Window.GetWindow(s) is { IsVisible: true } w && w.WindowState != WindowState.Minimized)
             .OrderByDescending(s => s.Priority).FirstOrDefault();
         var playing = _engine.State is PlayerState.Playing or PlayerState.Paused or PlayerState.Buffering && _engine.Player?.VoutCount > 0;
-        if (surface == null || !playing || PresentationSource.FromVisual(surface) == null) { Hide(); return; }
+        if (surface == null || !playing || PresentationSource.FromVisual(surface) == null)
+        {
+            Hide();
+            // No picture yet (a channel change, a stream that failed): the full screen and the pop-out stay black rather than see-through.
+            foreach (var s in _surfaces) s.Cover = s == surface && s.Priority >= 1;
+            return;
+        }
+        foreach (var s in _surfaces) s.Cover = false;
 
         _sourceAspect ??= _engine.SourceAspect();
         var shape = _engine.Aspect switch { "16:9" => 16.0 / 9, "4:3" => 4.0 / 3, "stretch" => (double?)null, _ => _sourceAspect ?? 16.0 / 9 };

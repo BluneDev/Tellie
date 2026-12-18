@@ -493,6 +493,32 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         return (reminders, recordings);
     }
 
+    /// <summary>What the guide's red marks say about this programme: scheduled, recording now, recorded or none.</summary>
+    public async Task<GuideMark> MarkForAsync(ChannelItem channel, Programme p)
+    {
+        var (_, spans) = await MarksAsync();
+        return GuideRecordings.For(spans, channel.Channel.ProviderId, channel.Id, p.Title, p.Start, p.Stop);
+    }
+
+    /// <summary>
+    /// Stops the recording of this programme if it is running (what is saved so far is kept), or cancels it if it has not started.
+    /// Matched as the guide marks it: same playlist, same programme time, on this channel or another entry of it with the same title.
+    /// </summary>
+    public async Task StopRecordingAsync(ChannelItem channel, Programme p)
+    {
+        var ch = channel.Channel;
+        var rows = (await _recRepo.WithStatusAsync(RecStatus.Recording, RecStatus.Scheduled))
+            .Where(r => r.ProviderId == ch.ProviderId && (r.ChannelId == ch.Id || string.Equals(r.Title, p.Title, StringComparison.OrdinalIgnoreCase))
+                        && r.ScheduledStart < p.Stop && r.ScheduledEnd > p.Start).ToList();
+        if (rows.Count == 0) { _status.Info("Nothing is recording for this programme."); return; }
+        foreach (var r in rows)
+        {
+            if (r.Status == RecStatus.Recording) _recordings.Stop(r.Id);
+            else await _recordings.DeleteAsync(r, false);
+        }
+        _status.Info(rows.Any(r => r.Status == RecStatus.Recording) ? $"Stopped recording {p.Title}. What was saved is kept in Recordings." : $"Cancelled the recording of {p.Title}");
+    }
+
     public async Task<ProgrammeItem> ItemForAsync(ChannelItem channel, Programme p)
     {
         var (reminders, recordings) = await MarksAsync();

@@ -13,7 +13,7 @@ public static class ScreenPalettes
 {
     private static readonly Dictionary<ThemeId, ScreenPalette> All = new()
     {
-        // The first is the original blue, unchanged.
+        // Blue is the original look, unchanged; Purple is the default and is listed first.
         [ThemeId.CelestialGlass] = new("Blue", true, "#0A1753", "#1A39A6", "#3459CA", "#5978A0FF", "#EEF2FF", "#EEF3FF", "#0A1753",
             "#8C7891AA", "#8C3F63CF", "#59365ABD", "#0A1440", "#16245E", "#F0071040", "#F2101A3A", "#E5A00D"),
         [ThemeId.Green] = new("Green", true, "#04201A", "#0A4632", "#12694A", "#4D5CE0A8", "#EFFFF7", "#ECFFF5", "#04201A",
@@ -31,7 +31,7 @@ public static class ScreenPalettes
     };
 
     public static IReadOnlyList<ThemeId> Colours { get; } =
-        new[] { ThemeId.CelestialGlass, ThemeId.Green, ThemeId.Red, ThemeId.Black, ThemeId.White, ThemeId.Purple, ThemeId.Slate };
+        new[] { ThemeId.Purple, ThemeId.CelestialGlass, ThemeId.Green, ThemeId.Red, ThemeId.Black, ThemeId.White, ThemeId.Slate };
 
     /// <summary>Null for the other themes, which are built from their few base colours.</summary>
     public static ScreenPalette? For(ThemeId id) => All.GetValueOrDefault(id);
