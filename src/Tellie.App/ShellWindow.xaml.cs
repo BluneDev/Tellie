@@ -256,16 +256,16 @@ public partial class ShellWindow : Window
         if (!IsVisible || WindowState == WindowState.Minimized) { ApplyFullscreen(); return; } // nothing to see
         var mine = ++_switch; // asked again part way: the later request takes over
         var curtain = _curtain ??= new Controls.ScreenCurtain(this);
-        curtain.FadeTo(1, 90);
-        await Task.Delay(100);
+        curtain.FadeTo(1, 120);
+        await Task.Delay(130);
         if (mine != _switch) return;
         WindowAnimations(false);
         ApplyFullscreen();
         await Task.Delay(150); // the window, the layout and the picture behind them settle
         WindowAnimations(true);
         if (mine != _switch) return;
-        curtain.FadeTo(0, 220);
-        await Task.Delay(230);
+        curtain.FadeTo(0, Controls.Motion.Standard);
+        await Task.Delay(Controls.Motion.Standard + 10);
         if (mine != _switch) return;
         curtain.Close();
         _curtain = null;

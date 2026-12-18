@@ -162,7 +162,7 @@ public sealed class GuideGrid : FrameworkElement
         {
             if (moved == 0) return;
             var from = Math.Clamp((double)GetValue(axis) + moved, -limit, limit);
-            BeginAnimation(axis, new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = Motion.Ease });
+            BeginAnimation(axis, new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(Motion.Standard)) { EasingFunction = Motion.Ease });
         }
     }
 

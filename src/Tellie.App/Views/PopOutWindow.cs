@@ -65,7 +65,7 @@ public sealed class PopOutWindow : Window
     /// <summary>For screenshot checks: show the buttons without a mouse over the window.</summary>
     internal void ShowControls() { _bar.BeginAnimation(OpacityProperty, null); _bar.Opacity = 1; }
 
-    private void Fade(double to) => _bar.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(Motion.Enabled ? 160 : 0)));
+    private void Fade(double to) => _bar.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(Motion.Enabled ? Motion.Quick : 0)));
 
     private void Add(string icon, string tip, Action click)
     {
