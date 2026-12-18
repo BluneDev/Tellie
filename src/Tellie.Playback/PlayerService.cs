@@ -285,7 +285,7 @@ public sealed class PlayerService : IDisposable
     public long PositionMs => Player?.Time ?? 0;
     public long LengthMs => Player?.Length ?? 0;
 
-    public int Volume { get => Player.Volume; set => Player.Volume = Math.Clamp(value, 0, 100); }
+    public int Volume { get => Player.Volume; set => Player.Volume = Math.Clamp(value, 0, 150); }
     public bool Muted { get => Player.Mute; set => Player.Mute = value; }
 
     public IReadOnlyList<TrackInfo> AudioTracks => Convert(Player.AudioTrackDescription);

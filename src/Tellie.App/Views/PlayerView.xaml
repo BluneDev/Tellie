@@ -75,10 +75,10 @@
                 <Button x:Name="BackButton" Style="{StaticResource TvItem}" c:Tv.Radius="14" Padding="10,4" Margin="0,0,10,0" FontSize="13">◀ Back</Button>
                 <TextBlock x:Name="Heading" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock x:Name="ClockText" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,26,48,0"/>
-
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,24">
                 <DockPanel Margin="48,0">
+                    <!-- The time, on the right in line with the channel's title and description. -->
+                    <TextBlock x:Name="ClockText" DockPanel.Dock="Right" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Top" Margin="18,2,0,0"/>
                     <Grid DockPanel.Dock="Left" Width="84" Height="60" Margin="0,0,18,0" VerticalAlignment="Top">
                         <c:LogoImage x:Name="Logo" DecodeWidth="240"/>
                     </Grid>

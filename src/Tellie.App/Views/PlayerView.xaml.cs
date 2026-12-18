@@ -392,7 +392,7 @@ public partial class PlayerView : UserControl
     {
         var slider = new Slider
         {
-            Style = (Style)Resources["VolumeSlider"], Orientation = Orientation.Vertical, Minimum = 0, Maximum = 100, Height = 100,
+            Style = (Style)Resources["VolumeSlider"], Orientation = Orientation.Vertical, Minimum = 0, Maximum = 150, Height = 120,
             SmallChange = 5, LargeChange = 10, Value = vm.Muted ? 0 : vm.Volume, IsMoveToPointEnabled = true,
             HorizontalAlignment = HorizontalAlignment.Center,
         };

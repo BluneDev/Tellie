@@ -124,7 +124,7 @@ public sealed class AppSettings
         EndLateMin = Math.Clamp(EndLateMin, 0, 60);
         AudioDelayMs = Math.Clamp(AudioDelayMs, -1000, 1000);
         BufferSeconds = Math.Clamp(BufferSeconds, 0, 60);
-        Volume = Math.Clamp(Volume, 0, 100);
+        Volume = Math.Clamp(Volume, 0, 150); // above 100 boosts quiet channels
         AgeLimit = Math.Clamp(AgeLimit, 0, 21);
         return this;
     }

@@ -133,7 +133,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand] private void GoLive() => Rewind(86_400); // further forward than anything kept: stops at live
     [RelayCommand] private async Task NextChannel() { if (IsLive) await _play.ZapAsync(+1); }
     [RelayCommand] private async Task PreviousChannel() { if (IsLive) await _play.ZapAsync(-1); }
-    [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(100, Volume + 5); Flash($"Volume {Volume}%"); }
+    [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(150, Volume + 5); Flash($"Volume {Volume}%"); }
     [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, Volume - 5); Flash($"Volume {Volume}%"); }
 
     [RelayCommand]
