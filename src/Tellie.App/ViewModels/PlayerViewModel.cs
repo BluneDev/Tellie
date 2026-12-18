@@ -160,13 +160,16 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public void SeekTo(long ms) { if (CanSeek) Engine.SeekTo(ms); }
 
-    public void CycleAspect()
+    public void CycleAspect() => SetAspect((VideoAspect)(((int)_settings.Current.VideoAspect + 1) % Enum.GetValues<VideoAspect>().Length));
+
+    public void SetAspect(VideoAspect aspect)
     {
-        var next = (VideoAspect)(((int)_settings.Current.VideoAspect + 1) % Enum.GetValues<VideoAspect>().Length);
-        _settings.Update(s => s.VideoAspect = next);
-        _play.SetAspect(next);
-        Flash(next switch { VideoAspect.Auto => "Fit to window", VideoAspect.Wide16x9 => "16:9", VideoAspect.Standard4x3 => "4:3", _ => "Stretch" });
+        _settings.Update(s => s.VideoAspect = aspect);
+        _play.SetAspect(aspect);
+        Flash(AspectName(aspect));
     }
+
+    public static string AspectName(VideoAspect a) => a switch { VideoAspect.Auto => "Fit to window", VideoAspect.Wide16x9 => "16:9", VideoAspect.Standard4x3 => "4:3", _ => "Stretch" };
 
     public void ChangeAudioDelay(int deltaMs)
     {

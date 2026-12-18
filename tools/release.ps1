@@ -1,11 +1,13 @@
 # Builds a release: a Setup.exe, a portable zip and the update files, in artifacts\release. Uploads nothing.
 #   powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.1.0
-param([Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version)
+param([Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+(-test\.\d+)?$')][string]$Version)
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot
 $publish = Join-Path $root 'artifacts\publish'
-$release = Join-Path $root 'artifacts\release'
+# A version with a -test.N suffix goes on its own update channel and in its own folder, so it never mixes with stable files.
+$channel = if ($Version -like '*-test.*') { 'test' } else { 'win' }
+$release = Join-Path $root $(if ($channel -eq 'test') { 'artifacts\release-test' } else { 'artifacts\release' })
 # The dotnet on the PATH may be a runtime with no SDK; a per-user SDK install is the usual other place.
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue) -or -not (dotnet --list-sdks)) { $env:PATH = "$env:LOCALAPPDATA\Microsoft\dotnet;$env:PATH" }
 
@@ -27,7 +29,7 @@ try {
     # holds people's playlists and settings, which uninstalling would then delete.
     Invoke-Step 'Package' {
         dotnet vpk pack --packId TellieApp --packVersion $Version --packDir $publish --mainExe Tellie.exe `
-            --packTitle Tellie --packAuthors 'Tellie contributors' --icon src\Tellie.App\Resources\tellie.ico --outputDir $release
+            --channel $channel --packTitle Tellie --packAuthors 'Tellie contributors' --icon src\Tellie.App\Resources\tellie.ico --outputDir $release
     }
     Get-ChildItem $release | ForEach-Object { '{0,8:N1} MB  {1}' -f ($_.Length / 1MB), $_.Name }
 }

@@ -82,7 +82,7 @@ public sealed class BPlaylist
 }
 
 public sealed record BEpgSource(string Url, string? Name, int Priority, int OffsetMinutes);
-public sealed record BCategory(string Kind, string RemoteId, bool Hidden, int SortOrder, bool Pinned, string? SortBy, bool ParentalLock, int? UserOrder = null);
+public sealed record BCategory(string Kind, string RemoteId, bool Hidden, int SortOrder, bool Pinned, string? SortBy, bool ParentalLock, int? UserOrder = null, string? CustomName = null);
 public sealed record BGroup(string Name, int SortOrder, List<string> Channels, string Placement = "Normal", string? SortBy = null);
 public sealed record BFavourite(string Kind, string RemoteId);
 public sealed record BProgress(string Kind, string RemoteId, string Episode, long PositionMs, long DurationMs, long UpdatedAt, bool Completed);

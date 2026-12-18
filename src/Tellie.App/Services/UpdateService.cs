@@ -1,4 +1,4 @@
-using Tellie.App.Infrastructure;
+﻿using Tellie.App.Infrastructure;
 using Tellie.Core.Settings;
 using Microsoft.Extensions.Logging;
 using Velopack;
@@ -12,7 +12,7 @@ namespace Tellie.App.Services;
 /// </summary>
 public sealed class UpdateService
 {
-    private const string Repository = "https://github.com/rmbrkfld/Tellie";
+    private const string Repository = "https://github.com/BluneDev/Tellie";
 
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
@@ -21,12 +21,19 @@ public sealed class UpdateService
     public UpdateService(SettingsStore settings, StatusService status, ILogger<UpdateService>? log = null)
     { _settings = settings; _status = status; _log = log; }
 
+    /// <summary>True for a test build: its version carries a suffix such as -test.1.</summary>
+    public static bool IsTestBuild =>
+        (System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "").Split('+')[0].Contains('-');
+
     public async Task CheckAsync()
     {
         if (!_settings.Current.CheckForUpdates) return;
         try
         {
-            var manager = new UpdateManager(new GithubSource(Repository, accessToken: null, prerelease: false));
+            // A test build (a version like 0.2.1-test.1, packaged on the "test" channel) follows GitHub pre-releases and only
+            // updates to other test builds. A normal install ignores pre-releases, so it never receives one.
+            var manager = new UpdateManager(new GithubSource(Repository, accessToken: null, prerelease: IsTestBuild));
             if (!manager.IsInstalled) return; // built from source: nothing to replace
 
             if (await manager.CheckForUpdatesAsync() is not { } update) return;

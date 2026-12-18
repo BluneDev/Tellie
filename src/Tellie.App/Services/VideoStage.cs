@@ -17,6 +17,7 @@ namespace Tellie.App.Services;
 public sealed class VideoStage
 {
     public static VideoStage? Current { get; private set; }
+    public bool Showing => _shown;
 
     private readonly PlayerService _engine;
     private readonly HwndSource _video;

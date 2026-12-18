@@ -47,6 +47,9 @@ public sealed class Category
     public Kind Kind { get; set; }
     public string RemoteId { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? CustomName { get; set; }
+    /// <summary>The viewer's own name for it, shown in place of the playlist's.</summary>
+    public string DisplayName => string.IsNullOrWhiteSpace(CustomName) ? Name : CustomName;
     public int SortOrder { get; set; }
     public bool Hidden { get; set; }
     public bool Pinned { get; set; }

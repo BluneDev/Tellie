@@ -6,7 +6,7 @@ using Drawing = System.Drawing;
 
 namespace Tellie.App.Services;
 
-/// <summary>Notification-area icon: lets the app keep recording with its window closed, and shows reminders when the window is hidden.</summary>
+/// <summary>Notification-area icon: lets the app keep recording with its window closed, and shows reminders when the window is out of sight.</summary>
 public sealed class TrayService : IDisposable
 {
     private readonly ShellWindow _shell;
@@ -14,7 +14,7 @@ public sealed class TrayService : IDisposable
     private WinForms.NotifyIcon? _icon;
 
     public bool Available => _icon != null;
-    public bool WindowHidden => !_shell.IsVisible;
+    public bool WindowHidden => !_shell.IsVisible || _shell.WindowState == WindowState.Minimized;
 
     public TrayService(ShellWindow shell, SettingsStore settings, StatusService status)
     {
@@ -38,18 +38,18 @@ public sealed class TrayService : IDisposable
         catch { _icon = null; }
     }
 
+    /// <summary>Puts the window away while Tellie carries on. It is minimised, not hidden, so its taskbar button stays.</summary>
     public void HideToTray()
     {
         EnsureIcon();
         if (_icon == null) return;
-        _shell.Hide();
-        Balloon("Tellie is still running. Scheduled recordings will go ahead.", false);
+        _shell.WindowState = WindowState.Minimized; // no notice: the taskbar button says it is still there
     }
 
     public void Restore()
     {
         _shell.Show();
-        if (_shell.WindowState == WindowState.Minimized) _shell.WindowState = WindowState.Normal;
+        if (_shell.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(_shell); // maximised stays maximised
         _shell.Activate();
     }
 

@@ -1,0 +1,46 @@
+# Publishes a release when a version tag is pushed.
+#   v0.2.0          stable: a normal GitHub release on the default update channel
+#   v0.2.1-test.1   test: a GitHub pre-release on the "test" channel, which normal installs never see
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-test.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+
+      - name: Work out the version and channel
+        id: v
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $test = $version -like '*-test.*'
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "channel=$(if ($test) { 'test' } else { 'win' })" >> $env:GITHUB_OUTPUT
+          "folder=$(if ($test) { 'release-test' } else { 'release' })" >> $env:GITHUB_OUTPUT
+          "prerelease=$($test.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Test, publish and package
+        shell: pwsh
+        run: ./tools/release.ps1 -Version ${{ steps.v.outputs.version }}
+
+      - name: Create the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem "artifacts/${{ steps.v.outputs.folder }}" -File | ForEach-Object FullName
+          $flags = @()
+          if ('${{ steps.v.outputs.prerelease }}' -eq 'true') { $flags += '--prerelease' } else { $flags += '--latest' }
+          gh release create '${{ github.ref_name }}' @files --title 'Tellie ${{ steps.v.outputs.version }}' --generate-notes @flags
