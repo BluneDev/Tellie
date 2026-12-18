@@ -371,6 +371,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Layout");
                 Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 80, 90, 100, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
                 Toggle("New Look (trial)", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
+                Toggle("Settings in the Category List", "Move Settings out of the menu bar into the guide's category list (click the logo). Turn off to have it in the menu bar", vm.SettingsInCategoryList, v => vm.SettingsInCategoryList = v);
                 Heading("Clock");
                 Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);
                 Toggle("24-Hour Clock", "19:30 rather than 7:30 PM", vm.Clock24h, v => vm.Clock24h = v);

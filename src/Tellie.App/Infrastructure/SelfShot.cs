@@ -56,6 +56,7 @@ public static class SelfShot
             if (steps.Count == 0) { d.Stop(); return; }
             var step = steps.Dequeue();
             if (step == "tabs") ((ShellWindow)w).GoToNav();   // highlight the current tab
+            else if (step == "rail") ((ShellWindow)w).OpenCategories(); // the guide's category list, as the logo opens it
             else if (step == "popout") ((ShellWindow)w).PopOut();
             else if (step == "popbar") Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault()?.ShowControls();
             else if (step == "next") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.NextChannelCommand.Execute(null);
