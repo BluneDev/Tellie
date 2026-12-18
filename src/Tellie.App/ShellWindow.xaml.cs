@@ -66,7 +66,8 @@ public partial class ShellWindow : Window
     {
         if (Root.ActualWidth < 1 || Root.ActualHeight < 1) return;
         // The side menu gets its own width, so the pages keep theirs.
-        var scale = Math.Min(Root.ActualWidth / (_settings.Current.ModernLayout ? 960 + SideMenu : 960), Root.ActualHeight / 540);
+        // Interface size is the same scaling with the picture of the screen made smaller: everything draws bigger.
+        var scale = Math.Min(Root.ActualWidth / (_settings.Current.ModernLayout ? 960 + SideMenu : 960), Root.ActualHeight / 540) * _settings.Current.InterfaceScale;
         Stage.LayoutTransform = new ScaleTransform(scale, scale);
     }
 

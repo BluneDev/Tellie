@@ -24,6 +24,8 @@ public sealed partial class PlaylistItem : ObservableObject
     public string LastSync => Provider.LastSync is long ms ? "Updated " + DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("g") : "Never updated";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _busy;
+    /// <summary>Set when the playlist is being removed, so an update stopped for that reason is not reported as a failure.</summary>
+    public bool Removing { get; set; }
 }
 
 public sealed partial class PlaylistsViewModel : ObservableObject
@@ -35,6 +37,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private readonly ParentalService _parental;
     private readonly StatusService _status;
     private readonly HttpClient _http;
+    private readonly BackupService _backup;
     private readonly ILogger<PlaylistsViewModel>? _log;
     public event Action? CatalogueChanged;
 
@@ -68,8 +71,8 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private string _formError = "";
     [ObservableProperty] private bool _isEmpty = true;
 
-    public PlaylistsViewModel(ProviderRepository repo, ProviderCache cache, PlaylistSyncService sync, ChannelIndex index, ParentalService parental, StatusService status, HttpClient http, ILogger<PlaylistsViewModel>? log = null)
-    { _http = http; _repo = repo; _cache = cache; _sync = sync; _index = index; _parental = parental; _status = status; _log = log; CatalogueChanged += _index.NotifyCatalogueChanged; _ = ReloadAsync(); }
+    public PlaylistsViewModel(ProviderRepository repo, ProviderCache cache, PlaylistSyncService sync, ChannelIndex index, ParentalService parental, StatusService status, HttpClient http, BackupService backup, ILogger<PlaylistsViewModel>? log = null)
+    { _backup = backup; _http = http; _repo = repo; _cache = cache; _sync = sync; _index = index; _parental = parental; _status = status; _log = log; CatalogueChanged += _index.NotifyCatalogueChanged; _ = ReloadAsync(); }
 
     public async Task ReloadAsync()
     {
@@ -174,6 +177,9 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private async Task Delete(PlaylistItem item)
     {
         if (!Dialogs.Confirm("Remove playlist", $"Remove \"{item.Name}\" and everything loaded from it (channels, movies, favourites, recordings schedule)? Your recordings on disk are kept.", "Remove")) return;
+        // An update still running would keep writing rows for a playlist that is going: stop it and wait for it to let go first.
+        item.Removing = true;
+        await _sync.CancelAsync(item.Provider.Id);
         await _repo.DeleteAsync(item.Provider.Id);
         await ReloadAsync(); _index.Invalidate(); _parental.InvalidateLocks(); CatalogueChanged?.Invoke();
         _status.Info($"Removed {item.Name}");
@@ -184,7 +190,29 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAll()
     {
-        foreach (var i in Items.Where(i => i.Provider.Enabled).ToList()) await SyncOne(i);
+        var all = Items.Where(i => i.Provider.Enabled).ToList();
+        if (all.Count == 0) return;
+        await SaveSafetyBackupAsync();
+        foreach (var i in all) await SyncOne(i);
+    }
+
+    /// <summary>Before every playlist is downloaded again: a copy of the lists and settings (never logins) to go back to, and where it is.</summary>
+    private async Task SaveSafetyBackupAsync()
+    {
+        try
+        {
+            var dir = AppPaths.SafetyBackups;
+            var path = Path.Combine(dir, $"Tellie-before-update-{DateTime.Now:yyyy-MM-dd-HHmmss}.tellie-backup.json");
+            await _backup.SaveToFileAsync(path);
+            _status.Info("Backup saved before updating: " + path);
+            // Keep the last five so the folder does not grow for ever.
+            foreach (var old in new DirectoryInfo(dir).GetFiles("Tellie-before-update-*.tellie-backup.json").OrderByDescending(f => f.Name).Skip(5)) old.Delete();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log?.LogWarning(ex, "Backup before updating failed");
+            _status.Error("Could not save a backup first (" + ex.Message + "). Updating anyway.");
+        }
     }
 
     [RelayCommand]
@@ -220,6 +248,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
             await ReloadAsync();
             CatalogueChanged?.Invoke();
         }
+        catch (OperationCanceledException) when (item.Removing) { item.Status = "Stopped"; }
         catch (Core.Xtream.XtreamAuthException ex) { item.Status = ex.Message; _status.Error($"{item.Name}: {ex.Message}"); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException or System.Text.Json.JsonException)
         {

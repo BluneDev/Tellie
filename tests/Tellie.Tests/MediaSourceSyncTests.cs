@@ -13,14 +13,17 @@ public class MediaSourceSyncTests
     private sealed class Server : HttpMessageHandler
     {
         public Func<HttpRequestMessage, string?> Reply = _ => null;
+        /// <summary>When set, a request waits for this before it is answered (it is never answered if the sync is cancelled first).</summary>
+        public Task? Hold;
         public List<string> Paths { get; } = new();
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
             Paths.Add(r.RequestUri!.PathAndQuery);
+            if (Hold != null) await Hold.WaitAsync(ct);
             var body = Reply(r);
-            return Task.FromResult(body == null ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            return body == null ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : body == "401" ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json"), RequestMessage = r });
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json"), RequestMessage = r };
         }
     }
 
@@ -205,6 +208,24 @@ public class MediaSourceSyncTests
         Assert.DoesNotContain(server.Paths, x => x.Contains("type=vod"));
     }
 
+    [Fact]
+    public async Task Cancelling_stops_a_running_update_and_waits_for_it_before_a_delete()
+    {
+        var (sync, f, server) = Make(); server.Reply = JellyfinReply;
+        server.Hold = new TaskCompletionSource().Task; // the server never answers
+        var id = await f.Providers.SaveAsync(JellyfinProvider());
+        var running = sync.SyncAsync(id);
+        while (server.Paths.Count == 0) await Task.Delay(10); // it is now waiting on the server
+        Assert.False(running.IsCompleted);
+
+        await sync.CancelAsync(id).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(running.IsCompleted);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+
+        await f.Providers.DeleteAsync(id);
+        Assert.Null(await f.Providers.GetAsync(id));
+        await sync.CancelAsync(id); // nothing running: returns at once
+    }
     // ---- backups ----------------------------------------------------------------------------------------------
 
     [Fact]

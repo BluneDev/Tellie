@@ -212,6 +212,15 @@ public class BackupTests
 
 public class SettingsTests
 {
+    [Theory]
+    [InlineData(100, 1.0)]
+    [InlineData(115, 1.15)]
+    [InlineData(10, 0.8)]    // a hand-edited settings file cannot make the screens unusable
+    [InlineData(900, 1.15)]   // bigger than this pushes the top menu off the screen
+    [InlineData(0, 0.8)]
+    public void Interface_scale_is_kept_to_a_usable_range(int percent, double expected) =>
+        Assert.Equal(expected, new AppSettings { InterfaceSizePercent = percent }.InterfaceScale, 3);
+
     [Fact]
     public void Store_roundtrips_clamps_and_survives_a_corrupt_file()
     {
@@ -301,6 +310,22 @@ public class EspnTests
 
     private static Game Fixture(string home, string away) => new("1", "soccer/eng.2", "Championship", DateTimeOffset.UtcNow, GameState.Pre, "", new Competitor("1", home, "", null, null, false),
         new Competitor("2", away, "", null, null, false), Array.Empty<string>(), null);
+
+    [Fact]
+    public void A_game_offers_each_channel_once_sharpest_first_and_at_most_five()
+    {
+        Channel C(long id, string name) => new() { Id = id, Name = name };
+        var listed = new[]
+        {
+            C(1, "CHAMP: WEST BROMWICH ALBION"), C(2, "SKY SPORTS MAIN EVENT SD"), C(3, "SKY SPORTS MAIN EVENT"), C(4, "SKY SPORTS MAIN EVENT"),
+            C(5, "SKY SPORTS FOOTBALL"), C(6, "SKY SPORTS FOOTBALL SD"), C(7, "SKY SPORTS ARENA 4K"), C(8, "SKY SPORTS ACTION"), C(9, "SKY SPORTS F1"), C(10, "TNT SPORTS 1 SD"),
+        };
+        var best = SportsChannelMatcher.BestFew(listed);
+        Assert.Equal(5, best.Count);
+        Assert.Equal(7, best[0].Id);                                              // 4K first
+        Assert.Equal(new long[] { 1, 3, 5, 8 }, best.Skip(1).Select(c => c.Id)); // then HD in the order given; the SD copy and the repeat are gone
+        Assert.Equal(2, SportsChannelMatcher.BestFew(listed.Take(4), 2).Count);
+    }
 
     [Fact]
     public void Programme_description_can_name_the_teams_when_the_title_does_not()

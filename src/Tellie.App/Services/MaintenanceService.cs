@@ -62,7 +62,7 @@ public sealed class MaintenanceService : IDisposable
                     var age = p.LastSync is long t ? DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(t) : TimeSpan.MaxValue;
                     if (age < TimeSpan.FromHours(s.PlaylistUpdateHours)) continue;
                     try { await _sync.SyncAsync(p.Id); changed = true; _log?.LogInformation("Refreshed playlist {Name}", p.Name); }
-                    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException or System.Text.Json.JsonException or Core.Xtream.XtreamAuthException)
+                    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or InvalidOperationException or System.Text.Json.JsonException or Core.Xtream.XtreamAuthException)
                     { _log?.LogWarning(ex, "Scheduled refresh of {Name} failed", p.Name); }
                 }
             }
