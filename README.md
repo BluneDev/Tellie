@@ -48,9 +48,6 @@ Installed copies download new versions in the background and switch to them the 
 **Settings → App**). Uninstalling leaves your playlists and settings in `%LOCALAPPDATA%\Tellie`; delete that folder to
 remove them too.
 
-**Test builds** are separate. They are marked *Pre-release* on the [releases page](https://github.com/BluneDev/Tellie/releases),
-install from `TellieApp-test-Setup.exe`, and only ever update to other test builds. A normal install never receives one.
-
 ## Features
 - **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background
 - **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and about two minutes of rewind on MPEG-TS channels
@@ -85,24 +82,17 @@ If the app ever uses more than 2.5 GB of memory it logs what was playing and clo
 Playlist logins are encrypted with Windows DPAPI.
 
 ## Release
-Two kinds, kept apart so a test build never reaches a normal install:
+Releases are published on GitHub only when a version is ready. Builds you make from source never update or get replaced.
 
-| | Version | Tag | GitHub release | Installer | Updates from |
-|---|---|---|---|---|---|
-| Stable | `0.2.0` | `v0.2.0` | normal ("latest") | `TellieApp-win-Setup.exe` | stable releases only |
-| Test | `0.2.1-test.1` | `v0.2.1-test.1` | **pre-release** | `TellieApp-test-Setup.exe` | test pre-releases only |
+Push a version tag and GitHub Actions (`.github/workflows/release.yml`) tests, packages and publishes it:
 
-Push a tag and GitHub Actions (`.github/workflows/release.yml`) tests, packages and publishes it:
-
-    git tag v0.2.0 && git push origin v0.2.0            # stable
-    git tag v0.2.1-test.1 && git push origin v0.2.1-test.1   # test
+    git tag v0.2.0 && git push origin v0.2.0
 
 To build the same files on your own PC (nothing is uploaded):
 
     powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.0
-    powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.1-test.1
 
-The repository has to be public for others to download or update.
+Keep `artifacts\release` between versions so updates can be small.
 
 ## Diagnostics
 - `Tellie.exe --vlc-test <media file> <result.txt>` checks that LibVLC loads and plays.
