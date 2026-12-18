@@ -35,6 +35,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] private bool _isLive;
     [ObservableProperty] private bool _canSeek;
     [ObservableProperty] private bool _isPaused;
+    [ObservableProperty] private bool _isBehindLive;
     [ObservableProperty] private bool _isBuffering;
     [ObservableProperty] private int _bufferPercent;
     [ObservableProperty] private long _positionMs;
@@ -78,6 +79,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     private void OnState(PlayerState s)
     {
         IsPaused = s == PlayerState.Paused;
+        IsBehindLive = Engine.IsBehindLive;
         IsBuffering = s is PlayerState.Buffering or PlayerState.Opening;
         if (s == PlayerState.Playing) CanSeek = !IsLive && Engine.CanSeek;
     }
@@ -115,7 +117,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void Close()
     {
-        if (IsFullscreen) { ToggleFullscreen(); return; }
+        if (IsFullscreen) ToggleFullscreen(); // Back goes back: out of full screen and on to where you were
         // Leaving a film or an episode stops it and keeps the place; live TV carries on behind the guide.
         if (_play.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode) _play.Stop();
         CloseRequested?.Invoke();
@@ -125,11 +127,13 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand] private void SeekForward() { if (CanSeek) { Engine.SeekBy(10_000); Flash("+10 s"); } else Rewind(10); }
     private void Rewind(int seconds)
     {
-        if (Engine.Rewind(TimeSpan.FromSeconds(seconds)) is { } behind) Flash(behind.TotalSeconds < 5 ? "Live" : $"{behind.TotalSeconds:0} s behind live");
+        if (Engine.Rewind(TimeSpan.FromSeconds(seconds)) is { } behind) Flash(LiveDelay.IsLive(behind) ? "Live" : $"{behind.TotalSeconds:0} s behind live");
+        IsBehindLive = Engine.IsBehindLive;
     }
+    [RelayCommand] private void GoLive() => Rewind(86_400); // further forward than anything kept: stops at live
     [RelayCommand] private async Task NextChannel() { if (IsLive) await _play.ZapAsync(+1); }
     [RelayCommand] private async Task PreviousChannel() { if (IsLive) await _play.ZapAsync(-1); }
-    [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(200, Volume + 5); Flash($"Volume {Volume}%"); }
+    [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(100, Volume + 5); Flash($"Volume {Volume}%"); }
     [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, Volume - 5); Flash($"Volume {Volume}%"); }
 
     [RelayCommand]
@@ -202,9 +206,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             case Key.Down: if (IsLive) { _ = PreviousChannel(); } else VolumeDown(); return true;
             case Key.PageUp: if (IsLive) { _ = NextChannel(); return true; } return false;
             case Key.PageDown: if (IsLive) { _ = PreviousChannel(); return true; } return false;
-            case Key.VolumeUp: VolumeUp(); return true;
-            case Key.VolumeDown: VolumeDown(); return true;
-            case Key.M: case Key.VolumeMute: ToggleMute(); return true;
+            case Key.M: ToggleMute(); return true;
             case Key.F: case Key.F11: ToggleFullscreen(); return true;
             case Key.Escape: if (IsFullscreen) { ToggleFullscreen(); return true; } return false;
             case Key.A: CycleAspect(); return true;

@@ -25,7 +25,7 @@ public partial class PlayerView : UserControl
     private bool _shown, _active;
     private Point _lastPointer;
     private int _cardTicket, _infoTicket;
-    private Button? _playButton, _muteButton, _recordButton;
+    private Button? _playButton, _muteButton, _recordButton, _liveButton;
 
     private static T Service<T>() where T : notnull => App.Services.GetRequiredService<T>();
 
@@ -37,8 +37,10 @@ public partial class PlayerView : UserControl
         _refresh.Tick += (_, _) => { if (_shown) _ = UpdateInfoAsync(); };
         DataContextChanged += (_, _) => Attach(DataContext as PlayerViewModel);
         MouseMove += OnMouseMoved;
+        PreviewMouseDown += OnPressOutsideVolume;
         MouseLeftButtonDown += OnClick;
         BackButton.Click += (_, _) => _vm?.CloseCommand.Execute(null);
+        BackButton.MouseLeave += LetGo;
         Seek.MouseLeftButtonDown += (_, e) =>
         {
             if (_vm is { CanSeek: true, LengthMs: > 0 }) _vm.SeekTo((long)(_vm.LengthMs * e.GetPosition(Seek).X / Math.Max(1, Seek.ActualWidth)));
@@ -101,6 +103,7 @@ public partial class PlayerView : UserControl
     private void Hide()
     {
         _shown = false;
+        CloseVolume();
         _hide.Stop();
         Motion.Hide(Chrome);
         Cursor = Cursors.None;
@@ -118,10 +121,11 @@ public partial class PlayerView : UserControl
     private DateTime _lastClick;
     private void OnClick(object sender, MouseButtonEventArgs e)
     {
-        // A double click on the picture switches between window and full screen.
+        // One click on the picture brings the controls up or puts them away; a double click switches full screen.
         var now = DateTime.UtcNow;
-        if ((now - _lastClick).TotalMilliseconds < 350) { _vm?.ToggleFullscreenCommand.Execute(null); _lastClick = default; }
-        else { _lastClick = now; Show(); }
+        if ((now - _lastClick).TotalMilliseconds < 350) { _vm?.ToggleFullscreenCommand.Execute(null); _lastClick = default; return; }
+        _lastClick = now;
+        if (_shown) Hide(); else Show();
     }
 
     // ---- Keys ---------------------------------------------------------------------------------------------------
@@ -131,6 +135,7 @@ public partial class PlayerView : UserControl
         if (_vm == null) return false;
         if (key is Key.Escape or Key.Back or Key.BrowserBack)
         {
+            if (_volumeOpen) { CloseVolume(); _muteButton?.Focus(); return true; }
             if (_shown && !_vm.IsPaused && _vm.HasContent) { Hide(); return true; }
             _vm.CloseCommand.Execute(null);
             return true;
@@ -140,6 +145,8 @@ public partial class PlayerView : UserControl
         if (_shown)
         {
             _hide.Stop(); _hide.Start();
+            // With nothing lit (the pointer moved off), the first press of an arrow brings the highlight back to Pause.
+            if (IsKeyboardFocused && key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.Tab) { _playButton?.Focus(); return true; }
             // Arrows move between the buttons and cards while the overlay is up.
             if (key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.Tab) return false;
             if (key == Key.Space && Keyboard.FocusedElement is Button) return false;
@@ -163,7 +170,7 @@ public partial class PlayerView : UserControl
                 break;
             case nameof(PlayerViewModel.IsBuffering): Buffering.Visibility = _vm!.IsBuffering ? Visibility.Visible : Visibility.Collapsed; break;
             case nameof(PlayerViewModel.PositionMs) or nameof(PlayerViewModel.LengthMs) or nameof(PlayerViewModel.CanSeek): if (_shown) UpdatePosition(); break;
-            case nameof(PlayerViewModel.IsPaused) or nameof(PlayerViewModel.Muted) or nameof(PlayerViewModel.IsRecording): RefreshButtons(); if (_vm!.IsPaused && _active) Show(); break;
+            case nameof(PlayerViewModel.IsPaused) or nameof(PlayerViewModel.Muted) or nameof(PlayerViewModel.IsRecording) or nameof(PlayerViewModel.IsBehindLive): RefreshButtons(); if (_vm!.IsPaused && _active) Show(); break;
         }
     }
 
@@ -282,8 +289,22 @@ public partial class PlayerView : UserControl
         button.Padding = new Thickness(0);
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         button.VerticalContentAlignment = VerticalAlignment.Center;
+        button.MouseLeave += LetGo;
         row.Children.Add(button);
         return button;
+    }
+
+    private async Task ReturnToLive()
+    {
+        if (_vm == null) return;
+        if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
+        {
+            if (_vm.IsBehindLive) _vm.GoLiveCommand.Execute(null); // asking when already live would only restart the picture
+            return;
+        }
+        var last = await Service<UserDataRepository>().GetRecentChannelsAsync(1);
+        if (last.Count > 0) await Service<PlaybackService>().PlayChannelAsync(last[0]);
+        else Service<IPlayerHost>().Navigate("live");
     }
 
     /// <summary>The circling arrow with the number of seconds beside it.</summary>
@@ -298,21 +319,26 @@ public partial class PlayerView : UserControl
         var focused = AllButtons().FindIndex(b => b.IsKeyboardFocused);
         LeftRow.Children.Clear(); CentreRow.Children.Clear(); RightRow.Children.Clear();
 
+        Control(LeftRow, Tv.Icon(Icons.More, 12), "Subtitles, audio, picture shape and more", ShowMoreMenu);
         _recordButton = live ? Control(LeftRow, RecordDot(false), "Record this channel", () => vm.RecordNowCommand.Execute(null)) : null;
 
-        // Pause sits in the middle of the window: the space after Forward is as wide as Stop.
+        // Pause sits in the middle of the window: what follows Forward is as wide as Stop.
         Control(CentreRow, Tv.Icon(Icons.Stop, 11), "Stop", () => vm.StopCommand.Execute(null));
         Control(CentreRow, Skip(Icons.Back10), "Back 10 seconds", () => vm.SeekBackCommand.Execute(null));
         _playButton = Control(CentreRow, Tv.Icon(Icons.Pause, 12), "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null));
         Control(CentreRow, Skip(Icons.Forward), "Forward 10 seconds", () => vm.SeekForwardCommand.Execute(null));
 
-        CentreRow.Children.Add(new Border { Width = ButtonSize + 6 });
+        // The way back to live: catching up on live TV, and from a film or episode back to the channel watched last.
+        var onDemand = vm.Playback.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode;
+        _liveButton = live || onDemand
+            ? Control(CentreRow, new TextBlock { Text = "LIVE", FontSize = 9, FontWeight = FontWeights.Bold }, "Back to live", () => _ = ReturnToLive())
+            : null;
+        if (_liveButton == null) CentreRow.Children.Add(new Border { Width = ButtonSize + 6 });
 
         Control(RightRow, Tv.Icon(Icons.PopOut, 11), "Pop-out window (P)", PopOut);
-        Control(RightRow, Tv.Icon(Icons.Fullscreen, 11), "Full screen (F)", () => vm.ToggleFullscreenCommand.Execute(null));
         _muteButton = Control(RightRow, Tv.Icon(Icons.Volume, 11), "Volume (M mutes)", ToggleVolume);
         AddVolumePopup(vm);
-        Control(RightRow, Tv.Icon(Icons.More, 12), "Subtitles, audio, picture shape and more", ShowMoreMenu);
+        Control(RightRow, Tv.Icon(Icons.Fullscreen, 11), "Full screen (F)", () => vm.ToggleFullscreenCommand.Execute(null));
 
         RefreshButtons();
         var all = AllButtons();
@@ -325,6 +351,16 @@ public partial class PlayerView : UserControl
     private void RefreshButtons()
     {
         if (_vm == null) return;
+        if (_liveButton != null)
+        {
+            // Always there to be found: red when there is something to catch up, faint when already live.
+            var live = _vm.Playback.Current?.Kind == PlaybackKind.Live;
+            var behind = live && _vm.IsBehindLive;
+            if (behind) _liveButton.Background = Red;
+            else _liveButton.ClearValue(BackgroundProperty);
+            _liveButton.Opacity = live && !behind ? 0.5 : 1;
+            _liveButton.ToolTip = !live ? "Back to live TV" : behind ? "Back to live" : "Already live";
+        }
         if (_playButton != null) _playButton.Content = Tv.Icon(_vm.IsPaused ? Icons.Play : Icons.Pause, 12);
         if (_muteButton != null) _muteButton.Content = Tv.Icon(_vm.Muted ? Icons.Muted : Icons.Volume, 11);
         if (_recordButton != null)
@@ -356,7 +392,7 @@ public partial class PlayerView : UserControl
     {
         var slider = new Slider
         {
-            Style = (Style)Resources["VolumeSlider"], Orientation = Orientation.Vertical, Minimum = 0, Maximum = 200, Height = 100,
+            Style = (Style)Resources["VolumeSlider"], Orientation = Orientation.Vertical, Minimum = 0, Maximum = 100, Height = 100,
             SmallChange = 5, LargeChange = 10, Value = vm.Muted ? 0 : vm.Volume, IsMoveToPointEnabled = true,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
@@ -387,6 +423,29 @@ public partial class PlayerView : UserControl
         _volumeOpen = !_volumeOpen;
         _volumePanel.Visibility = _volumeOpen ? Visibility.Visible : Visibility.Collapsed;
         if (_volumeOpen) Tv.FocusLater(_slider);
+    }
+
+    private void CloseVolume()
+    {
+        if (_volumeOpen) ToggleVolume();
+    }
+
+    internal bool VolumeOpen => _volumeOpen;
+
+    /// <summary>A click anywhere else puts the volume slider away.</summary>
+    private void OnPressOutsideVolume(object sender, MouseButtonEventArgs e)
+    {
+        if (!_volumeOpen) return;
+        var onButton = false;
+        for (var at = e.OriginalSource as DependencyObject; at != null && at != this; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
+        {
+            if (at == _volumePanel || at == _muteButton) return;
+            onButton |= at is Button;
+        }
+        CloseVolume();
+        if (onButton) return;
+        e.Handled = true; // on the picture it only closes the slider; the bar stays,
+        _hide.Stop(); _hide.Start(); // for as long again
     }
 
     private static bool RecentOn => Service<SettingsStore>().Current.PlayerRecent;
@@ -486,9 +545,16 @@ public partial class PlayerView : UserControl
         }
     }
 
-    private static Button Card(UIElement content, double width, Action click)
+    /// <summary>Hovering lights a button by giving it the keys' highlight; moving off puts the light out again.</summary>
+    private void LetGo(object sender, MouseEventArgs e)
+    {
+        if (sender is UIElement { IsKeyboardFocused: true }) Focus();
+    }
+
+    private Button Card(UIElement content, double width, Action click)
     {
         var card = Tv.Button("TvItem", content, click, new Thickness(0, 0, 10, 0));
+        card.MouseLeave += LetGo;
         card.Width = width;
         card.Padding = new Thickness(6, 2, 6, 2);
         card.Background = new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255));

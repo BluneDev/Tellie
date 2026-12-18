@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Tellie.App.Services;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,6 +25,8 @@ public partial class ShellWindow : Window
         Height = 24, Width = 24, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock _clock = Tv.Text("", 12);
+    private Button? _home;      // the logo
+    private Button? _watching;  // "LIVE", while a channel plays behind the other pages
     private WindowState _beforeFullscreen;
     private (double Width, double Height) _smallest;
     private System.Windows.Shell.WindowChrome? _chrome;
@@ -40,9 +43,11 @@ public partial class ShellWindow : Window
         BuildNav();
         DragScroll.Install(this);
         BuildCaptionButtons();
+        ClockBox.Child = _clock;
         ShowToast();
         vm.PropertyChanged += OnVmChanged;
         vm.Player.PropertyChanged += OnPlayerChanged;
+        vm.Player.Playback.NowPlayingChanged += _ => ShowWatching();
         settings.Changed += _ => Ui.Post(() => { BuildNav(); Rescale(); });
         Root.SizeChanged += (_, _) => Rescale();
         StateChanged += (_, _) => Rescale();
@@ -79,12 +84,16 @@ public partial class ShellWindow : Window
         PageHost.Margin = new Thickness(side ? SideMenu : 0, 0, 0, 0);
         NavShade.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
         _logo.Width = _logo.Height = side ? 34 : 24;
-        _logo.Margin = side ? new Thickness(0, 16, 0, 14) : new Thickness(0, 0, 14, 0);
+        _home ??= Tv.Button("TvTab", _logo, BackToLive);
+        _home.ToolTip = "Live TV";
+        _home.Padding = new Thickness(3);
+        _home.Margin = side ? new Thickness(0, 13, 0, 11) : new Thickness(0, 0, 11, 0);
+        _home.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _home.VerticalAlignment = VerticalAlignment.Center;
         var wasFocused = _tabs.FirstOrDefault(t => t.Value.IsKeyboardFocused).Key;
         Nav.Children.Clear();
         _tabs.Clear();
-        Detach(_clock);
-        Nav.Children.Add(_logo);
+        Nav.Children.Add(_home);
         foreach (var item in _vm.Pages)
         {
             if (item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab) continue;
@@ -101,23 +110,38 @@ public partial class ShellWindow : Window
             Nav.Children.Add(tab);
         }
         SetClock();
-        _clock.Margin = side ? new Thickness(0, 14, 0, 0) : new Thickness(14, 0, 0, 0); _clock.VerticalAlignment = VerticalAlignment.Center;
-        _clock.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        _clock.TextAlignment = side ? TextAlignment.Center : TextAlignment.Left;
-        _clock.FontSize = side ? 10 : 12;
-        Nav.Children.Add(_clock);
+        _watching = Tv.Button("TvTab", Tv.Row(
+            new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x39, 0x35)), VerticalAlignment = VerticalAlignment.Center },
+            Tv.Text("LIVE", side ? 9 : 11, FontWeights.Bold).With(margin: new Thickness(6, 0, 0, 0))), BackToLive);
+        _watching.ToolTip = "Back to live TV";
+        _watching.Padding = new Thickness(10, 5, 10, 5);
+        _watching.Margin = side ? new Thickness(7, 10, 7, 0) : new Thickness(12, 0, 0, 0);
+        _watching.VerticalAlignment = VerticalAlignment.Center;
+        _watching.SetResourceReference(Control.BackgroundProperty, "TvWashFaint");
+        Nav.Children.Add(_watching);
+        ShowWatching();
         if (wasFocused != null && _tabs.TryGetValue(wasFocused, out var again)) Tv.FocusLater(again);
     }
 
-    /// <summary>The time and date on one line, or one above the other in the narrow side menu.</summary>
-    private void SetClock()
+    private bool LiveIsPlaying => _vm.Player.Playback.Current?.Kind == PlaybackKind.Live;
+
+    /// <summary>The way back to the channel still playing; the guide shows it anyway, so not there.</summary>
+    private void ShowWatching()
     {
-        var text = _vm.ShowClock ? _vm.Clock : "";
-        _clock.Text = _settings.Current.ModernLayout ? text.Replace("  ", "\n") : text;
+        if (_watching != null) _watching.Visibility = LiveIsPlaying && _vm.Selected?.Key != "live" ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static void Detach(FrameworkElement e)
- => (e.Parent as Panel)?.Children.Remove(e);
+    /// <summary>The logo and LIVE: to the channel that is playing, or to the guide when none is.</summary>
+    private void BackToLive()
+    {
+        if (LiveIsPlaying) _vm.ShowFull(); else _vm.Navigate("live");
+    }
+
+    private void SetClock()
+    {
+        _clock.Text = _vm.ShowClock ? _vm.Clock : "";
+        ClockBox.Visibility = _clock.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void FocusNav()
     {
@@ -147,6 +171,7 @@ public partial class ShellWindow : Window
         }
         ShowNav(true);
         PageHost.Content = view;
+        ShowWatching();
         foreach (var (key, tab) in _tabs) Tv.SetSelected(tab, key == _vm.Selected?.Key);
         // Keep the focus on the tabs while the user is moving along them.
         if (!Nav.IsKeyboardFocusWithin) Dispatcher.BeginInvoke(() => Page?.FocusDefault(), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -167,7 +192,7 @@ public partial class ShellWindow : Window
 
     private void OnPlayerChanged(object? s, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PlayerViewModel.IsFullscreen)) ApplyFullscreen();
+        if (e.PropertyName == nameof(PlayerViewModel.IsFullscreen)) FadeFullscreen();
         if (e.PropertyName == nameof(PlayerViewModel.HasContent) && !_vm.Player.HasContent) ClosePopOut();
         if (e.PropertyName == nameof(PlayerViewModel.Message)) ShowToast();
     }
@@ -192,10 +217,46 @@ public partial class ShellWindow : Window
         else
         {
             PlayerHost.Deactivate();
-            if (_fullscreen) _vm.Player.ToggleFullscreenCommand.Execute(null);
+            if (_vm.Player.IsFullscreen) _vm.Player.ToggleFullscreenCommand.Execute(null);
             Dispatcher.BeginInvoke(() => Page?.FocusDefault(), System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
+
+    private int _switch;
+
+    private Controls.ScreenCurtain? _curtain;
+
+    /// <summary>Into and out of full screen behind a quick fade to black: the window and the picture behind it move in
+    /// steps, and in plain sight each step shows. The black covers the whole screen, because part way through the
+    /// window is small and whatever is behind it would flash up.</summary>
+    private async void FadeFullscreen()
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized) { ApplyFullscreen(); return; } // nothing to see
+        var mine = ++_switch; // asked again part way: the later request takes over
+        var curtain = _curtain ??= new Controls.ScreenCurtain(this);
+        curtain.FadeTo(1, 90);
+        await Task.Delay(100);
+        if (mine != _switch) return;
+        WindowAnimations(false);
+        ApplyFullscreen();
+        await Task.Delay(150); // the window, the layout and the picture behind them settle
+        WindowAnimations(true);
+        if (mine != _switch) return;
+        curtain.FadeTo(0, 220);
+        await Task.Delay(230);
+        if (mine != _switch) return;
+        curtain.Close();
+        _curtain = null;
+    }
+
+    // Windows' own grow and shrink would play underneath the fade.
+    private void WindowAnimations(bool on)
+    {
+        var off = on ? 0 : 1;
+        DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle, 3, ref off, sizeof(int)); // DWMWA_TRANSITIONS_FORCEDISABLED
+    }
+
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
     private void ApplyFullscreen()
     {
@@ -211,8 +272,7 @@ public partial class ShellWindow : Window
             (MinWidth, MinHeight) = (0, 0); // an upright screen is narrower than the smallest window
             // The custom title bar trims a maximised window to the space above the taskbar, cutting off the player's
             // buttons even though the window itself is the size of the screen. There is no title bar in full screen.
-            _chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
-            System.Windows.Shell.WindowChrome.SetWindowChrome(this, null);
+            SetTitleBar(false);
             WindowState = WindowState.Maximized;
             CoverScreen();
             _vm.ShowFull();
@@ -221,7 +281,7 @@ public partial class ShellWindow : Window
         {
             WindowState = WindowState.Normal;
             ResizeMode = ResizeMode.CanResize;
-            System.Windows.Shell.WindowChrome.SetWindowChrome(this, _chrome);
+            SetTitleBar(true);
             (MinWidth, MinHeight) = _smallest;
             WindowState = _beforeFullscreen == WindowState.Minimized ? WindowState.Normal : _beforeFullscreen;
         }
@@ -239,6 +299,21 @@ public partial class ShellWindow : Window
         if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref info)) return;
         var area = info.Monitor;
         SetWindowPos(window, IntPtr.Zero, area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top, 0x0004 | 0x0010 | 0x0020); // same order, no focus, redo the frame
+    }
+
+    internal void SetTitleBar(bool on)
+    {
+        if (!on) _chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, on ? _chrome : null);
+        // Changing the title bar paints the window's own background white, which shows as a white box over the video.
+        SeeThrough();
+        Dispatcher.BeginInvoke(SeeThrough, System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
+    private void SeeThrough()
+    {
+        if (PresentationSource.FromVisual(this) is System.Windows.Interop.HwndSource { CompositionTarget: { } target })
+            target.BackgroundColor = Colors.Transparent;
     }
 
     // ---- Maximising a window with no frame: stop at the taskbar, except when full screen ---------------------------
@@ -302,7 +377,7 @@ public partial class ShellWindow : Window
     public void PopOut()
     {
         if (!_vm.Player.HasContent) return;
-        if (_fullscreen) _vm.Player.ToggleFullscreenCommand.Execute(null);
+        if (_vm.Player.IsFullscreen) _vm.Player.ToggleFullscreenCommand.Execute(null);
         _vm.Dock();
         if (_popOut != null) { _popOut.Activate(); return; }
         _popOutClosing = false;
@@ -369,7 +444,7 @@ public partial class ShellWindow : Window
     /// <summary>Keys the player answers to from any screen. Arrows stay with the screen.</summary>
     private bool IsPlayerKey(Key key, ModifierKeys mods) =>
         key is >= Key.D0 and <= Key.D9 or >= Key.NumPad0 and <= Key.NumPad9
-            or Key.MediaPlayPause or Key.VolumeUp or Key.VolumeDown or Key.VolumeMute or Key.M
+            or Key.MediaPlayPause or Key.M
         || key == Key.Enter && _vm.Player.HasDigits
         || key == Key.F && mods == ModifierKeys.None && _vm.Player.HasContent
         || key is Key.R or Key.S && mods == ModifierKeys.Control;

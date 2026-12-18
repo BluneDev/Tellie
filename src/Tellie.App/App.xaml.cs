@@ -85,6 +85,8 @@ public partial class App : Application
                 shell.WindowStartupLocation = WindowStartupLocation.Manual;
                 (shell.Left, shell.Top, shell.ShowActivated, shell.ShowInTaskbar) = (-20000, 0, false, false);
             }
+            // Not for an off-screen screenshot: maximising would bring it onto a real monitor.
+            else if (settings.Current.StartMaximised) shell.WindowState = WindowState.Maximized;
             SessionEnding += (_, _) => shell.ReallyClose = true;
             shell.Show();
             var lifecycle = Services.GetRequiredService<AppLifecycle>();
@@ -149,7 +151,7 @@ public partial class App : Application
         s.AddSingleton<UserDataRepository>(); s.AddSingleton<RecordingRepository>(); s.AddSingleton<SearchRepository>();
         s.AddSingleton<EpgService>(); s.AddSingleton<PlaylistSyncService>(); s.AddSingleton<BackupService>();
         s.AddSingleton(p => new LogoService(p.GetRequiredService<HttpClient>(), p.GetRequiredService<SettingsStore>(), AppPaths.LogoDir, p.GetService<ILogger<LogoService>>()));
-        s.AddSingleton(p => new Tellie.Core.Sports.EspnClient(p.GetRequiredService<HttpClient>()));
+        s.AddSingleton(p => new Tellie.Core.Sports.EspnClient(p.GetRequiredService<HttpClient>(), System.IO.Path.Combine(AppPaths.Root, "scores")));
 
         s.AddSingleton<StatusService>(); s.AddSingleton<ThemeService>();
         s.AddSingleton<ProviderCache>(); s.AddSingleton<ChannelIndex>(); s.AddSingleton<ParentalService>();

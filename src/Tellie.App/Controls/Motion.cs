@@ -46,13 +46,38 @@ public static class Motion
     private static void Enter(FrameworkElement element)
     {
         if (!Enabled) return;
-        element.BeginAnimation(UIElement.OpacityProperty, Release(Fade(0, element.Opacity, 420)));
+        // Inside something that is itself fading in, a second fade only makes it uneven.
+        if (!IsArriving(VisualTreeHelper.GetParent(element)))
+        {
+            Arriving.AddOrUpdate(element, Environment.TickCount64 + 460);
+            FadeIn(element, 0, 420);
+        }
         double x = GetFromX(element), y = GetFromY(element);
         if (x == 0 && y == 0) return;
         var move = new TranslateTransform();
         element.RenderTransform = move;
         move.BeginAnimation(TranslateTransform.XProperty, Animation(x, 0, 460));
         move.BeginAnimation(TranslateTransform.YProperty, Animation(y, 0, 460));
+    }
+
+    // When each element that is fading in will have finished.
+    private static readonly ConditionalWeakTable<UIElement, object> Arriving = new();
+
+    private static bool IsArriving(DependencyObject? at)
+    {
+        for (; at is Visual; at = VisualTreeHelper.GetParent(at))
+            if (at is UIElement u && Arriving.TryGetValue(u, out var until) && Environment.TickCount64 < (long)until) return true;
+        return false;
+    }
+
+    private static void FadeIn(UIElement element, double from, int ms)
+    {
+        // Where it rests, not what it shows part way through another fade: fading to that, it then jumped to full.
+        var rest = (double)element.GetAnimationBaseValue(UIElement.OpacityProperty);
+        var clock = Release(Fade(from * rest, rest, ms)).CreateClock();
+        element.ApplyAnimationClock(UIElement.OpacityProperty, clock);
+        // From this frame, not the next: one frame at full strength before the fade starts is a flash.
+        clock.Controller?.SeekAlignedToLastTick(TimeSpan.Zero, TimeSeekOrigin.BeginTime);
     }
 
     // Lets go of the property when finished, so code that sets it afterwards is obeyed.
@@ -92,8 +117,8 @@ public static class Motion
     /// <summary>A short fade through, for content that has just been replaced.</summary>
     public static void Pulse(UIElement element)
     {
-        if (!Enabled || !element.IsVisible) return;
-        element.BeginAnimation(UIElement.OpacityProperty, Release(Fade(0, element.Opacity, 420)));
+        if (!Enabled || !element.IsVisible || IsArriving(element)) return;
+        FadeIn(element, 0.3, 420); // not from nothing, which reads as a blink
     }
 
     // ---- Gliding lists ---------------------------------------------------------------------------------------------

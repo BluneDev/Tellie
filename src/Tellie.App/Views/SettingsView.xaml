@@ -6,7 +6,7 @@
     <Grid Background="{DynamicResource TvPage}">
         <Button x:Name="Leave" Style="{StaticResource TvItem}" c:Tv.Radius="13" Content="◀" Width="26" Height="26" Padding="0"
                 HorizontalContentAlignment="Center" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,43,0,0"
-                FontSize="11" Opacity="0.7" ToolTip="Back to Live TV"/>
+                FontSize="11" Opacity="0.7" ToolTip="Back"/>
         <Grid Margin="48,24,48,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="80"/>

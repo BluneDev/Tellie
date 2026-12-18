@@ -54,6 +54,16 @@ public class LogoSetTests
     public void Stray_symbols_after_a_name_are_ignored() =>
         Assert.Equal("countries/united-kingdom/sky-sports-main-event-uk.png", LogoSet.Match(Families, "SKY SPORTS MAIN EVENT &"));
 
+    [Theory]
+    [InlineData("TNT SPORT 1", "countries/united-kingdom/tnt-sports-1-uk.png")]
+    [InlineData("TNT SPORT ULTIMATE", "countries/united-kingdom/tnt-sports-ultimate-uk.png")]
+    public void Sport_and_sports_are_the_same(string channel, string expected) =>
+        Assert.Equal(expected, LogoSet.Match(LogoSet.Build(new[]
+        {
+            "countries/united-kingdom/tnt-sports-1-uk.png",
+            "countries/united-kingdom/tnt-sports-ultimate-uk.png",
+        }, "united-kingdom"), channel));
+
     // One word is too little to go by: "BBC 2" is its own channel, not just more BBC.
     [Theory]
     [InlineData("BBC 2")]

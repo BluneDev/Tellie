@@ -46,6 +46,7 @@ public sealed class AppSettings
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;
     public bool StartMinimisedToTray { get; set; }
+    public bool StartMaximised { get; set; } = true; // the window, not full screen
     public bool CloseToTray { get; set; } = true;
     public bool StopPlaybackInTray { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
@@ -71,6 +72,7 @@ public sealed class AppSettings
     public bool RemoveNameSymbols { get; set; }
     public bool HideHeaderChannels { get; set; }
     public VodSort VodSort { get; set; } = VodSort.Playlist;
+    public PosterSize PosterSize { get; set; } = PosterSize.Large;
     public int PlaylistUpdateHours { get; set; } = 24;
 
     // Playback
@@ -121,7 +123,7 @@ public sealed class AppSettings
         EndLateMin = Math.Clamp(EndLateMin, 0, 60);
         AudioDelayMs = Math.Clamp(AudioDelayMs, -1000, 1000);
         BufferSeconds = Math.Clamp(BufferSeconds, 0, 60);
-        Volume = Math.Clamp(Volume, 0, 200);
+        Volume = Math.Clamp(Volume, 0, 100);
         AgeLimit = Math.Clamp(AgeLimit, 0, 21);
         return this;
     }

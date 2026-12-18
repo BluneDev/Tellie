@@ -36,6 +36,7 @@ public sealed class AppLifecycle
         };
 
         Tray = new TrayService(shell, _settings, _status);
+        Tray.EnsureIcon(); // by the clock the whole time Tellie runs, open or put away
         shell.ConfirmClose = () => ConfirmClose(shell);
         if (_settings.Current.StartMinimisedToTray) shell.Dispatcher.BeginInvoke(() => Tray.HideToTray(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 

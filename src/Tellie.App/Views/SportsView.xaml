@@ -4,6 +4,7 @@
              Focusable="False">
     <Grid>
         <StackPanel x:Name="Pills" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="24,62,0,0"/>
+        <StackPanel x:Name="Picker" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,62,24,0"/>
         <Grid x:Name="Body" Margin="24,98,24,12"/>
     </Grid>
 </UserControl>

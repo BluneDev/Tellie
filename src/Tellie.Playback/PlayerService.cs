@@ -30,6 +30,7 @@ public sealed class PlayerService : IDisposable
     private readonly ILogger? _log;
     private LibVLC? _vlc;
     private LoopbackRelay? _liveStream;
+    private readonly LiveDelay _delay = new();
     private PlayRequest? _current;
     private bool _triedDirect;
     private volatile bool _switching; // stopping only to start the next stream: not news for the screen
@@ -106,6 +107,7 @@ public sealed class PlayerService : IDisposable
     private void Set(PlayerState s)
     {
         if (State == s) return;
+        if (s == PlayerState.Paused) _delay.Paused();
         State = s; StateChanged?.Invoke(s);
     }
 
@@ -241,7 +243,7 @@ public sealed class PlayerService : IDisposable
         return await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
     }
 
-    private void ReleaseLiveStream() { var s = _liveStream; _liveStream = null; s?.Dispose(); }
+    private void ReleaseLiveStream() { var s = _liveStream; _liveStream = null; _delay.Reset(); s?.Dispose(); }
 
     public void Stop()
     {
@@ -258,6 +260,8 @@ public sealed class PlayerService : IDisposable
     /// <summary>A live channel that can be paused and wound back, because what has been received is kept.</summary>
     public bool CanRewind => _liveStream != null && _vlc != null && _current != null;
 
+    public bool IsBehindLive => CanRewind && _delay.Behind;
+
     /// <summary>Winds live TV back or forward. Returns how far behind live it now is, or null if it cannot be.</summary>
     public TimeSpan? Rewind(TimeSpan by)
     {
@@ -268,6 +272,7 @@ public sealed class PlayerService : IDisposable
         try { Player.Stop(); } // as when changing channel: the old picture output cannot be reused
         finally { _switching = false; }
         var behind = _liveStream!.Jump(by, TimeSpan.FromMilliseconds(caching));
+        _delay.Moved(behind);
         Set(PlayerState.Opening);
         var media = new Media(_vlc!, _liveStream.Url); // the same connection to the provider, read from another place
         Show(media, req);
@@ -280,7 +285,7 @@ public sealed class PlayerService : IDisposable
     public long PositionMs => Player?.Time ?? 0;
     public long LengthMs => Player?.Length ?? 0;
 
-    public int Volume { get => Player.Volume; set => Player.Volume = Math.Clamp(value, 0, 200); }
+    public int Volume { get => Player.Volume; set => Player.Volume = Math.Clamp(value, 0, 100); }
     public bool Muted { get => Player.Mute; set => Player.Mute = value; }
 
     public IReadOnlyList<TrackInfo> AudioTracks => Convert(Player.AudioTrackDescription);
