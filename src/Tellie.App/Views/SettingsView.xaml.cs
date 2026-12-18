@@ -476,8 +476,16 @@ public partial class SettingsView : UserControl, ITvPage
         Follow(item, ((StackPanel)((DockPanel)update.Content).Children[^1]).Children.OfType<TextBlock>().Last());
         Row("Edit", "Address, login and options", null, () => _lists.EditCommand.Execute(item));
         Row("In Use", "Show this playlist's channels, films and series", Tv.Switch(item.Provider.Enabled), () => _ = _lists.ToggleCommand.ExecuteAsync(item));
+        var mediaServer = item.Provider.Type is ProviderType.Jellyfin or ProviderType.Emby;
+        if (!mediaServer) KindRow(item, "Channels", "Live channels from this playlist", Kind.Live);
+        KindRow(item, "Films", "Films from this playlist", Kind.Movie);
+        KindRow(item, "Series", "Series from this playlist", Kind.Series);
         Row("Remove", "Deletes it and everything loaded from it", null, () => _ = _lists.DeleteCommand.ExecuteAsync(item));
     }
+
+    /// <summary>One switch per kind of content: off removes it from this playlist, on downloads it.</summary>
+    private void KindRow(PlaylistItem item, string title, string detail, Kind kind) =>
+        Row(title, detail, Tv.Switch(item.Provider.Loads(kind)), () => _ = _lists.SetKindAsync(item, kind, !item.Provider.Loads(kind)));
 
     /// <summary>Words to take out of names, for each playlist.</summary>
     private void BuildStrips()

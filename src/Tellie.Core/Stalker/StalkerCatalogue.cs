@@ -78,7 +78,11 @@ public sealed class StalkerCatalogue(StalkerClient client, long providerId)
     // ---- movies and series --------------------------------------------------------------------------------------
 
     /// <summary>Movies and the old-style series (is_series=1) come from the same pages.</summary>
-    public async Task<StalkerVod> VodAsync(CancellationToken ct = default)
+    /// <param name="firstPageOnly">
+    /// Just the first page of each category (the newest titles), several categories at a time: seconds, not an hour, on a big portal.
+    /// <see cref="CompleteVodCategoryAsync"/> fetches the rest of a category when it is opened.
+    /// </param>
+    public async Task<StalkerVod> VodAsync(CancellationToken ct = default, bool firstPageOnly = false)
     {
         var cats = Categories(await client.CallAsync(ct, ("type", "vod"), ("action", "get_categories")).ConfigureAwait(false), Kind.Movie);
         var movies = new List<Movie>();
@@ -86,57 +90,95 @@ public sealed class StalkerCatalogue(StalkerClient client, long providerId)
         var seriesCats = new Dictionary<string, Category>();
         var done = 0; var seen = 0;
         client.RowsRead = n => { var total = Interlocked.Add(ref seen, n); Progress?.Invoke($"Loading movies... {total:N0} titles (category {Volatile.Read(ref done)} of {cats.Count})"); };
-        foreach (var c in cats)
+        var rowsPerCategory = new List<JsonElement>[cats.Count];
+        using var gate = new SemaphoreSlim(firstPageOnly ? StalkerClient.PageConcurrency : 1);
+        await Task.WhenAll(cats.Select(async (c, i) =>
         {
-            Interlocked.Increment(ref done);
-            foreach (var r in await client.PagedAsync(ct, ("type", "vod"), ("category", c.RemoteId), ("sortby", "added")).ConfigureAwait(false))
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
             {
-                var id = Field(r, "id");
-                if (id == null) continue;
-                var name = Field(r, "name") ?? Field(r, "o_name") ?? id;
-                if (Field(r, "is_series") == "1")
-                {
-                    series.Add(new Series
-                    {
-                        RemoteId = "vod:" + id, CategoryRemoteId = "vod:" + c.RemoteId, Name = name, Poster = Logo(Field(r, "screenshot_uri")),
-                        Year = Year(Field(r, "year")), Rating = Rating(r), AddedAt = AddedMs(Field(r, "added")) ?? 0,
-                    });
-                    seriesCats["vod:" + c.RemoteId] = new Category { Kind = Kind.Series, RemoteId = "vod:" + c.RemoteId, Name = c.Name };
-                }
-                else if (Field(r, "cmd") is { } cmd)
-                    movies.Add(new Movie
-                    {
-                        RemoteId = id, CategoryRemoteId = c.RemoteId, Name = name, Poster = Logo(Field(r, "screenshot_uri")), Year = Year(Field(r, "year")),
-                        Rating = Rating(r), StreamUrl = new StalkerLink(providerId, "vod", cmd).ToString(), AddedAt = AddedMs(Field(r, "added")) ?? 0,
-                    });
+                rowsPerCategory[i] = await client.PagedAsync(firstPageOnly ? 1 : int.MaxValue, ct, ("type", "vod"), ("category", c.RemoteId), ("sortby", "added")).ConfigureAwait(false);
+                Interlocked.Increment(ref done);
             }
-        }
+            finally { gate.Release(); }
+        })).ConfigureAwait(false);
+        for (var i = 0; i < cats.Count; i++) foreach (var r in rowsPerCategory[i]) AddVodRow(r, cats[i], movies, series, seriesCats);
         client.RowsRead = null;
         return new StalkerVod(cats, movies, seriesCats.Values.ToList(), series);
     }
 
-    /// <summary>Older portals have no series module: then only the ones inside the video list.</summary>
-    public async Task<(List<Category> Categories, List<Series> Series)> SeriesModuleAsync(CancellationToken ct = default)
+    /// <summary>Every title of one movie category, which a first-page-only import left short.</summary>
+    public async Task<StalkerVod> CompleteVodCategoryAsync(Category category, CancellationToken ct = default)
+    {
+        var movies = new List<Movie>(); var series = new List<Series>(); var seriesCats = new Dictionary<string, Category>();
+        client.RowsRead = n => Progress?.Invoke($"Loading {category.Name}...");
+        foreach (var r in await client.PagedAsync(ct, ("type", "vod"), ("category", category.RemoteId), ("sortby", "added")).ConfigureAwait(false))
+            AddVodRow(r, category, movies, series, seriesCats);
+        client.RowsRead = null;
+        return new StalkerVod(new(), movies, seriesCats.Values.ToList(), series);
+    }
+
+    private void AddVodRow(JsonElement r, Category c, List<Movie> movies, List<Series> series, Dictionary<string, Category> seriesCats)
+    {
+        var id = Field(r, "id");
+        if (id == null) return;
+        var name = Field(r, "name") ?? Field(r, "o_name") ?? id;
+        if (Field(r, "is_series") == "1")
+        {
+            series.Add(new Series
+            {
+                RemoteId = "vod:" + id, CategoryRemoteId = "vod:" + c.RemoteId, Name = name, Poster = Logo(Field(r, "screenshot_uri")),
+                Year = Year(Field(r, "year")), Rating = Rating(r), AddedAt = AddedMs(Field(r, "added")) ?? 0,
+            });
+            seriesCats["vod:" + c.RemoteId] = new Category { Kind = Kind.Series, RemoteId = "vod:" + c.RemoteId, Name = c.Name };
+        }
+        else if (Field(r, "cmd") is { } cmd)
+            movies.Add(new Movie
+            {
+                RemoteId = id, CategoryRemoteId = c.RemoteId, Name = name, Poster = Logo(Field(r, "screenshot_uri")), Year = Year(Field(r, "year")),
+                Rating = Rating(r), StreamUrl = new StalkerLink(providerId, "vod", cmd).ToString(), AddedAt = AddedMs(Field(r, "added")) ?? 0,
+            });
+    }
+
+    /// <summary>Older portals have no series module: then only the ones inside the video list. <paramref name="firstPageOnly"/>: see <see cref="VodAsync"/>.</summary>
+    public async Task<(List<Category> Categories, List<Series> Series)> SeriesModuleAsync(CancellationToken ct = default, bool firstPageOnly = false)
     {
         try
         {
             var cats = Categories(await client.CallAsync(ct, ("type", "series"), ("action", "get_categories")).ConfigureAwait(false), Kind.Series);
-            var list = new List<Series>();
             var done = 0; var seen = 0;
             client.RowsRead = n => { var total = Interlocked.Add(ref seen, n); Progress?.Invoke($"Loading series... {total:N0} titles (category {Volatile.Read(ref done)} of {cats.Count})"); };
-            foreach (var c in cats)
+            var rows = new List<JsonElement>[cats.Count];
+            using var gate = new SemaphoreSlim(firstPageOnly ? StalkerClient.PageConcurrency : 1);
+            await Task.WhenAll(cats.Select(async (c, i) =>
             {
-                Interlocked.Increment(ref done);
-                foreach (var r in await client.PagedAsync(ct, ("type", "series"), ("category", c.RemoteId)).ConfigureAwait(false))
-                    if (Field(r, "id") is { } id)
-                        list.Add(new Series { RemoteId = id, CategoryRemoteId = c.RemoteId, Name = Field(r, "name") ?? id, Poster = Logo(Field(r, "screenshot_uri")), Year = Year(Field(r, "year")), Rating = Rating(r) });
-            }
+                await gate.WaitAsync(ct).ConfigureAwait(false);
+                try { rows[i] = await client.PagedAsync(firstPageOnly ? 1 : int.MaxValue, ct, ("type", "series"), ("category", c.RemoteId)).ConfigureAwait(false); Interlocked.Increment(ref done); }
+                finally { gate.Release(); }
+            })).ConfigureAwait(false);
+            var list = new List<Series>();
+            for (var i = 0; i < cats.Count; i++) list.AddRange(SeriesRows(rows[i], cats[i]));
+            client.RowsRead = null;
             return (cats, list);
         }
         catch (StalkerException) { throw; }
         catch (Exception e) when (e is HttpRequestException or JsonException) { return (new(), new()); }
     }
 
+    /// <summary>Every title of one series category, which a first-page-only import left short.</summary>
+    public async Task<List<Series>> CompleteSeriesCategoryAsync(Category category, CancellationToken ct = default)
+    {
+        client.RowsRead = n => Progress?.Invoke($"Loading {category.Name}...");
+        var rows = await client.PagedAsync(ct, ("type", "series"), ("category", category.RemoteId)).ConfigureAwait(false);
+        client.RowsRead = null;
+        return SeriesRows(rows, category).ToList();
+    }
+
+    private IEnumerable<Series> SeriesRows(IEnumerable<JsonElement> rows, Category c) =>
+        rows.Where(r => Field(r, "id") != null).Select(r => new Series
+        {
+            RemoteId = Field(r, "id")!, CategoryRemoteId = c.RemoteId, Name = Field(r, "name") ?? Field(r, "id")!, Poster = Logo(Field(r, "screenshot_uri")), Year = Year(Field(r, "year")), Rating = Rating(r),
+        });
     public async Task<(Series Series, List<Episode> Episodes)> SeriesDetailAsync(Series series, CancellationToken ct = default)
     {
         var module = series.RemoteId.StartsWith("vod:", StringComparison.Ordinal) ? "vod" : "series";

@@ -12,6 +12,11 @@ public sealed class CatalogueData
     public List<Series> Series { get; set; } = new();
     /// <summary>Kinds that were actually fetched. Content of other kinds is left alone.</summary>
     public HashSet<Kind> Kinds { get; set; } = new();
+    /// <summary>
+    /// Only the first page of each movie and series category was fetched (a Stalker portal): titles already saved from earlier fills
+    /// are kept, not deleted for being absent here.
+    /// </summary>
+    public bool PartialVod { get; set; }
 }
 
 /// <summary>Categories, channels, movies, series and episodes, plus the per-channel user edits kept across syncs.</summary>
@@ -69,7 +74,7 @@ public sealed class CatalogueRepository
                 ON CONFLICT(providerId,remoteId) DO UPDATE SET categoryId=excluded.categoryId, name=excluded.name, poster=excluded.poster,
                   year=excluded.year, rating=excluded.rating, streamUrl=excluded.streamUrl, addedAt=excluded.addedAt
                 """, ms.Select(x => new { ProviderId = providerId, CategoryId = Cat(Kind.Movie, x.CategoryRemoteId), x.RemoteId, x.Name, x.Poster, x.Year, x.Rating, x.StreamUrl, x.AddedAt }), tx);
-            await DeleteMissing(c, tx, "movie", providerId, ms.Select(x => x.RemoteId));
+            if (!data.PartialVod) await DeleteMissing(c, tx, "movie", providerId, ms.Select(x => x.RemoteId));
         }
         if (data.Kinds.Contains(Kind.Series))
         {
@@ -81,9 +86,46 @@ public sealed class CatalogueRepository
                   year=excluded.year, rating=excluded.rating, addedAt=excluded.addedAt,
                   backdrop=COALESCE(excluded.backdrop, backdrop), plot=COALESCE(excluded.plot, plot), genre=COALESCE(excluded.genre, genre)
                 """, ss.Select(x => new { ProviderId = providerId, CategoryId = Cat(Kind.Series, x.CategoryRemoteId), x.RemoteId, x.Name, x.Poster, x.Year, x.Rating, x.AddedAt, x.Backdrop, x.Plot, x.Genre }), tx);
-            await DeleteMissing(c, tx, "series", providerId, ss.Select(x => x.RemoteId));
+            if (!data.PartialVod) await DeleteMissing(c, tx, "series", providerId, ss.Select(x => x.RemoteId));
         }
         await c.ExecuteAsync("UPDATE provider SET lastSync=@now WHERE id=@providerId", new { providerId, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, tx);
+        await tx.CommitAsync(ct);
+    }
+
+    /// <summary>Adds (or refreshes) movies and series in categories that already exist, without touching anything else: the rest of a category a portal gave only a first page of.</summary>
+    public async Task AddVodAsync(long providerId, IReadOnlyList<Category> categories, IReadOnlyList<Movie> movies, IReadOnlyList<Series> series, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
+        // A category the first page did not have (series found inside a movie list) is made, after the others.
+        await c.ExecuteAsync("""
+            INSERT INTO category(providerId,kind,remoteId,name,sortOrder)
+            VALUES(@ProviderId,@Kind,@RemoteId,@Name,(SELECT COALESCE(MAX(sortOrder),0)+1 FROM category WHERE providerId=@ProviderId AND kind=@Kind))
+            ON CONFLICT(providerId,kind,remoteId) DO NOTHING
+            """, categories.DistinctBy(x => (x.Kind, x.RemoteId)).Select(x => new { ProviderId = providerId, Kind = (int)x.Kind, x.RemoteId, x.Name }), tx);
+        await c.ExecuteAsync("""
+            INSERT INTO movie(providerId,categoryId,remoteId,name,poster,year,rating,streamUrl,addedAt)
+            VALUES(@ProviderId,(SELECT id FROM category WHERE providerId=@ProviderId AND kind=@Kind AND remoteId=@CategoryRemoteId),@RemoteId,@Name,@Poster,@Year,@Rating,@StreamUrl,@AddedAt)
+            ON CONFLICT(providerId,remoteId) DO UPDATE SET categoryId=excluded.categoryId, name=excluded.name, poster=excluded.poster,
+              year=excluded.year, rating=excluded.rating, streamUrl=excluded.streamUrl, addedAt=excluded.addedAt
+            """, movies.DistinctBy(x => x.RemoteId).Select(x => new { ProviderId = providerId, Kind = (int)Kind.Movie, x.CategoryRemoteId, x.RemoteId, x.Name, x.Poster, x.Year, x.Rating, x.StreamUrl, x.AddedAt }), tx);
+        await c.ExecuteAsync("""
+            INSERT INTO series(providerId,categoryId,remoteId,name,poster,year,rating,addedAt)
+            VALUES(@ProviderId,(SELECT id FROM category WHERE providerId=@ProviderId AND kind=@Kind AND remoteId=@CategoryRemoteId),@RemoteId,@Name,@Poster,@Year,@Rating,@AddedAt)
+            ON CONFLICT(providerId,remoteId) DO UPDATE SET categoryId=excluded.categoryId, name=excluded.name, poster=excluded.poster,
+              year=excluded.year, rating=excluded.rating, addedAt=excluded.addedAt
+            """, series.DistinctBy(x => x.RemoteId).Select(x => new { ProviderId = providerId, Kind = (int)Kind.Series, x.CategoryRemoteId, x.RemoteId, x.Name, x.Poster, x.Year, x.Rating, x.AddedAt }), tx);
+        await tx.CommitAsync(ct);
+    }
+
+    /// <summary>Removes everything of one kind that a playlist gave (its categories too), when that kind is switched off for it.</summary>
+    public async Task ClearKindAsync(long providerId, Kind kind, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
+        var table = kind switch { Kind.Live => "channel", Kind.Movie => "movie", _ => "series" };
+        await c.ExecuteAsync($"DELETE FROM {table} WHERE providerId=@providerId", new { providerId }, tx);
+        await c.ExecuteAsync("DELETE FROM category WHERE providerId=@providerId AND kind=@k", new { providerId, k = (int)kind }, tx);
         await tx.CommitAsync(ct);
     }
 

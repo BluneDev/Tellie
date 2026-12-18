@@ -17,6 +17,9 @@ public sealed partial class PlayerView
     private readonly DispatcherTimer _score = new() { Interval = TimeSpan.FromSeconds(60) };
     private Button? _scoreButton;
     private int _scoreTicket;
+    /// <summary>The Scoreboard is switched on for what is playing; it stays hidden until its first update has been drawn (<see cref="_scoreReady"/>).</summary>
+    private bool _scoreOn, _scoreReady;
+    private long _scoreFor;
 
     private static readonly Brush ScoreRowBack = Frozen(Color.FromArgb(0x26, 255, 255, 255));
     private static readonly Brush ScoreWatchBack = Frozen(Color.FromArgb(0x4D, 255, 255, 255));
@@ -27,7 +30,7 @@ public sealed partial class PlayerView
     private bool ScoreboardShowing(AppSettings s) =>
         s.ScoreboardOn && s.ScoreboardButton && _vm?.Playback.Current?.Kind == PlaybackKind.Live;
 
-    private void SetUpScoreboard() => _score.Tick += (_, _) => { if (_active && ScorePanel.Visibility == Visibility.Visible) _ = RefreshScoreboardAsync(); };
+    private void SetUpScoreboard() => _score.Tick += (_, _) => { if (_active && _scoreOn) _ = RefreshScoreboardAsync(); };
 
     /// <summary>The football button beside Record: lit while the Scoreboard is up.</summary>
     private Button? ScoreboardButton(Panel row, bool live)
@@ -66,7 +69,11 @@ public sealed partial class PlayerView
     {
         var s = Service<SettingsStore>().Current;
         var on = _active && ScoreboardShowing(s);
-        ScorePanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        // Nothing is shown until the scores have arrived: not an empty panel, and not the last channel's board.
+        var channelId = _vm?.Playback.Current?.Channel?.Id ?? 0;
+        if (!on || !_scoreOn || channelId != _scoreFor) _scoreReady = false;
+        _scoreOn = on; _scoreFor = channelId;
+        ScorePanel.Visibility = on && _scoreReady ? Visibility.Visible : Visibility.Collapsed;
         StyleScoreboardButton();
         if (!on) { _score.Stop(); _scoreTicket++; return; }
         ScorePanel.HorizontalAlignment = s.ScoreboardSide == "Left" ? HorizontalAlignment.Left : HorizontalAlignment.Right;
@@ -143,6 +150,8 @@ public sealed partial class PlayerView
             foreach (var line in view.Others) ScoreBody.Children.Add(ScoreRow(line));
         }
         if (view.Note.Length > 0) ScoreBody.Children.Add(Text(view.Note, 12, FontWeights.Normal, ScoreMuted, new Thickness(2, 0, 0, 0)));
+        _scoreReady = true;
+        if (_scoreOn) ScorePanel.Visibility = Visibility.Visible;
     }
 
     private static TextBlock Text(string text, double size, FontWeight weight, Brush? brush, Thickness margin) => new()

@@ -85,6 +85,7 @@ public partial class SearchView : UserControl, ITvPage
             var button = tile(r);
             button.Margin = new Thickness(0, 0, 10, 0);
             button.Tag = r;
+            AddMenu(button, r);
             row.Children.Add(button);
         }
         _rows.Add(row);
@@ -94,6 +95,24 @@ public partial class SearchView : UserControl, ITvPage
         };
         Tv.SidewaysWheel(scroll);
         Sections.Children.Add(scroll);
+    }
+
+    /// <summary>Right-click (or the menu key) on a result: favourites, as on the other pages.</summary>
+    private void AddMenu(Button button, SearchResult r)
+    {
+        async void Menu()
+        {
+            var fav = await _vm!.IsFavouriteAsync(r);
+            if (fav == null) return;
+            var what = r.Group == "On TV" ? "channel " : "";
+            TvMenu.Show(r.Title, new[]
+            {
+                new MenuEntry("Open", () => _ = _vm.OpenCommand.ExecuteAsync(r)),
+                new MenuEntry(fav == true ? $"Remove {what}from favourites" : $"Add {what}to favourites", () => _ = _vm.ToggleFavouriteAsync(r)),
+            });
+        }
+        button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
+        button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
     }
 
     private Button Tile(SearchResult r, UIElement content, double width)
