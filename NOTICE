@@ -23,7 +23,7 @@ Third-party components
 
 Outside services the program can contact when you turn the matching feature on
 (an installed copy checks GitHub for updates unless you turn that off):
-  ESPN public scoreboard API, jolpi.ca (Ergast mirror, Formula 1 tables),
-  epgshare01.online (open-source guide files), github.com (updates), your own
-  playlist providers.
+  ESPN public scoreboard and search APIs, jolpi.ca (Ergast mirror, Formula 1 tables),
+  epgshare01.online and i.mjh.nz (open-source guide files), github.com (updates, and
+  tv-logo/tv-logos channel logos), your own playlist providers.
 This program supplies no channels, streams or other content.

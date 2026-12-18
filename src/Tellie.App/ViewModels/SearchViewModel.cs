@@ -1,3 +1,4 @@
+using Tellie.App.Infrastructure;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -69,7 +70,7 @@ public sealed partial class SearchViewModel : ObservableObject
             {
                 if (cts.IsCancellationRequested) return;
                 if (h.Kind == Kind.Live && chans.TryGetValue(h.ItemId, out var c))
-                    list.Add(new SearchResult { Group = "Channels", Title = c.DisplayName, Detail = c.DisplayNumber is int n ? "Channel " + n : "", Logo = c.DisplayLogo, Badge = "LIVE", Target = c });
+                    list.Add(new SearchResult { Group = "Channels", Title = c.DisplayName, Detail = c.DisplayNumber is int n ? "Channel " + n : "", Logo = ChannelLogos.For(c), Badge = "LIVE", Target = c });
                 else if (h.Kind == Kind.Movie && await _cat.GetMovieAsync(h.ItemId) is { } m)
                     list.Add(new SearchResult { Group = "Movies", Title = m.Name, Detail = m.Year?.ToString() ?? "", Logo = m.Poster, Badge = "MOVIE", Target = m });
                 else if (h.Kind == Kind.Series && await _cat.GetSeriesByIdAsync(h.ItemId) is { } s)
@@ -82,7 +83,7 @@ public sealed partial class SearchViewModel : ObservableObject
                 {
                     if (!chans.TryGetValue(p.ChannelId, out var ch) || ch.Hidden) continue;
                     var when = p.IsOn(now) ? "On now" : p.StartTime.LocalDateTime.ToString("ddd d MMM HH:mm");
-                    list.Add(new SearchResult { Group = "On TV", Title = p.Title, Detail = $"{ch.DisplayName} · {when}", Logo = ch.DisplayLogo, Badge = p.IsOn(now) ? "NOW" : "LATER", Target = ch, Programme = p });
+                    list.Add(new SearchResult { Group = "On TV", Title = p.Title, Detail = $"{ch.DisplayName} · {when}", Logo = ChannelLogos.For(ch), Badge = p.IsOn(now) ? "NOW" : "LATER", Target = ch, Programme = p });
                 }
             }
             if (cts.IsCancellationRequested) return;

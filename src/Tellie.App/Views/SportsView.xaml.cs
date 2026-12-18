@@ -19,7 +19,11 @@ public partial class SportsView : UserControl, ITvPage
     private League? _visitFrom;
     private string _back = "home";
     private League? _homeLeague;
-    private int _ticket;
+    private int _ticket, _searchTicket;
+    private string _teamQuery = "";
+    private bool _focusSearch;
+    private Func<Task>? _search;
+    private readonly System.Windows.Threading.DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private League? _tableLeague, _teamLeague;
     private League? _upcomingLeague;    // null for all the followed competitions
     private Grid? _hero;
@@ -30,6 +34,7 @@ public partial class SportsView : UserControl, ITvPage
     public SportsView()
     {
         InitializeComponent();
+        _typing.Tick += (_, _) => { _typing.Stop(); _ = _search?.Invoke(); };
         DataContextChanged += (_, _) =>
         {
             if (_vm != null || DataContext is not SportsViewModel vm) return;
@@ -73,6 +78,8 @@ public partial class SportsView : UserControl, ITvPage
             _pills[key] = pill;
             Pills.Children.Add(pill);
         }
+        var find = Tv.Button("TvPill", Tv.Row(Tv.Icon(Icons.Search, 12).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 6, 0)), Tv.Text("Find a team", 13)), FindTeam);
+        Pills.Children.Add(find);
     }
 
     private void Go(string page)
@@ -82,7 +89,19 @@ public partial class SportsView : UserControl, ITvPage
         _ = ShowAsync(keepFocus: true);
     }
 
+    /// <summary>Straight to the search box, from any SportsHub page.</summary>
+    private void FindTeam()
+    {
+        _vm!.Sport = "Football";
+        _pills["sport"].Content = "Sport: Football ▾";
+        _teamLeague = null;
+        _section = "teams";
+        _focusSearch = true;
+        Go("settings");
+    }
+
     private void ChooseSport()
+
     {
         var entries = _vm!.Sports.Select(s => new MenuEntry(s, () =>
         {
@@ -527,7 +546,8 @@ public partial class SportsView : UserControl, ITvPage
     private Button FixtureRow(GameItem g, string when, bool detail)
     {
         var grid = new Grid();
-        foreach (var width in new[] { 74.0, 0, 22, 46, 22, 0 })
+        // The empty last column is as wide as the time, so the match sits in the middle of the row.
+        foreach (var width in new[] { 74.0, 0, 22, 46, 22, 0, 74 })
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -547,8 +567,8 @@ public partial class SportsView : UserControl, ITvPage
         if (detail)
         {
             var on = g.HasChannels ? (g.ChannelsAreGuesses ? "Possibly on " : "On ") + g.ChannelsText : "";
-            var under = Tv.Text(string.Join(" · ", new[] { g.League, on }.Where(s => s.Length > 0)), 10, opacity: 0.65).With(margin: new Thickness(74, 2, 0, 0));
-            Grid.SetColumnSpan(under, 6);
+            var under = Tv.Text(string.Join(" · ", new[] { g.League, on }.Where(s => s.Length > 0)), 10, opacity: 0.65).With(margin: new Thickness(0, 2, 0, 0), h: HorizontalAlignment.Center);
+            Grid.SetColumnSpan(under, 7);
             Put(under, 0, 1);
         }
 
@@ -735,6 +755,17 @@ public partial class SportsView : UserControl, ITvPage
         stack.Children.Add(SwitchRow("Hide scores until asked (spoiler-free)", vm.SpoilerFree, () => vm.SpoilerFree = !vm.SpoilerFree, "spoiler"));
         stack.Children.Add(SwitchRow("Only show my teams' games", vm.OnlyFavourites, () => { vm.OnlyFavourites = !vm.OnlyFavourites; _ = ShowAsync(keepFocus: true); }, "only"));
         stack.Children.Add(SwitchRow("Remind me before my teams play", vm.SportsReminders, () => vm.SportsReminders = !vm.SportsReminders, "remind"));
+        stack.Children.Add(Tv.Muted("How long before a game starts", 12).With(margin: new Thickness(2, 8, 0, 6)));
+        var leads = new WrapPanel();
+        foreach (var minutes in new[] { 5, 10, 15, 30, 60 })
+        {
+            var choice = minutes;
+            var pill = Tv.Button("TvPill", $"{choice} min", () => { vm.SportsReminderMinutes = choice; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 6, 6));
+            pill.Tag = "lead" + choice;
+            Tv.SetSelected(pill, choice == vm.SportsReminderMinutes);
+            leads.Children.Add(pill);
+        }
+        stack.Children.Add(leads);
         var panel = Panel(stack);
         panel.Margin = new Thickness(0, 6, 0, 0);
         host.Children.Add(panel);
@@ -770,6 +801,7 @@ public partial class SportsView : UserControl, ITvPage
         Grid.SetColumn(mainPanel, 1);
         host.Children.Add(mainPanel);
 
+        var search = vm.Sport == "Football" ? AddTeamSearch(main) : null;
         main.Children.Add(Tv.Text("Your teams (select one to remove it)", 13, FontWeights.Medium));
         var mine = new WrapPanel { Margin = new Thickness(0, 6, 0, 8) };
         foreach (var t in vm.Teams)
@@ -784,8 +816,10 @@ public partial class SportsView : UserControl, ITvPage
         var note = Tv.Muted("Loading teams…", 12);
         main.Children.Add(note);
 
+        var searched = search?.Invoke() ?? Task.CompletedTask; // results for what was already typed, if anything
         if (_teamLeague == null) return;
         var rows = await vm.StandingsForAsync(_teamLeague);
+        await searched;
         if (ticket != _ticket) return;
         main.Children.Remove(note);
         if (rows.Count == 0)
@@ -795,25 +829,67 @@ public partial class SportsView : UserControl, ITvPage
         }
         var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
         foreach (var r in rows.OrderBy(r => r.Team))
-        {
+            grid.Children.Add(TeamCell(r.Team, r.Logo, null, "team" + r.Team, () => vm.ToggleTeamCommand.Execute(r.Team)));
+        main.Children.Add(grid);
+    }
+
+    /// <summary>One club with its badge and a star showing whether it is followed.</summary>
+    private Button TeamCell(string team, string? logo, string? where, string tag, Action click)
+    {
+            var r = (Team: team, Logo: logo);
             var content = new DockPanel();
             var badge = new Grid { Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0) };
             badge.Children.Add(LogoImage.For(r.Logo, 40, Stretch.Uniform));
             DockPanel.SetDock(badge, Dock.Left);
             content.Children.Add(badge);
-            var followed = vm.IsFavouriteTeam(r.Team);
+            var followed = _vm!.IsFavouriteTeam(r.Team);
             var star = Tv.Text(followed ? "★" : "☆", 14, brush: followed ? "TvAccent" : null, opacity: followed ? 1 : 0.65).With(v: VerticalAlignment.Center);   // an empty star follows the highlight
             DockPanel.SetDock(star, Dock.Right);
             content.Children.Add(star);
-            content.Children.Add(Tv.Text(r.Team, 12).With(v: VerticalAlignment.Center));
-            var button = Tv.Button("TvBase", content, () => vm.ToggleTeamCommand.Execute(r.Team));
+            var name = Tv.Text(r.Team, 12);
+            content.Children.Add((where == null ? (FrameworkElement)name : Tv.Column(name, Tv.Muted(where, 10))).With(v: VerticalAlignment.Center));
+            var button = Tv.Button("TvBase", content, click);
             button.SetResourceReference(BackgroundProperty, "TvCell");
             Tv.SetRadius(button, new CornerRadius(8));
-            button.Height = 32; button.Padding = new Thickness(10, 0, 10, 0); button.Margin = new Thickness(0, 0, 6, 4);
-            button.Tag = "team" + r.Team;
-            grid.Children.Add(button);
+            button.Height = where == null ? 32 : 42; button.Padding = new Thickness(10, 0, 10, 0); button.Margin = new Thickness(0, 0, 6, 4);
+            button.Tag = tag;
+            return button;
+    }
+
+    /// <summary>The box for finding any football club, with its results under it. Returns the search, to run again.</summary>
+    private Func<Task> AddTeamSearch(Panel into)
+    {
+        var vm = _vm!;
+        into.Children.Add(Tv.Text("Find any football club", 13, FontWeights.Medium));
+        var box = new TextBox { Text = _teamQuery, Tag = "teamsearch", Width = 360, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 8) };
+        box.SetResourceReference(StyleProperty, "TvField");
+        var found = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+        var none = Tv.Muted("", 12);
+        none.Visibility = Visibility.Collapsed;
+        none.Margin = new Thickness(2, 0, 0, 0);
+        into.Children.Add(box);
+        into.Children.Add(found);
+        into.Children.Add(none);
+        into.Children.Add(new Border { Height = 12 });
+
+        async Task Search()
+        {
+            var query = _teamQuery.Trim();
+            var mine = ++_searchTicket;
+            var hits = query.Length < 2 ? new List<TeamHit>() : await vm.SearchTeamsAsync(query);
+            if (mine != _searchTicket) return; // more has been typed since
+            found.Children.Clear();
+            foreach (var hit in hits)
+                found.Children.Add(TeamCell(hit.Name, hit.Logo, hit.Competition, "found" + hit.Id, () => vm.ToggleFound(hit)));
+            none.Text = query.Length >= 2 && hits.Count == 0 ? vm.ScoresProblem ?? "No football club found by that name." : "";
+            none.Visibility = none.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
-        main.Children.Add(grid);
+
+        // Searched once the typing pauses, not on every letter.
+        box.TextChanged += (_, _) => { _teamQuery = box.Text; _search = Search; _typing.Stop(); _typing.Start(); };
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _typing.Stop(); _ = Search(); } };
+        if (_focusSearch) { _focusSearch = false; Tv.FocusLater(box); }
+        return Search;
     }
 
     // ---- Upcoming ----------------------------------------------------------------------------------------------------
@@ -945,9 +1021,10 @@ public partial class SportsView : UserControl, ITvPage
 
     public void Debug(string what)
     {
-        if (what.StartsWith("team=")) Visit(what[5..], null);
+        if (what.StartsWith("team=")) Visit(what[5..].Replace('_', ' '), null);
         else if (what.StartsWith("sample=")) { _vm!.SampleFolder = what[7..]; _ = ShowAsync(keepFocus: false); }
         else if (what == "focus") FocusDefault();
+        else if (what.StartsWith("find=")) { _teamQuery = what[5..].Replace('_', ' '); FindTeam(); }
         else if (what is "teams" or "leagues" or "options") { _section = what; Go("settings"); }
         else if (_pills.ContainsKey(what)) Go(what);
     }

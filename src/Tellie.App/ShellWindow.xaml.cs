@@ -25,6 +25,8 @@ public partial class ShellWindow : Window
     };
     private readonly TextBlock _clock = Tv.Text("", 12);
     private WindowState _beforeFullscreen;
+    private (double Width, double Height) _smallest;
+    private System.Windows.Shell.WindowChrome? _chrome;
     private bool _fullscreen;
     public bool ReallyClose { get; set; }
     public Func<bool>? ConfirmClose { get; set; }
@@ -44,6 +46,8 @@ public partial class ShellWindow : Window
         settings.Changed += _ => Ui.Post(() => { BuildNav(); Rescale(); });
         Root.SizeChanged += (_, _) => Rescale();
         StateChanged += (_, _) => Rescale();
+        // Coming back from the taskbar while full screen has to cover the whole screen again.
+        StateChanged += (_, _) => Dispatcher.BeginInvoke(CoverScreen);
         Loaded += (_, _) => { Rescale(); Page?.FocusDefault(); };
         Closed += (_, _) => ClosePopOut();
         vm.Selected = vm.Pages.FirstOrDefault(p => p.Key == "live") ?? vm.Pages.FirstOrDefault();
@@ -203,17 +207,38 @@ public partial class ShellWindow : Window
             _beforeFullscreen = WindowState;
             WindowState = WindowState.Normal;
             ResizeMode = ResizeMode.NoResize;
+            _smallest = (MinWidth, MinHeight);
+            (MinWidth, MinHeight) = (0, 0); // an upright screen is narrower than the smallest window
+            // The custom title bar trims a maximised window to the space above the taskbar, cutting off the player's
+            // buttons even though the window itself is the size of the screen. There is no title bar in full screen.
+            _chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, null);
             WindowState = WindowState.Maximized;
+            CoverScreen();
             _vm.ShowFull();
         }
         else
         {
             WindowState = WindowState.Normal;
             ResizeMode = ResizeMode.CanResize;
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, _chrome);
+            (MinWidth, MinHeight) = _smallest;
             WindowState = _beforeFullscreen == WindowState.Minimized ? WindowState.Normal : _beforeFullscreen;
         }
         CaptionButtons.Visibility = fs ? Visibility.Collapsed : Visibility.Visible;
         Rescale();
+    }
+
+    /// <summary>Full screen covers the taskbar too. Coming from a maximised window, Windows keeps that window's size and
+    /// leaves the bottom of the screen (and the player's buttons) cut off, so the size is set outright.</summary>
+    private void CoverScreen()
+    {
+        if (!_fullscreen || WindowState != WindowState.Maximized) return;
+        var window = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref info)) return;
+        var area = info.Monitor;
+        SetWindowPos(window, IntPtr.Zero, area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top, 0x0004 | 0x0010 | 0x0020); // same order, no focus, redo the frame
     }
 
     // ---- Maximising a window with no frame: stop at the taskbar, except when full screen ---------------------------
@@ -246,6 +271,7 @@ public partial class ShellWindow : Window
     [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public int Flags; }
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, int flags);
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 
     private void BuildCaptionButtons()
     {

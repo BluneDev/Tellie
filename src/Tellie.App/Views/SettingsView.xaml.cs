@@ -21,9 +21,10 @@ public partial class SettingsView : UserControl, ITvPage
 
     private static readonly (string Key, string Title)[] GroupList =
     {
-        ("playlists", "Playlists & Servers"), ("live", "Live TV"), ("guide", "TV Guide (EPG)"), ("channels", "Channels & Categories"),
-        ("vod", "Movies & Series"), ("recording", "Recording"), ("picture", "Picture & Sound"), ("appearance", "Appearance"),
-        ("remote", "Keyboard & Mouse"), ("parental", "Parental Controls"), ("sports", "SportsHub"), ("app", "App"), ("backup", "Backup"), ("about", "About"),
+        ("playlists", "Playlists"), ("channels", "Channels & Categories"), ("live", "Live TV"), ("guide", "TV Guide"),
+        ("vod", "Movies & Series"), ("sports", "SportsHub"), ("recording", "Recording"), ("picture", "Picture & Sound"),
+        ("appearance", "Appearance"), ("remote", "Keyboard & Mouse"), ("parental", "Parental Controls"), ("app", "App"),
+        ("backup", "Backup"), ("about", "About"),
     };
 
     private SettingsViewModel? _vm;
@@ -217,7 +218,9 @@ public partial class SettingsView : UserControl, ITvPage
             case "playlist": BuildPlaylist(); return;
             case "guides": BuildGuideFiles(); return;
             case "hidden": BuildHidden(); return;
-            case "categories": BuildCategories(); return;
+            case "categories": BuildCategories("Live TV Categories", vm => vm.Categories, "channel"); return;
+            case "moviecategories": BuildCategories("Movie Categories", vm => vm.MovieCategories, "film"); return;
+            case "seriescategories": BuildCategories("Series Categories", vm => vm.SeriesCategories, "series"); return;
             case "themes": BuildThemes(); return;
             case "leagues": BuildLeagues(); return;
         }
@@ -228,12 +231,6 @@ public partial class SettingsView : UserControl, ITvPage
         switch (_group)
         {
             case "playlists":
-                Title("Playlists");
-                Heading("Add & Update");
-                Row("Add Playlist", "Add an Xtream login or an M3U playlist", null, () => _lists.NewCommand.Execute(null));
-                Row("Update All Now", "Download every playlist again", null, () => _ = _lists.RefreshAllCommand.ExecuteAsync(null));
-                Numbers("Update Playlists Every", "How often every playlist downloads again in the background", new[] { 0, 6, 12, 24, 48, 72, 168 },
-                    h => h == 0 ? "Never" : h == 168 ? "Week" : $"{h} hours", vm.PlaylistUpdateHours, v => vm.PlaylistUpdateHours = v);
                 Heading("Your Playlists");
                 if (_lists.IsEmpty) Note("No playlists yet. Your login is stored encrypted for your Windows account only, and is never written into backups.");
                 foreach (var item in _lists.Items)
@@ -243,17 +240,45 @@ public partial class SettingsView : UserControl, ITvPage
                     var description = ((StackPanel)((DockPanel)row.Content).Children[^1]).Children.OfType<TextBlock>().Last();
                     Follow(item, description);
                 }
+                Row("Add Playlist", "Add an Xtream login or an M3U playlist", null, () => _lists.NewCommand.Execute(null));
+                Heading("Updating");
+                Row("Update All Now", "Download every playlist again", null, () => _ = _lists.RefreshAllCommand.ExecuteAsync(null));
+                Numbers("Update Playlists Every", "How often every playlist downloads again in the background", new[] { 0, 6, 12, 24, 48, 72, 168 },
+                    h => h == 0 ? "Never" : h == 168 ? "Week" : $"{h} hours", vm.PlaylistUpdateHours, v => vm.PlaylistUpdateHours = v);
+                break;
+
+            case "channels":
+                Heading("Categories");
+                Go("Live TV Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("categories"), "categories");
+                Go("Movie Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("moviecategories"), "moviecategories");
+                Go("Series Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("seriescategories"), "seriescategories");
+                Toggle("Recently Watched", "Add a Live TV category of the channels you watched last", vm.ShowRecent, v => vm.ShowRecent = v);
+                Heading("Channels");
+                Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
+                Toggle("Channel Numbers", "Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
+                Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
+                Heading("Channel Logos");
+                Toggle("Logos from the Playlist", "Use the picture your provider sends", vm.LogosFromPlaylist, v => vm.LogosFromPlaylist = v);
+                Toggle("Open-Source Logos", "Use a free logo set where a channel matches: correctly shaped pictures", vm.LogosFromOpenSource, v => vm.LogosFromOpenSource = v);
+                Row("Your Logo Folder", vm.LogoPackFolder.Length > 0 ? vm.LogoPackFolder : "Images named like your channels", Tv.Text("Browse…", 14), () => vm.ChooseLogoFolderCommand.Execute(null));
+                if (vm.LogoPackFolder.Length > 0) Row("Stop Using That Folder", null, null, () => { vm.LogoPackFolder = ""; Queue(); });
+                Row("Clear Logo Cache", "Fetch the pictures again", null, () => vm.ClearLogoCacheCommand.Execute(null));
+                Heading("Duplicate Channels");
+                Note("Channels with the same name (HD, FHD, 4K) can be shown once. If the copy that plays fails, the next one is tried automatically.");
+                Toggle("Merge Duplicate Channels", "Show each channel once", vm.MergeChannels, v => vm.MergeChannels = v);
+                Toggle("Merge Across Playlists", "Treat the same channel in two playlists as one", vm.MergeAcross, v => vm.MergeAcross = v);
+                Choice("Which Copy Plays First", "When a channel has several", new[] { ("Best quality", MergeBy.Resolution), ("First in the playlist", MergeBy.Latency) }, vm.MergeBy, v => vm.MergeBy = v);
+                Heading("Names");
+                Toggle("Tidy Channel Names", "Strip symbols from channel names", vm.RemoveNameSymbols, v => vm.RemoveNameSymbols = v);
+                BuildStrips();
                 break;
 
             case "live":
                 Heading("Playing");
+                Toggle("Last Channel on Start", "Open the last live channel full screen when the app starts", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
                 Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
                 Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
                 Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
-                Toggle("Last Channel on Start", "Open the last live channel full screen when the app starts", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
-                Heading("Lists");
-                Toggle("Channel Numbers", "Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
-                Toggle("Recently Watched", "Add a category of the channels you watched last", vm.ShowRecent, v => vm.ShowRecent = v);
                 break;
 
             case "guide":
@@ -262,45 +287,46 @@ public partial class SettingsView : UserControl, ITvPage
                     () => { if (!vm.GuideBusy) _ = vm.UpdateGuideCommand.ExecuteAsync(null); });
                 Numbers("Update Every", "How often the guide downloads again", new[] { 0, 6, 12, 24, 48, 72 }, h => h == 0 ? "Never" : $"{h} hours", vm.EpgUpdateIntervalHours, v => vm.EpgUpdateIntervalHours = v);
                 Toggle("Update on Start", "Fetch the guide when the app opens", vm.EpgUpdateOnStart, v => vm.EpgUpdateOnStart = v);
-                Numbers("Days Ahead", "How much of the guide to keep", Enumerable.Range(1, 14).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgDaysToKeep, v => vm.EpgDaysToKeep = v);
-                Numbers("Days Back", "How much past guide to keep, for catch-up", Enumerable.Range(0, 8).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgPastDays, v => vm.EpgPastDays = v);
+                Heading("How Much to Keep");
+                Numbers("Days Ahead", "Listings to come", Enumerable.Range(1, 14).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgDaysToKeep, v => vm.EpgDaysToKeep = v);
+                Numbers("Days Back", "Past listings, for catch-up", Enumerable.Range(0, 8).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgPastDays, v => vm.EpgPastDays = v);
+                Heading("Missing Listings");
                 Toggle("Borrow a Sibling's Guide", "When a channel has no guide, use the one from its HD or SD twin", vm.BorrowSiblingGuide, v => vm.BorrowSiblingGuide = v);
-                Row("Clear Guide Data", "It downloads again at the next update", null, () => _ = vm.ClearGuideCommand.ExecuteAsync(null));
-                Heading("Open-Source Guides");
                 Toggle("Use Open-Source Guides", "Free guides from epgshare01.online (and i.mjh.nz for Pluto TV channels), for playlists with little or no guide", vm.UseOpenSourceGuide, v => vm.UseOpenSourceGuide = v);
                 Go("Choose Guides", "Pick the countries you want, then update the guide", () => { if (vm.GuideFiles.Count == 0) _ = vm.LoadGuideFilesCommand.ExecuteAsync(null); Open("guides"); }, "guides");
-                Heading("Channel Logos");
-                Toggle("Logos from the Playlist", "Use the picture your provider sends", vm.LogosFromPlaylist, v => vm.LogosFromPlaylist = v);
-                Toggle("Open-Source Logos", "Fill the gaps from a free logo set", vm.LogosFromOpenSource, v => vm.LogosFromOpenSource = v);
-                Row("Your Logo Folder", vm.LogoPackFolder.Length > 0 ? vm.LogoPackFolder : "Images named like your channels", Tv.Text("Browse…", 14), () => vm.ChooseLogoFolderCommand.Execute(null));
-                if (vm.LogoPackFolder.Length > 0) Row("Stop Using That Folder", null, null, () => { vm.LogoPackFolder = ""; Queue(); });
-                Row("Clear Logo Cache", "Fetch the pictures again", null, () => vm.ClearLogoCacheCommand.Execute(null));
-                break;
-
-            case "channels":
-                BuildStrips();
-                Heading("Duplicates");
-                Note("Channels with the same name (HD, FHD, 4K) are shown once. If the best copy fails, the next one is tried automatically.");
-                Toggle("Merge Duplicate Channels", "Show each channel once", vm.MergeChannels, v => vm.MergeChannels = v);
-                Toggle("Merge Across Playlists", "Treat the same channel in two playlists as one", vm.MergeAcross, v => vm.MergeAcross = v);
-                Choice("Prefer the Copy with the Best", "Which copy plays first", All<MergeBy>(), vm.MergeBy, v => vm.MergeBy = v);
-                Heading("Lists");
-                Toggle("Tidy Channel Names", "Strip symbols from channel names", vm.RemoveNameSymbols, v => vm.RemoveNameSymbols = v);
-                Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
-                Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
-                Go("Categories", "Choose which of your provider's live TV categories are shown", () => _ = OpenCategoriesAsync(), "categories");
+                Heading("Reset");
+                Row("Clear Guide Data", "It downloads again at the next update", null, () => _ = vm.ClearGuideCommand.ExecuteAsync(null));
                 break;
 
             case "vod":
                 Heading("Browsing");
                 Choice("Sort By", "The order of posters", All<VodSort>().Select(o => (VodView.SortName(o.Item2), o.Item2)), vm.VodSort, v => vm.VodSort = v);
+                Heading("Watching");
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
+                Note("To show, hide or rename categories, go to Channels & Categories.");
+                break;
+
+            case "sports":
+                Heading("Scores");
+                Toggle("Show the SportsHub Tab", "Live scores, tables and which channel shows each game", vm.SportsTab, v => vm.SportsTab = v);
+                Toggle("Spoiler-Free", "Hide scores until you ask", vm.SpoilerFree, v => vm.SpoilerFree = v);
+                Heading("What You Follow");
+                Go("Favourite Competitions", "The ones SportsHub lists first", () => Open("leagues"), "leagues");
+                Note("Teams you follow, one per line. To find a club, use Find a team in SportsHub.");
+                var teams = Field(vm.TeamsText, "teams", t => vm.TeamsText = t);
+                teams.AcceptsReturn = true;
+                teams.Height = 92;
+                Row("Save Teams", null, null, () => vm.SaveTeamsCommand.Execute(null));
+                Heading("Reminders");
+                Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
+                Numbers("Remind Me", "How long before a game starts", new[] { 5, 10, 15, 30, 60 }, n => $"{n} minutes before", vm.SportsReminderMinutes, v => vm.SportsReminderMinutes = v);
                 break;
 
             case "recording":
-                Heading("Recording");
+                Heading("Recordings");
                 Toggle("Allow Recording", "Adds the Recordings tab and the record buttons", vm.RecordingOn, v => vm.RecordingOn = v);
                 Row("Save Recordings In", vm.RecordFolder, Tv.Text("Change…", 14), () => { vm.ChooseRecordFolderCommand.Execute(null); Queue(); });
+                Heading("Timing");
                 Numbers("Start Early", "Begin this long before the programme", new[] { 0, 1, 2, 3, 5, 10, 15, 30 }, m => $"{m} min", vm.StartEarlyMin, v => vm.StartEarlyMin = v);
                 Numbers("Finish Late", "Carry on this long after the programme", new[] { 0, 1, 2, 5, 10, 15, 30, 60 }, m => $"{m} min", vm.EndLateMin, v => vm.EndLateMin = v);
                 Toggle("Keep the PC Awake", "While a recording is running or about to start", vm.KeepAwake, v => vm.KeepAwake = v);
@@ -308,21 +334,25 @@ public partial class SettingsView : UserControl, ITvPage
 
             case "picture":
                 Heading("Picture");
-                Choice("Picture Shape", "How the picture fills the screen", All<VideoAspect>(), vm.VideoAspect, v => vm.VideoAspect = v);
+                Choice("Picture Shape", "How the picture fills the screen", Enum.GetValues<VideoAspect>().Select(a => (PlayerViewModel.AspectName(a), a)), vm.VideoAspect, v => vm.VideoAspect = v);
                 Toggle("Hardware Decoding", "Turn off if the picture stutters or shows blocks", vm.HardwareDecoding, v => vm.HardwareDecoding = v);
                 Numbers("Extra Buffering", "Helps unsteady streams; channels take longer to start", new[] { 0, 1, 2, 3, 5, 10, 15, 30 }, s => s == 0 ? "Automatic" : $"{s} s", vm.BufferSeconds, v => vm.BufferSeconds = v);
-                Heading("Sound & Subtitles");
+                Heading("Sound");
                 Numbers("Audio Delay", "Use when lips and sound do not match", new[] { -1000, -500, -300, -200, -100, -50, 0, 50, 100, 200, 300, 500, 1000 }, ms => $"{ms} ms", vm.AudioDelayMs, v => vm.AudioDelayMs = v);
-                Toggle("Subtitles", "Show subtitles automatically when a stream has them", vm.SubtitlesOn, v => vm.SubtitlesOn = v);
+                Heading("Subtitles");
+                Toggle("Show Subtitles", "Turn them on automatically when a stream has them", vm.SubtitlesOn, v => vm.SubtitlesOn = v);
                 Ask("Subtitle Language", "Preferred language code, for example eng", vm.SubtitleLanguage, v => vm.SubtitleLanguage = v);
                 break;
 
             case "appearance":
                 Heading("Theme");
-                Go("Theme", (vm.SelectedTheme?.Name ?? "") + " · the first seven are colour themes", () => Open("themes"), "themes");
+                Go("Theme", vm.SelectedTheme?.Name, () => Open("themes"), "themes");
                 Choice("Accent Colour", "Highlights and switches", All<ThemeColour>(), vm.ThemeColour, v => vm.ThemeColour = v);
-                Ask("Custom Colours", "Used when the accent is Custom: #background #panel #accent", vm.CustomColours, v => vm.CustomColours = v);
-                Toggle("Dark Variant", "Where the theme has one", vm.ThemeDark, v => vm.ThemeDark = v);
+                // Offered only where they change something.
+                if (vm.ThemeColour == ThemeColour.Custom) Ask("Custom Accent", "A colour code, for example #FF66AA", vm.CustomColours, v => vm.CustomColours = v);
+                if (vm.SelectedTheme is { } chosen && ScreenPalettes.For(chosen.Id) == null && !ThemeService.Spec(chosen.Id).Dark)
+                    Toggle("Dark Variant", "A dark version of this theme", vm.ThemeDark, v => vm.ThemeDark = v);
+                Heading("Layout");
                 Toggle("New Look (trial)", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
                 Heading("Clock");
                 Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);
@@ -333,7 +363,8 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Everywhere");
                 Keys("Arrows · Enter", "Move the highlight and choose; the mouse does the same");
                 Keys("Esc or Backspace", "Back");
-                Keys("Right-click · Menu key · hold Enter", "Options for a channel or programme");
+                Keys("Right-click · Menu key · hold Enter", "Options for a channel, programme or category");
+                Keys("Hold and drag", "Move a channel or category to a new place");
                 Heading("TV guide");
                 Keys("Hold Left", "Categories");
                 Keys("Hold Right", "Jump to the top");
@@ -361,32 +392,22 @@ public partial class SettingsView : UserControl, ITvPage
                     Row("Turn Off", "Remove the PIN", null, () => { vm.RemovePinCommand.Execute(null); Queue(); });
                     Row("Lock Now", "Ask for the PIN again straight away", null, () => vm.LockNowCommand.Execute(null));
                 }
+                // "Always" lasts no longer than "App", so only the two that differ are offered.
+                Choice("Stay Unlocked", "After entering the PIN", new[] { ("Until you exit Tellie", UnlockFor.App), ("For one hour", UnlockFor.Hour) },
+                    vm.UnlockFor == UnlockFor.Always ? UnlockFor.App : vm.UnlockFor, v => vm.UnlockFor = v);
                 Heading("What is Locked");
                 Numbers("Age Limit", "Programmes rated at or above this need the PIN", new[] { 0, 7, 12, 15, 16, 18, 21 }, a => a == 0 ? "Off" : $"{a}+", vm.AgeLimit, v => vm.AgeLimit = v);
                 Toggle("Lock Unrated Programmes", "Treat programmes with no rating as locked", vm.LockUnrated, v => vm.LockUnrated = v);
                 Toggle("Lock Settings", "Ask for the PIN to open this screen", vm.LockSettings, v => vm.LockSettings = v);
-                Choice("Stay Unlocked", "After entering the PIN", All<UnlockFor>(), vm.UnlockFor, v => vm.UnlockFor = v);
-                break;
-
-            case "sports":
-                Heading("SportsHub");
-                Toggle("Show the SportsHub Tab", "Live scores, tables and which channel shows each game", vm.SportsTab, v => vm.SportsTab = v);
-                Toggle("Spoiler-Free", "Hide scores until you ask", vm.SpoilerFree, v => vm.SpoilerFree = v);
-                Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
-                Go("Favourite Competitions", "The ones SportsHub lists first", () => Open("leagues"), "leagues");
-                Heading("Teams You Follow");
-                Note("One per line, as the score service spells them. You can also follow a team from SportsHub.");
-                var teams = Field(vm.TeamsText, "teams", t => vm.TeamsText = t);
-                teams.AcceptsReturn = true;
-                teams.Height = 92;
-                Row("Save Teams", null, null, () => vm.SaveTeamsCommand.Execute(null));
                 break;
 
             case "app":
-                Heading("Window");
+                Heading("Closing");
+                Toggle("Keep Running When Closed", "Closing the window minimises Tellie instead, for reminders and recordings", vm.CloseToTray, v => vm.CloseToTray = v);
+                Toggle("Stop Playback When Closed", "Closing the window also stops what is playing", vm.StopPlaybackInTray, v => vm.StopPlaybackInTray = v);
                 Toggle("Ask Before Exiting", "Check before closing the app", vm.ConfirmExit, v => vm.ConfirmExit = v);
-                Toggle("Close to the Tray", "Keep running (and recording) when the window is closed", vm.CloseToTray, v => vm.CloseToTray = v);
-                Toggle("Start in the Tray", "Open minimised", vm.StartMinimisedToTray, v => vm.StartMinimisedToTray = v);
+                Heading("Starting");
+                Toggle("Start Minimised", "Open on the taskbar without showing the window", vm.StartMinimisedToTray, v => vm.StartMinimisedToTray = v);
                 Heading("Updates");
                 Toggle("Check for Updates", "Installed copies look on GitHub at start and update the next time they open", vm.CheckForUpdates, v => vm.CheckForUpdates = v);
                 break;
@@ -445,7 +466,7 @@ public partial class SettingsView : UserControl, ITvPage
     {
         foreach (var item in _lists.Items)
         {
-            Heading(_lists.Items.Count > 1 ? $"Remove Words from Names · {item.Name}" : "Remove Words from Names");
+            Note(_lists.Items.Count > 1 ? $"Words to remove from names in {item.Name}:" : "Words to remove from names:");
             Label("From channel names, comma separated (for example VIP:, UK:)");
             Field(item.NameStrip, "strip" + item.Provider.Id, v => item.NameStrip = v);
             Label("From category names, comma separated");
@@ -532,23 +553,24 @@ public partial class SettingsView : UserControl, ITvPage
         if (vm.HiddenChannels.Count == 0) Row("Back", null, null, Up);
     }
 
-    private async Task OpenCategoriesAsync()
+    private async Task OpenCategoriesAsync(string page)
     {
         await _vm!.LoadCategoryChoicesAsync();
-        Open("categories");
+        Open(page);
     }
 
-    private void BuildCategories()
+    private void BuildCategories(string title, Func<SettingsViewModel, List<CategoryChoice>> list, string thing)
     {
         var vm = _vm!;
         async void Set(IEnumerable<CategoryChoice> which, bool shown) { await vm.ShowCategoriesAsync(which, shown); Queue(); }
-        Title("Categories");
-        if (vm.Categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
-        Row("Hide All", "Then switch on the ones you want", null, () => Set(vm.Categories, false), "hideall");
-        Row("Show All", null, null, () => Set(vm.Categories, true), "showall");
-        foreach (var c in vm.Categories) CategoryRow(c, c.Channels == 1 ? "1 channel" : $"{c.Channels} channels");
-        if (vm.HiddenVodCategories.Count > 0) Note("Hidden in Movies and Series. Switch one on to bring it back.");
-        foreach (var c in vm.HiddenVodCategories) CategoryRow(c, null);
+        Title(title);
+        var categories = list(vm);
+        if (categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
+        Row("Hide All", "Then switch on the ones you want", null, () => Set(categories, false), "hideall");
+        Row("Show All", null, null, () => Set(categories, true), "showall");
+        Note("Right-click a category to rename it.");
+        // "series" is the same for one and for many.
+        foreach (var c in categories) CategoryRow(c, c.Count == 1 || thing == "series" ? $"{c.Count} {thing}" : $"{c.Count} {thing}s");
     }
 
     /// <summary>One category with its switch. Turning it redraws the switch alone, not the hundreds of rows around it.</summary>
@@ -566,6 +588,12 @@ public partial class SettingsView : UserControl, ITvPage
             content.Children.RemoveAt(0);
             content.Children.Insert(0, now);
         }, "cat" + category.Id);
+        void Menu() => TvMenu.Show(category.Name, new[]
+        {
+            new MenuEntry("Rename category", async () => { await _vm!.RenameCategoryAsync(category); Queue(); }),
+        });
+        row.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
+        row.KeyDown += (_, e) => { if (e.Key == Key.Apps) { e.Handled = true; Menu(); } };
     }
 
     private void BuildThemes()
@@ -644,7 +672,8 @@ public partial class SettingsView : UserControl, ITvPage
         if (_groups.ContainsKey(what)) { Show(what); _groups[what].Focus(); }
         else if (what == "rows") FocusFirstRow();
         else if (what == "add") _lists.NewCommand.Execute(null);
-        else if (what == "categories") _ = OpenCategoriesAsync();
+        else if (what == "scroll") Pane.PageDown(); // for screenshots of long pages
+        else if (what.EndsWith("categories", StringComparison.Ordinal)) _ = OpenCategoriesAsync(what);
         else Open(what);
     }
 }

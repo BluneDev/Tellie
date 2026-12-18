@@ -43,6 +43,7 @@ public static class SelfShot
                 using var fs = File.Create(path); enc.Save(fs);
             }
             catch (Exception ex) { File.WriteAllText(path + ".error.txt", ex.ToString()); }
+            if (w is ShellWindow shell) shell.ReallyClose = true; // leave, rather than go to the tray
             Application.Current.Shutdown();
         };
         t.Start();
@@ -60,13 +61,27 @@ public static class SelfShot
             else if (step == "next") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.NextChannelCommand.Execute(null);
             else if (step.StartsWith("ch") && long.TryParse(step.AsSpan(2), out var id)) _ = PlayAsync(id);
             else if (step == "close") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.CloseCommand.Execute(null);
+            else if (step == "closewindow") w.Close();
             else if (step == "back") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.SeekBackCommand.Execute(null);
             else if (step == "state")
             {
                 var engine = ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Engine;
-                File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}'{Environment.NewLine}");
+                File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}', window {(!w.IsVisible ? "hidden" : w.WindowState == WindowState.Minimized ? "minimised" : "open")}, picture {(Services.VideoStage.Current?.Showing == true ? "on screen" : "off")}{Environment.NewLine}");
             }
             else if (step == "osd") ((ShellWindow)w).PlayerHost.Peek();
+            else if (step == "more") ((ShellWindow)w).PlayerHost.ShowMoreMenu();
+            else if (step.StartsWith("clicktag=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Tag as string == step[9..]) is { } tagged)
+                tagged.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            else if (step == "pickrename" && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Tag is Tellie.App.Controls.MenuEntry { Label: "Rename category" }) is { } entry)
+                w.Dispatcher.BeginInvoke(() => entry.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))); // the prompt waits, so not from inside this tick
+            else if (step.StartsWith("type=") && Application.Current.Windows.OfType<Tellie.App.Views.InputDialog>().FirstOrDefault() is { } asking)
+            {
+                ((System.Windows.Controls.TextBox)asking.FindName("Box")).Text = step[5..].Replace('_', ' ');
+                ((System.Windows.Controls.Button)asking.FindName("Yes")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }
+            // Highlights a button as hovering would, found by the start of its tooltip.
+            else if (step.StartsWith("focustip=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.ToolTip is string tip && tip.StartsWith(step[9..], StringComparison.Ordinal)) is { } hovered)
+                System.Windows.Input.Keyboard.Focus(hovered);
             else if (step == "screen") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.ToggleFullscreenCommand.Execute(null);
             else if (step == "max") w.WindowState = WindowState.Maximized;
             else if (step == "min") w.WindowState = WindowState.Minimized;

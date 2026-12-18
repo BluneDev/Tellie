@@ -47,7 +47,8 @@ public sealed class AppSettings
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;
     public bool StartMinimisedToTray { get; set; }
-    public bool CloseToTray { get; set; }
+    public bool CloseToTray { get; set; } = true;
+    public bool StopPlaybackInTray { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
     /// <summary>The row of recently watched channels over the picture while live TV plays.</summary>
     public bool PlayerRecent { get; set; } = true;
@@ -94,8 +95,11 @@ public sealed class AppSettings
     // SportsHub
     public List<string> SportsLeagues { get; set; } = new() { "soccer/eng.1", "soccer/uefa.champions" };
     public List<string> SportsTeams { get; set; } = new();
+    /// <summary>Where each team followed from a search plays, by the team's name.</summary>
+    public Dictionary<string, Sports.TeamRef> SportsTeamRefs { get; set; } = new();
     public bool SpoilerFree { get; set; }
     public bool SportsReminders { get; set; }
+    public int SportsReminderMinutes { get; set; } = 15; // before kick-off
 
     // Parental. PinHash / WordHash are hashes, never the PIN itself, and are not written to backups.
     public bool ParentalOn { get; set; }
@@ -109,8 +113,8 @@ public sealed class AppSettings
     /// <summary>Clamps values to the ranges the UI offers, so a hand-edited file cannot break the app.</summary>
     public AppSettings Clamped()
     {
-        EpgUpdateIntervalHours = new[] { 6, 12, 24, 48 }.Contains(EpgUpdateIntervalHours) ? EpgUpdateIntervalHours : 12;
-        PlaylistUpdateHours = new[] { 6, 12, 24, 48 }.Contains(PlaylistUpdateHours) ? PlaylistUpdateHours : 24;
+        EpgUpdateIntervalHours = new[] { 0, 6, 12, 24, 48, 72 }.Contains(EpgUpdateIntervalHours) ? EpgUpdateIntervalHours : 12;
+        PlaylistUpdateHours = new[] { 0, 6, 12, 24, 48, 72, 168 }.Contains(PlaylistUpdateHours) ? PlaylistUpdateHours : 24;
         EpgDaysToKeep = Math.Clamp(EpgDaysToKeep, 1, 14);
         EpgPastDays = Math.Clamp(EpgPastDays, 0, 7);
         GuideRows = Math.Clamp(GuideRows, 4, 15);

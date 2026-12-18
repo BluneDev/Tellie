@@ -163,6 +163,11 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
         if (await _play.PlayEpisodeAsync(series, episodes, episode)) _host.ShowFull();
     }
 
+    public async Task RenameCategoryAsync(CategoryItem item)
+    {
+        if (item.Category is { } category && await CategoryRename.AskAsync(category.Id, item.Name, _cat) is { } name) item.Name = name;
+    }
+
     public Task ReorderCategoriesAsync(
 IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order, _cat);
 
@@ -185,7 +190,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         var multi = provs.Count > 1;
         foreach (var p in provs)
             foreach (var c in await _cat.GetCategoriesAsync(p.Id, _kind)) // already in your order
-                Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.Name, Icon = c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
+                Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.DisplayName, Icon = c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
         NoContent = provs.Count == 0 || Categories.Count <= 3;
         SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
     }

@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using Tellie.App.Controls;
 using Tellie.App.Services;
 using Tellie.App.ViewModels;
+using Tellie.Core.Input;
 using Tellie.Core.Models;
 using Tellie.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -216,28 +217,31 @@ public partial class VodView : UserControl, ITvPage
         }
     }
 
-    private int _wheel;
+    private readonly WheelPace _pace = new();
+    private int _wheel; // part of a notch not yet used on the category list
 
     /// <summary>
-    /// The wheel works wherever the pointer is on the page, not only over the list: one notch moves one row of posters
-    /// (or a few categories while the category list is open). Shift is left to move a row sideways.
+    /// The wheel works wherever the pointer is on the page, not only over the list: it moves the posters a row at a time,
+    /// at a steady pace (or a few categories a notch while the category list is open). Shift is left to move a row sideways.
     /// </summary>
     private void OnWheel(object sender, MouseWheelEventArgs e)
     {
         if (_vm == null || _vm.DetailOpen || Keyboard.Modifiers == ModifierKeys.Shift) return;
         e.Handled = true;
-        _wheel += e.Delta;
-        var notches = _wheel / Mouse.MouseWheelDeltaForOneLine;
-        if (notches == 0) return; // a touchpad sends a notch in small pieces
-        _wheel -= notches * Mouse.MouseWheelDeltaForOneLine;
         if (Rail.Visibility == Visibility.Visible)
         {
+            _wheel += e.Delta;
+            var notches = _wheel / Mouse.MouseWheelDeltaForOneLine;
+            if (notches == 0) return; // a touchpad sends a notch in small pieces
+            _wheel -= notches * Mouse.MouseWheelDeltaForOneLine;
             RailScroll.ScrollToVerticalOffset(RailScroll.VerticalOffset - notches * 108);
             RailScroll.UpdateLayout();
             return;
         }
+        var rows = _pace.Rows(e.Delta, Environment.TickCount64);
+        if (rows == 0) return;
         var (list, step) = GridMode ? (GridScroll, PosterGrid.ItemHeight) : (RowScroll, RowHeight);
-        list.ScrollToVerticalOffset((Math.Round(list.VerticalOffset / step) - notches) * step);
+        list.ScrollToVerticalOffset((Math.Round(list.VerticalOffset / step) - rows) * step);
         list.UpdateLayout(); // so that the next notch counts from here
     }
 
@@ -643,13 +647,18 @@ public partial class VodView : UserControl, ITvPage
                 DockPanel.SetDock(n, Dock.Right);
                 row.Children.Add(n);
             }
-            row.Children.Add(Tv.Text(label, 14));
+            var text = Tv.Text(label, 14);
+            row.Children.Add(text);
             var button = Tv.Button("TvItem", row, () => { Pick(category); CloseRail(); });
             button.Tag = category;
             if (category?.Key == _picked?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
             if (category?.Category != null)
             {
-                void Menu() => TvMenu.Show(label, new[] { new MenuEntry("Hide category", () => _ = HideAsync(category, button)) });
+                void Menu() => TvMenu.Show(category.Name, new[]
+                {
+                    new MenuEntry("Rename category", () => _ = RenameAsync(category, text)),
+                    new MenuEntry("Hide category", () => _ = HideAsync(category, button)),
+                });
                 button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
                 button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
             }
@@ -671,6 +680,16 @@ public partial class VodView : UserControl, ITvPage
         PosterGrid.Children.Clear();
         _vm.SelectedCategory = category ?? _vm.Categories.FirstOrDefault(c => c.Key == "all");
         ShowList();
+    }
+
+    private async Task RenameAsync(CategoryItem category, TextBlock label)
+    {
+        var before = category.Name;
+        await _vm!.RenameCategoryAsync(category);
+        if (category.Name == before) return;
+        label.Text = category.Name;
+        if (_picked?.Key == category.Key) Pick(category); // the headings carry the name too
+        else if (_picked == null) Pick(null);
     }
 
     private async Task HideAsync(CategoryItem category, Button line)
@@ -759,6 +778,7 @@ public partial class VodView : UserControl, ITvPage
         switch (what)
         {
             case "rail": OpenRail(); break;
+            case "flick": for (var n = 0; n < 8; n++) Tv.TurnWheel(this, -Mouse.MouseWheelDeltaForOneLine); break;
             case var w when w.StartsWith("byid="): _ = _vm!.OpenByIdAsync(long.Parse(w[5..])); break;
             case "playmovie": _ = _vm!.PlayMovieCommand.ExecuteAsync(null); break;
             case "resumelast": _ = _vm!.ResumeLastAsync(); break;

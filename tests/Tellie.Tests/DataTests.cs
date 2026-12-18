@@ -115,6 +115,25 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task A_renamed_category_keeps_its_name_through_a_playlist_refresh()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("A"));
+        var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single();
+
+        await f.Cat.RenameCategoryAsync(cat.Id, "  Freeview ");
+        var upstream = Fixture.Data("A");
+        upstream.Categories[0].Name = "UK | HD";
+        await f.Cat.SaveCatalogueAsync(pid, upstream);
+        var renamed = (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single();
+        Assert.Equal(("Freeview", "UK | HD"), (renamed.DisplayName, renamed.Name));
+
+        await f.Cat.RenameCategoryAsync(cat.Id, " "); // nothing typed: back to the playlist's name
+        Assert.Equal("UK | HD", (await f.Cat.GetCategoriesAsync(pid, Kind.Live)).Single().DisplayName);
+    }
+
+    [Fact]
     public async Task Hidden_categories_and_empty_ones_are_not_listed_and_counts_are_right()
     {
         using var f = new Fixture();
@@ -143,6 +162,32 @@ public class CatalogueRepositoryTests
         Assert.All(await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true), c => Assert.True(c.Hidden));
         await f.Cat.SetCategoriesHiddenAsync(ids.Take(1).ToList(), false);
         Assert.Single((await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).Where(c => !c.Hidden));
+    }
+
+    [Fact]
+    public async Task All_movies_and_all_series_leave_out_hidden_categories()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = new CatalogueData { Kinds = { Kind.Movie, Kind.Series } };
+        foreach (var n in new[] { "Keep", "Drop" })
+        {
+            d.Categories.Add(new Category { Kind = Kind.Movie, RemoteId = "m" + n, Name = n });
+            d.Categories.Add(new Category { Kind = Kind.Series, RemoteId = "s" + n, Name = n });
+            d.Movies.Add(new Movie { RemoteId = "m" + n, Name = n + " film", CategoryRemoteId = "m" + n, StreamUrl = "http://h/m" + n });
+            d.Series.Add(new Series { RemoteId = "s" + n, Name = n + " show", CategoryRemoteId = "s" + n });
+        }
+        d.Movies.Add(new Movie { RemoteId = "loose", Name = "Loose film", StreamUrl = "http://h/loose" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        var drop = (await f.Cat.GetCategoriesAsync(pid, Kind.Movie)).Concat(await f.Cat.GetCategoriesAsync(pid, Kind.Series)).Where(c => c.Name == "Drop").ToList();
+
+        await f.Cat.SetCategoriesHiddenAsync(drop.Select(c => c.Id).ToList(), true);
+
+        var az = CatalogueRepository.VodSortKey.Az;
+        Assert.Equal(new[] { "Keep film", "Loose film" }, (await f.Cat.GetMoviesAsync(null, pid, az)).Select(m => m.Name));
+        Assert.Equal(new[] { "Keep show" }, (await f.Cat.GetSeriesAsync(null, pid, az)).Select(s => s.Name));
+        // Asked for by name, a category still gives what is in it.
+        Assert.Single(await f.Cat.GetMoviesAsync(drop.Single(c => c.Kind == Kind.Movie).Id, pid, az));
     }
 
     [Fact]
@@ -389,6 +434,30 @@ public class EpgRepositoryTests
 public class SearchAndUserDataTests
 {
     [Fact]
+    public async Task A_reminder_for_a_game_is_kept_although_no_channel_is_named()
+    {
+        using var f = new Fixture();
+        var start = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
+        await f.User.AddReminderAsync(new Reminder { ChannelId = 0, ProgrammeStart = start, Title = "Away v Home" });
+        var kept = (await f.User.GetRemindersAsync()).Single();
+        Assert.Equal((0L, start, "Away v Home"), (kept.ChannelId, kept.ProgrammeStart, kept.Title));
+        await f.User.RemoveReminderAsync(0, start);
+        Assert.Empty(await f.User.GetRemindersAsync());
+    }
+
+    [Fact]
+    public async Task A_channels_reminder_goes_with_the_channel()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("A"));
+        var channel = (await f.Cat.GetAllChannelsAsync(pid)).Single();
+        await f.User.AddReminderAsync(new Reminder { ChannelId = channel.Id, ProgrammeStart = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds(), Title = "News" });
+        using (var c = f.Db.Open()) c.Execute("DELETE FROM channel WHERE id=@Id", new { channel.Id });
+        Assert.Empty(await f.User.GetRemindersAsync());
+    }
+
+    [Fact]
     public async Task Fts_finds_by_prefix_across_kinds_and_ignores_accents_and_hostile_input()
     {
         using var f = new Fixture();
@@ -545,6 +614,7 @@ public class SyncAndBackupTests
         var cat = (await f.Cat.GetCategoriesAsync(pid, Kind.Live, includeHidden: true)).First();
         await f.Cat.UpdateCategoryAsync(cat.Id, pinned: true);
         await f.Cat.SetCategoryOrderAsync(new[] { cat.Id });
+        await f.Cat.RenameCategoryAsync(cat.Id, "Mine");
         f.Settings.Update(s => { s.Theme = ThemeId.Teletext; s.PinHash = Pin.Hash("1234"); });
 
         var backup = new BackupService(f.Db, f.Providers, f.Settings);
@@ -569,6 +639,7 @@ public class SyncAndBackupTests
         Assert.Single(await f2.User.GetFavouriteChannelsAsync());
         Assert.Equal("G", (await f2.User.GetGroupsAsync(newId)).Single().Name);
         Assert.True((await f2.Cat.GetCategoriesAsync(newId, Kind.Live)).First().Pinned);
+        Assert.Equal("Mine", (await f2.Cat.GetCategoriesAsync(newId, Kind.Live)).First().DisplayName);
         await using var db2 = await f2.Db.OpenAsync();
         Assert.Equal(1, await db2.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM category WHERE userOrder=0"));
     }

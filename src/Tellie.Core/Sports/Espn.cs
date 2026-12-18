@@ -11,6 +11,12 @@ public enum GameState { Pre, In, Post }
 
 public sealed record League(string Key, string Name, string Sport);
 
+/// <summary>A club found by searching. <c>League</c> is ESPN's short name for where it plays, such as "sco.3".</summary>
+public sealed record TeamHit(string Id, string Name, string League, string Competition, string? Logo);
+
+/// <summary>What is remembered about a followed club so that it can be found again.</summary>
+public sealed record TeamRef(string Id, string League);
+
 public sealed record Competitor(string Id, string Name, string Abbrev, string? Score, string? Logo, bool Winner);
 
 public sealed record Game(
@@ -19,6 +25,7 @@ public sealed record Game(
 {
     public string Title => $"{Away.Name} at {Home.Name}";
     public bool IsLive => State == GameState.In;
+    public string ReminderTitle => $"{Home.Name} v {Away.Name} ({LeagueName})";
 }
 
 public sealed record StandingRow(int Rank, string Team, string? Logo, int Played, int Won, int Drawn, int Lost, string Points)
@@ -48,6 +55,9 @@ public sealed class EspnClient
         new("soccer/ita.1", "Serie A", "Football"), new("soccer/fra.1", "Ligue 1", "Football"),
         new("soccer/uefa.champions", "Champions League", "Football"), new("soccer/uefa.europa", "Europa League", "Football"),
         new("soccer/usa.1", "MLS", "Football"),
+        new("soccer/eng.3", "League One", "Football"), new("soccer/eng.4", "League Two", "Football"),
+        new("soccer/eng.5", "National League", "Football"), new("soccer/eng.league_cup", "League Cup", "Football"),
+        new("soccer/sco.2", "Scottish Championship", "Football"),
         new("football/nfl", "NFL", "American football"), new("football/college-football", "College football", "American football"),
         new("basketball/nba", "NBA", "Basketball"), new("basketball/mens-college-basketball", "College basketball", "Basketball"),
         new("hockey/nhl", "NHL", "Hockey"), new("baseball/mlb", "MLB", "Baseball"),
@@ -81,10 +91,11 @@ public sealed class EspnClient
     /// the other sports only for a team not found there.
     /// </summary>
     public async Task<Dictionary<string, Game?>> GetNextGamesAsync(IReadOnlyList<string> teams, IReadOnlyCollection<string> followed,
-        DateTimeOffset now, CancellationToken ct = default)
+        DateTimeOffset now, CancellationToken ct = default, IEnumerable<string>? homeLeagues = null)
     {
         var found = teams.Distinct().ToDictionary(t => t, _ => (Game?)null);
-        var likely = Leagues.Where(l => l.Sport == "Football" || followed.Contains(l.Key)).ToList();
+        var likely = Leagues.Where(l => l.Sport == "Football" || followed.Contains(l.Key))
+            .Concat((homeLeagues ?? Array.Empty<string>()).Select(LeagueFor)).DistinctBy(l => l.Key).ToList();
         foreach (var leagues in new[] { likely, Leagues.Except(likely).ToList() })
             for (var ahead = 0; ahead < 3; ahead++)
             {
@@ -144,6 +155,63 @@ public sealed class EspnClient
             Problem = "The scores service could not be reached.";
             return null;
         }
+    }
+
+    /// <summary>Football clubs whose name matches, from any country and division.</summary>
+    public async Task<List<TeamHit>> SearchTeamsAsync(string query, CancellationToken ct = default)
+    {
+        query = query.Trim();
+        if (query.Length < 2) return new();
+        var json = await TryGet($"{SiteApi}/common/v3/search?query={Uri.EscapeDataString(query)}&type=team&sport=soccer&limit=30", ct).ConfigureAwait(false);
+        return json == null ? new() : ParseTeamSearch(json);
+    }
+
+    // Followed teams are known by name, so a club's women's side cannot be told from the men's: leave them out.
+    private static readonly Regex Womens = new(@"\.w(\.|$)|wchampions|wwc|women|weuro", RegexOptions.IgnoreCase);
+
+    public static List<TeamHit> ParseTeamSearch(string json)
+    {
+        var hits = new List<TeamHit>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) return hits;
+            foreach (var item in items.EnumerateArray())
+            {
+                var league = Str(item, "defaultLeagueSlug") ?? Str(item, "league") ?? "";
+                if (Str(item, "sport") != "soccer" || league.Length == 0 || Womens.IsMatch(league)) continue;
+                if (Str(item, "id") is not { } id || Str(item, "displayName") is not { } name) continue;
+                var logo = item.TryGetProperty("logos", out var l) && l.ValueKind == JsonValueKind.Array && l.GetArrayLength() > 0 ? Str(l[0], "href") : null;
+                hits.Add(new TeamHit(id, name, league, LeagueFor(league).Name, logo));
+            }
+        }
+        catch (JsonException) { }
+        return hits;
+    }
+
+    private static readonly Dictionary<string, string> Countries = new()
+    {
+        ["eng"] = "England", ["sco"] = "Scotland", ["wal"] = "Wales", ["nir"] = "Northern Ireland", ["irl"] = "Ireland",
+        ["esp"] = "Spain", ["ger"] = "Germany", ["ita"] = "Italy", ["fra"] = "France", ["ned"] = "Netherlands",
+        ["por"] = "Portugal", ["bel"] = "Belgium", ["tur"] = "Turkey", ["usa"] = "USA", ["mex"] = "Mexico",
+        ["bra"] = "Brazil", ["arg"] = "Argentina", ["aus"] = "Australia", ["jpn"] = "Japan", ["sui"] = "Switzerland",
+        ["aut"] = "Austria", ["den"] = "Denmark", ["nor"] = "Norway", ["swe"] = "Sweden", ["gre"] = "Greece",
+    };
+
+    private static readonly Dictionary<string, string> Others = new()
+    {
+        ["soccer/sco.3"] = "Scottish League One", ["soccer/sco.4"] = "Scottish League Two",
+        ["soccer/ned.1"] = "Eredivisie", ["soccer/por.1"] = "Primeira Liga",
+    };
+
+    /// <summary>The listed competition of this name ("sco.3" or "soccer/sco.3"), or a football one made up for it.</summary>
+    public static League LeagueFor(string slug)
+    {
+        var key = slug.Contains('/') ? slug : "soccer/" + slug;
+        if (Leagues.FirstOrDefault(l => l.Key == key) is { } listed) return listed;
+        if (Others.TryGetValue(key, out var name)) return new League(key, name, "Football");
+        var country = key[(key.IndexOf('/') + 1)..].Split('.')[0];
+        return new League(key, Countries.GetValueOrDefault(country, country.ToUpperInvariant()), "Football");
     }
 
     public static List<Game> ParseScoreboard(string json, League league)

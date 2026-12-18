@@ -43,12 +43,12 @@ public sealed partial class HiddenChannelItem : ObservableObject
     public string Name => Channel.DisplayName;
 }
 
-/// <summary>One of the provider's live TV categories, and whether it is shown.</summary>
+/// <summary>One of the provider's categories, and whether it is shown.</summary>
 public sealed class CategoryChoice
 {
     public long Id { get; init; }
-    public string Name { get; init; } = "";
-    public int Channels { get; init; }
+    public string Name { get; set; } = "";
+    public int Count { get; init; }
     public bool Shown { get; set; }
 }
 
@@ -74,8 +74,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ObservableCollection<SelectableItem> GuideFiles { get; } = new();
     public ObservableCollection<HiddenChannelItem> HiddenChannels { get; } = new();
     public List<CategoryChoice> Categories { get; private set; } = new();
-    /// <summary>Movie and series categories hidden by right-click, listed so they can be switched back on.</summary>
-    public List<CategoryChoice> HiddenVodCategories { get; private set; } = new();
+    public List<CategoryChoice> MovieCategories { get; private set; } = new();
+    public List<CategoryChoice> SeriesCategories { get; private set; } = new();
 
     public Array AspectOptions { get; } = Enum.GetValues(typeof(VideoAspect));
     public Array ColourOptions { get; } = Enum.GetValues(typeof(ThemeColour));
@@ -135,6 +135,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
     public bool CheckForUpdates { get => S.CheckForUpdates; set => Set(s => s.CheckForUpdates = value); }
     public bool CloseToTray { get => S.CloseToTray; set => Set(s => s.CloseToTray = value); }
+    public bool StopPlaybackInTray { get => S.StopPlaybackInTray; set => Set(s => s.StopPlaybackInTray = value); }
     public bool StartMinimisedToTray { get => S.StartMinimisedToTray; set => Set(s => s.StartMinimisedToTray = value); }
 
     // ---- Playback ----
@@ -187,6 +188,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- Sports ----
     public bool SpoilerFree { get => S.SpoilerFree; set => Set(s => s.SpoilerFree = value); }
     public bool SportsReminders { get => S.SportsReminders; set => Set(s => s.SportsReminders = value); }
+    public int SportsReminderMinutes { get => S.SportsReminderMinutes; set => Set(s => s.SportsReminderMinutes = value); }
     private void OnLeagueToggled(SelectableItem i) => _store.Update(s => { s.SportsLeagues.Remove(i.Key); if (i.IsOn) s.SportsLeagues.Add(i.Key); });
     [RelayCommand] private void SaveTeams() { var t = TeamsText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList(); _store.Update(s => s.SportsTeams = t); _status.Info("Teams saved"); }
 
@@ -252,14 +254,21 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public async Task LoadCategoryChoicesAsync()
     {
-        HiddenVodCategories = (await _cat.GetCategoriesAsync(null, Kind.Movie, includeHidden: true))
-            .Concat(await _cat.GetCategoriesAsync(null, Kind.Series, includeHidden: true))
-            .Where(c => c.Hidden)
-            .Select(c => new CategoryChoice { Id = c.Id, Name = (c.Kind == Kind.Movie ? "Movies · " : "Series · ") + c.Name, Channels = c.Count })
-            .ToList();
-        Categories = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true))
+        Categories = await ChoicesAsync(Kind.Live);
+        MovieCategories = await ChoicesAsync(Kind.Movie);
+        SeriesCategories = await ChoicesAsync(Kind.Series);
+    }
+
+    private async Task<List<CategoryChoice>> ChoicesAsync(Kind kind) =>
+        (await _cat.GetCategoriesAsync(null, kind, includeHidden: true))
             .Where(c => c.Count > 0).OrderBy(c => c.ProviderId).ThenBy(c => c.SortOrder)
-            .Select(c => new CategoryChoice { Id = c.Id, Name = c.Name, Channels = c.Count, Shown = !c.Hidden }).ToList();
+            .Select(c => new CategoryChoice { Id = c.Id, Name = c.DisplayName, Count = c.Count, Shown = !c.Hidden }).ToList();
+
+    public async Task RenameCategoryAsync(CategoryChoice category)
+    {
+        if (await CategoryRename.AskAsync(category.Id, category.Name, _cat) is not { } name) return;
+        category.Name = name;
+        _categoriesChanged = true;
     }
 
     public async Task ShowCategoriesAsync(IEnumerable<CategoryChoice> categories, bool shown)
