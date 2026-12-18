@@ -165,10 +165,11 @@ public sealed class VideoStage
         var aspect = _engine.Aspect == "stretch" ? $"{place.Item4}:{place.Item5}" : _engine.Aspect;
         if (aspect != _appliedAspect) { _appliedAspect = aspect; _engine.SetDrawnAspect(aspect); }
 
-        // Just shown: black over the place until the picture window has painted; the timer opens the hole a moment later.
+        // Just shown: the page's own background stays over the place until the picture window has painted (not black, not see-through);
+        // the timer opens the hole a moment later.
         if (Environment.TickCount64 - _shownAt < SettleMs)
         {
-            foreach (var s in _surfaces) { s.Cover = s == surface; s.Hole = Rect.Empty; }
+            foreach (var s in _surfaces) { s.Cover = false; s.Hole = Rect.Empty; }
             foreach (var b in _backdrops) { b.OpacityMask = null; }
             _masks.Clear();
             return;
