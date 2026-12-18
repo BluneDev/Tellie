@@ -5,6 +5,7 @@ using Tellie.App.Infrastructure;
 using Tellie.App.Services;
 using Tellie.Core.Channels;
 using Tellie.Core.Models;
+using Tellie.Core.Recording;
 using Tellie.Core.Settings;
 using Tellie.Data;
 
@@ -484,19 +485,18 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     }
 
     /// <summary>(channel, programme start) of everything with a reminder and everything set to record.</summary>
-    public async Task<(List<(long, long)> Reminders, List<(long, long)> Recordings)> MarksAsync()
+    public async Task<(List<(long, long)> Reminders, List<RecordedSpan> Recordings)> MarksAsync()
     {
         var reminders = (await _user.GetRemindersAsync()).Select(r => (r.ChannelId, r.ProgrammeStart)).ToList();
-        var recordings = (await _recRepo.ListAsync())
-            .Where(r => r.Status is RecStatus.Scheduled or RecStatus.Recording && r.ChannelId != null && r.ProgrammeStart != null)
-            .Select(r => (r.ChannelId!.Value, r.ProgrammeStart!.Value)).ToList();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var recordings = (await _recRepo.ListAsync()).Select(r => GuideRecordings.Span(r, now)).ToList();
         return (reminders, recordings);
     }
 
     public async Task<ProgrammeItem> ItemForAsync(ChannelItem channel, Programme p)
     {
         var (reminders, recordings) = await MarksAsync();
-        return new ProgrammeItem(p, DateTimeOffset.UtcNow) { HasReminder = reminders.Contains((channel.Id, p.Start)), IsRecorded = recordings.Contains((channel.Id, p.Start)) };
+        return new ProgrammeItem(p, DateTimeOffset.UtcNow) { HasReminder = reminders.Contains((channel.Id, p.Start)), IsRecorded = GuideRecordings.For(recordings, channel.Channel.ProviderId, channel.Id, p.Title, p.Start, p.Stop) is GuideMark.Scheduled or GuideMark.Recording };
     }
 
     private async Task ReloadSameAsync()

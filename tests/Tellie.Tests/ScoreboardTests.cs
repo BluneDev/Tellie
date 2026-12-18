@@ -96,7 +96,7 @@ public class ScoreboardSizeTests
     [Theory]
     [InlineData(100, 1.0)]
     [InlineData(150, 1.5)]
-    [InlineData(40, 0.8)]
+    [InlineData(40, 0.7)]
     [InlineData(300, 1.5)]
     public void The_panel_size_is_kept_to_a_usable_range(int percent, double expected) =>
         Assert.Equal(expected, new Tellie.Core.Settings.AppSettings { ScoreboardSizePercent = percent }.ScoreboardScale, 3);

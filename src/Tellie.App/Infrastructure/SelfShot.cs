@@ -70,6 +70,16 @@ public static class SelfShot
             }
             else if (step == "osd") ((ShellWindow)w).PlayerHost.Peek();
             else if (step == "scoreboard") ((ShellWindow)w).PlayerHost.PeekScoreboard();
+            // Changing the theme must leave the window see-through, or the video behind it is hidden. Writes what the window looks like.
+            else if (step == "themecheck" || step == "themereport")
+            {
+                var win = (Window)w;
+                var source = PresentationSource.FromVisual(win) as System.Windows.Interop.HwndSource;
+                File.AppendAllText(path + ".theme.txt", $"{step}: background={win.Background}, surface={source?.CompositionTarget?.BackgroundColor}\n");
+                if (step == "themecheck")
+                    Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Tellie.Core.Settings.SettingsStore>(App.Services)
+                        .Update(s => s.ThemeColour = s.ThemeColour == Tellie.Core.Settings.ThemeColour.Teal ? Tellie.Core.Settings.ThemeColour.Green : Tellie.Core.Settings.ThemeColour.Teal);
+            }
             else if (step == "more") ((ShellWindow)w).PlayerHost.ShowMoreMenu();
             else if (step.StartsWith("clicktag=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Tag as string == step[9..]) is { } tagged)
                 tagged.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

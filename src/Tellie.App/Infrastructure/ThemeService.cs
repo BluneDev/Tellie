@@ -78,10 +78,24 @@ public sealed class ThemeService
         r["UiFont"] = new FontFamily(spec.Font);
         r["BaseSize"] = spec.Size;
 
+        // The main window and the pop-out are see-through, so the video window behind them shows. Applying a theme paints every
+        // open window's background solid, which hides the picture (only the sound is left) until the app is restarted.
+        var seeThrough = Application.Current.Windows.Cast<Window>().Where(w => w.AllowsTransparency).Select(w => (Window: w, w.Background)).ToList();
         var theme = dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
         ApplicationThemeManager.Apply(theme, Wpf.Ui.Controls.WindowBackdropType.None, false);
         ApplicationAccentColorManager.Apply(accentColour, theme, false);
         foreach (Window w in Application.Current.Windows) { w.FontFamily = new FontFamily(spec.Font); w.FontSize = spec.Size; }
+        void Restore()
+        {
+            foreach (var (window, background) in seeThrough)
+            {
+                window.Background = background;
+                if (PresentationSource.FromVisual(window) is System.Windows.Interop.HwndSource { CompositionTarget: { } target }) target.BackgroundColor = Colors.Transparent;
+            }
+        }
+        Restore();
+        // The library may finish some of its work after this returns, so once more when the app is idle.
+        Application.Current.Dispatcher.BeginInvoke(Restore, System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
 
     /// <summary>

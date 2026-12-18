@@ -163,9 +163,9 @@ public partial class LiveTvView : UserControl, ITvPage
     {
         if (_vm == null) return;
         var (reminders, recordings) = await _vm.MarksAsync();
-        Guide.Reminders.Clear(); Guide.Recordings.Clear();
+        Guide.Reminders.Clear();
         foreach (var r in reminders) Guide.Reminders.Add(r);
-        foreach (var r in recordings) Guide.Recordings.Add(r);
+        Guide.Recordings = recordings;
         Guide.InvalidateVisual();
     }
 
