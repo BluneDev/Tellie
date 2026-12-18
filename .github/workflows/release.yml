@@ -1,0 +1,31 @@
+# Publishes a release when a version tag is pushed, e.g. v0.2.0.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+
+      - name: Test, publish and package
+        shell: pwsh
+        run: ./tools/release.ps1 -Version ("${{ github.ref_name }}").TrimStart('v')
+
+      - name: Create the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem artifacts/release -File | ForEach-Object FullName
+          gh release create '${{ github.ref_name }}' @files --title 'Tellie ${{ github.ref_name }}' --generate-notes --latest

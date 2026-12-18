@@ -133,6 +133,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool SportsTab { get => S.SportsTab; set => Set(s => s.SportsTab = value); }
     public bool LastChannelOnStart { get => S.LastChannelOnStart; set => Set(s => s.LastChannelOnStart = value); }
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
+    public bool CheckForUpdates { get => S.CheckForUpdates; set => Set(s => s.CheckForUpdates = value); }
     public bool CloseToTray { get => S.CloseToTray; set => Set(s => s.CloseToTray = value); }
     public bool StopPlaybackInTray { get => S.StopPlaybackInTray; set => Set(s => s.StopPlaybackInTray = value); }
     public bool StartMaximised { get => S.StartMaximised; set => Set(s => s.StartMaximised = value); }

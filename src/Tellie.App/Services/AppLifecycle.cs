@@ -18,14 +18,15 @@ public sealed class AppLifecycle
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
     private readonly DownloadService _downloads;
+    private readonly UpdateService _updates;
     private readonly LogoService _logos;
     private readonly ChannelIndex _index;
     private readonly ILogger<AppLifecycle>? _log;
     public TrayService? Tray { get; private set; }
 
     public AppLifecycle(RecordingService recordings, MaintenanceService maintenance, ParentalService parental, PlaybackService playback, RecordingRepository recRepo,
-        SettingsStore settings, StatusService status, DownloadService downloads, LogoService logos, ChannelIndex index, ILogger<AppLifecycle>? log = null)
-    { _recordings = recordings; _maintenance = maintenance; _parental = parental; _playback = playback; _recRepo = recRepo; _settings = settings; _status = status; _downloads = downloads; _logos = logos; _index = index; _log = log; }
+        SettingsStore settings, StatusService status, DownloadService downloads, UpdateService updates, LogoService logos, ChannelIndex index, ILogger<AppLifecycle>? log = null)
+    { _recordings = recordings; _maintenance = maintenance; _parental = parental; _playback = playback; _recRepo = recRepo; _settings = settings; _status = status; _downloads = downloads; _updates = updates; _logos = logos; _index = index; _log = log; }
 
     public void Start(ShellWindow shell)
     {
@@ -46,6 +47,7 @@ public sealed class AppLifecycle
             catch (Exception ex) { _log?.LogError(ex, "Recording scheduler did not start"); }
         });
         _maintenance.Start();
+        _ = Task.Run(_updates.CheckAsync);
         if (_settings.Current.LogoOrder.Contains(LogoKind.OpenSource))
             _ = Task.Run(async () =>
             {
