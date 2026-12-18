@@ -62,6 +62,9 @@ public static class SelfShot
             else if (step == "next") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.NextChannelCommand.Execute(null);
             else if (step.StartsWith("ch") && long.TryParse(step.AsSpan(2), out var id)) _ = PlayAsync(id);
             else if (step == "close") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.CloseCommand.Execute(null);
+            // Test aid: play a picture file straight into the engine (a still image is a one-frame video), and go full screen.
+            else if (step.StartsWith("playfile=")) ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Engine.Play(new Tellie.Playback.PlayRequest(new Uri(step[9..]).AbsoluteUri, false));
+            else if (step == "full") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).ShowFull();
             else if (step == "closewindow") w.Close();
             else if (step == "back") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.SeekBackCommand.Execute(null);
             else if (step == "state")

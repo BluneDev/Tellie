@@ -99,11 +99,7 @@ public sealed class PlayerService : IDisposable
             Player.EndReached += (_, _) => OnEnded();
             Player.EncounteredError += (_, _) => OnError();
             Player.Buffering += (_, e) => { BufferingPercent?.Invoke((int)e.Cache); if (e.Cache < 100 && State != PlayerState.Paused) Set(PlayerState.Buffering); else if (State == PlayerState.Buffering) Set(PlayerState.Playing); };
-            Player.TimeChanged += (_, e) =>
-            {
-                TimeChanged?.Invoke(e.Time, Player.Length);
-                if (!HasPicture && e.Time > 0 && Player.VoutCount > 0 && State is PlayerState.Playing or PlayerState.Buffering) { HasPicture = true; PictureChanged?.Invoke(); }
-            };
+            Player.TimeChanged += (_, e) => TimeChanged?.Invoke(e.Time, Player.Length);
             Player.ESAdded += (_, _) => TracksChanged?.Invoke();
             Player.ESSelected += (_, _) => TracksChanged?.Invoke();
             return null;
@@ -318,6 +314,21 @@ public sealed class PlayerService : IDisposable
     public void SetDrawnAspect(string? ratio) => Player.AspectRatio = ratio;
 
     public bool Snapshot(string path) => Player.TakeSnapshot(0, path, 0, 0);
+
+    private long _pictureCheckedAt;
+
+    /// <summary>
+    /// Sets <see cref="HasPicture"/> once LibVLC says it has displayed a picture of this stream (its own count of pictures shown),
+    /// which is later than "playing": a stream plays for a moment before its first frame reaches the screen. Cheap; at most every 80 ms.
+    /// </summary>
+    public void CheckPicture()
+    {
+        if (HasPicture || _vlc == null || Player.VoutCount <= 0 || State is not (PlayerState.Playing or PlayerState.Buffering or PlayerState.Paused)) return;
+        var now = Environment.TickCount64;
+        if (now - _pictureCheckedAt < 80) return;
+        _pictureCheckedAt = now;
+        if (PictureCounts().Shown > 0) { HasPicture = true; PictureChanged?.Invoke(); }
+    }
 
     /// <summary>Pictures shown and dropped since this stream started.</summary>
     public (int Shown, int Lost) PictureCounts()
