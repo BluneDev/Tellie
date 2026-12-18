@@ -325,6 +325,9 @@ public partial class LiveTvView : UserControl, ITvPage
 
     // ---- Category rail --------------------------------------------------------------------------------------
 
+    /// <summary>Opens the category list, from the logo.</summary>
+    public void ShowCategories() => OpenRail();
+
     private void OpenRail()
     {
         if (_vm == null) return;

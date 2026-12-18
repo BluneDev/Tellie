@@ -24,7 +24,8 @@ public partial class ShellWindow : Window
         Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Resources/logo.png")),
         Height = 24, Width = 24, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
     };
-    private readonly TextBlock _clock = Tv.Text("", 12);
+    private readonly TextBlock _clock = Tv.Text("", 12);     // bottom right, on every page but Live
+    private readonly TextBlock _navClock = Tv.Text("", 12);  // next to the tabs, on the Live guide
     private Button? _home;      // the logo
     private Button? _watching;  // "LIVE", while a channel plays behind the other pages
     private WindowState _beforeFullscreen;
@@ -84,8 +85,9 @@ public partial class ShellWindow : Window
         PageHost.Margin = new Thickness(side ? SideMenu : 0, 0, 0, 0);
         NavShade.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
         _logo.Width = _logo.Height = side ? 34 : 24;
-        _home ??= Tv.Button("TvTab", _logo, BackToLive);
-        _home.ToolTip = "Live TV";
+        _home ??= Tv.Button("TvTab", _logo, OpenCategories);
+        _home.ToolTip = "Categories";
+        _home.Background = Brushes.Transparent; // no wash behind the logo on hover; keyboard focus still shows
         _home.Padding = new Thickness(3);
         _home.Margin = side ? new Thickness(0, 13, 0, 11) : new Thickness(0, 0, 11, 0);
         _home.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
@@ -109,6 +111,14 @@ public partial class ShellWindow : Window
             _tabs[item.Key] = tab;
             Nav.Children.Add(tab);
         }
+        // The guide keeps the time next to the tabs, or under them in the narrow side menu.
+        _navClock.Margin = side ? new Thickness(0, 14, 0, 0) : new Thickness(14, 0, 0, 0);
+        _navClock.VerticalAlignment = VerticalAlignment.Center;
+        _navClock.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _navClock.TextAlignment = side ? TextAlignment.Center : TextAlignment.Left;
+        _navClock.FontSize = side ? 10 : 12;
+        (_navClock.Parent as Panel)?.Children.Remove(_navClock);
+        Nav.Children.Add(_navClock);
         SetClock();
         _watching = Tv.Button("TvTab", Tv.Row(
             new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x39, 0x35)), VerticalAlignment = VerticalAlignment.Center },
@@ -131,7 +141,14 @@ public partial class ShellWindow : Window
         if (_watching != null) _watching.Visibility = LiveIsPlaying && _vm.Selected?.Key != "live" ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>The logo and LIVE: to the channel that is playing, or to the guide when none is.</summary>
+    /// <summary>The logo: the guide's category list, going to the guide first when another page is open.</summary>
+    private void OpenCategories()
+    {
+        if (_vm.Selected?.Key != "live") _vm.Navigate("live");
+        Dispatcher.BeginInvoke(() => (Page as Views.LiveTvView)?.ShowCategories(), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>LIVE: back to the channel that is playing, or to the guide when none is.</summary>
     private void BackToLive()
     {
         if (LiveIsPlaying) _vm.ShowFull(); else _vm.Navigate("live");
@@ -139,8 +156,12 @@ public partial class ShellWindow : Window
 
     private void SetClock()
     {
-        _clock.Text = _vm.ShowClock ? _vm.Clock : "";
-        ClockBox.Visibility = _clock.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var text = _vm.ShowClock ? _vm.Clock : "";
+        var onGuide = _vm.Selected?.Key == "live";
+        _clock.Text = text;
+        _navClock.Text = _settings.Current.ModernLayout ? text.Replace("  ", "\n") : text;
+        _navClock.Visibility = onGuide && text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClockBox.Visibility = onGuide || text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void FocusNav()
@@ -171,6 +192,7 @@ public partial class ShellWindow : Window
         }
         ShowNav(true);
         PageHost.Content = view;
+        SetClock();
         ShowWatching();
         foreach (var (key, tab) in _tabs) Tv.SetSelected(tab, key == _vm.Selected?.Key);
         // Keep the focus on the tabs while the user is moving along them.

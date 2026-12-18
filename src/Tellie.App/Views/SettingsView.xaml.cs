@@ -602,7 +602,8 @@ public partial class SettingsView : UserControl, ITvPage
     {
         var vm = _vm!;
         Title("Theme");
-        var grid = new WrapPanel();
+        // Room around the cards: the one with focus grows a little and would be cut off at the edge of the page.
+        var grid = new WrapPanel { Margin = new Thickness(12, 8, 8, 8) };
         foreach (var theme in vm.Themes)
         {
             static SolidColorBrush Hex(string value) => new((Color)ColorConverter.ConvertFromString(value));
