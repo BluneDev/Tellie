@@ -119,6 +119,8 @@ public sealed class AppSettings
     public string ScoreboardLeague { get; set; } = "";
     public bool ScoreboardOtherLeagues { get; set; } = true;
     public int ScoreboardRows { get; set; } = 10;
+    /// <summary>The table as the games in progress would leave it, rather than the official one, which only changes when games end.</summary>
+    public bool ScoreboardLiveTable { get; set; } = true;
     /// <summary>How big the panel is, as a percentage: 70 to 150, small by default.</summary>
     public int ScoreboardSizePercent { get; set; } = 85;
     public double ScoreboardScale => Math.Clamp(ScoreboardSizePercent, 70, 150) / 100.0;

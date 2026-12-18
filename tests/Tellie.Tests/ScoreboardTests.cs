@@ -101,3 +101,60 @@ public class ScoreboardSizeTests
     public void The_panel_size_is_kept_to_a_usable_range(int percent, double expected) =>
         Assert.Equal(expected, new Tellie.Core.Settings.AppSettings { ScoreboardSizePercent = percent }.ScoreboardScale, 3);
 }
+
+public class LiveTableTests
+{
+    private static Competitor Side(string id, string name, string score) => new(id, name, name[..3].ToUpperInvariant(), score, null, false);
+
+    private static Game Live(Competitor home, Competitor away, GameState state = GameState.In) =>
+        new("g", "soccer/eng.1", "League", DateTimeOffset.UtcNow, state, "63'", home, away, Array.Empty<string>(), null);
+
+    private static List<StandingRow> Table() => new()
+    {
+        new(1, "Alpha", null, 10, 8, 1, 1, "25") { Id = "1", GoalDiff = "+12", ZoneColour = "green", Zone = "Promotion" },
+        new(2, "Bravo", null, 10, 7, 2, 1, "23") { Id = "2", GoalDiff = "+9" },
+        new(3, "Charlie", null, 10, 6, 3, 1, "21") { Id = "3", GoalDiff = "+5" },
+        new(4, "Delta", null, 10, 1, 1, 8, "4") { Id = "4", GoalDiff = "-14", ZoneColour = "red", Zone = "Relegation" },
+    };
+
+    [Fact]
+    public void A_goal_in_a_game_in_progress_moves_the_table()
+    {
+        // Charlie are 1-0 up on Bravo: 21+3 = 24 above Bravo's 23, but still below Alpha's 25.
+        var table = Scoreboard.LiveTable(Table(), new[] { Live(Side("3", "Charlie", "1"), Side("2", "Bravo", "0")) });
+        Assert.Equal(new[] { "Alpha", "Charlie", "Bravo", "Delta" }, table.Select(r => r.Team));
+        Assert.Equal(new[] { 1, 2, 3, 4 }, table.Select(r => r.Rank));
+        var charlie = table.Single(r => r.Team == "Charlie");
+        Assert.Equal((11, 7, "24", "+6"), (charlie.Played, charlie.Won, charlie.Points, charlie.GoalDiff));
+        var bravo = table.Single(r => r.Team == "Bravo");
+        Assert.Equal((11, 2, "23", "+8"), (bravo.Played, bravo.Lost, bravo.Points, bravo.GoalDiff));
+    }
+
+    [Fact]
+    public void A_draw_gives_a_point_each_and_places_keep_their_meaning()
+    {
+        var table = Scoreboard.LiveTable(Table(), new[] { Live(Side("1", "Alpha", "2"), Side("4", "Delta", "2")) });
+        Assert.Equal("26", table[0].Points);
+        Assert.Equal("5", table.Single(r => r.Team == "Delta").Points);
+        // Promotion belongs to first place and relegation to last, whoever holds them.
+        Assert.Equal("Promotion", table[0].Zone);
+        Assert.Equal("Relegation", table[^1].Zone);
+    }
+
+    [Fact]
+    public void Games_not_in_progress_or_not_in_the_table_change_nothing()
+    {
+        var before = Table();
+        Assert.Equal(before.Select(r => (r.Team, r.Points)), Scoreboard.LiveTable(before, new[] { Live(Side("3", "Charlie", "1"), Side("2", "Bravo", "0"), GameState.Post) }).Select(r => (r.Team, r.Points)));
+        Assert.Equal(before.Select(r => (r.Team, r.Points)), Scoreboard.LiveTable(before, new[] { Live(Side("90", "Zulu", "3"), Side("91", "Yankee", "0")) }).Select(r => (r.Team, r.Points)));
+        Assert.Empty(Scoreboard.LiveTable(new List<StandingRow>(), new[] { Live(Side("3", "Charlie", "1"), Side("2", "Bravo", "0")) }));
+    }
+
+    [Fact]
+    public void Level_clubs_are_ordered_by_goal_difference_then_by_where_they_were()
+    {
+        // Bravo 23 (+9) and Charlie 21 (+5): Charlie win 5-0 and Bravo draw 0-0 puts them on 24 and 24; Charlie's difference is +10, Bravo's +9.
+        var table = Scoreboard.LiveTable(Table(), new[] { Live(Side("3", "Charlie", "5"), Side("4", "Delta", "0")), Live(Side("2", "Bravo", "0"), Side("1", "Alpha", "0")) });
+        Assert.Equal("Charlie", table[1].Team);
+    }
+}

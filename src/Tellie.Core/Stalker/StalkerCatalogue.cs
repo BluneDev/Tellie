@@ -11,6 +11,9 @@ public sealed record StalkerVod(List<Category> MovieCategories, List<Movie> Movi
 /// <summary>A Stalker portal as live channels, movies and series (one instance per sync).</summary>
 public sealed class StalkerCatalogue(StalkerClient client, long providerId)
 {
+    /// <summary>Told what is being loaded and how far it has got, e.g. "Loading movies... 3,200 titles (category 4 of 31)".</summary>
+    public Action<string>? Progress { get; set; }
+
     /// <summary>At most this many empty genres are asked for channels left out of get_all_channels.</summary>
     private const int LeftOutGenreLimit = 40;
 
@@ -81,7 +84,11 @@ public sealed class StalkerCatalogue(StalkerClient client, long providerId)
         var movies = new List<Movie>();
         var series = new List<Series>();
         var seriesCats = new Dictionary<string, Category>();
+        var done = 0; var seen = 0;
+        client.RowsRead = n => { var total = Interlocked.Add(ref seen, n); Progress?.Invoke($"Loading movies... {total:N0} titles (category {Volatile.Read(ref done)} of {cats.Count})"); };
         foreach (var c in cats)
+        {
+            Interlocked.Increment(ref done);
             foreach (var r in await client.PagedAsync(ct, ("type", "vod"), ("category", c.RemoteId), ("sortby", "added")).ConfigureAwait(false))
             {
                 var id = Field(r, "id");
@@ -103,6 +110,8 @@ public sealed class StalkerCatalogue(StalkerClient client, long providerId)
                         Rating = Rating(r), StreamUrl = new StalkerLink(providerId, "vod", cmd).ToString(), AddedAt = AddedMs(Field(r, "added")) ?? 0,
                     });
             }
+        }
+        client.RowsRead = null;
         return new StalkerVod(cats, movies, seriesCats.Values.ToList(), series);
     }
 
@@ -113,10 +122,15 @@ public sealed class StalkerCatalogue(StalkerClient client, long providerId)
         {
             var cats = Categories(await client.CallAsync(ct, ("type", "series"), ("action", "get_categories")).ConfigureAwait(false), Kind.Series);
             var list = new List<Series>();
+            var done = 0; var seen = 0;
+            client.RowsRead = n => { var total = Interlocked.Add(ref seen, n); Progress?.Invoke($"Loading series... {total:N0} titles (category {Volatile.Read(ref done)} of {cats.Count})"); };
             foreach (var c in cats)
+            {
+                Interlocked.Increment(ref done);
                 foreach (var r in await client.PagedAsync(ct, ("type", "series"), ("category", c.RemoteId)).ConfigureAwait(false))
                     if (Field(r, "id") is { } id)
                         list.Add(new Series { RemoteId = id, CategoryRemoteId = c.RemoteId, Name = Field(r, "name") ?? id, Poster = Logo(Field(r, "screenshot_uri")), Year = Year(Field(r, "year")), Rating = Rating(r) });
+            }
             return (cats, list);
         }
         catch (StalkerException) { throw; }

@@ -139,6 +139,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string ScoreboardLeague { get => S.ScoreboardLeague; set => Set(s => s.ScoreboardLeague = value); }
     public bool ScoreboardOtherLeagues { get => S.ScoreboardOtherLeagues; set => Set(s => s.ScoreboardOtherLeagues = value); }
     public int ScoreboardSizePercent { get => S.ScoreboardSizePercent; set => Set(s => s.ScoreboardSizePercent = value); }
+    public bool ScoreboardLiveTable { get => S.ScoreboardLiveTable; set => Set(s => s.ScoreboardLiveTable = value); }
     public int ScoreboardRows { get => S.ScoreboardRows; set => Set(s => s.ScoreboardRows = value); }
     public int ScoreboardOpacity { get => S.ScoreboardOpacity; set => Set(s => s.ScoreboardOpacity = value); }
     public int ScoreboardRefreshSeconds { get => S.ScoreboardRefreshSeconds; set => Set(s => s.ScoreboardRefreshSeconds = value); }

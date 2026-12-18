@@ -157,6 +157,29 @@ public class StalkerPortalTests
         Assert.Contains("Check the MAC address", e.Message);
     }
 
+    [Fact]
+    public async Task A_long_listing_comes_back_in_order_and_reports_each_page()
+    {
+        var (c, p) = Make();
+        p.Answers["vod/get_ordered_list/c5"] = """{"max_page_items":"1","total_items":"30","data":[{"id":"1"}]}""";
+        for (var n = 2; n <= 30; n++) p.Answers[$"vod/get_ordered_list/c5/p{n}"] = $$"""{"max_page_items":"1","total_items":"30","data":[{"id":"{{n}}"}]}""";
+        var seen = 0;
+        c.RowsRead = n => Interlocked.Add(ref seen, n);
+        var rows = await c.PagedAsync(default, ("type", "vod"), ("category", "5"));
+        Assert.Equal(Enumerable.Range(1, 30).Select(i => i.ToString()), rows.Select(r => StalkerClient.Field(r, "id")));
+        Assert.Equal(30, seen);
+    }
+
+    [Fact]
+    public async Task A_portal_with_fewer_pages_than_it_said_stops_at_the_gap()
+    {
+        var (c, p) = Make();
+        p.Answers["vod/get_ordered_list/c5"] = """{"max_page_items":"1","total_items":"50","data":[{"id":"1"}]}""";
+        p.Answers["vod/get_ordered_list/c5/p2"] = """{"max_page_items":"1","total_items":"50","data":[{"id":"2"}]}""";
+        p.Answers["vod/get_ordered_list/c5/p3"] = """{"max_page_items":"1","total_items":"50","data":[{"id":"3"}]}""";
+        var rows = await c.PagedAsync(default, ("type", "vod"), ("category", "5"));
+        Assert.Equal(new[] { "1", "2", "3" }, rows.Select(r => StalkerClient.Field(r, "id")));
+    }
     private sealed class AlwaysRefused : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
