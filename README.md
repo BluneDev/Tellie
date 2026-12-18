@@ -99,5 +99,9 @@ Keep `artifacts\release` between versions so updates can be small.
 - `Tellie.exe --shot <png> --page <live|guide|search|sports|recordings|movies|series|settings|playlists> [--delay s]` saves a picture of a page.
 - `Tellie.exe --demo <m3u> <xmltv>` loads a sample playlist and guide into the data folder (for screenshots and testing).
 
+## Support
+Tellie is free and always will be. If it is useful to you, you can leave an optional tip on
+[Ko-fi](https://ko-fi.com/blunedev). It is never required, and nothing is locked behind it.
+
 ## Licence
 GPL-3.0, see `LICENSE` and `NOTICE`.
