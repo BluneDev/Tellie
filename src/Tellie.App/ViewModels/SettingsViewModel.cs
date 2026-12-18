@@ -67,6 +67,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly EpgRepository _epg;
     private readonly RecordingRepository _recRepo;
     private readonly StatusService _status;
+    private readonly HttpClient _http;
     private readonly ILogger<SettingsViewModel>? _log;
 
     public ObservableCollection<ThemeCard> Themes { get; } = new();
@@ -95,10 +96,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string LogFolder => AppPaths.LogDir;
 
     public SettingsViewModel(SettingsStore store, ParentalService parental, EpgService epgSvc, LogoService logos, BackupService backup, PlaylistSyncService sync, ProviderCache providers,
-        ChannelIndex index, CatalogueRepository cat, EpgRepository epg, RecordingRepository recRepo, StatusService status, ILogger<SettingsViewModel>? log = null)
+        ChannelIndex index, CatalogueRepository cat, EpgRepository epg, RecordingRepository recRepo, StatusService status, HttpClient http, ILogger<SettingsViewModel>? log = null)
     {
         _store = store; _parental = parental; _epgSvc = epgSvc; _logos = logos; _backup = backup; _sync = sync; _providers = providers; _index = index;
-        _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _log = log;
+        _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _http = http; _log = log;
         foreach (var t in ThemeService.All)
         {
             // A colour theme's tile shows what the screen will look like, not the base colours behind it.
@@ -356,13 +357,22 @@ public sealed partial class SettingsViewModel : ObservableObject
             string? user = null, pass = null;
             if (b.NeedsLogin)
             {
-                user = Dialogs.Prompt($"Login for \"{b.Name}\"", "Username (leave empty to skip this playlist)", "");
+                var portal = b.Type == "Stalker";
+                user = Dialogs.Prompt($"Login for \"{b.Name}\"", portal ? "MAC address of your box (leave empty to skip this portal)" : "Username (leave empty to skip this playlist)", "");
                 if (string.IsNullOrWhiteSpace(user)) continue;
-                pass = Dialogs.Prompt($"Login for \"{b.Name}\"", "Password", "", secret: true) ?? "";
+                pass = portal ? "" : Dialogs.Prompt($"Login for \"{b.Name}\"", "Password", "", secret: true) ?? "";
             }
             try
             {
                 BackupStatus = $"Restoring {b.Name}…";
+                if (b.Type is "Jellyfin" or "Emby")
+                {
+                    // Only the sign-in token is kept, so the typed password is traded for one here and not stored.
+                    var client = StreamLinks.MediaClient(_http, b.Url, b.Type == "Emby");
+                    b.Url = (await client.ResolveAsync()).Base;
+                    var session = await client.SignInAsync(user!.Trim(), pass!);
+                    user = session.UserId; pass = session.Token;
+                }
                 var id = await _backup.CreateProviderAsync(b, user, pass);
                 await _sync.SyncAsync(id);
                 await _backup.ApplyUserDataAsync(id, b);

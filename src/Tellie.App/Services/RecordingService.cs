@@ -6,6 +6,7 @@ using Tellie.Core.Models;
 using Tellie.Core.Recording;
 using Tellie.Core.Settings;
 using Tellie.Data;
+using Tellie.Data.Services;
 using Tellie.Playback;
 using Microsoft.Extensions.Logging;
 using Rec = Tellie.Core.Models.Recording;
@@ -23,6 +24,7 @@ public sealed class RecordingService : IDisposable
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
     private readonly StreamRecorder _recorder;
+    private readonly StreamLinks _links;
     private readonly ILogger<RecordingService>? _log;
     private readonly ConcurrentDictionary<long, CancellationTokenSource> _running = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(10) };
@@ -34,9 +36,9 @@ public sealed class RecordingService : IDisposable
     private const uint EsContinuous = 0x80000000, EsSystemRequired = 0x00000001;
 
     public RecordingService(RecordingRepository repo, CatalogueRepository cat, EpgRepository epg, ProviderCache providers, ChannelIndex channels,
-        SettingsStore settings, StatusService status, HttpClient http, ILogger<RecordingService>? log = null)
+        SettingsStore settings, StatusService status, HttpClient http, StreamLinks links, ILogger<RecordingService>? log = null)
     {
-        _repo = repo; _cat = cat; _epg = epg; _providers = providers; _channels = channels; _settings = settings; _status = status; _log = log;
+        _repo = repo; _cat = cat; _epg = epg; _providers = providers; _channels = channels; _settings = settings; _status = status; _log = log; _links = links;
         _recorder = new StreamRecorder(http, log);
         _timer.Tick += async (_, _) => await TickAsync();
     }
@@ -122,7 +124,11 @@ public sealed class RecordingService : IDisposable
         if (url == null && ch != null) url = ch.StreamUrl;
         if (provider == null || string.IsNullOrEmpty(url)) { await Fail(r, RecStatus.Failed, "The channel or playlist is no longer there."); return; }
         if (ch?.IsDrm == true) { await Fail(r, RecStatus.Failed, "This channel is copy-protected and cannot be recorded."); return; }
-        url = UrlTokens.Resolve(url, provider);
+        PlayTarget target;
+        try { target = await _links.ResolveAsync(url, provider); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        { await Fail(r, RecStatus.Failed, "Could not get the stream address: " + ex.Message); return; }
+        url = target.Url;
 
         // Connection limit: the live viewer counts as one.
         if (provider.MaxConnections is > 0 and var max && ActiveFor(provider.Id) + 1 > max)
@@ -145,7 +151,7 @@ public sealed class RecordingService : IDisposable
         await _repo.SaveAsync(r);
         Changed?.Invoke(); UpdateAwake();
         _status.Info($"Recording started: {r.Title}");
-        _ = Task.Run(() => RunAsync(r, url, path, provider.UserAgent, cts));
+        _ = Task.Run(() => RunAsync(r, target.Url, path, target.UserAgent, cts));
     }
 
     private async Task RunAsync(Rec r, string url, string path, string? ua, CancellationTokenSource cts)

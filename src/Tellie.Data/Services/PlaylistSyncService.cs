@@ -1,8 +1,10 @@
 using Tellie.Core.Channels;
+using Tellie.Core.Jellyfin;
 using Tellie.Core.Models;
 using Tellie.Core.Parsing;
 using Tellie.Core.Security;
 using Tellie.Core.Settings;
+using Tellie.Core.Stalker;
 using Tellie.Core.Xtream;
 using Microsoft.Extensions.Logging;
 
@@ -62,6 +64,57 @@ public sealed class PlaylistSyncService
             }
             // Stored with login tokens: the guide address is resolved with the stored login when it is fetched.
             guideUrls.Add($"{XtreamClient.NormaliseBase(p.Url)}/xmltv.php?username={UrlLogin.UserToken}&password={UrlLogin.PassToken}");
+        }
+        else if (p.Type is ProviderType.Jellyfin or ProviderType.Emby)
+        {
+            if (string.IsNullOrEmpty(p.Password) || string.IsNullOrEmpty(p.Username))
+                throw new InvalidOperationException("Sign in to this server again: open Settings, Playlists, choose it, then Edit.");
+            var jf = StreamLinks.MediaServerFor(_http, p);
+            var session = StreamLinks.SessionFor(p);
+            progress?.Report("Reading libraries…");
+            var libraries = (await jf.LibrariesAsync(session, ct)).Where(l => p.Loads(l.Kind)).ToList();
+            if (p.Loads(Kind.Movie)) data.Kinds.Add(Kind.Movie);
+            if (p.Loads(Kind.Series)) data.Kinds.Add(Kind.Series);
+            var order = new Dictionary<Kind, int>();
+            foreach (var lib in libraries)
+            {
+                data.Categories.Add(new Category { Kind = lib.Kind, RemoteId = lib.Id, Name = lib.Name, SortOrder = order[lib.Kind] = order.GetValueOrDefault(lib.Kind) + 1 });
+                if (lib.Kind == Kind.Movie)
+                    await foreach (var page in jf.MoviesAsync(session, lib.Id, ct)) { data.Movies.AddRange(page); progress?.Report($"Loading movies… {data.Movies.Count:N0}"); }
+                else
+                    await foreach (var page in jf.SeriesAsync(session, lib.Id, ct)) { data.Series.AddRange(page); progress?.Report($"Loading series… {data.Series.Count:N0}"); }
+            }
+        }
+        else if (p.Type == ProviderType.Stalker)
+        {
+            if (!StalkerAddress.IsValidMac(p.Username ?? ""))
+                throw new InvalidOperationException("This portal needs the MAC address of your box: open Settings, Playlists, choose it, then Edit.");
+            var catalogue = new StalkerCatalogue(new StalkerClient(_http, p.Url, StalkerLogin.From(p.Username, p.Password), p.UserAgent), p.Id);
+            if (p.Loads(Kind.Live))
+            {
+                progress?.Report("Loading channels…");
+                data.Kinds.Add(Kind.Live);
+                var genres = await catalogue.LiveCategoriesAsync(ct);
+                data.Categories.AddRange(genres);
+                data.Channels.AddRange(await catalogue.LiveChannelsAsync(genres, ct));
+            }
+            if (p.Loads(Kind.Movie) || p.Loads(Kind.Series))
+            {
+                progress?.Report("Loading movies…");
+                var vod = await catalogue.VodAsync(ct);
+                if (p.Loads(Kind.Movie)) { data.Kinds.Add(Kind.Movie); data.Categories.AddRange(vod.MovieCategories); data.Movies.AddRange(vod.Movies); }
+                if (p.Loads(Kind.Series))
+                {
+                    progress?.Report("Loading series…");
+                    data.Kinds.Add(Kind.Series);
+                    var (cats, list) = await catalogue.SeriesModuleAsync(ct);
+                    var all = cats.Concat(vod.SeriesCategories).ToList();
+                    for (var i = 0; i < all.Count; i++) all[i].SortOrder = i;
+                    data.Categories.AddRange(all);
+                    data.Series.AddRange(list.Concat(vod.Series));
+                }
+            }
+            // A portal has no guide link of its own: the person adds one under TV guide.
         }
         else
         {
@@ -127,14 +180,15 @@ public sealed class PlaylistSyncService
     {
         if (m.Plot != null) return m;
         var p = await _providers.GetAsync(m.ProviderId, ct);
-        if (p is not { Type: ProviderType.Xtream } || p.Username == null) return m;
+        if (p == null || p.Username == null) return m;
         try
         {
-            var x = new XtreamClient(_http, p.Url, p.Username, p.Password ?? "", p.StreamFormat);
-            await x.GetVodInfoAsync(m, ct);
+            if (p.Type == ProviderType.Xtream) await new XtreamClient(_http, p.Url, p.Username, p.Password ?? "", p.StreamFormat).GetVodInfoAsync(m, ct);
+            else if (p.Type is ProviderType.Jellyfin or ProviderType.Emby) await StreamLinks.MediaServerFor(_http, p).MovieDetailAsync(StreamLinks.SessionFor(p), m, ct);
+            else return m; // M3U and Stalker have no movie detail call
             await _cat.SaveMovieDetailAsync(m);
         }
-        catch (Exception ex) when (ex is HttpRequestException or XtreamAuthException) { _log?.LogDebug(ex, "No detail for movie"); }
+        catch (Exception ex) when (ex is HttpRequestException or XtreamAuthException or JellyfinException) { _log?.LogDebug(ex, "No detail for movie"); }
         return m;
     }
 
@@ -144,9 +198,22 @@ public sealed class PlaylistSyncService
         var cached = await _cat.GetEpisodesAsync(s.Id);
         if (cached.Count > 0) return cached;
         var p = await _providers.GetAsync(s.ProviderId, ct);
-        if (p is not { Type: ProviderType.Xtream } || p.Username == null) return cached;
-        var x = new XtreamClient(_http, p.Url, p.Username, p.Password ?? "", p.StreamFormat);
-        var (series, eps) = await x.GetSeriesInfoAsync(s, ct);
+        if (p == null) return cached;
+        (Series, List<Episode>) info;
+        switch (p.Type)
+        {
+            case ProviderType.Xtream when p.Username != null:
+                info = await new XtreamClient(_http, p.Url, p.Username, p.Password ?? "", p.StreamFormat).GetSeriesInfoAsync(s, ct);
+                break;
+            case ProviderType.Jellyfin or ProviderType.Emby when p.Username != null:
+                info = await StreamLinks.MediaServerFor(_http, p).SeriesDetailAsync(StreamLinks.SessionFor(p), s, ct);
+                break;
+            case ProviderType.Stalker:
+                info = await new StalkerCatalogue(new StalkerClient(_http, p.Url, StalkerLogin.From(p.Username, p.Password), p.UserAgent), p.Id).SeriesDetailAsync(s, ct);
+                break;
+            default: return cached;
+        }
+        var (series, eps) = info;
         await _cat.SaveSeriesDetailAsync(series, eps);
         return await _cat.GetEpisodesAsync(s.Id);
     }

@@ -49,7 +49,7 @@ Installed copies download new versions in the background and switch to them the 
 remove them too.
 
 ## Features
-- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background
+- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background. Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too
 - **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and pause plus about two minutes of rewind on MPEG-TS channels
 - **Arrange it your way:** rename or hide categories and channels, your own numbers and groups, hold and drag to reorder
 - **TV guide:** 7-day grid with catch-up, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
@@ -65,7 +65,7 @@ remove them too.
 - **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and a trial side-menu look
 - **Backup and restore:** never includes your logins or PIN
 
-**Not done:** Stalker portals, Plex/Jellyfin/Emby/Stremio/SMB sources, Multi-Watch, DRM channels.
+**Not done:** Plex/Stremio/SMB sources, Multi-Watch, DRM channels. Jellyfin, Emby and Stalker portals are in, but have only been tested against test servers, not a real one yet.
 
 SportsHub reads ESPN's public web feed, which ESPN does not document or promise to keep: it can change or stop without
 warning, and it has no fixtures for some smaller leagues.

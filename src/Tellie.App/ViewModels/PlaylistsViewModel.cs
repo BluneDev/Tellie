@@ -3,7 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tellie.App.Infrastructure;
 using Tellie.App.Services;
+using Tellie.Core.Jellyfin;
 using Tellie.Core.Models;
+using Tellie.Core.Stalker;
 using Tellie.Data;
 using Tellie.Data.Services;
 using Microsoft.Extensions.Logging;
@@ -18,7 +20,7 @@ public sealed partial class PlaylistItem : ObservableObject
     [ObservableProperty] private string _nameStrip;
     [ObservableProperty] private string _categoryStrip;
     public string Name => Provider.Name;
-    public string Kind => Provider.Type == ProviderType.Xtream ? "Xtream" : "M3U";
+    public string Kind => Provider.Type switch { ProviderType.Xtream => "Xtream", ProviderType.Jellyfin => "Jellyfin", ProviderType.Emby => "Emby", ProviderType.Stalker => "Stalker portal", _ => "M3U" };
     public string LastSync => Provider.LastSync is long ms ? "Updated " + DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("g") : "Never updated";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _busy;
@@ -32,6 +34,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private readonly ChannelIndex _index;
     private readonly ParentalService _parental;
     private readonly StatusService _status;
+    private readonly HttpClient _http;
     private readonly ILogger<PlaylistsViewModel>? _log;
     public event Action? CatalogueChanged;
 
@@ -41,7 +44,17 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private bool _formOpen;
     [ObservableProperty] private long _editingId;
     [ObservableProperty] private string _name = "";
-    [ObservableProperty] private bool _isXtream = true;
+    /// <summary>What the form is for. The form shows only the fields that type needs.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsXtream), nameof(IsM3u), nameof(IsMediaServer), nameof(IsStalker))]
+    private ProviderType _sourceType = ProviderType.Xtream;
+    public bool IsXtream => SourceType == ProviderType.Xtream;
+    public bool IsM3u => SourceType == ProviderType.M3u;
+    public bool IsMediaServer => SourceType is ProviderType.Jellyfin or ProviderType.Emby;
+    public bool IsStalker => SourceType == ProviderType.Stalker;
+    [ObservableProperty] private string _serial = "";
+    [ObservableProperty] private string _deviceId = "";
+    [ObservableProperty] private string _deviceId2 = "";
+    [ObservableProperty] private string _model = "";
     [ObservableProperty] private string _url = "";
     [ObservableProperty] private string _username = "";
     [ObservableProperty] private string _password = "";
@@ -55,8 +68,8 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private string _formError = "";
     [ObservableProperty] private bool _isEmpty = true;
 
-    public PlaylistsViewModel(ProviderRepository repo, ProviderCache cache, PlaylistSyncService sync, ChannelIndex index, ParentalService parental, StatusService status, ILogger<PlaylistsViewModel>? log = null)
-    { _repo = repo; _cache = cache; _sync = sync; _index = index; _parental = parental; _status = status; _log = log; CatalogueChanged += _index.NotifyCatalogueChanged; _ = ReloadAsync(); }
+    public PlaylistsViewModel(ProviderRepository repo, ProviderCache cache, PlaylistSyncService sync, ChannelIndex index, ParentalService parental, StatusService status, HttpClient http, ILogger<PlaylistsViewModel>? log = null)
+    { _http = http; _repo = repo; _cache = cache; _sync = sync; _index = index; _parental = parental; _status = status; _log = log; CatalogueChanged += _index.NotifyCatalogueChanged; _ = ReloadAsync(); }
 
     public async Task ReloadAsync()
     {
@@ -70,7 +83,8 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [RelayCommand]
     private void New()
     {
-        EditingId = 0; Name = ""; IsXtream = true; Url = ""; Username = ""; Password = ""; UserAgent = ""; Hls = false;
+        EditingId = 0; Name = ""; SourceType = ProviderType.Xtream; Url = ""; Username = ""; Password = ""; UserAgent = ""; Hls = false;
+        Serial = DeviceId = DeviceId2 = Model = "";
         ExtraGuides = ""; LoadLive = LoadMovies = LoadSeries = true; CatchUpOffset = 0; FormError = ""; FormOpen = true;
     }
 
@@ -78,7 +92,16 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private void Edit(PlaylistItem item)
     {
         var p = item.Provider;
-        EditingId = p.Id; Name = p.Name; IsXtream = p.Type == ProviderType.Xtream; Url = p.Url; Username = p.Username ?? ""; Password = p.Password ?? "";
+        EditingId = p.Id; Name = p.Name; SourceType = p.Type; Url = p.Url; Username = p.Username ?? ""; Password = p.Password ?? "";
+        Serial = DeviceId = DeviceId2 = Model = "";
+        if (p.Type == ProviderType.Stalker)
+        {
+            // The box details are kept packed in the password; the form shows them as separate boxes.
+            var login = StalkerLogin.From(p.Username, p.Password);
+            Username = login.Mac; Password = ""; Serial = login.Serial ?? ""; DeviceId = login.DeviceId ?? ""; DeviceId2 = login.DeviceId2 ?? ""; Model = login.Model ?? "";
+        }
+        // A server's saved sign-in is a token, not something to show: empty boxes mean "keep it".
+        else if (p.Type is ProviderType.Jellyfin or ProviderType.Emby) { Username = ""; Password = ""; }
         UserAgent = p.UserAgent ?? ""; Hls = p.StreamFormat == StreamFormat.Hls; ExtraGuides = p.EpgUrls;
         LoadLive = p.Loads(Kind.Live); LoadMovies = p.Loads(Kind.Movie); LoadSeries = p.Loads(Kind.Series); CatchUpOffset = p.CatchUpOffsetMinutes;
         FormError = ""; FormOpen = true;
@@ -90,18 +113,55 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private async Task Save()
     {
         FormError = "";
-        if (string.IsNullOrWhiteSpace(Url)) { FormError = IsXtream ? "Enter the server address." : "Enter the playlist address or choose a file."; return; }
+        if (string.IsNullOrWhiteSpace(Url))
+        {
+            FormError = SourceType switch
+            {
+                ProviderType.Xtream => "Enter the server address.", ProviderType.Stalker => "Enter the portal address, for example http://portal.example.com/c/",
+                ProviderType.Jellyfin or ProviderType.Emby => "Enter the server address, for example nas:8096.", _ => "Enter the playlist address or choose a file.",
+            };
+            return;
+        }
         if (IsXtream && (string.IsNullOrWhiteSpace(Username) || string.IsNullOrWhiteSpace(Password))) { FormError = "An Xtream playlist needs a username and password."; return; }
-        if (IsXtream && !Url.Contains("://")) Url = "http://" + Url.Trim();
-        var off = new List<string>();
-        if (!LoadLive) off.Add(nameof(Kind.Live)); if (!LoadMovies) off.Add(nameof(Kind.Movie)); if (!LoadSeries) off.Add(nameof(Kind.Series));
+        if (IsStalker && !StalkerAddress.IsValidMac(Username)) { FormError = "Enter the MAC address of your box, like 00:1A:79:12:34:56."; return; }
         var existing = EditingId != 0 ? await _repo.GetAsync(EditingId) : null;
+        var keepsSignIn = IsMediaServer && existing is { Type: ProviderType.Jellyfin or ProviderType.Emby } && string.IsNullOrWhiteSpace(Username) && string.IsNullOrEmpty(Password);
+        if (IsMediaServer && !keepsSignIn && (string.IsNullOrWhiteSpace(Username) || string.IsNullOrEmpty(Password))) { FormError = "Enter the username and password you use on the server."; return; }
+        if ((IsXtream || IsStalker) && !Url.Contains("://")) Url = "http://" + Url.Trim();
+        var off = new List<string>();
+        if (!LoadLive || IsMediaServer) off.Add(nameof(Kind.Live)); if (!LoadMovies) off.Add(nameof(Kind.Movie)); if (!LoadSeries) off.Add(nameof(Kind.Series));
         var p = existing ?? new Provider();
         p.Name = string.IsNullOrWhiteSpace(Name) ? (Uri.TryCreate(Url, UriKind.Absolute, out var u) ? u.Host : "Playlist") : Name.Trim();
-        p.Type = IsXtream ? ProviderType.Xtream : ProviderType.M3u;
-        p.Url = Url.Trim(); p.Username = IsXtream ? Username.Trim() : null; p.Password = IsXtream ? Password : null;
+        p.Type = SourceType;
+        p.Url = Url.Trim();
+        switch (SourceType)
+        {
+            case ProviderType.Xtream: p.Username = Username.Trim(); p.Password = Password; break;
+            case ProviderType.Stalker:
+                p.Username = Username.Trim().ToUpperInvariant();
+                p.Password = new StalkerLogin(p.Username, Serial, DeviceId, DeviceId2, Model).Packed();
+                break;
+            case ProviderType.Jellyfin or ProviderType.Emby:
+                if (!keepsSignIn)
+                {
+                    // Signs in now; only the token is kept, never the password that was typed.
+                    try
+                    {
+                        var client = StreamLinks.MediaClient(_http, Url, SourceType == ProviderType.Emby);
+                        var (address, serverName) = await client.ResolveAsync();
+                        var session = await client.SignInAsync(Username.Trim(), Password);
+                        p.Url = address; p.Username = session.UserId; p.Password = session.Token;
+                        if (string.IsNullOrWhiteSpace(Name)) p.Name = serverName;
+                    }
+                    catch (JellyfinException ex) { FormError = ex.Message == "Wrong username or password." ? ex.Message : "That address did not answer like a " + SourceType + " server. " + ex.Message; return; }
+                    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or UriFormatException)
+                    { FormError = "Could not reach the server: " + ex.Message; return; }
+                }
+                break;
+            default: p.Username = null; p.Password = null; break;
+        }
         p.UserAgent = string.IsNullOrWhiteSpace(UserAgent) ? null : UserAgent.Trim();
-        p.StreamFormat = Hls ? StreamFormat.Hls : StreamFormat.Ts;
+        p.StreamFormat = IsXtream && Hls ? StreamFormat.Hls : StreamFormat.Ts;
         p.EpgUrls = ExtraGuides.Trim(); p.ContentOff = string.Join(",", off); p.CatchUpOffsetMinutes = CatchUpOffset;
         var id = await _repo.SaveAsync(p);
         FormOpen = false;
@@ -173,6 +233,6 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private void ChooseFile()
     {
         var f = Dialogs.OpenFile("Choose an M3U playlist", "Playlists (*.m3u;*.m3u8)|*.m3u;*.m3u8|All files|*.*");
-        if (f != null) { Url = f; IsXtream = false; if (string.IsNullOrWhiteSpace(Name)) Name = Path.GetFileNameWithoutExtension(f); }
+        if (f != null) { Url = f; SourceType = ProviderType.M3u; if (string.IsNullOrWhiteSpace(Name)) Name = Path.GetFileNameWithoutExtension(f); }
     }
 }

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Tellie.Core.Models;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Tellie.App.Controls;
@@ -66,7 +67,7 @@ public partial class SettingsView : UserControl, ITvPage
         vm.GuideFiles.CollectionChanged += (_, _) => Queue();
         vm.HiddenChannels.CollectionChanged += (_, _) => Queue();
         _lists.Items.CollectionChanged += (_, _) => { if (!_lists.FormOpen) Queue(); };
-        _lists.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(PlaylistsViewModel.FormOpen) or nameof(PlaylistsViewModel.FormError) or nameof(PlaylistsViewModel.IsXtream)) Queue(); };
+        _lists.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(PlaylistsViewModel.FormOpen) or nameof(PlaylistsViewModel.FormError) or nameof(PlaylistsViewModel.SourceType)) Queue(); };
         Show(_group);
     }
 
@@ -240,7 +241,7 @@ public partial class SettingsView : UserControl, ITvPage
                     var description = ((StackPanel)((DockPanel)row.Content).Children[^1]).Children.OfType<TextBlock>().Last();
                     Follow(item, description);
                 }
-                Row("Add Playlist", "Add an Xtream login or an M3U playlist", null, () => _lists.NewCommand.Execute(null));
+                Row("Add Playlist", "An Xtream login, M3U, Stalker portal, or a Jellyfin or Emby server", null, () => _lists.NewCommand.Execute(null));
                 Heading("Updating");
                 Row("Update All Now", "Download every playlist again", null, () => _ = _lists.RefreshAllCommand.ExecuteAsync(null));
                 Numbers("Update Playlists Every", "How often every playlist downloads again in the background", new[] { 0, 6, 12, 24, 48, 72, 168 },
@@ -493,35 +494,65 @@ public partial class SettingsView : UserControl, ITvPage
     {
         var f = _lists;
         Title(f.EditingId == 0 ? "Add Playlist" : "Edit Playlist");
-        Choice("Type", "What your provider gave you", new[] { ("Xtream login", true), ("M3U address or file", false) }, f.IsXtream, v => f.IsXtream = v);
+        // A saved playlist keeps its type: changing it would leave the old login in a form that cannot use it.
+        if (f.EditingId == 0)
+            Choice("Type", "What your provider or server gave you", new[]
+            {
+                ("Xtream login", ProviderType.Xtream), ("M3U address or file", ProviderType.M3u), ("Stalker portal (MAC address)", ProviderType.Stalker),
+                ("Jellyfin server", ProviderType.Jellyfin), ("Emby server", ProviderType.Emby),
+            }, f.SourceType, v => f.SourceType = v);
         Label("Name (optional)");
         Field(f.Name, "name", v => f.Name = v);
-        Label(f.IsXtream ? "Server address" : "Playlist address or file");
+        Label(f.SourceType switch
+        {
+            ProviderType.Xtream => "Server address",
+            ProviderType.Stalker => "Portal address, for example http://portal.example.com/c/",
+            ProviderType.Jellyfin or ProviderType.Emby => "Server address, for example nas:8096",
+            _ => "Playlist address or file",
+        });
         Field(f.Url, "url", v => f.Url = v);
-        if (!f.IsXtream) Row("Choose a File…", "Use an .m3u file on this PC", null, () => { f.ChooseFileCommand.Execute(null); Queue(); }, "file");
+        if (f.IsM3u) Row("Choose a File…", "Use an .m3u file on this PC", null, () => { f.ChooseFileCommand.Execute(null); Queue(); }, "file");
+        else if (f.IsStalker)
+        {
+            Label("MAC address of your box, like 00:1A:79:12:34:56");
+            Field(f.Username, "mac", v => f.Username = v);
+            Label("Serial number (optional)");
+            Field(f.Serial, "serial", v => f.Serial = v);
+            Label("Device ID (optional)");
+            Field(f.DeviceId, "device-id", v => f.DeviceId = v);
+            Label("Device ID 2 (optional)");
+            Field(f.DeviceId2, "device-id2", v => f.DeviceId2 = v);
+            Label("Box model (optional, MAG250 if empty)");
+            Field(f.Model, "model", v => f.Model = v);
+        }
         else
         {
-            Label("Username");
+            Label(f.IsMediaServer ? "Username on the server" : "Username");
             Field(f.Username, "user", v => f.Username = v);
             Label("Password");
             var password = new PasswordBox { Password = f.Password, Tag = "password", Margin = new Thickness(0, 0, 0, 10) };
             password.SetResourceReference(StyleProperty, "TvSecret");
             password.PasswordChanged += (_, _) => f.Password = password.Password;
             Rows.Children.Add(password);
-            Toggle("HLS Streams", "Use m3u8 instead of TS", f.Hls, v => f.Hls = v);
+            if (f.IsMediaServer) Note(f.EditingId == 0 ? "The password is used once to sign in. Only the sign-in token is kept on this PC."
+                : "Leave both boxes empty to keep the current sign-in. Fill them in to sign in again.");
+            else Toggle("HLS Streams", "Use m3u8 instead of TS", f.Hls, v => f.Hls = v);
         }
 
         Heading("More Options");
         Label("Player identity (User-Agent), if your provider needs one");
         Field(f.UserAgent, "agent", v => f.UserAgent = v);
-        Label("Extra guide (XMLTV) addresses, one per line");
-        var guides = Field(f.ExtraGuides, "guides-field", v => f.ExtraGuides = v);
-        guides.AcceptsReturn = true;
-        guides.MinHeight = 56;
-        Toggle("Load Live TV", "Channels", f.LoadLive, v => f.LoadLive = v);
+        if (!f.IsMediaServer)
+        {
+            Label("Extra guide (XMLTV) addresses, one per line");
+            var guides = Field(f.ExtraGuides, "guides-field", v => f.ExtraGuides = v);
+            guides.AcceptsReturn = true;
+            guides.MinHeight = 56;
+            Toggle("Load Live TV", "Channels", f.LoadLive, v => f.LoadLive = v);
+        }
         Toggle("Load Movies", "Films on demand", f.LoadMovies, v => f.LoadMovies = v);
         Toggle("Load Series", "Box sets", f.LoadSeries, v => f.LoadSeries = v);
-        Numbers("Catch-Up Time Shift", "If past programmes start early or late", new[] { -180, -120, -60, -30, -15, 0, 15, 30, 60, 120, 180 }, m => $"{m} min", f.CatchUpOffset, v => f.CatchUpOffset = v);
+        if (f.IsXtream || f.IsM3u) Numbers("Catch-Up Time Shift", "If past programmes start early or late", new[] { -180, -120, -60, -30, -15, 0, 15, 30, 60, 120, 180 }, m => $"{m} min", f.CatchUpOffset, v => f.CatchUpOffset = v);
 
         if (f.FormError.Length > 0)
         {
