@@ -20,6 +20,7 @@ public sealed class TrayService : IDisposable
     {
         _shell = shell; _settings = settings;
         status.Posted += (t, err) => Ui.Post(() => { if (WindowHidden) Balloon(t, err); });
+        status.Reminded += t => Ui.Post(() => { if (WindowHidden) Balloon(t, false); });
     }
 
     public void EnsureIcon()

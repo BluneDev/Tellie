@@ -24,6 +24,8 @@ public partial class SportsView : UserControl, ITvPage
     private bool _focusSearch;
     private Func<Task>? _search;
     private readonly System.Windows.Threading.DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    /// <summary>Brings the home page's scores up to date while it stays open: a live score left alone would only show what it was on arrival.</summary>
+    private readonly System.Windows.Threading.DispatcherTimer _liveRefresh = new() { Interval = TimeSpan.FromSeconds(60) };
     private League? _tableLeague, _teamLeague;
     private League? _upcomingLeague;    // null for all the followed competitions
     private Grid? _hero;
@@ -35,6 +37,9 @@ public partial class SportsView : UserControl, ITvPage
     {
         InitializeComponent();
         _typing.Tick += (_, _) => { _typing.Stop(); _ = _search?.Invoke(); };
+        // Home only: the other pages are cleared and redrawn from nothing, which would flicker once a minute.
+        _liveRefresh.Tick += (_, _) => { if (IsVisible && _vm != null && _page == "home") _ = ShowAsync(keepFocus: true); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) _liveRefresh.Start(); else _liveRefresh.Stop(); };
         DataContextChanged += (_, _) =>
         {
             if (_vm != null || DataContext is not SportsViewModel vm) return;
@@ -672,7 +677,7 @@ public partial class SportsView : UserControl, ITvPage
         Tv.SetRadius(button, new CornerRadius(8));
         button.Padding = new Thickness(10, 6, 10, 6); button.Margin = new Thickness(0, 0, 0, 4);
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        button.Tag = "fixture" + g.Game.Id + when;
+        button.Tag = "fixture" + g.Game.Id + (g.IsLive ? "live" : when);
         button.MouseRightButtonUp += (_, e) => { e.Handled = true; GameMenu(g); };
         return button;
     }

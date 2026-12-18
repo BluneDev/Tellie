@@ -149,7 +149,7 @@ public partial class App : Application
 
         s.AddSingleton<ProviderRepository>(); s.AddSingleton<CatalogueRepository>(); s.AddSingleton<EpgRepository>();
         s.AddSingleton<UserDataRepository>(); s.AddSingleton<RecordingRepository>(); s.AddSingleton<SearchRepository>();
-        s.AddSingleton<EpgService>(); s.AddSingleton<PlaylistSyncService>(); s.AddSingleton<BackupService>(); s.AddSingleton<StreamLinks>();
+        s.AddSingleton<EpgService>(); s.AddSingleton<PlaylistSyncService>(); s.AddSingleton<BackupService>(); s.AddSingleton<StreamLinks>(); s.AddSingleton<ScoreboardService>();
         s.AddSingleton(p => new LogoService(p.GetRequiredService<HttpClient>(), p.GetRequiredService<SettingsStore>(), AppPaths.LogoDir, p.GetService<ILogger<LogoService>>()));
         s.AddSingleton(p => new Tellie.Core.Sports.EspnClient(p.GetRequiredService<HttpClient>(), System.IO.Path.Combine(AppPaths.Root, "scores")));
 

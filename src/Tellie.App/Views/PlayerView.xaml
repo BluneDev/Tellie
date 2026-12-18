@@ -134,6 +134,15 @@
             </StackPanel>
         </Border>
 
+        <!-- The Scoreboard: scores and a small table down one side. It never takes the mouse or keys from the picture. -->
+        <Border x:Name="ScorePanel" Visibility="Collapsed" IsHitTestVisible="False" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Center"
+                Margin="6,52,6,96" Padding="6,8" CornerRadius="10" TextElement.Foreground="White">
+            <!-- Shrinks to fit between the top of the picture and the controls, rather than running under them. -->
+            <Viewbox StretchDirection="DownOnly" VerticalAlignment="Top">
+                <StackPanel x:Name="ScoreBody" Width="222"/>
+            </Viewbox>
+        </Border>
+
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
             <Border x:Name="MessagePanel" c:Motion.Appear="True" Background="#B0000000" CornerRadius="10" Padding="18,9" Visibility="Collapsed">
                 <TextBlock x:Name="MessageText" FontSize="20" FontWeight="SemiBold"/>

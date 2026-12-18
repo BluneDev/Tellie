@@ -58,6 +58,7 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
         foreach (var p in pages) Pages.Add(p);
         Player.CloseRequested += () => Mode = PlayerMode.Hidden;
         status.Posted += (t, err) => Ui.Post(() => ShowToast(t, err));
+        status.Reminded += t => Ui.Post(() => ShowToast(t, false, 14));
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast = ""; };
         _clockTimer.Tick += (_, _) => UpdateClock();
         _clockTimer.Start(); UpdateClock();
@@ -71,8 +72,9 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
         Clock = DateTime.Now.ToString(s.Clock24h ? "HH:mm  ddd d/M" : "h:mm tt  ddd d/M");
     }
 
-    private void ShowToast(string text, bool err)
+    private void ShowToast(string text, bool err, double seconds = 4.5)
     {
+        _toastTimer.Interval = TimeSpan.FromSeconds(seconds);
         Toast = text; ToastIsError = err; _toastTimer.Stop(); _toastTimer.Start();
     }
 
