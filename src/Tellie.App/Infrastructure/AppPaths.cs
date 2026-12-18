@@ -8,6 +8,7 @@ public static class AppPaths
     public static readonly string Root = Custom ?? Path.Combine(Local, "Tellie");
     public static string Database => Path.Combine(Root, "tellie.db");
     public static string SettingsFile => Path.Combine(Root, "settings.json");
+    public static string SafetyBackups => Path.Combine(Root, "backups");
     public static string LogDir => Path.Combine(Root, "logs");
     public static string LogoDir => Path.Combine(Root, "logos");
     public static string DefaultRecordings => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Tellie Recordings");

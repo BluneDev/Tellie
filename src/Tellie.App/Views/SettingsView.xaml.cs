@@ -355,6 +355,7 @@ public partial class SettingsView : UserControl, ITvPage
                 if (vm.SelectedTheme is { } chosen && ScreenPalettes.For(chosen.Id) == null && !ThemeService.Spec(chosen.Id).Dark)
                     Toggle("Dark Variant", "A dark version of this theme", vm.ThemeDark, v => vm.ThemeDark = v);
                 Heading("Layout");
+                Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 80, 90, 100, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
                 Toggle("New Look (trial)", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
                 Heading("Clock");
                 Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);

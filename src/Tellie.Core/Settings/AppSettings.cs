@@ -35,6 +35,10 @@ public sealed class AppSettings
     public bool MarkPlaying { get; set; }
     public bool Clock24h { get; set; } = true;
     public bool ShowClock { get; set; } = true;
+    /// <summary>How big text and buttons are, as a percentage of the normal size. See <see cref="InterfaceScale"/>.</summary>
+    public int InterfaceSizePercent { get; set; } = 100;
+    /// <summary>The multiplier for <see cref="InterfaceSizePercent"/>, kept to a range the screens can still lay out in.</summary>
+    public double InterfaceScale => Math.Clamp(InterfaceSizePercent, 80, 115) / 100.0;
     /// <summary>A trial look: side menu, rounded picture and a simpler guide, in place of the original's layout.</summary>
     public bool ModernLayout { get; set; }
 

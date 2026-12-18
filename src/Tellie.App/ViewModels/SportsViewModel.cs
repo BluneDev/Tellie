@@ -268,7 +268,7 @@ public sealed partial class SportsViewModel : ObservableObject
         var on = SportsChannelMatcher.ByClubName(game, channels).Concat(fromGuide).DistinctBy(c => c.Id).ToList();
         var guessed = on.Count == 0;
         if (guessed) on = SportsChannelMatcher.ByBroadcast(game, channels).ToList();
-        return new GameItem(game, SpoilerFree, on, homeFav, awayFav, guessed && on.Count > 0);
+        return new GameItem(game, SpoilerFree, SportsChannelMatcher.BestFew(on), homeFav, awayFav, guessed && on.Count > 0);
     }
 
     /// <summary>Channels whose guide has a programme naming both teams around kick-off. The guide only reaches a few days ahead.</summary>

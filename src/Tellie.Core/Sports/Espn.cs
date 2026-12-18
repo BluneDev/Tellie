@@ -438,6 +438,16 @@ public static class SportsChannelMatcher
         });
     }
 
+    /// <summary>
+    /// The channels to offer for one game: the same channel listed again (another copy, another playlist) counts once, the sharpest
+    /// picture comes first, and no more than <paramref name="max"/> are kept so the list stays short.
+    /// </summary>
+    public static List<Channel> BestFew(IEnumerable<Channel> channels, int max = 5) =>
+        channels.GroupBy(c => NameNormaliser.Normalise(c.Name))
+            .Select(g => g.OrderByDescending(c => NameNormaliser.QualityRank(c.Name)).First()) // OrderBy is stable: on a tie the first listed stays
+            .OrderByDescending(c => NameNormaliser.QualityRank(c.Name))
+            .Take(max).ToList();
+
     /// <summary>Some providers give each football club a channel of its own, named after it.</summary>
     public static IEnumerable<Channel> ByClubName(Game game, IEnumerable<Channel> channels)
     {

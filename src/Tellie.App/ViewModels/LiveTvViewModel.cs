@@ -138,6 +138,9 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         if (!s.LastChannelOnStart || s.LastLiveChannelId is not long id) return;
         var ch = await _index.ByIdAsync(id);
         if (ch == null || _play.Available == false) return;
+        // Up and down zap through the category shown, and the player's heading names it: open on this channel's own category,
+        // not on "All channels", which is just where the guide starts.
+        if (ch.CategoryId is long cid && Categories.FirstOrDefault(c => c.Category?.Id == cid) is { } own) SelectedCategory = own;
         // Show it selected; start playing it, as the original app does on launch.
         SelectedChannel = _all.FirstOrDefault(c => c.Id == id) ?? new ChannelItem(ch, _favs.Contains(id));
         if (!await _parental.NeedsPinAsync(ch)) await Play(SelectedChannel);

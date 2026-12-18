@@ -26,7 +26,39 @@ public sealed class PlaylistSyncService
     public PlaylistSyncService(HttpClient http, ProviderRepository providers, CatalogueRepository cat, SearchRepository search, EpgService epg, SettingsStore settings, ILogger<PlaylistSyncService>? log = null)
     { _http = http; _providers = providers; _cat = cat; _search = search; _epg = epg; _settings = settings; _log = log; }
 
+    private sealed class Run
+    {
+        public readonly CancellationTokenSource Cts;
+        public readonly TaskCompletionSource Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Run(CancellationToken outer) => Cts = CancellationTokenSource.CreateLinkedTokenSource(outer);
+    }
+    private readonly object _runsLock = new();
+    private readonly Dictionary<long, List<Run>> _runs = new();
+
+    /// <summary>Loads a playlist. A removal can stop it part-way through with <see cref="CancelAsync"/>.</summary>
     public async Task<SyncResult> SyncAsync(long providerId, IProgress<string>? progress = null, CancellationToken ct = default)
+    {
+        var run = new Run(ct);
+        lock (_runsLock) { if (!_runs.TryGetValue(providerId, out var list)) _runs[providerId] = list = new(); list.Add(run); }
+        try { return await SyncCoreAsync(providerId, progress, run.Cts.Token); }
+        finally
+        {
+            lock (_runsLock) { if (_runs.TryGetValue(providerId, out var list) && list.Remove(run) && list.Count == 0) _runs.Remove(providerId); }
+            run.Cts.Dispose();
+            run.Done.TrySetResult();
+        }
+    }
+
+    /// <summary>Stops every update of this playlist now running and waits until each has let go of the database. Call before deleting it.</summary>
+    public async Task CancelAsync(long providerId)
+    {
+        List<Run> running;
+        lock (_runsLock) running = _runs.TryGetValue(providerId, out var list) ? list.ToList() : new();
+        foreach (var r in running) { try { r.Cts.Cancel(); } catch (ObjectDisposedException) { /* already finished */ } }
+        foreach (var r in running) await r.Done.Task;
+    }
+
+    private async Task<SyncResult> SyncCoreAsync(long providerId, IProgress<string>? progress, CancellationToken ct)
     {
         var p = await _providers.GetAsync(providerId, ct) ?? throw new InvalidOperationException("Playlist not found.");
         var s = _settings.Current;
