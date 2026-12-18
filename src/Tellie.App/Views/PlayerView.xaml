@@ -77,6 +77,8 @@
             </StackPanel>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,24">
                 <DockPanel Margin="48,0">
+                    <!-- The time now: at the right, level with the last line of the details and just above the progress line. -->
+                    <TextBlock x:Name="ClockText" DockPanel.Dock="Right" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="18,0,0,0"/>
                     <!-- The channel logo on a soft plate: logos with their own coloured backgrounds, or none, all sit the same way. -->
                     <Border DockPanel.Dock="Left" Width="84" Height="60" Margin="0,0,18,0" VerticalAlignment="Top"
                             CornerRadius="10" Background="#26FFFFFF" Padding="6">
@@ -84,11 +86,7 @@
                     </Border>
                     <StackPanel>
                         <TextBlock x:Name="Title" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <!-- The programme's times on the left, the time now at the far right of the same line. -->
-                        <DockPanel Margin="0,4,0,0">
-                            <TextBlock x:Name="ClockText" DockPanel.Dock="Right" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0"/>
-                            <StackPanel x:Name="TimeRow" Orientation="Horizontal"/>
-                        </DockPanel>
+                        <StackPanel x:Name="TimeRow" Orientation="Horizontal" Margin="0,4,0,0"/>
                         <WrapPanel x:Name="ChannelRow" Margin="0,6,0,0"/>
                         <TextBlock x:Name="Description" FontSize="13" LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="54"
                                    TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="#DDE3F0" HorizontalAlignment="Left" MaxWidth="640"/>

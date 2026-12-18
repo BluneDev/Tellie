@@ -205,7 +205,8 @@ public partial class PlayerView : UserControl
         ClockText.Text = DateTime.Now.ToString(Service<SettingsStore>().Current.Clock24h ? "HH:mm" : "h:mm tt");
         var live = np?.Kind == PlaybackKind.Live;
         Heading.Text = live ? Service<LiveTvViewModel>().SelectedCategory?.Name ?? "" : "";
-        Logo.Address = np?.Logo;
+        // The same picture as the guide: the playlist's own logo is often pinched into a square.
+        Logo.Address = live && np!.Channel != null ? ChannelLogos.For(np.Channel) ?? np.Logo : np?.Logo;
         SeekRow.Visibility = live || np == null ? Visibility.Collapsed : Visibility.Visible;
         LiveLine.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
         CardScroll.Visibility = live && RecentOn ? Visibility.Visible : Visibility.Collapsed;
