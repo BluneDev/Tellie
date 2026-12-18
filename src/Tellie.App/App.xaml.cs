@@ -163,6 +163,7 @@ public partial class App : Application
         s.AddSingleton<PlayerViewModel>();
         s.AddSingleton<PlaylistsViewModel>(); s.AddSingleton<LiveTvViewModel>(); s.AddSingleton<SearchViewModel>(); s.AddSingleton<RecordingsViewModel>(); s.AddSingleton<SportsViewModel>(); s.AddSingleton<SettingsViewModel>();
         s.AddSingleton<MaintenanceService>();
+        s.AddSingleton<UpdateService>();
         s.AddSingleton<AppLifecycle>();
 
         s.AddSingleton<ShellViewModel>(p => new ShellViewModel(Pages(p), p.GetRequiredService<PlayerViewModel>(), p.GetRequiredService<StatusService>(), p.GetRequiredService<SettingsStore>(), p.GetRequiredService<ChannelIndex>(), p.GetRequiredService<ParentalService>()));

@@ -42,6 +42,7 @@ public sealed class AppSettings
     public bool LastChannelOnStart { get; set; } = true;
     public long? LastLiveChannelId { get; set; }
     public bool ConfirmExit { get; set; }
+    public bool CheckForUpdates { get; set; } = true;
     public bool OkFullScreen { get; set; }
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;

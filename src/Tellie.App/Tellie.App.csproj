@@ -13,6 +13,7 @@
     <PackageReference Include="Serilog.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
@@ -29,6 +30,8 @@
     <ApplicationIcon>Resources\tellie.ico</ApplicationIcon>
     <RootNamespace>Tellie.App</RootNamespace>
     <Version>0.1.0</Version>
+    <!-- Program.Main runs the installer's hooks before WPF starts. -->
+    <StartupObject>Tellie.App.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>

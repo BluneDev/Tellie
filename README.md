@@ -34,6 +34,20 @@ owners, as they come from ESPN. Films are the Blender Foundation's open movies:
 <i>Big Buck Bunny</i> and <i>Sintel</i> (CC BY 3.0, blender.org), <i>Tears of Steel</i> (CC BY 3.0, mango.blender.org) and
 <i>Elephants Dream</i> (CC BY 2.5, orange.blender.org). Frames are cropped, and the posters are made from them.</sub>
 
+## Install
+You need a 64-bit Windows 10 or 11 PC, a reasonably current graphics driver and an internet connection. There is
+nothing else to install: .NET and the video engine are included.
+
+1. From the [latest release](https://github.com/BluneDev/Tellie/releases/latest), download `TellieApp-win-Setup.exe`
+   (or `TellieApp-win-Portable.zip` to unzip and run without installing).
+2. Run it. The app is not code-signed, so Windows may say **"Windows protected your PC"**: choose **More info**, then
+   **Run anyway**.
+3. Open **Settings → Playlists & Servers** and add your playlist.
+
+Installed copies download new versions in the background and switch to them the next time they start (turn this off in
+**Settings → App**). Uninstalling leaves your playlists and settings in `%LOCALAPPDATA%\Tellie`; delete that folder to
+remove them too.
+
 ## Features
 - **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background
 - **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and about two minutes of rewind on MPEG-TS channels
@@ -66,6 +80,19 @@ Requires the .NET 10 SDK on Windows 10/11.
 Data lives in `%LOCALAPPDATA%\Tellie` (override with the `TELLIE_DATA` environment variable). Logs are in its `logs` folder.
 If the app ever uses more than 2.5 GB of memory it logs what was playing and closes (change with `TELLIE_MEMORY_LIMIT_MB`).
 Playlist logins are encrypted with Windows DPAPI.
+
+## Release
+Releases are published on GitHub only when a version is ready. Builds you make from source never update or get replaced.
+
+Push a version tag and GitHub Actions (`.github/workflows/release.yml`) tests, packages and publishes it:
+
+    git tag v0.2.0 && git push origin v0.2.0
+
+To build the same files on your own PC (nothing is uploaded):
+
+    powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.0
+
+Keep `artifacts\release` between versions so updates can be small.
 
 ## Diagnostics
 - `Tellie.exe --vlc-test <media file> <result.txt>` checks that LibVLC loads and plays.
