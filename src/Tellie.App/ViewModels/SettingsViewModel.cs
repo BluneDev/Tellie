@@ -135,6 +135,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
     public bool CloseToTray { get => S.CloseToTray; set => Set(s => s.CloseToTray = value); }
     public bool StopPlaybackInTray { get => S.StopPlaybackInTray; set => Set(s => s.StopPlaybackInTray = value); }
+    public bool StartMaximised { get => S.StartMaximised; set => Set(s => s.StartMaximised = value); }
     public bool StartMinimisedToTray { get => S.StartMinimisedToTray; set => Set(s => s.StartMinimisedToTray = value); }
 
     // ---- Playback ----
@@ -155,6 +156,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool RemoveNameSymbols { get => S.RemoveNameSymbols; set => Set(s => s.RemoveNameSymbols = value); }
     public bool HideHeaderChannels { get => S.HideHeaderChannels; set => Set(s => s.HideHeaderChannels = value); }
     public VodSort VodSort { get => S.VodSort; set => Set(s => s.VodSort = value); }
+    public PosterSize PosterSize { get => S.PosterSize; set => Set(s => s.PosterSize = value); }
     public int PlaylistUpdateHours { get => S.PlaylistUpdateHours; set => Set(s => s.PlaylistUpdateHours = value); }
 
     // ---- Guide ----

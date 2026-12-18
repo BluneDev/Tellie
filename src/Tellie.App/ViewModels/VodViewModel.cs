@@ -199,6 +199,8 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     partial void OnFilterChanged(string value) => Rebuild();
 
     public VodSort SortOrder => _settings.Current.VodSort;
+    public PosterSize PosterSize => _settings.Current.PosterSize;
+    public void SetPosterSize(PosterSize size) => _settings.Update(s => s.PosterSize = size);
     private CatalogueRepository.VodSortKey RepoSort => Enum.Parse<CatalogueRepository.VodSortKey>(SortOrder.ToString());
 
     public void SetSort(VodSort sort) => _settings.Update(s => s.VodSort = sort);

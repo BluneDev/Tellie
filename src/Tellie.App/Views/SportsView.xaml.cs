@@ -68,9 +68,12 @@ public partial class SportsView : UserControl, ITvPage
     {
         Pills.Children.Clear();
         _pills.Clear();
-        var sport = Tv.Button("TvPill", $"Sport: {_vm!.Sport} ▾", ChooseSport);
+        var sport = Tv.Button("TvPill", $"{_vm!.Sport} ▾", ChooseSport);
+        sport.Margin = new Thickness(0);
         _pills["sport"] = sport;
-        Pills.Children.Add(sport);
+        Picker.Children.Clear();
+        Picker.Children.Add(Tv.Muted("Sport", 11).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 6, 0)));
+        Picker.Children.Add(sport);
         foreach (var (key, label) in new[] { ("home", "Home"), ("games", "Games"), ("upcoming", "Upcoming"), ("standings", "Standings"), ("settings", "SportsHub settings") })
         {
             var pill = Tv.Button("TvPill", label, () => Go(key));
@@ -80,7 +83,10 @@ public partial class SportsView : UserControl, ITvPage
         }
         var find = Tv.Button("TvPill", Tv.Row(Tv.Icon(Icons.Search, 12).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 6, 0)), Tv.Text("Find a team", 13)), FindTeam);
         Pills.Children.Add(find);
+        _findPill = find;
     }
+
+    private Button? _findPill;
 
     private void Go(string page)
     {
@@ -93,7 +99,7 @@ public partial class SportsView : UserControl, ITvPage
     private void FindTeam()
     {
         _vm!.Sport = "Football";
-        _pills["sport"].Content = "Sport: Football ▾";
+        _pills["sport"].Content = "Football ▾";
         _teamLeague = null;
         _section = "teams";
         _focusSearch = true;
@@ -107,7 +113,10 @@ public partial class SportsView : UserControl, ITvPage
         {
             _vm.Sport = s;
             _tableLeague = _teamLeague = null;
-            _pills["sport"].Content = $"Sport: {s} ▾";
+            _team = _visit = null;
+            if (_page == "team") _page = "home"; // another sport's team page makes no sense now
+            foreach (var (key, pill) in _pills) if (key != "sport") Tv.SetSelected(pill, key == _page);
+            _pills["sport"].Content = $"{s} ▾";
             _ = ShowAsync(keepFocus: false);
             Tv.FocusLater(_pills["sport"]);
         }, Ticked: s == _vm.Sport)).ToList();
@@ -119,11 +128,18 @@ public partial class SportsView : UserControl, ITvPage
         var ticket = ++_ticket;
         var had = keepFocus && Body.IsKeyboardFocusWithin;
         var focusKey = (Keyboard.FocusedElement as FrameworkElement)?.Tag as string;
-        Body.Children.Clear();
-        Body.RowDefinitions.Clear();
-        Body.ColumnDefinitions.Clear();
-        _hero = null; _heroGame = null; _firstCard = null;
-        if (!keepFocus) Motion.Pulse(Body);
+        _wanted = had ? focusKey : null; // for a page drawn before it has finished
+        // The home page already on screen stays there while it is brought up to date; wiping it shows "Loading" again.
+        var standing = _page == "home" && _homeStack != null && _drawn == HomeKey() && Body.Children.Count > 0;
+        if (!standing)
+        {
+            Body.Children.Clear();
+            Body.RowDefinitions.Clear();
+            Body.ColumnDefinitions.Clear();
+            _hero = null; _heroGame = null; _firstCard = null;
+            _homeStack = null; _drawn = null;
+            if (!keepFocus) Motion.Pulse(Body);
+        }
         switch (_page)
         {
             case "home": await ShowHomeAsync(ticket); break;
@@ -133,7 +149,8 @@ public partial class SportsView : UserControl, ITvPage
             case "standings": await ShowStandingsAsync(ticket); break;
             case "settings": await ShowSettingsAsync(ticket); break;
         }
-        if (ticket != _ticket || !had || focusKey == null) return;
+        // Not if a page drawn early has put the highlight back already: the user may have moved on since.
+        if (ticket != _ticket || !had || focusKey == null || Body.IsKeyboardFocusWithin) return;
         _ = Dispatcher.BeginInvoke(() => Tv.Descendant<Button>(Body, b => b.Tag as string == focusKey)?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
@@ -330,54 +347,125 @@ public partial class SportsView : UserControl, ITvPage
     private async Task ShowHomeAsync(int ticket)
     {
         var vm = _vm!;
+        if (_homeStack is { } shown)
+        {
+            var newer = await ReadHomeAsync(shown, saved: false);
+            if (ticket == _ticket && newer != null) Redraw(newer);
+            return;
+        }
         var stack = new StackPanel { Margin = new Thickness(12, 10, 6, 12) };
         var panel = Panel(Scroll(stack));
         panel.Margin = new Thickness(0, 6, 0, 0);
         Body.Children.Add(panel);
+        stack.Children.Add(Tv.Muted(vm.Teams.Count == 0 ? "Loading…" : "Loading your team…", 13).With(margin: new Thickness(4, 4, 0, 0)));
+        await ShowSavedThenFreshAsync(ticket, saved => ReadHomeAsync(stack, saved));
+    }
 
+    private StackPanel? _homeStack;   // the home page as drawn
+    private string? _drawn;           // what it was drawn for
+
+    private string HomeKey() => $"{_vm!.Sport}|{_team}|{string.Join(',', _vm.Teams)}|{string.Join(',', _vm.FollowedLeagues.Select(l => l.Key))}|{_vm.SpoilerFree}";
+
+    /// <summary>Gathers the home page and returns what draws it; null when the saved copies hold nothing worth showing.</summary>
+    private async Task<Action?> ReadHomeAsync(StackPanel stack, bool saved)
+    {
+        var vm = _vm!;
         var featured = vm.FeaturedAsync();
-        if (vm.Teams.Count == 0)
-        {
-            var choose = Tv.Button("TvPill", "Choose your team", () => { _section = "teams"; Go("settings"); });
-            choose.HorizontalAlignment = HorizontalAlignment.Left;
-            choose.Tag = "choose";
-            _firstCard = choose;
-            stack.Children.Add(Tv.Text("Make this your home page", 18, FontWeights.Bold).With(margin: new Thickness(4, 4, 0, 4)));
-            stack.Children.Add(Tv.Muted("Follow a team to see its next game, form and league table here.", 12).With(margin: new Thickness(4, 0, 0, 10)));
-            stack.Children.Add(choose);
-            var alone = new StackPanel();
-            stack.Children.Add(alone);
-            await ShowFeaturedAsync(alone, featured, ticket);
-            return;
-        }
+        var next = vm.Teams.Count == 0 ? new List<(string Team, GameItem? Game)>() : await vm.NextGamesAsync();
+        var mine = next.Where(n => vm.SportOf(n.Team, n.Game) == vm.Sport).ToList(); // the chosen sport only
+        var games = await featured;
 
-        var loading = Tv.Muted("Loading your team…", 13).With(margin: new Thickness(4, 4, 0, 0));
-        stack.Children.Add(loading);
-        var next = await vm.NextGamesAsync();
-        if (ticket != _ticket) return;
-        // The team playing soonest, unless another has been picked.
-        if (_team == null || !vm.Teams.Contains(_team)) _team = next.OrderBy(n => n.Game?.Game.Start ?? DateTimeOffset.MaxValue).Select(n => n.Team).First();
-        var game = next.FirstOrDefault(n => n.Team == _team).Game;
-        var page = await vm.TeamPageAsync(_team, game);
-        if (ticket != _ticket) return;
-        _homeLeague = page.League;
-        stack.Children.Clear();
-
-        if (vm.Teams.Count > 1)
-        {
-            var chips = new WrapPanel();
-            foreach (var t in vm.Teams)
+        if (mine.Count == 0)
+            return saved && games.Count == 0 ? null : () =>
             {
-                var team = t;
-                var chip = Tv.Button("TvPill", t, () => { _team = team; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 6, 8));
-                chip.Tag = "chip" + t;
-                Tv.SetSelected(chip, t == _team);
-                chips.Children.Add(chip);
+                stack.Children.Clear();
+                var choose = Tv.Button("TvPill", "Choose your team", () => { _section = "teams"; Go("settings"); });
+                choose.HorizontalAlignment = HorizontalAlignment.Left;
+                choose.Tag = "choose";
+                _firstCard = choose;
+                var any = vm.Teams.Count > 0;
+                stack.Children.Add(Tv.Text(any ? $"No team followed in {vm.Sport}" : "Make this your home page", 18, FontWeights.Bold).With(margin: new Thickness(4, 4, 0, 4)));
+                stack.Children.Add(Tv.Muted("Follow a team to see its next game, form and league table here.", 12).With(margin: new Thickness(4, 0, 0, 10)));
+                stack.Children.Add(choose);
+                AddFeatured(stack, games);
+                _homeStack = stack; _drawn = HomeKey();
+            };
+
+        // The team playing soonest, unless another has been picked.
+        var team = _team != null && mine.Any(n => n.Team == _team) ? _team
+            : mine.OrderBy(n => n.Game?.Game.Start ?? DateTimeOffset.MaxValue).First().Team;
+        var game = mine.First(n => n.Team == team).Game;
+        var page = await vm.TeamPageAsync(team, game);
+        if (saved && page.League == null && game == null) return null;
+
+        return () =>
+        {
+            if (!saved) _team = team;
+            _homeLeague = page.League;
+            stack.Children.Clear();
+            if (mine.Count > 1)
+            {
+                var chips = new WrapPanel();
+                foreach (var (name, _) in mine)
+                {
+                    var chosen = name;
+                    var chip = Tv.Button("TvPill", chosen, () => { _team = chosen; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 6, 8));
+                    chip.Tag = "chip" + chosen;
+                    Tv.SetSelected(chip, chosen == team);
+                    chips.Children.Add(chip);
+                }
+                stack.Children.Add(chips);
             }
-            stack.Children.Add(chips);
+            AddFeatured(TeamBody(stack, page, game), games);
+            _homeStack = stack; _drawn = HomeKey();
+        };
+    }
+
+    // ---- Drawn at once, then refreshed --------------------------------------------------------------------------
+
+    private string? _wanted; // the button the highlight should go back to
+
+    /// <summary>Draws what was received last time straight away, then again with what the score service says now.</summary>
+    private async Task ShowSavedThenFreshAsync(int ticket, Func<bool, Task<Action?>> read)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Action? old;
+        using (_vm!.ServeSaved()) old = await read(true);
+        if (ticket != _ticket) return;
+        var drawn = -1L;
+        if (old != null) { Redraw(old); drawn = clock.ElapsedMilliseconds; }
+
+        var fresh = await read(false);
+        if (ticket != _ticket || fresh == null) return;
+        Redraw(fresh);
+        Serilog.Log.Information("SportsHub: saved copy after {Saved} ms, fresh after {Fresh} ms (-1: nothing saved)", drawn, clock.ElapsedMilliseconds);
+    }
+
+    /// <summary>A redraw replaces every button, so the highlight is put back on the one it was on.</summary>
+    private void Redraw(Action draw)
+    {
+        var within = Body.IsKeyboardFocusWithin;
+        var at = within ? Buttons(Body).ToList().IndexOf((Button)Keyboard.FocusedElement) : -1;
+        var tag = within ? (Keyboard.FocusedElement as FrameworkElement)?.Tag as string : _wanted;
+        _wanted = null;
+        draw();
+        if (!within && tag == null) return;
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            var all = Buttons(Body).ToList();
+            var again = all.FirstOrDefault(b => tag != null && b.Tag as string == tag) ?? all.ElementAtOrDefault(at) ?? _firstCard;
+            again?.Focus();
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private static IEnumerable<Button> Buttons(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button b) yield return b;
+            foreach (var inner in Buttons(child)) yield return inner;
         }
-        var soon = TeamBody(stack, page, game);
-        await ShowFeaturedAsync(soon, featured, ticket);
     }
 
     // ---- Any team's page ------------------------------------------------------------------------------------------
@@ -414,17 +502,21 @@ public partial class SportsView : UserControl, ITvPage
         buttons.Children.Add(follow);
         stack.Children.Add(buttons);
         _firstCard = follow;
-        var loading = Tv.Muted($"Loading {team}…", 13).With(margin: new Thickness(4, 4, 0, 0));
-        stack.Children.Add(loading);
-
-        var game = (await vm.NextGamesAsync(new[] { team })).FirstOrDefault().Game;
-        if (ticket != _ticket) return;
-        var page = await vm.TeamPageAsync(team, game, _visitFrom);
-        if (ticket != _ticket) return;
-        stack.Children.Remove(loading);
-        TeamBody(stack, page, game);
-        _firstCard = follow;
+        stack.Children.Add(Tv.Muted($"Loading {team}…", 13).With(margin: new Thickness(4, 4, 0, 0)));
         follow.Focus();
+
+        await ShowSavedThenFreshAsync(ticket, async saved =>
+        {
+            var game = (await vm.NextGamesAsync(new[] { team })).FirstOrDefault().Game;
+            var page = await vm.TeamPageAsync(team, game, _visitFrom);
+            if (saved && page.League == null && game == null) return null;
+            return () =>
+            {
+                while (stack.Children.Count > 1) stack.Children.RemoveAt(1); // all but Back and Follow
+                TeamBody(stack, page, game);
+                _firstCard = follow;
+            };
+        });
     }
 
     /// <summary>Header, next game, fixtures, results and table. Returns the space under the next game.</summary>
@@ -472,10 +564,9 @@ public partial class SportsView : UserControl, ITvPage
         return soon;
     }
 
-    private async Task ShowFeaturedAsync(StackPanel into, Task<List<GameItem>> featured, int ticket)
+    private void AddFeatured(StackPanel into, List<GameItem> games)
     {
-        var games = await featured;
-        if (ticket != _ticket || games.Count == 0) return;
+        if (games.Count == 0) return;
         into.Children.Add(Section("Featured games"));
         foreach (var day in games.GroupBy(g => g.Game.Start.LocalDateTime.Date))
         {
@@ -897,14 +988,14 @@ public partial class SportsView : UserControl, ITvPage
     private async Task ShowUpcomingAsync(int ticket)
     {
         var vm = _vm!;
-        var followed = vm.FollowedLeagues;
+        var followed = vm.FollowedLeagues.Where(l => l.Sport == vm.Sport).ToList();
         if (followed.Count == 0)
         {
             var choose = Tv.Button("TvPill", "Choose competitions", () => { _section = "leagues"; Go("settings"); });
             choose.HorizontalAlignment = HorizontalAlignment.Left;
             choose.Tag = "choose";
             _firstCard = choose;
-            var ask = Panel(Tv.Column(Tv.Muted("Favourite a competition to see its fixtures here.", 13).With(margin: new Thickness(0, 0, 0, 10)), choose)
+            var ask = Panel(Tv.Column(Tv.Muted($"Favourite a competition in {vm.Sport} to see its fixtures here.", 13).With(margin: new Thickness(0, 0, 0, 10)), choose)
                 .With(margin: new Thickness(16)));
             ask.Margin = new Thickness(0, 6, 0, 0);
             Body.Children.Add(ask);
@@ -999,7 +1090,10 @@ public partial class SportsView : UserControl, ITvPage
 
     public bool HandleKey(Key key, ModifierKeys mods)
     {
-        if (key == Key.Up && Pills.IsKeyboardFocusWithin) { (Window.GetWindow(this) as ShellWindow)?.GoToNav(); return true; }
+        // The sport picker stands apart at the far end of the tabs' row, which the arrows do not cross by themselves.
+        if (key == Key.Right && _findPill?.IsKeyboardFocused == true) { _pills["sport"].Focus(); return true; }
+        if (key == Key.Left && Picker.IsKeyboardFocusWithin) { _findPill?.Focus(); return true; }
+        if (key == Key.Up && (Pills.IsKeyboardFocusWithin || Picker.IsKeyboardFocusWithin)) { (Window.GetWindow(this) as ShellWindow)?.GoToNav(); return true; }
         if (key == Key.Apps && _heroGame != null) { GameMenu(_heroGame); return true; }
         return false;
     }
@@ -1026,6 +1120,7 @@ public partial class SportsView : UserControl, ITvPage
         else if (what == "focus") FocusDefault();
         else if (what.StartsWith("find=")) { _teamQuery = what[5..].Replace('_', ' '); FindTeam(); }
         else if (what is "teams" or "leagues" or "options") { _section = what; Go("settings"); }
+        else if (what.StartsWith("sport=")) { _vm!.Sport = what[6..].Replace('_', ' '); _team = null; _pills["sport"].Content = $"{_vm.Sport} ▾"; _ = ShowAsync(keepFocus: false); }
         else if (_pills.ContainsKey(what)) Go(what);
     }
 }

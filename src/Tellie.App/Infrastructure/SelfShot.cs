@@ -66,7 +66,7 @@ public static class SelfShot
             else if (step == "state")
             {
                 var engine = ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Engine;
-                File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}', window {(!w.IsVisible ? "hidden" : w.WindowState == WindowState.Minimized ? "minimised" : "open")}, picture {(Services.VideoStage.Current?.Showing == true ? "on screen" : "off")}{Environment.NewLine}");
+                File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, playing {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Playback.Current?.Kind} {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Playback.Current?.Title}, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}', window {(!w.IsVisible ? "hidden" : w.WindowState == WindowState.Minimized ? "minimised" : "open")}, picture {(Services.VideoStage.Current?.Showing == true ? "on screen" : "off")}, behind live {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.IsBehindLive}, player {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Mode}, full screen {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.IsFullscreen}, controls {(((FrameworkElement)((ShellWindow)w).PlayerHost.FindName("Chrome")) is { IsVisible: true, IsHitTestVisible: true } ? "up" : "away")}, curtain {(Application.Current.Windows.OfType<Tellie.App.Controls.ScreenCurtain>().Any() ? "up" : "gone")}{(((ShellWindow)w).PlayerHost.VolumeOpen ? ", volume out" : "")}, window background {((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(w)).CompositionTarget.BackgroundColor}{Environment.NewLine}");
             }
             else if (step == "osd") ((ShellWindow)w).PlayerHost.Peek();
             else if (step == "more") ((ShellWindow)w).PlayerHost.ShowMoreMenu();
@@ -82,6 +82,28 @@ public static class SelfShot
             // Highlights a button as hovering would, found by the start of its tooltip.
             else if (step.StartsWith("focustip=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.ToolTip is string tip && tip.StartsWith(step[9..], StringComparison.Ordinal)) is { } hovered)
                 System.Windows.Input.Keyboard.Focus(hovered);
+            else if (step == "pause") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.PlayPauseCommand.Execute(null);
+            else if (step == "golive") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.GoLiveCommand.Execute(null);
+            else if (step == "focused") // what the keyboard is on, written with the click report
+                File.AppendAllText(Environment.GetEnvironmentVariable("TELLIE_SHOT_HITS") ?? "hits.txt",
+                    $"focus: {System.Windows.Input.Keyboard.FocusedElement?.GetType().Name ?? "nothing"} {(System.Windows.Input.Keyboard.FocusedElement as FrameworkElement)?.Name} {(System.Windows.Input.Keyboard.FocusedElement as FrameworkElement)?.Tag?.GetType().Name} {((System.Windows.Input.Keyboard.FocusedElement as FrameworkElement)?.Tag as Tellie.App.ViewModels.VodItem)?.Name}{(System.Windows.Input.Keyboard.FocusedElement as System.Windows.Controls.ContentControl)?.Content as string}{Environment.NewLine}");
+            else if (step.StartsWith("key=") && Enum.TryParse<System.Windows.Input.Key>(step[4..], out var key)) // as pressed on the keyboard
+                System.Windows.Input.InputManager.Current.ProcessInput(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(w)!, Environment.TickCount, key) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+            // The pointer moving off whatever it had lit.
+            else if (step == "unhover") (System.Windows.Input.Keyboard.FocusedElement as UIElement)?.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = System.Windows.Input.Mouse.MouseLeaveEvent });
+            else if (step == "press") (System.Windows.Input.Keyboard.FocusedElement as System.Windows.Controls.Button)?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            else if (step.StartsWith("trace=")) Trace(w, step[6..]);
+            else if (step == "clickvideo")
+            {
+                // As a real press goes: the tunnelling event first, then, unless that took it, the click.
+                System.Windows.Input.MouseButtonEventArgs Press(RoutedEvent e) => new(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Left) { RoutedEvent = e };
+                var preview = Press(System.Windows.Input.Mouse.PreviewMouseDownEvent);
+                ((ShellWindow)w).PlayerHost.RaiseEvent(preview);
+                if (!preview.Handled) ((ShellWindow)w).PlayerHost.RaiseEvent(Press(UIElement.MouseLeftButtonDownEvent));
+            }
+            else if (step.StartsWith("grab=")) ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Engine.Snapshot(Path.Combine(Path.GetDirectoryName(path)!, step[5..] + ".png"));
+            else if (step == "hit") Hit(w);
+            else if (step is "titlebaroff" or "titlebaron") ((ShellWindow)w).SetTitleBar(step == "titlebaron");
             else if (step == "screen") ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.ToggleFullscreenCommand.Execute(null);
             else if (step == "max") w.WindowState = WindowState.Maximized;
             else if (step == "min") w.WindowState = WindowState.Minimized;
@@ -93,6 +115,58 @@ public static class SelfShot
     }
 
     /// <summary>A notch of the wheel at "across/down", as fractions of the window, on whatever is there.</summary>
+    /// <summary>Goes to a page and notes, every frame for a second and a half, how visible it and its main parts are.
+    /// A number that falls, or leaps, is seen as a flash.</summary>
+    private static void Trace(Window w, string page)
+    {
+        var series = new Dictionary<string, List<int>>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        ((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Navigate(page);
+        void Frame(object? s, EventArgs e)
+        {
+            if (((ShellWindow)w).CurrentPage is FrameworkElement view)
+                foreach (var name in new[] { "", "Hero", "Body", "Rows", "Browse" })
+                    if ((name == "" ? view : view.FindName(name)) is FrameworkElement part && part.IsVisible)
+                    {
+                        var seen = 1.0;
+                        for (DependencyObject? at = part; at is UIElement u; at = System.Windows.Media.VisualTreeHelper.GetParent(at)) seen *= u.Opacity;
+                        var key = name == "" ? "page" : name;
+                        if (!series.TryGetValue(key, out var list)) series[key] = list = new();
+                        var now = (int)Math.Round(seen * 100);
+                        if (list.Count == 0 || list[^1] != now) list.Add(now);
+                    }
+            if (clock.ElapsedMilliseconds < 1400) return;
+            System.Windows.Media.CompositionTarget.Rendering -= Frame;
+            File.AppendAllText(Environment.GetEnvironmentVariable("TELLIE_SHOT_HITS") ?? "hits.txt",
+                string.Concat(series.Select(p => $"{page,-9} {p.Key,-7} {string.Join(" ", p.Value)}{Environment.NewLine}")));
+        }
+        System.Windows.Media.CompositionTarget.Rendering += Frame;
+    }
+
+    /// <summary>What a click would land on: at the tabs, and at the first posters. Written beside the picture.</summary>
+    private static void Hit(Window w)
+    {
+        var lines = new System.Text.StringBuilder();
+        var targets = new List<System.Windows.Controls.Button>();
+        void Gather(DependencyObject at)
+        {
+            if (at is System.Windows.Controls.Button { IsVisible: true } b) targets.Add(b);
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(at); i++) Gather(System.Windows.Media.VisualTreeHelper.GetChild(at, i));
+        }
+        Gather(w);
+        foreach (var button in targets.Take(14))
+        {
+            var centre = button.TransformToAncestor(w).Transform(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+            var got = w.InputHitTest(centre) as DependencyObject;
+            var reached = false;
+            for (var at = got; at != null; at = at is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
+                if (at == button) { reached = true; break; }
+            var name = button.Tag?.GetType().Name ?? (button.ToolTip as string) ?? button.Content?.GetType().Name;
+            lines.AppendLine($"{name} at {centre.X:0},{centre.Y:0}: {(reached ? "reached" : "BLOCKED by " + got?.GetType().Name + " " + (got as FrameworkElement)?.Name)}");
+        }
+        System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("TELLIE_SHOT_HITS") ?? "hits.txt", lines.ToString());
+    }
+
     private static void WheelAt(Window w, string at)
     {
         var parts = at.Split('/').Select(p => double.Parse(p, System.Globalization.CultureInfo.InvariantCulture)).ToArray();

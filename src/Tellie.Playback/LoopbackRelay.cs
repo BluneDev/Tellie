@@ -54,12 +54,14 @@ public sealed class LoopbackRelay : IDisposable
         {
             var now = _clock();
             var target = _kept.TimeAt(_position) - playerDelay + by;
+            var toLive = by > TimeSpan.Zero && target >= now - playerDelay;
             if (target > now - playerDelay) target = now - playerDelay; // live is as far forward as there is
             _position = _kept.PositionAt(target);
             _reader?.Cancel(); // whoever is reading is at the old place
             _reader = null;
             var behind = now - playerDelay - _kept.TimeAt(_position);
-            return behind > TimeSpan.Zero ? behind : TimeSpan.Zero;
+            // Live starts at the last full picture, which may be a few seconds old: that is still live.
+            return !toLive && behind > TimeSpan.Zero ? behind : TimeSpan.Zero;
         }
     }
 

@@ -45,7 +45,7 @@ public partial class SettingsView : UserControl, ITvPage
             _groups[key] = button;
             Groups.Children.Add(button);
         }
-        Leave.Click += (_, _) => Service<ShellViewModel>().Navigate("live");
+        Leave.Click += (_, _) => { if (_sub != null) Up(); else Service<ShellViewModel>().Navigate("live"); };
         DataContextChanged += (_, _) => Attach(DataContext as SettingsViewModel);
         Unloaded += (_, _) => _vm?.ApplyCategoryChoices();
         Loaded += (_, _) =>
@@ -275,7 +275,7 @@ public partial class SettingsView : UserControl, ITvPage
 
             case "live":
                 Heading("Playing");
-                Toggle("Last Channel on Start", "Open the last live channel full screen when the app starts", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
+                Toggle("Last Channel on Start", "Play the last live channel in the guide when the app opens", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
                 Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
                 Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
                 Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
@@ -301,6 +301,7 @@ public partial class SettingsView : UserControl, ITvPage
             case "vod":
                 Heading("Browsing");
                 Choice("Sort By", "The order of posters", All<VodSort>().Select(o => (VodView.SortName(o.Item2), o.Item2)), vm.VodSort, v => vm.VodSort = v);
+                Choice("Poster Size", "Smaller posters show more at once", All<PosterSize>().Select(o => (o.Item1, o.Item2)), vm.PosterSize, v => vm.PosterSize = v);
                 Heading("Watching");
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
                 Note("To show, hide or rename categories, go to Channels & Categories.");
@@ -407,6 +408,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Stop Playback When Closed", "Closing the window also stops what is playing", vm.StopPlaybackInTray, v => vm.StopPlaybackInTray = v);
                 Toggle("Ask Before Exiting", "Check before closing the app", vm.ConfirmExit, v => vm.ConfirmExit = v);
                 Heading("Starting");
+                Toggle("Open Maximised", "The window fills the screen, keeping the taskbar. F11 is full screen", vm.StartMaximised, v => vm.StartMaximised = v);
                 Toggle("Start Minimised", "Open on the taskbar without showing the window", vm.StartMinimisedToTray, v => vm.StartMinimisedToTray = v);
                 break;
 

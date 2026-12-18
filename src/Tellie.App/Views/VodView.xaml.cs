@@ -18,7 +18,8 @@ namespace Tellie.App.Views;
 /// <summary>Movies and Series: artwork, the focused title, a row of posters per category, and the detail screen.</summary>
 public partial class VodView : UserControl, ITvPage
 {
-    private const double PosterWidth = 110, PosterHeight = 165, RowHeight = 222;
+    private PosterLayout _size = PosterLayout.For(PosterSize.Large);
+    private PosterSize _sizeShown = PosterSize.Large;
 
     private VodViewModel? _vm;
     private CategoryItem? _picked;                 // a category chosen from the rail; null = rows of all of them
@@ -49,11 +50,16 @@ public partial class VodView : UserControl, ITvPage
             if (_vm != null) { _vm.Filter = Search.Text; ShowList(); }
         };
         CategoryPill.Click += (_, _) => OpenRail();
+        BackPill.Click += (_, _) => { Search.Text = ""; Pick(null); Dispatcher.BeginInvoke(FocusDefault, DispatcherPriority.Loaded); };
         ResumePill.Click += (_, _) => _ = _vm!.ResumeLastAsync();
         Loaded += (_, _) => _ = _vm?.RefreshProgressAsync(); // something may have been watched since
         SortPill.Click += (_, _) => ShowSortMenu();
         Loaded += (_, _) => ApplySort(); // the order may have been changed on the other tab or in Settings
+        SizePill.Click += (_, _) => ShowSizeMenu();
+        SizePill.Content = _sizeShown.ToString();
+        Loaded += (_, _) => ApplySize();
         RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
+        DetailBack.Click += (_, _) => HandleBack();
         RowScroll.ScrollChanged += (_, _) => FillVisibleRows();
         PreviewMouseWheel += OnWheel;
         HoldReorder.Attach(RailItems,
@@ -88,11 +94,12 @@ public partial class VodView : UserControl, ITvPage
         _vm = vm;
         _sortShown = vm.SortOrder;
         SortPill.Content = SortName(vm.SortOrder);
+        ApplySize();
         vm.Categories.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(RebuildRowsOnce, DispatcherPriority.DataBind);
         vm.Items.CollectionChanged += OnItemsChanged;
         vm.PropertyChanged += OnVmChanged;
         SearchHint.Text = $"Search {AllName}…";
-        CategoryPill.Content = "◀ " + AllName;
+        ShowCategory(AllName);
         ShowResume();
         RebuildRowsOnce();
     }
@@ -120,6 +127,29 @@ public partial class VodView : UserControl, ITvPage
         _vm.Resort();
         RebuildRowsOnce();
     }
+
+    private void ShowSizeMenu()
+    {
+        if (_vm == null) return;
+        var vm = _vm;
+        TvMenu.Show("Poster size", Enum.GetValues<PosterSize>()
+            .Select(s => new MenuEntry(s.ToString(), () => { vm.SetPosterSize(s); ApplySize(); }, Ticked: s == vm.PosterSize, Current: s == vm.PosterSize)).ToList());
+    }
+
+    private void ApplySize()
+    {
+        if (_vm == null || _vm.PosterSize == _sizeShown) return;
+        _sizeShown = _vm.PosterSize;
+        _size = PosterLayout.For(_sizeShown);
+        SizePill.Content = _sizeShown.ToString();
+        (PosterGrid.ItemWidth, PosterGrid.ItemHeight, PosterGrid.Width) = (_size.CellWidth, _size.CellHeight, _size.Columns * _size.CellWidth);
+        PosterGrid.Children.Clear();
+        RebuildRowsOnce();
+    }
+
+    /// <summary>A long name is cut short, so the pills stay clear of the search box.</summary>
+    private void ShowCategory(string name) =>
+        CategoryPill.Content = new TextBlock { Text = "◀ " + name, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 150 };
 
     private string Noun => _vm?.IsSeries == true ? "series" : "movies";
     private string AllName => _vm?.IsSeries == true ? "All Series" : "All Movies";
@@ -177,7 +207,7 @@ public partial class VodView : UserControl, ITvPage
         var scroll = new ScrollViewer
         {
             Content = posters, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Focusable = false, Height = PosterHeight + 22,
+            Focusable = false, Height = _size.Height + 12,
         };
         Tv.SidewaysWheel(scroll);
         // More titles as the end comes into view, however the row is being moved.
@@ -188,7 +218,7 @@ public partial class VodView : UserControl, ITvPage
         };
         var title = Tv.Text(category.Name.Length == 0 ? "Uncategorised" : category.Name, 14, FontWeights.SemiBold).With(margin: new Thickness(8, 0, 0, 0), height: 18);
         var host = Tv.Column(title, scroll);
-        host.Height = RowHeight;
+        host.Height = _size.RowHeight;
         var row = new Row { Category = category, Host = host, Posters = posters, Items = items };
         _rows.Add(row);
         RowStack.Children.Add(host);
@@ -209,7 +239,7 @@ public partial class VodView : UserControl, ITvPage
                 var at = _rows.IndexOf(row);
                 // Only for the keyboard: under the pointer it would pull the row away before it could be clicked.
                 if (!Tv.ByPointer && Mouse.LeftButton != MouseButtonState.Pressed)
-                    Dispatcher.BeginInvoke(() => RowScroll.ScrollToVerticalOffset(at * RowHeight), DispatcherPriority.Input);
+                    Dispatcher.BeginInvoke(() => RowScroll.ScrollToVerticalOffset(at * _size.RowHeight), DispatcherPriority.Input);
                 FillRows(at, at + 2);
             };
             poster.Margin = new Thickness(3, 0, 3, 0);
@@ -240,17 +270,17 @@ public partial class VodView : UserControl, ITvPage
         }
         var rows = _pace.Rows(e.Delta, Environment.TickCount64);
         if (rows == 0) return;
-        var (list, step) = GridMode ? (GridScroll, PosterGrid.ItemHeight) : (RowScroll, RowHeight);
+        var (list, step) = GridMode ? (GridScroll, PosterGrid.ItemHeight) : (RowScroll, _size.RowHeight);
         list.ScrollToVerticalOffset((Math.Round(list.VerticalOffset / step) - rows) * step);
         list.UpdateLayout(); // so that the next notch counts from here
     }
 
-    private void PadRows() => RowStack.Margin = new Thickness(0, 0, 0, Math.Max(0, ActualHeight - 256 - RowHeight));
+    private void PadRows() => RowStack.Margin = new Thickness(0, 0, 0, Math.Max(0, ActualHeight - ListArea.Margin.Top - _size.RowHeight));
 
     private void FillVisibleRows()
     {
         if (_rows.Count == 0) return;
-        var first = (int)(RowScroll.VerticalOffset / RowHeight);
+        var first = (int)(RowScroll.VerticalOffset / _size.RowHeight);
         FillRows(first, first + 3);
     }
 
@@ -275,7 +305,7 @@ public partial class VodView : UserControl, ITvPage
 
     private Button Poster(VodItem item)
     {
-        var box = new Grid { Width = PosterWidth, Height = PosterHeight, Clip = new RectangleGeometry(new Rect(0, 0, PosterWidth, PosterHeight), 6, 6) };
+        var box = new Grid { Width = _size.Width, Height = _size.Height, Clip = new RectangleGeometry(new Rect(0, 0, _size.Width, _size.Height), 6, 6) };
         box.SetResourceReference(Panel.BackgroundProperty, "TvCard");
         box.Children.Add(new TextBlock
         {
@@ -287,7 +317,7 @@ public partial class VodView : UserControl, ITvPage
         {
             var bar = new Grid { Height = 3, VerticalAlignment = VerticalAlignment.Bottom };
             bar.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x66, 255, 255, 255)) });
-            var fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, Width = PosterWidth * item.Progress };
+            var fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, Width = _size.Width * item.Progress };
             fill.SetResourceReference(Border.BackgroundProperty, "TvAccent");
             bar.Children.Add(fill);
             box.Children.Add(bar);
@@ -324,6 +354,7 @@ public partial class VodView : UserControl, ITvPage
         var grid = GridMode;
         RowScroll.Visibility = grid ? Visibility.Collapsed : Visibility.Visible;
         GridScroll.Visibility = grid ? Visibility.Visible : Visibility.Collapsed;
+        BackPill.Visibility = _picked != null ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = _vm.NoContent ? $"There are no {Noun} in your playlists."
             : grid && _vm.Items.Count == 0 && !_vm.Loading ? _picked != null && _vm.EmptyText.Length > 0 ? _vm.EmptyText : "No matches" : "";
         if (grid) FillGrid();
@@ -341,7 +372,12 @@ public partial class VodView : UserControl, ITvPage
     {
         var items = _vm!.Items;
         var same = PosterGrid.Children.Count <= items.Count && PosterGrid.Children.OfType<Button>().Select((b, i) => ReferenceEquals(b.Tag, items[i])).All(x => x);
-        if (!same) { PosterGrid.Children.Clear(); GridScroll.ScrollToTop(); }
+        if (!same)
+        {
+            if (PosterGrid.IsKeyboardFocusWithin) _focusFirst = true; // the poster under the keyboard is about to go
+            PosterGrid.Children.Clear();
+            GridScroll.ScrollToTop();
+        }
         for (var i = PosterGrid.Children.Count; i < items.Count; i++)
         {
             var poster = Poster(items[i]);
@@ -350,7 +386,15 @@ public partial class VodView : UserControl, ITvPage
             poster.GotKeyboardFocus += (_, _) => { if (index > _vm.Items.Count - 30 && _vm.CanShowMore) _vm.ShowMoreCommand.Execute(null); };
             PosterGrid.Children.Add(poster);
         }
+        if (!_focusFirst || PosterGrid.Children.Count == 0) return;
+        _focusFirst = false;
+        // Not if the user has moved somewhere else in the meantime.
+        if (Keyboard.FocusedElement is not UIElement { IsVisible: true } now || now == CategoryPill || now is Window)
+            Tv.FocusLater((FrameworkElement)PosterGrid.Children[0]);
     }
+
+    /// <summary>The keyboard is waiting for posters that are still being read.</summary>
+    private bool _focusFirst;
 
     // ---- Hero -------------------------------------------------------------------------------------------------------
 
@@ -369,22 +413,27 @@ public partial class VodView : UserControl, ITvPage
         _detailDelay.Stop(); _detailDelay.Start();
     }
 
+    private string? _heroShown;
+
     private void ShowHero(string name, int? year, double? rating, string? genre, int? seconds, string? plot, string? backdrop)
     {
         Hero.Children.Clear();
-        AddHeading(Hero, name, year, rating, genre, seconds, plot, titleLines: 1);
+        AddHeading(Hero, name, year, rating, genre, seconds, plot, titleLines: 1, compact: true);
         BackdropImage.Address = backdrop;
-        Motion.Pulse(Hero);
+        // The same title again (the grid's copy after the row's, say) is redrawn without a fade.
+        var shown = name + "|" + backdrop;
+        if (shown != _heroShown) { _heroShown = shown; Motion.Pulse(Hero); }
     }
 
-    private void AddHeading(Panel into, string name, int? year, double? rating, string? genre, int? seconds, string? plot, int titleLines, string? extra = null)
+    private void AddHeading(Panel into, string name, int? year, double? rating, string? genre, int? seconds, string? plot, int titleLines, string? extra = null, bool compact = false)
     {
         into.Children.Add(new TextBlock
         {
-            Text = name, FontSize = 40, FontWeight = FontWeights.ExtraBold, LineHeight = 44, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-            TextWrapping = titleLines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxHeight = 44 * titleLines, TextTrimming = TextTrimming.CharacterEllipsis,
+            // Above the posters it is kept small, to leave them the screen; a title's own page has room.
+            Text = name, FontSize = compact ? 26 : 40, FontWeight = FontWeights.ExtraBold, LineHeight = compact ? 30 : 44, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            TextWrapping = titleLines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxHeight = (compact ? 30 : 44) * titleLines, TextTrimming = TextTrimming.CharacterEllipsis,
         });
-        var meta = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 7, 0, 0) };
+        var meta = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, compact ? 3 : 7, 0, 0) };
         void Add(string text, string? brush = null) => meta.Children.Add(Tv.Text(text, 12, brush: brush).With(margin: new Thickness(0, 0, 8, 0)));
         if (year != null) Add(year.ToString()!);
         if (extra != null) Add(extra);
@@ -395,8 +444,8 @@ public partial class VodView : UserControl, ITvPage
         if (!string.IsNullOrWhiteSpace(plot))
             into.Children.Add(new TextBlock
             {
-                Text = plot, FontSize = 12.5, LineHeight = 18, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 54,
-                TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.84, Margin = new Thickness(0, 9, 0, 0),
+                Text = plot, FontSize = compact ? 11.5 : 12.5, LineHeight = compact ? 16 : 18, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = compact ? 32 : 54,
+                TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.84, Margin = new Thickness(0, compact ? 4 : 9, 0, 0),
             });
     }
 
@@ -515,6 +564,7 @@ public partial class VodView : UserControl, ITvPage
         }
 
         // Keep the focus where it was through a refresh; otherwise it starts on Play.
+        if (DetailBack.IsKeyboardFocused) return;
         if (!had) Tv.FocusLater(primary);
         else
         {
@@ -675,7 +725,7 @@ public partial class VodView : UserControl, ITvPage
     {
         if (_vm == null) return;
         _picked = category;
-        CategoryPill.Content = "◀ " + (category?.Name ?? AllName);
+        ShowCategory(category?.Name ?? AllName);
         SearchHint.Text = $"Search {category?.Name ?? AllName}…";
         PosterGrid.Children.Clear();
         _vm.SelectedCategory = category ?? _vm.Categories.FirstOrDefault(c => c.Key == "all");
@@ -719,13 +769,20 @@ public partial class VodView : UserControl, ITvPage
             if (key == Key.Right) { CloseRail(); return true; }
             return key == Key.Left;
         }
+        // An arrow with nothing highlighted (what was, has gone) starts again at the first poster.
+        if (Detail.Visibility != Visibility.Visible && key is Key.Left or Key.Right or Key.Up or Key.Down
+            && (Keyboard.FocusedElement is not UIElement { IsVisible: true } || Keyboard.FocusedElement is Window))
+        {
+            FocusDefault();
+            return true;
+        }
         if (Detail.Visibility == Visibility.Visible || Keyboard.FocusedElement is not Button { Tag: VodItem } poster) return false;
 
         if (GridMode)
         {
             var at = PosterGrid.Children.IndexOf(poster);
-            if (key == Key.Left && at >= 0 && at % 7 == 0) { OpenRail(); return true; }
-            if (key == Key.Up && at >= 0 && at < 7) { Search.Focus(); return true; }
+            if (key == Key.Left && at >= 0 && at % _size.Columns == 0) { OpenRail(); return true; }
+            if (key == Key.Up && at >= 0 && at < _size.Columns) { Search.Focus(); return true; }
             return false;
         }
 
@@ -751,7 +808,7 @@ public partial class VodView : UserControl, ITvPage
         var posters = row.Posters.Children.OfType<Button>().ToList();
         if (posters.Count > 0) { posters[Math.Min(row.Current, posters.Count - 1)].Focus(); return; }
         FillRows(index, index + 1);
-        RowScroll.ScrollToVerticalOffset(index * RowHeight);
+        RowScroll.ScrollToVerticalOffset(index * _size.RowHeight);
     }
 
     public bool HandleBack()
@@ -770,7 +827,7 @@ public partial class VodView : UserControl, ITvPage
             ? PosterGrid.Children.OfType<Button>().FirstOrDefault()
             : _rows.SelectMany(r => r.Posters.Children.OfType<Button>()).FirstOrDefault();
         if (target != null) target.Focus();
-        else CategoryPill.Focus();
+        else { _focusFirst = GridMode; CategoryPill.Focus(); }
     }
 
     public void Debug(string what)
@@ -787,6 +844,11 @@ public partial class VodView : UserControl, ITvPage
             case "drag": if (_rows.Count > 0 && _rows[0].Posters.Children.Count > 0) DragScroll.Nudge(_rows[0].Posters.Children[0], -900, 0); break;
             case "wheel": if (_rows.Count > 0 && _rows[0].Posters.Children.Count > 0) Tv.TurnWheel((UIElement)_rows[0].Posters.Children[0], -360); break;
             case "sort": ShowSortMenu(); break;
+            // the first real category in the list, as a click on it would
+            case "railpick": RailItems.Children.OfType<Button>().FirstOrDefault(b => b.Tag is CategoryItem { Category: not null })?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); break;
+            case "backpill": BackPill.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); break;
+            case "detailback": DetailBack.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); break;
+            case var w when w.StartsWith("size="): _vm!.SetPosterSize(Enum.Parse<PosterSize>(w[5..], true)); ApplySize(); break;
             case "grid" when _vm != null: Pick(_vm.Categories.FirstOrDefault(c => c.Category != null)); break;
             case "open" when _focused != null: _ = _vm!.OpenCommand.ExecuteAsync(_focused); break;
             case "focus": FocusDefault(); break;

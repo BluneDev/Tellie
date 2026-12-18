@@ -127,6 +127,13 @@
         <Setter Property="FontSize" Value="14"/>
     </Style>
 
+    <!-- The green Resume button. Its colours are set here, not on the button, so the white highlight can turn the text dark. -->
+    <Style x:Key="TvResume" TargetType="Button" BasedOn="{StaticResource TvItem}">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Background" Value="#1E8E5A"/>
+        <Setter Property="c:Tv.Radius" Value="12"/>
+    </Style>
+
     <Style x:Key="TvGroupItem" TargetType="Button" BasedOn="{StaticResource TvItem}">
         <Setter Property="c:Tv.HoverFocus" Value="False"/>
         <Setter Property="Padding" Value="14,9"/>

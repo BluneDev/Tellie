@@ -110,6 +110,24 @@ public sealed partial class SportsViewModel : ObservableObject
 
     public string? ScoresProblem => SampleFolder == null ? _espn.Problem : null;
 
+    /// <summary>Until disposed, what was received last time is used, so a page can be drawn before the service answers.</summary>
+    public IDisposable? ServeSaved()
+    {
+        if (SampleFolder != null) return null;
+        _quick.Value = true;
+        return new Saved(_espn.ServeSaved(), _quick);
+    }
+
+    // While drawing from saved copies the channels are not looked up: searching a large guide takes seconds.
+    private readonly AsyncLocal<bool> _quick = new();
+
+    private sealed class Saved(IDisposable scores, AsyncLocal<bool> quick) : IDisposable
+    {
+        public void Dispose() { quick.Value = false; scores.Dispose(); }
+    }
+
+    public string SportOf(string team, GameItem? next) => SportFilter.SportOf(HomeSlug(team), next?.Game.LeagueKey);
+
     public async Task<List<GameItem>> GamesForAsync(League league)
     {
         var games = SampleFolder != null
@@ -194,11 +212,10 @@ public sealed partial class SportsViewModel : ObservableObject
         return new TeamPage(team, league, table, row, info.Result, upcoming, results, TeamForm.Of(team, played.Result));
     }
 
-    /// <summary>The games worth a look today and over the next three days, from the followed competitions.</summary>
+    /// <summary>The games worth a look today and over the next three days, in the chosen sport.</summary>
     public async Task<List<GameItem>> FeaturedAsync()
     {
-        var leagues = EspnClient.Leagues.Where(IsFavouriteLeague).ToList();
-        if (leagues.Count == 0) leagues = EspnClient.Leagues.Where(l => l.Key is "soccer/eng.1" or "soccer/uefa.champions").ToList();
+        var leagues = SportFilter.Featured(Sport, _settings.Current.SportsLeagues);
         var today = DateOnly.FromDateTime(DateTime.Today);
         var months = new[] { today, today.AddDays(3) }.Select(d => new DateOnly(d.Year, d.Month, 1)).Distinct().ToList();
         var games = Task.WhenAll(leagues.SelectMany(l => months.Select(m => _espn.GetMonthAsync(l, m))));
@@ -240,6 +257,7 @@ public sealed partial class SportsViewModel : ObservableObject
     /// <summary>The channels in the categories that are switched on.</summary>
     private async Task<List<Channel>> ShownChannelsAsync()
     {
+        if (_quick.Value) return new();
         var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
         return (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null && !(c.CategoryId is long id && off.Contains(id))).ToList();
     }
@@ -256,6 +274,7 @@ public sealed partial class SportsViewModel : ObservableObject
     /// <summary>Channels whose guide has a programme naming both teams around kick-off. The guide only reaches a few days ahead.</summary>
     private async Task<IEnumerable<Channel>> GuideChannelsAsync(Game game, IReadOnlyList<Channel> channels)
     {
+        if (channels.Count == 0) return Array.Empty<Channel>(); // nothing to point to, so no need to search
         // Without the three-letter codes: "SHE" is also inside plenty of ordinary words.
         var names = game with { Home = game.Home with { Abbrev = "" }, Away = game.Away with { Abbrev = "" } };
         // Off the screen's thread: the guide is large and SQLite does its reading where it is called.

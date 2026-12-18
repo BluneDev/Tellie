@@ -1,3 +1,5 @@
+using System.Text;
+using System.Security.Cryptography;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
@@ -70,7 +72,53 @@ public sealed class EspnClient
 
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, (DateTime At, string Json)> _recent = new();
-    public EspnClient(HttpClient http) => _http = http;
+    private readonly string? _saved;
+    private readonly AsyncLocal<bool> _savedOnly = new();
+
+    /// <param name="savedFolder">Where the last answers are kept between runs; null keeps none.</param>
+    public EspnClient(HttpClient http, string? savedFolder = null) { _http = http; _saved = savedFolder; }
+
+    /// <summary>
+    /// Until disposed, requests made from here are answered with what was last received, without asking the service
+    /// (nothing where there is none), so a screen can be drawn at once and then refreshed.
+    /// </summary>
+    public IDisposable ServeSaved()
+    {
+        _savedOnly.Value = true;
+        return new Restore(_savedOnly);
+    }
+
+    private sealed class Restore(AsyncLocal<bool> flag) : IDisposable
+    {
+        public void Dispose() => flag.Value = false;
+    }
+
+    private string? SavedPath(string url) =>
+        _saved == null ? null : Path.Combine(_saved, Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(url))) + ".json");
+
+    private async Task<string?> ReadSaved(string url, CancellationToken ct)
+    {
+        try
+        {
+            // A fortnight old is too stale to show, even for a moment.
+            return SavedPath(url) is { } path && File.Exists(path) && File.GetLastWriteTimeUtc(path) > DateTime.UtcNow.AddDays(-14)
+                ? await File.ReadAllTextAsync(path, ct).ConfigureAwait(false) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private async Task Save(string url, string json, CancellationToken ct)
+    {
+        if (SavedPath(url) is not { } path) return;
+        try
+        {
+            Directory.CreateDirectory(_saved!);
+            var part = path + "." + Guid.NewGuid().ToString("N");
+            await File.WriteAllTextAsync(part, json, ct).ConfigureAwait(false);
+            File.Move(part, path, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // only a shortcut: the answer is still good
+    }
 
     public async Task<List<Game>> GetGamesAsync(League league, DateOnly? date = null, CancellationToken ct = default)
     {
@@ -141,19 +189,21 @@ public sealed class EspnClient
     private async Task<string?> TryGet(string url, CancellationToken ct)
     {
         if (_recent.TryGetValue(url, out var had) && had.At > DateTime.UtcNow.AddMinutes(-1)) return had.Json;
+        if (_savedOnly.Value) return await ReadSaved(url, ct).ConfigureAwait(false);
         try
         {
             using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
             Problem = resp.IsSuccessStatusCode ? null : $"The scores service refused the request (error {(int)resp.StatusCode}).";
-            if (!resp.IsSuccessStatusCode) return null;
+            if (!resp.IsSuccessStatusCode) return await ReadSaved(url, ct).ConfigureAwait(false);
             var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             _recent[url] = (DateTime.UtcNow, json);
+            await Save(url, json, ct).ConfigureAwait(false);
             return json;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
             Problem = "The scores service could not be reached.";
-            return null;
+            return await ReadSaved(url, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
