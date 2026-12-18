@@ -65,6 +65,13 @@ public sealed class PlayerService : IDisposable
     public string? CurrentUrl => _current?.Url;
 
     public event Action<PlayerState>? StateChanged;
+    /// <summary>
+    /// True once the stream now open has really started to play (its clock is running and a video output exists): from then there is a picture.
+    /// False while opening, buffering its first data, between channels and when stopped. The app keeps its own background over the video
+    /// window until this is true, so nothing behind Tellie shows through while there is no picture.
+    /// </summary>
+    public bool HasPicture { get; private set; }
+    public event Action? PictureChanged;
     public event Action<int>? BufferingPercent;
     public event Action? TracksChanged;
     public event Action<long, long>? TimeChanged; // position ms, length ms (0 for live)
@@ -92,7 +99,11 @@ public sealed class PlayerService : IDisposable
             Player.EndReached += (_, _) => OnEnded();
             Player.EncounteredError += (_, _) => OnError();
             Player.Buffering += (_, e) => { BufferingPercent?.Invoke((int)e.Cache); if (e.Cache < 100 && State != PlayerState.Paused) Set(PlayerState.Buffering); else if (State == PlayerState.Buffering) Set(PlayerState.Playing); };
-            Player.TimeChanged += (_, e) => TimeChanged?.Invoke(e.Time, Player.Length);
+            Player.TimeChanged += (_, e) =>
+            {
+                TimeChanged?.Invoke(e.Time, Player.Length);
+                if (!HasPicture && e.Time > 0 && Player.VoutCount > 0 && State is PlayerState.Playing or PlayerState.Buffering) { HasPicture = true; PictureChanged?.Invoke(); }
+            };
             Player.ESAdded += (_, _) => TracksChanged?.Invoke();
             Player.ESSelected += (_, _) => TracksChanged?.Invoke();
             return null;
@@ -109,6 +120,7 @@ public sealed class PlayerService : IDisposable
         if (State == s) return;
         if (s == PlayerState.Paused) _delay.Paused();
         State = s; StateChanged?.Invoke(s);
+        if (s is PlayerState.Opening or PlayerState.Idle or PlayerState.Error && HasPicture) { HasPicture = false; PictureChanged?.Invoke(); }
     }
 
     private void OnEnded()

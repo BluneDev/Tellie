@@ -27,9 +27,9 @@ public sealed class VideoStage
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private (IntPtr Above, int X, int Y, int W, int H) _placed;
     private bool _shown, _queued;
-    private long _shownAt;
+    private long _shownAt, _outputSince;
     /// <summary>How long the picture window is left to paint its black before the hole is opened over it. A window that was just shown has drawn nothing yet, and the programs behind Tellie show through.</summary>
-    private const long SettleMs = 450;
+    private const long SettleMs = 150;
     private double? _sourceAspect;
     private string? _appliedAspect = "";
     private readonly Dictionary<FrameworkElement, (Rect Hole, Size Size, bool Feather, double Corner)> _masks = new();
@@ -52,6 +52,7 @@ public sealed class VideoStage
             Update();
         });
         engine.AspectChanged += () => Ui.Post(Update);
+        engine.PictureChanged += () => Ui.Post(Update);
         _timer.Tick += (_, _) => { Update(); Measure(); };
         _timer.Start();
     }
@@ -129,7 +130,11 @@ public sealed class VideoStage
         var surface = _surfaces
             .Where(s => s.IsVisible && s.ActualWidth >= 1 && s.ActualHeight >= 1 && Window.GetWindow(s) is { IsVisible: true } w && w.WindowState != WindowState.Minimized)
             .OrderByDescending(s => s.Priority).FirstOrDefault();
-        var playing = _engine.State is PlayerState.Playing or PlayerState.Paused or PlayerState.Buffering && _engine.Player?.VoutCount > 0;
+        // The hole is opened only once there is a picture. Until then the page keeps its own background over the video window.
+        // (A stream whose clock never moves counts as having one after a short while with a video output, so it is never hidden for good.)
+        var output = _engine.State is PlayerState.Playing or PlayerState.Paused or PlayerState.Buffering && _engine.Player?.VoutCount > 0;
+        if (!output) _outputSince = 0; else if (_outputSince == 0) _outputSince = Environment.TickCount64;
+        var playing = output && (_engine.HasPicture || Environment.TickCount64 - _outputSince > 1500);
         if (surface == null || !playing || PresentationSource.FromVisual(surface) == null)
         {
             Hide();
