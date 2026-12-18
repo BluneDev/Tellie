@@ -1,4 +1,8 @@
-# Windows features to bring to the Android app
+# Windows Tellie to Android: the port
+
+The Android app is a **complete port of Tellie for Windows**, for Android TV and for phones and tablets. It began as a copy of the original IMD TV source; everything in it is being replaced or matched to Tellie (names, themes, wording, screens, features). Nothing in the Android app should read as the original's app. Credit stays in NOTICE and README only.
+
+## Windows features to bring to the Android app
 
 Tellie for Windows gets features first. This is the list of what the Android app (`android/`) still needs, so it is not forgotten.
 Add a line when a Windows change should also reach Android; tick it when it is done and tested.
@@ -22,3 +26,11 @@ Remote control on a TV comes first: every feature must work with the D-pad, OK, 
 | n/a | Video see-through between channels (0.2.17) | Windows only: the picture is a separate window there. Android draws it in the app. |
 | [ ] | Guide: part-recorded programmes in a lighter red, full red only while recording (0.2.18) | Android's guide marks recordings; match the colours. |
 | [ ] | Jellyfin categories labelled "Jellyfin: " only when other kinds of category are listed too (0.2.18) | |
+| [x] | Theme names as Windows Tellie (Tellie, Midnight, Ocean, Neon, Daylight, Terminal, Frost, Lime, Indigo); Purple default; original's name removed from the Terminal theme | Done in the working copy; Purple is a colour on the Tellie theme, not its own theme yet. |
+| [ ] | Phone and tablet layout, touch navigation, portrait | The app is landscape-locked with TV layouts only. |
+| [ ] | Every screen matched to Windows Tellie (Live guide, SportsHub, Movies, Series, Recordings, Settings) | Done screen by screen. |
+| [ ] | Stalker: import only the first page of each movie/series category, fetch the rest when the category is opened (0.2.19) | Android's Stalker import still reads every title up front; a big portal can take most of an hour. |
+| [ ] | Playlist page: Channels / Films / Series on-off switches per playlist (off removes that kind, on downloads it) (0.2.19) | Beside the existing In Use switch. |
+| [ ] | Search results: right-click / menu key gives Open and Add to / Remove from favourites, for channels, films, series and programmes (0.2.19) | Long-press on touch. |
+| [ ] | Guide category list has a Settings button at the bottom (0.2.19) | The top menu is hidden while the list is open. |
+| [ ] | Scoreboard stays hidden until its first update has loaded, and again when the channel changes (0.2.19) | Android's panel, when built, must do the same. |

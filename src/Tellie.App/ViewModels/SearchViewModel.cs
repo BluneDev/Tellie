@@ -29,6 +29,7 @@ public sealed partial class SearchViewModel : ObservableObject
     private readonly PlaybackService _play;
     private readonly IPlayerHost _host;
     private readonly ParentalService _parental;
+    private readonly UserDataRepository _user;
     private CancellationTokenSource? _cts;
 
     public ObservableCollection<SearchResult> Results { get; } = new();
@@ -42,8 +43,25 @@ public sealed partial class SearchViewModel : ObservableObject
     /// <summary>Raised when a movie or series result is chosen; the shell then opens that page.</summary>
     public event Action<Kind, long>? OpenVod;
 
-    public SearchViewModel(SearchRepository search, CatalogueRepository cat, EpgRepository epg, ChannelIndex index, PlaybackService play, IPlayerHost host, ParentalService parental)
-    { _search = search; _cat = cat; _epg = epg; _index = index; _play = play; _host = host; _parental = parental; }
+    public SearchViewModel(SearchRepository search, CatalogueRepository cat, EpgRepository epg, ChannelIndex index, PlaybackService play, IPlayerHost host, ParentalService parental, UserDataRepository user)
+    { _search = search; _cat = cat; _epg = epg; _index = index; _play = play; _host = host; _parental = parental; _user = user; }
+
+    /// <summary>What a result stands for when it is favourited: the channel for a channel or a programme, the title for a film or series.</summary>
+    private static (long Provider, Kind Kind, long Id)? FavouriteKey(SearchResult r) => r.Target switch
+    {
+        Channel c => (c.ProviderId, Kind.Live, c.Id),
+        Movie m => (m.ProviderId, Kind.Movie, m.Id),
+        Series s => (s.ProviderId, Kind.Series, s.Id),
+        _ => null,
+    };
+
+    /// <summary>Null when the result cannot be a favourite.</summary>
+    public async Task<bool?> IsFavouriteAsync(SearchResult r) =>
+        FavouriteKey(r) is { } k ? await _user.IsFavouriteAsync(k.Provider, k.Kind, k.Id) : null;
+
+    /// <summary>Adds or removes the favourite and returns the new state.</summary>
+    public async Task<bool> ToggleFavouriteAsync(SearchResult r) =>
+        FavouriteKey(r) is { } k && await _user.ToggleFavouriteAsync(k.Provider, k.Kind, k.Id);
 
     partial void OnQueryChanged(string value) => _ = RunAsync();
     partial void OnIncludeChannelsChanged(bool value) => _ = RunAsync();

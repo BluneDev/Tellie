@@ -268,6 +268,21 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
 
     public async Task<bool> ToggleFavouriteItemAsync(VodItem item) => item.IsFavourite = await _user.ToggleFavouriteAsync(item.ProviderId, _kind, item.Id);
 
+    /// <summary>
+    /// A Stalker portal is imported as categories and the first page of each. Opening a category fetches the rest of it, in the background,
+    /// and shows it when it arrives. Nothing happens for other kinds of playlist, or a category already filled this session.
+    /// </summary>
+    private async Task FillAsync(CategoryItem cat)
+    {
+        try
+        {
+            var added = await _sync.FillCategoryAsync(cat.Category!, new Progress<string>(m => _status.Info(m)));
+            if (added && SelectedCategory?.Key == cat.Key) await LoadItemsAsync(cat);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or Tellie.Core.Stalker.StalkerException)
+        { _status.Error($"Could not load the rest of {cat.Name}: {ex.Message}"); }
+    }
+
     private async Task LoadItemsAsync(CategoryItem cat)
     {
         var ticket = ++_ticket;
@@ -276,6 +291,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         {
             if (cat.Category != null && await _parental.NeedsPinAsync(cat.Category) && !_parental.RequestUnlock($"\"{cat.Name}\" is locked."))
             { _all = new(); Rebuild(); EmptyText = "This category is locked."; return; }
+            if (cat.Category != null) _ = FillAsync(cat);
             var favs = await _user.GetFavouriteIdsAsync(_kind);
             var list = new List<object>();
             switch (cat.Key)

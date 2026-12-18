@@ -283,6 +283,24 @@ public class StalkerPortalTests
     }
 
     [Fact]
+    public async Task A_first_page_import_reads_one_page_per_category_and_a_category_can_be_completed_later()
+    {
+        var (c, p) = Make();
+        p.Answers["vod/get_categories"] = """[{"id":"5","title":"Films"},{"id":"6","title":"Kids"}]""";
+        p.Answers["vod/get_ordered_list/c5"] = """{"max_page_items":"1","total_items":"3","data":[{"id":"1","name":"One","cmd":"/m/1"}]}""";
+        p.Answers["vod/get_ordered_list/c5/p2"] = """{"max_page_items":"1","total_items":"3","data":[{"id":"2","name":"Two","cmd":"/m/2"}]}""";
+        p.Answers["vod/get_ordered_list/c5/p3"] = """{"max_page_items":"1","total_items":"3","data":[{"id":"3","name":"Three","cmd":"/m/3"}]}""";
+        p.Answers["vod/get_ordered_list/c6"] = """{"max_page_items":"1","total_items":"1","data":[{"id":"9","name":"Cartoon","cmd":"/m/9"}]}""";
+        var cat = new StalkerCatalogue(c, 9);
+
+        var first = await cat.VodAsync(default, firstPageOnly: true);
+        Assert.Equal(new[] { "1", "9" }, first.Movies.Select(m => m.RemoteId).OrderBy(x => x));
+        Assert.DoesNotContain(p.Requests, r => r.RequestUri!.Query.Contains("p=2"));
+
+        var rest = await cat.CompleteVodCategoryAsync(first.MovieCategories.Single(x => x.RemoteId == "5"));
+        Assert.Equal(new[] { "1", "2", "3" }, rest.Movies.Select(m => m.RemoteId).OrderBy(x => x));
+    }
+    [Fact]
     public async Task Old_style_seasons_give_one_episode_per_listed_number_with_the_season_cmd()
     {
         var (c, p) = Make();

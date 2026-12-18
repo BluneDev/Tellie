@@ -187,6 +187,18 @@ public sealed partial class PlaylistsViewModel : ObservableObject
 
     [RelayCommand] private async Task Refresh(PlaylistItem item) => await SyncOne(item);
 
+    /// <summary>Switches channels, films or series on or off for one playlist. Off removes them; on downloads them (the others are left as they are).</summary>
+    public async Task SetKindAsync(PlaylistItem item, Kind kind, bool on)
+    {
+        var off = item.Provider.ContentOff.Split(",", StringSplitOptions.RemoveEmptyEntries).Where(x => x != kind.ToString()).ToList();
+        if (!on) off.Add(kind.ToString());
+        item.Provider.ContentOff = string.Join(",", off);
+        await _repo.SaveAsync(item.Provider);
+        if (on) await SyncOne(item);
+        else await _sync.DropKindAsync(item.Provider.Id, kind);
+        await ReloadAsync(); _index.Invalidate(); CatalogueChanged?.Invoke();
+    }
+
     [RelayCommand]
     private async Task RefreshAll()
     {

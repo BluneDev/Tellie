@@ -26,6 +26,43 @@ public sealed class PlaylistSyncService
     public PlaylistSyncService(HttpClient http, ProviderRepository providers, CatalogueRepository cat, SearchRepository search, EpgService epg, SettingsStore settings, ILogger<PlaylistSyncService>? log = null)
     { _http = http; _providers = providers; _cat = cat; _search = search; _epg = epg; _settings = settings; _log = log; }
 
+    private readonly HashSet<long> _filled = new();
+
+    /// <summary>Takes one kind of content (channels, films or series) out of a playlist, as when it is switched off for it.</summary>
+    public async Task DropKindAsync(long providerId, Kind kind)
+    {
+        await _cat.ClearKindAsync(providerId, kind);
+        await _search.RebuildAsync(providerId);
+    }
+
+    /// <summary>
+    /// A Stalker portal is loaded as categories and the first page of each, so it is ready in seconds. Opening a category calls this to fetch the rest of it
+    /// (once a session). False when there was nothing to add or it is not a Stalker category; throws if the portal did not answer (and may then be tried again).
+    /// </summary>
+    public async Task<bool> FillCategoryAsync(Category category, IProgress<string>? progress = null, CancellationToken ct = default)
+    {
+        lock (_filled) if (!_filled.Add(category.Id)) return false;
+        try
+        {
+            var p = await _providers.GetAsync(category.ProviderId, ct);
+            if (p is not { Type: ProviderType.Stalker } || (category.Kind != Kind.Movie && category.Kind != Kind.Series)) return false;
+            var catalogue = new StalkerCatalogue(new StalkerClient(_http, p.Url, StalkerLogin.From(p.Username, p.Password), p.UserAgent), p.Id) { Progress = progress == null ? null : progress.Report };
+            var movies = new List<Movie>(); var series = new List<Series>(); var cats = new List<Category>();
+            if (category.Kind == Kind.Movie)
+            {
+                var v = await catalogue.CompleteVodCategoryAsync(category, ct);
+                movies = v.Movies; series = v.Series; cats = v.SeriesCategories;
+            }
+            else if (category.RemoteId.StartsWith("vod:", StringComparison.Ordinal))
+                series = (await catalogue.CompleteVodCategoryAsync(new Category { Kind = Kind.Movie, RemoteId = category.RemoteId[4..], Name = category.Name }, ct)).Series;
+            else series = await catalogue.CompleteSeriesCategoryAsync(category, ct);
+            if (movies.Count + series.Count == 0) return false;
+            await _cat.AddVodAsync(p.Id, cats, movies, series, ct);
+            return true;
+        }
+        catch { lock (_filled) _filled.Remove(category.Id); throw; }
+    }
+
     private sealed class Run
     {
         public readonly CancellationTokenSource Cts;
@@ -133,13 +170,15 @@ public sealed class PlaylistSyncService
             if (p.Loads(Kind.Movie) || p.Loads(Kind.Series))
             {
                 progress?.Report("Loading movies…");
-                var vod = await catalogue.VodAsync(ct);
+                // First pages only, several categories at once: the rest of a category comes when it is opened (FillCategoryAsync).
+                data.PartialVod = true;
+                var vod = await catalogue.VodAsync(ct, firstPageOnly: true);
                 if (p.Loads(Kind.Movie)) { data.Kinds.Add(Kind.Movie); data.Categories.AddRange(vod.MovieCategories); data.Movies.AddRange(vod.Movies); }
                 if (p.Loads(Kind.Series))
                 {
                     progress?.Report("Loading series…");
                     data.Kinds.Add(Kind.Series);
-                    var (cats, list) = await catalogue.SeriesModuleAsync(ct);
+                    var (cats, list) = await catalogue.SeriesModuleAsync(ct, firstPageOnly: true);
                     var all = cats.Concat(vod.SeriesCategories).ToList();
                     for (var i = 0; i < all.Count; i++) all[i].SortOrder = i;
                     data.Categories.AddRange(all);

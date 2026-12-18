@@ -330,7 +330,10 @@ public sealed class StalkerClient
     public const int TimeoutRetries = 2;
 
     /// <summary>Every row of a paged get_ordered_list, <see cref="PageConcurrency"/> pages at a time.</summary>
-    public async Task<List<JsonElement>> PagedAsync(CancellationToken ct, params (string, string)[] p)
+    public Task<List<JsonElement>> PagedAsync(CancellationToken ct, params (string, string)[] p) => PagedAsync(int.MaxValue, ct, p);
+
+    /// <summary>The first <paramref name="maxPages"/> pages of a paged get_ordered_list.</summary>
+    public async Task<List<JsonElement>> PagedAsync(int maxPages, CancellationToken ct, params (string, string)[] p)
     {
         async Task<JsonElement> Page(int n) => await CallAsync(ct, p.Concat(new[] { ("action", "get_ordered_list"), ("p", n.ToString()) }).ToArray()).ConfigureAwait(false);
         var first = await Page(1).ConfigureAwait(false);
@@ -339,7 +342,7 @@ public sealed class StalkerClient
         RowsRead?.Invoke(rows.Count);
         var perPage = IntField(first, "max_page_items") is > 0 and var pp ? pp : rows.Count;
         if (perPage <= 0 || IntField(first, "total_items") is not int total) return rows;
-        var pages = (total + perPage - 1) / perPage;
+        var pages = Math.Min((total + perPage - 1) / perPage, Math.Max(1, maxPages));
         if (pages < 2) return rows;
         var results = new List<JsonElement>?[pages + 1];
         var ranOut = false; // a page came back empty: the portal has fewer than it said

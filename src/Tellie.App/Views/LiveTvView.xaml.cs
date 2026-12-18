@@ -378,6 +378,11 @@ public partial class LiveTvView : UserControl, ITvPage
             }
             RailItems.Children.Add(button);
         }
+        // The top menu is hidden while this list is open, so Settings is here too.
+        var settingsButton = Tv.Button("TvItem", Tv.Row(Tv.Icon(Icons.Settings, 14), Tv.Text("Settings", 14).With(margin: new Thickness(9, 0, 0, 0))),
+            () => { CloseRail(); Service<IPlayerHost>().Navigate("settings"); });
+        settingsButton.Margin = new Thickness(0, 12, 0, 0);
+        RailItems.Children.Add(settingsButton);
         (Window.GetWindow(this) as ShellWindow)?.ShowNav(false);
         Rail.Visibility = Visibility.Visible;
         Tv.FocusLater(current ?? RailItems.Children.OfType<Button>().FirstOrDefault());
