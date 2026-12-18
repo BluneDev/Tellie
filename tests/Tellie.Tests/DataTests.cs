@@ -413,6 +413,30 @@ public class EpgRepositoryTests
     }
 
     [Fact]
+    public async Task Search_by_all_keys_finds_a_programme_named_only_in_its_description()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        await f.Cat.SaveCatalogueAsync(pid, Fixture.Data("Sky Sports Main Event"));
+        var src = new EpgSource { ProviderId = pid, Url = "http://epg" };
+        await f.Epg.SaveSourceAsync(src);
+        var now = DateTimeOffset.UtcNow;
+        var xml = $"""
+            <tv><channel id="id1"><display-name>Sky Sports Main Event</display-name></channel>
+            <programme start="{Stamp(now.AddMinutes(-10))}" stop="{Stamp(now.AddMinutes(140))}" channel="id1"><title>Live EFL</title>
+            <desc>West Brom play host to Sheffield United at the Hawthorns.</desc></programme></tv>
+            """;
+        await f.Epg.ImportAsync(src, new MemoryStream(Encoding.UTF8.GetBytes(xml)), new XmltvParser.Options());
+        var ch = (await f.Cat.GetAllChannelsAsync(pid)).Single();
+        await f.Epg.ReplaceAutoLinksAsync(pid, new[] { new Tellie.Core.Epg.EpgLink(ch.Id, src.Id, "id1", false) });
+        var hit = (await f.Epg.SearchProgrammesContainingAllAsync(new[] { "brom", "shef" }, now.AddMinutes(-15), now.AddMinutes(90))).Single();
+        Assert.Equal("Live EFL", hit.Title);
+        Assert.Equal(ch.Id, hit.ChannelId);
+        Assert.Empty(await f.Epg.SearchProgrammesContainingAllAsync(new[] { "brom", "leed" }, now.AddMinutes(-15), now.AddMinutes(90)));
+        Assert.Empty(await f.Epg.SearchProgrammesContainingAllAsync(new[] { "100%_" }, now.AddMinutes(-15), now.AddMinutes(90)));
+    }
+
+    [Fact]
     public async Task Programme_search_finds_linked_programmes()
     {
         using var f = new Fixture();

@@ -454,12 +454,45 @@ public static class SportsChannelMatcher
 
     private static readonly Regex Fixture = new(@"\d{1,2}:\d{2}|\bvs?\b", RegexOptions.IgnoreCase);
 
-    /// <summary>A programme title that names both teams (e.g. "Arsenal v Chelsea") also counts.</summary>
-    public static bool ProgrammeMatches(Game game, string programmeTitle)
+    /// <summary>
+    /// A programme that names both teams also counts: in its title ("Arsenal v Chelsea"), or in its description when the title is
+    /// only the show ("Live EFL": "West Brom play host to Sheffield United"). Guides shorten club names, so "West Brom" is
+    /// taken as West Bromwich Albion.
+    /// </summary>
+    public static bool ProgrammeMatches(Game game, string programmeTitle, string? description = null)
     {
-        var t = NameNormaliser.Normalise(programmeTitle);
-        bool Has(Competitor c) => NameNormaliser.Normalise(c.Name) is { Length: >= 3 } n && t.Contains(n, StringComparison.Ordinal)
-            || (c.Abbrev.Length >= 3 && t.Contains(NameNormaliser.Normalise(c.Abbrev), StringComparison.Ordinal));
+        var t = NameNormaliser.Normalise(programmeTitle + " " + description);
+        var words = Words(programmeTitle + " " + description);
+        bool Has(Competitor c)
+        {
+            if (NameNormaliser.Normalise(c.Name) is { Length: >= 3 } n && t.Contains(n, StringComparison.Ordinal)) return true;
+            if (c.Abbrev.Length >= 3 && t.Contains(NameNormaliser.Normalise(c.Abbrev), StringComparison.Ordinal)) return true;
+            // The club's own words, each written in full or cut short ("brom" for "bromwich"), with a trailing "Albion" or "FC" optional.
+            var tokens = ClubWords(c.Name);
+            return tokens.Count >= 1 && tokens.All(k => words.Any(w => w == k || (w.Length >= 4 && k.StartsWith(w, StringComparison.Ordinal))));
+        }
         return Has(game.Home) && Has(game.Away);
     }
+
+    /// <summary>Words a guide may leave off the end of a club's name. Not "United" or "City": they tell Sheffield's clubs apart.</summary>
+    private static readonly HashSet<string> Droppable = new() { "fc", "afc", "albion", "hotspur", "wanderers" };
+
+    /// <summary>Lower-case words with accents removed. NameNormaliser joins words together, which is no use for telling them apart.</summary>
+    private static string[] Words(string? text) =>
+        Regex.Split(NameNormaliser.StripSymbols(text ?? "").ToLowerInvariant(), @"[^\p{L}\p{Nd}]+").Where(w => w.Length > 0).ToArray();
+
+    private static List<string> ClubWords(string name)
+    {
+        var words = Words(name).ToList();
+        while (words.Count > 1 && Droppable.Contains(words[^1])) words.RemoveAt(words.Count - 1);
+        return words;
+    }
+
+    /// <summary>Short pieces of both club names for a guide search: each club's longest word, cut to four letters ("shef", "brom").</summary>
+    public static IReadOnlyList<string> SearchKeys(Game game) =>
+        new[] { game.Home, game.Away }
+            .Select(c => ClubWords(c.Name).OrderByDescending(w => w.Length).First())
+            .Where(w => w.Length >= 3)
+            .Select(w => w.Length > 4 ? w[..4] : w)
+            .ToList();
 }

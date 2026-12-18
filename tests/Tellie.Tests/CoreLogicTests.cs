@@ -299,6 +299,22 @@ public class EspnTests
         Assert.Equal(GameState.Pre, games[1].State);
     }
 
+    private static Game Fixture(string home, string away) => new("1", "soccer/eng.2", "Championship", DateTimeOffset.UtcNow, GameState.Pre, "", new Competitor("1", home, "", null, null, false),
+        new Competitor("2", away, "", null, null, false), Array.Empty<string>(), null);
+
+    [Fact]
+    public void Programme_description_can_name_the_teams_when_the_title_does_not()
+    {
+        // Sky's entry is only "Live EFL": the teams are in the description, and the guide says "West Brom".
+        var game = Fixture("West Bromwich Albion", "Sheffield United");
+        Assert.True(SportsChannelMatcher.ProgrammeMatches(game, "Live EFL", "West Brom play host to Sheffield United at the Hawthorns in the Sky Bet Championship."));
+        Assert.False(SportsChannelMatcher.ProgrammeMatches(game, "Live EFL"));
+        // One team alone is not enough, and the other Sheffield club is a different game.
+        Assert.False(SportsChannelMatcher.ProgrammeMatches(game, "Live EFL", "Sheffield United v Leeds."));
+        Assert.False(SportsChannelMatcher.ProgrammeMatches(game, "Live EFL", "West Brom play host to Sheffield Wednesday."));
+        Assert.Equal(new[] { "brom", "shef" }, SportsChannelMatcher.SearchKeys(game).OrderBy(k => k));
+    }
+
     [Fact]
     public void Finds_channels_by_broadcaster_and_by_programme_title()
     {

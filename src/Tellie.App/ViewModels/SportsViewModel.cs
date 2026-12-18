@@ -278,8 +278,10 @@ public sealed partial class SportsViewModel : ObservableObject
         // Without the three-letter codes: "SHE" is also inside plenty of ordinary words.
         var names = game with { Home = game.Home with { Abbrev = "" }, Away = game.Away with { Abbrev = "" } };
         // Off the screen's thread: the guide is large and SQLite does its reading where it is called.
-        var programmes = await Task.Run(() => _epg.SearchProgrammesAsync(game.Home.Name, game.Start.AddMinutes(-15), game.Start.AddMinutes(90), 200));
-        var ids = programmes.Where(p => SportsChannelMatcher.ProgrammeMatches(names, p.Title)).Select(p => p.ChannelId).ToHashSet();
+        // Title and description both: a channel's entry may be only "Live EFL", with the teams in the description.
+        var keys = SportsChannelMatcher.SearchKeys(game);
+        var programmes = await Task.Run(() => _epg.SearchProgrammesContainingAllAsync(keys, game.Start.AddMinutes(-15), game.Start.AddMinutes(90), 300));
+        var ids = programmes.Where(p => SportsChannelMatcher.ProgrammeMatches(names, p.Title, p.Desc)).Select(p => p.ChannelId).ToHashSet();
         return channels.Where(c => ids.Contains(c.Id));
     }
 

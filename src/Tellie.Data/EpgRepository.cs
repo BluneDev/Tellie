@@ -230,6 +230,26 @@ public sealed class EpgRepository
         return list;
     }
 
+    /// <summary>Programmes in a window whose title and description together contain every piece of text in <paramref name="allOf"/>.</summary>
+    public async Task<List<Programme>> SearchProgrammesContainingAllAsync(IReadOnlyList<string> allOf, DateTimeOffset from, DateTimeOffset to, int limit = 200)
+    {
+        var keys = allOf.Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => "%" + k.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%").ToList();
+        if (keys.Count == 0) return new();
+        var where = string.Join(" AND ", keys.Select((_, i) => $"(p.title || ' ' || COALESCE(p.desc,'')) LIKE @k{i} ESCAPE '\\'"));
+        var args = new DynamicParameters(new { f = from.ToUnixTimeMilliseconds(), t = to.ToUnixTimeMilliseconds(), limit });
+        for (var i = 0; i < keys.Count; i++) args.Add($"k{i}", keys[i]);
+        await using var c = await _db.OpenAsync();
+        var rows = await c.QueryAsync<Programme>($"""
+            SELECT p.*, l.channelId AS ChannelId, COALESCE(ch.epgOffsetMinutes,0) AS OffsetMinutes
+            FROM programme p JOIN epg_source s ON s.id=p.sourceId AND s.gen=p.gen
+            JOIN epg_link l ON l.sourceId=p.sourceId AND l.xmltvId=p.xmltvId JOIN channel ch ON ch.id=l.channelId
+            WHERE {where} AND p.stop>@f AND p.start<@t ORDER BY p.start LIMIT @limit
+            """, args);
+        var list = rows.ToList();
+        list.ForEach(Shift);
+        return list;
+    }
+
     public async Task PurgeOldAsync(DateTimeOffset before)
     {
         await using var c = await _db.OpenAsync();
