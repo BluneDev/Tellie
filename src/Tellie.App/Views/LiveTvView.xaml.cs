@@ -8,6 +8,7 @@ using Tellie.App.Controls;
 using Tellie.App.Services;
 using Tellie.App.ViewModels;
 using Tellie.Core.Models;
+using Tellie.Core.Recording;
 using Tellie.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using PlayerState = Tellie.Playback.PlayerState;
@@ -257,10 +258,17 @@ public partial class LiveTvView : UserControl, ITvPage
     private async Task ShowProgrammeMenuAsync(ChannelItem channel, Programme programme)
     {
         var item = await _vm!.ItemForAsync(channel, programme);
+        var mark = await _vm.MarkForAsync(channel, programme);
+        var record = mark switch
+        {
+            GuideMark.Recording => new MenuEntry("Stop recording", () => _ = AfterAsync(channel, () => _vm.StopRecordingAsync(channel, programme))),
+            GuideMark.Scheduled => new MenuEntry("Cancel recording", () => _ = AfterAsync(channel, () => _vm.StopRecordingAsync(channel, programme))),
+            _ => new MenuEntry("Record", () => _ = AfterAsync(channel, () => _vm.RecordProgrammeCommand.ExecuteAsync(item))),
+        };
         TvMenu.Show(programme.Title, new[]
         {
             new MenuEntry(item.HasReminder ? "Remove reminder" : "Remind me", () => _ = AfterAsync(channel, () => _vm.RemindProgrammeCommand.ExecuteAsync(item))),
-            new MenuEntry(item.IsRecorded ? "Already set to record" : "Record", () => _ = AfterAsync(channel, () => _vm.RecordProgrammeCommand.ExecuteAsync(item))),
+            record,
             new MenuEntry($"Watch {channel.Name} now", () => _ = _vm.PlayCommand.ExecuteAsync(channel)),
         });
     }
@@ -277,6 +285,7 @@ public partial class LiveTvView : UserControl, ITvPage
         if (_vm == null) return;
         var vm = _vm;
         var item = programme == null ? null : await vm.ItemForAsync(channel, programme);
+        var mark = programme == null ? GuideMark.None : await vm.MarkForAsync(channel, programme);
         var entries = new List<MenuEntry>();
         var now = DateTimeOffset.UtcNow;
         var group = vm.SelectedCategory?.Group;
@@ -301,6 +310,9 @@ public partial class LiveTvView : UserControl, ITvPage
             if (item != null)
             {
                 var past = programme!.StopTime <= now;
+                if (mark is GuideMark.Recording or GuideMark.Scheduled)
+                    list.Add(new(mark == GuideMark.Recording ? "Stop recording" : "Cancel recording", () => _ = AfterAsync(channel, () => vm.StopRecordingAsync(channel, programme))));
+                else
                 list.Add(new(past ? "Save from catch-up" : $"Record \"{item.Title}\"", () => _ = AfterAsync(channel, () => vm.RecordProgrammeCommand.ExecuteAsync(item))));
                 if (programme.StartTime > now)
                     list.Add(new(item.HasReminder ? "Remove reminder" : "Remind me", () => _ = AfterAsync(channel, () => vm.RemindProgrammeCommand.ExecuteAsync(item))));
