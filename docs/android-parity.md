@@ -34,3 +34,4 @@ Remote control on a TV comes first: every feature must work with the D-pad, OK, 
 | [ ] | Search results: right-click / menu key gives Open and Add to / Remove from favourites, for channels, films, series and programmes (0.2.19) | Long-press on touch. |
 | [ ] | Guide category list has a Settings button at the bottom (0.2.19) | The top menu is hidden while the list is open. |
 | [ ] | Scoreboard stays hidden until its first update has loaded, and again when the channel changes (0.2.19) | Android's panel, when built, must do the same. |
+| [ ] | Option: Settings button in the category list (the left menu) instead of the top menu bar, off by default (0.2.20) | Setting "Settings in the Category List". |

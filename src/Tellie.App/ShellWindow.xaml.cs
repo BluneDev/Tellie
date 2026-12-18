@@ -100,7 +100,7 @@ public partial class ShellWindow : Window
         Nav.Children.Add(_home);
         foreach (var item in _vm.Pages)
         {
-            if (item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab) continue;
+            if (item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
             var icon = Tv.Icon(item.Icon, side ? 17 : 14);
             var label = Tv.Text(item.Title, side ? 9 : 12, FontWeights.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0));
             if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
@@ -144,7 +144,7 @@ public partial class ShellWindow : Window
     }
 
     /// <summary>The logo: the guide's category list, going to the guide first when another page is open.</summary>
-    private void OpenCategories()
+    internal void OpenCategories()
     {
         if (_vm.Selected?.Key != "live") _vm.Navigate("live");
         Dispatcher.BeginInvoke(() => (Page as Views.LiveTvView)?.ShowCategories(), System.Windows.Threading.DispatcherPriority.Loaded);
