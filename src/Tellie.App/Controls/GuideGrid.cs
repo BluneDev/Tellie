@@ -569,12 +569,12 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
                 var onAir = channel.IsPlaying && !past && start <= now; // what is being watched this minute
                 var edge = here ? new Pen(Ink(0xCC), onAir ? 2 : 1) : onAir ? OnAirEdge : Modern ? null : new Pen(Ink((byte)(past ? 0x14 : 0x29)), 1);
                 var recMark = Recordings.Count == 0 ? GuideMark.None : GuideRecordings.For(Recordings, channel.Channel.ProviderId, channel.Id, p.Title, p.Start, p.Stop);
-                // Recording now: the whole cell solid red. Part of it recorded: dark red with a red edge. Solid, not laid over the cell's own
+                // Recording now: the whole cell solid red. Part of it recorded: a lighter red with a pale edge (only a recording that is running is the full red). Solid, not laid over the cell's own
                 // colour, which turned the green "playing" cell yellow.
                 Brush fill = recMark == GuideMark.Recording ? RecordingRed : recMark == GuideMark.Part ? PartRecordedRed
                     : onAir ? OnAir : here ? Res("TvCursor") : Tint(past ? strength * 0.55 : strength);
                 if (recMark == GuideMark.Recording) edge = new Pen(Solid(255, 0xFF, 0x6B, 0x6B), 2);
-                else if (recMark == GuideMark.Part) edge = new Pen(Solid(255, 0xE5, 0x39, 0x35), 1.5);
+                else if (recMark == GuideMark.Part) edge = new Pen(Solid(255, 0xFF, 0x9A, 0x9A), 1.5);
                 dc.DrawRoundedRectangle(fill, edge, rect, round, round);
                 if (Modern && !past && start <= now && !onAir && recMark is not (GuideMark.Recording or GuideMark.Part))
                 {
@@ -675,7 +675,7 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
     // The channel being watched is filled green, the same in every theme, with a pale edge so it shows on the green one too.
     private static readonly Brush OnAir = Frozen(0xFF, 0x1E, 0x8E, 0x5A);
     private static readonly Brush RecordingRed = Frozen(0xFF, 0xC6, 0x28, 0x28);
-    private static readonly Brush PartRecordedRed = Frozen(0xFF, 0x6E, 0x1F, 0x1F);
+    private static readonly Brush PartRecordedRed = Frozen(0xFF, 0xDB, 0x4F, 0x4F); // lighter than the solid red of a recording that is running
     private static readonly Pen OnAirEdge = new(Frozen(0x99, 0xFF, 0xFF, 0xFF), 1);
 
     private static SolidColorBrush Frozen(byte a, byte r, byte g, byte b)

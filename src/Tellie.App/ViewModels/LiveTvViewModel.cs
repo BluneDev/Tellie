@@ -39,6 +39,8 @@ public sealed class CategoryItem
     public Category? Category { get; init; }
     public CustomGroup? Group { get; init; }
     public string? ProviderName { get; init; }
+    /// <summary>"Jellyfin: " in front of <see cref="Name"/>, for a Jellyfin library listed beside categories from other kinds of playlist.</summary>
+    public string Prefix { get; init; } = "";
     public string Display => ProviderName == null ? Name : $"{Name}";
     public string Sub => ProviderName ?? "";
 }
