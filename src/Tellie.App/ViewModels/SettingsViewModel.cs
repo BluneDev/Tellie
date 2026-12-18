@@ -132,6 +132,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
     public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
     public bool PlayerRecent { get => S.PlayerRecent; set => Set(s => s.PlayerRecent = value); }
+    public bool ScoreboardButton { get => S.ScoreboardButton; set => Set(s => s.ScoreboardButton = value); }
+    public string ScoreboardSide { get => S.ScoreboardSide; set => Set(s => s.ScoreboardSide = value); }
+    public string ScoreboardShow { get => S.ScoreboardShow; set => Set(s => s.ScoreboardShow = value); }
+    public string ScoreboardLeague { get => S.ScoreboardLeague; set => Set(s => s.ScoreboardLeague = value); }
+    public bool ScoreboardOtherLeagues { get => S.ScoreboardOtherLeagues; set => Set(s => s.ScoreboardOtherLeagues = value); }
+    public int ScoreboardSizePercent { get => S.ScoreboardSizePercent; set => Set(s => s.ScoreboardSizePercent = value); }
+    public int ScoreboardRows { get => S.ScoreboardRows; set => Set(s => s.ScoreboardRows = value); }
+    public int ScoreboardOpacity { get => S.ScoreboardOpacity; set => Set(s => s.ScoreboardOpacity = value); }
+    public int ScoreboardRefreshSeconds { get => S.ScoreboardRefreshSeconds; set => Set(s => s.ScoreboardRefreshSeconds = value); }
     public bool SportsTab { get => S.SportsTab; set => Set(s => s.SportsTab = value); }
     public bool LastChannelOnStart { get => S.LastChannelOnStart; set => Set(s => s.LastChannelOnStart = value); }
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
@@ -231,6 +240,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void OnGuideFileToggled(SelectableItem i) => _store.Update(s => { s.OpenSourceGuideFiles.Remove(i.Key); if (i.IsOn) s.OpenSourceGuideFiles.Add(i.Key); });
 
     [RelayCommand] private void ChooseLogoFolder() { var f = Dialogs.PickFolder("Folder with channel logo images"); if (f != null) LogoPackFolder = f; }
+    [RelayCommand]
+    private void TestReminder()
+    {
+        var team = S.SportsTeams.FirstOrDefault() ?? "Your team";
+        _status.Reminder($"Test reminder: {team} v Opponents starts in {S.SportsReminderMinutes} min");
+    }
     [RelayCommand] private void ClearLogoCache() { _logos.ClearCache(); _status.Info("Logo cache cleared"); }
 
     [RelayCommand]

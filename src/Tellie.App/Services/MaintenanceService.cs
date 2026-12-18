@@ -121,6 +121,16 @@ public sealed class MaintenanceService : IDisposable
                     if (existing.Add((start, title))) await _user.AddReminderAsync(new Reminder { ChannelId = 0, ProgrammeStart = start, Title = title });
                 }
         }
+
+        // Each followed team's next game wherever it plays, so a club outside the favourite competitions is still found.
+        var next = await _espn.GetNextGamesAsync(s.SportsTeams.ToList(), s.SportsLeagues, DateTimeOffset.UtcNow, default,
+            s.SportsTeamRefs.Where(r => s.SportsTeams.Contains(r.Key)).Select(r => r.Value.League));
+        foreach (var g in next.Values)
+        {
+            if (g == null || g.State != GameState.Pre || g.Start <= DateTimeOffset.UtcNow || g.Start > DateTimeOffset.UtcNow.AddDays(2)) continue;
+            var start = g.Start.ToUnixTimeMilliseconds();
+            if (existing.Add((start, g.ReminderTitle))) await _user.AddReminderAsync(new Reminder { ChannelId = 0, ProgrammeStart = start, Title = g.ReminderTitle });
+        }
     }
 
     private async Task RemindersAsync()
@@ -134,7 +144,7 @@ public sealed class MaintenanceService : IDisposable
             var channel = r.ChannelId > 0 ? (await _index.ByIdAsync(r.ChannelId))?.DisplayName : null;
             var mins = (int)Math.Round((r.ProgrammeStart - now) / 60000.0);
             var when = mins <= 0 ? "is starting now" : $"starts in {mins} min";
-            Ui.Post(() => _status.Info(channel != null ? $"{r.Title} {when} on {channel}" : $"{r.Title} {when}"));
+            Ui.Post(() => _status.Reminder(channel != null ? $"{r.Title} {when} on {channel}" : $"{r.Title} {when}"));
         }
     }
 

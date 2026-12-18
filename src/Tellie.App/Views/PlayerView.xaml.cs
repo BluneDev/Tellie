@@ -34,6 +34,7 @@ public partial class PlayerView : UserControl
         InitializeComponent();
         _hide.Tick += (_, _) => { if (_vm is { IsPaused: false, HasContent: true } && !TvMenu.IsOpen) Hide(); };
         _zapHide.Tick += (_, _) => { _zapHide.Stop(); Motion.Hide(Zap); };
+        SetUpScoreboard();
         _refresh.Tick += (_, _) => { if (_shown) _ = UpdateInfoAsync(); };
         DataContextChanged += (_, _) => Attach(DataContext as PlayerViewModel);
         MouseMove += OnMouseMoved;
@@ -65,6 +66,7 @@ public partial class PlayerView : UserControl
     {
         _active = true;
         _refresh.Start();
+        ApplyScoreboard();
         Zap.Visibility = Visibility.Collapsed;
         Dispatcher.BeginInvoke(() => Show(), DispatcherPriority.Loaded);
     }
@@ -73,6 +75,7 @@ public partial class PlayerView : UserControl
     {
         _active = false;
         _refresh.Stop(); _hide.Stop(); _zapHide.Stop();
+        ApplyScoreboard(); // _active is off, so this hides it and stops its updates
         _shown = false;
         Cursor = Cursors.Arrow;
     }
@@ -177,6 +180,7 @@ public partial class PlayerView : UserControl
     private void OnNowPlaying(NowPlaying? np)
     {
         if (!_active) return;
+        ApplyScoreboard();
         if (_shown) { BuildControls(); _ = UpdateInfoAsync(); _ = LoadCardsAsync(); }
         else if (np is { Kind: PlaybackKind.Live }) _ = ShowZapAsync(np);
         else Show();
@@ -322,6 +326,7 @@ public partial class PlayerView : UserControl
 
         Control(LeftRow, Tv.Icon(Icons.More, 12), "Subtitles, audio, picture shape and more", ShowMoreMenu);
         _recordButton = live ? Control(LeftRow, RecordDot(false), "Record this channel", () => vm.RecordNowCommand.Execute(null)) : null;
+        ScoreboardButton(LeftRow, live);
 
         // Pause sits in the middle of the window: what follows Forward is as wide as Stop.
         Control(CentreRow, Tv.Icon(Icons.Stop, 11), "Stop", () => vm.StopCommand.Execute(null));
@@ -372,6 +377,7 @@ public partial class PlayerView : UserControl
             if (_vm.IsRecording) _recordButton.Background = Red;
             else _recordButton.ClearValue(BackgroundProperty);
         }
+        StyleScoreboardButton();
         if (_slider != null && !_slider.IsKeyboardFocusWithin && !_slider.IsMouseCaptureWithin)
         {
             _settingSlider = true;

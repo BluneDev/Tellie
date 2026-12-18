@@ -9,6 +9,7 @@ using Tellie.App.Infrastructure;
 using Tellie.App.Services;
 using Tellie.App.ViewModels;
 using Tellie.Core.Settings;
+using Tellie.Core.Sports;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Tellie.App.Views;
@@ -319,8 +320,19 @@ public partial class SettingsView : UserControl, ITvPage
                 teams.AcceptsReturn = true;
                 teams.Height = 92;
                 Row("Save Teams", null, null, () => vm.SaveTeamsCommand.Execute(null));
+                Heading("Scoreboard on the Picture");
+                Toggle("Scoreboard Button", "A football in the player's controls that shows scores and the league table beside the picture", vm.ScoreboardButton, v => vm.ScoreboardButton = v);
+                Choice("Show On", "Which side of the picture", new[] { ("Right", "Right"), ("Left", "Left") }, vm.ScoreboardSide, v => vm.ScoreboardSide = v);
+                Choice("What to Show", "Scores, the table, or both", new[] { ("Scores and table", "Both"), ("Scores only", "Scores"), ("Table only", "Table") }, vm.ScoreboardShow, v => vm.ScoreboardShow = v);
+                Choice("League", "Automatic follows the game on this channel", new[] { ("Automatic", "") }.Concat(EspnClient.Leagues.Where(l => l.Sport == "Football").Select(l => (l.Name, l.Key))).ToArray(), vm.ScoreboardLeague, v => vm.ScoreboardLeague = v);
+                Toggle("Other Leagues", "Also list today's scores from your favourite competitions", vm.ScoreboardOtherLeagues, v => vm.ScoreboardOtherLeagues = v);
+                Numbers("Size", "How big the panel is", new[] { 80, 100, 125, 150 }, n => n switch { 80 => "Small", 100 => "Normal", 125 => "Large", _ => "Largest" }, vm.ScoreboardSizePercent, v => vm.ScoreboardSizePercent = v);
+                Numbers("Table Rows", "How many clubs the table lists", new[] { 5, 6, 8, 10, 12, 20 }, n => $"{n} clubs", vm.ScoreboardRows, v => vm.ScoreboardRows = v);
+                Numbers("Solid", "How see-through the panel is: lower lets more of the picture show", new[] { 20, 35, 55, 75, 100 }, n => $"{n}%", vm.ScoreboardOpacity, v => vm.ScoreboardOpacity = v);
+                Numbers("Refresh Every", "How often scores and the table update while it shows", new[] { 30, 60, 120, 300 }, n => $"{n} seconds", vm.ScoreboardRefreshSeconds, v => vm.ScoreboardRefreshSeconds = v);
                 Heading("Reminders");
                 Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
+                Row("Send a Test Reminder", "Shows one now, so you know what to look for", null, () => vm.TestReminderCommand.Execute(null));
                 Numbers("Remind Me", "How long before a game starts", new[] { 5, 10, 15, 30, 60 }, n => $"{n} minutes before", vm.SportsReminderMinutes, v => vm.SportsReminderMinutes = v);
                 break;
 
