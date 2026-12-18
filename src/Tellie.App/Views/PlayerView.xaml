@@ -77,14 +77,18 @@
             </StackPanel>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,24">
                 <DockPanel Margin="48,0">
-                    <!-- The time, on the right in line with the channel's title and description. -->
-                    <TextBlock x:Name="ClockText" DockPanel.Dock="Right" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Top" Margin="18,2,0,0"/>
-                    <Grid DockPanel.Dock="Left" Width="84" Height="60" Margin="0,0,18,0" VerticalAlignment="Top">
+                    <!-- The channel logo on a soft plate: logos with their own coloured backgrounds, or none, all sit the same way. -->
+                    <Border DockPanel.Dock="Left" Width="84" Height="60" Margin="0,0,18,0" VerticalAlignment="Top"
+                            CornerRadius="10" Background="#26FFFFFF" Padding="6">
                         <c:LogoImage x:Name="Logo" DecodeWidth="240"/>
-                    </Grid>
+                    </Border>
                     <StackPanel>
                         <TextBlock x:Name="Title" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <StackPanel x:Name="TimeRow" Orientation="Horizontal" Margin="0,4,0,0"/>
+                        <!-- The programme's times on the left, the time now at the far right of the same line. -->
+                        <DockPanel Margin="0,4,0,0">
+                            <TextBlock x:Name="ClockText" DockPanel.Dock="Right" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0"/>
+                            <StackPanel x:Name="TimeRow" Orientation="Horizontal"/>
+                        </DockPanel>
                         <WrapPanel x:Name="ChannelRow" Margin="0,6,0,0"/>
                         <TextBlock x:Name="Description" FontSize="13" LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="54"
                                    TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="#DDE3F0" HorizontalAlignment="Left" MaxWidth="640"/>

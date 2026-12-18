@@ -15,6 +15,10 @@ public static class Motion
 {
     public static bool Enabled => SystemParameters.ClientAreaAnimation;
 
+    // Every movement takes the same time, so the app moves as one thing. (The focus highlight appearing is shorter, so keys feel instant.)
+    public const int Standard = 320;
+    public const int Quick = Standard, Entrance = Standard; // kept as names for what each is for
+
     public static IEasingFunction Ease { get; } = new CubicEase { EasingMode = EasingMode.EaseOut };
 
     private static Duration Ms(int ms) => new(TimeSpan.FromMilliseconds(ms));
@@ -49,15 +53,15 @@ public static class Motion
         // Inside something that is itself fading in, a second fade only makes it uneven.
         if (!IsArriving(VisualTreeHelper.GetParent(element)))
         {
-            Arriving.AddOrUpdate(element, Environment.TickCount64 + 460);
-            FadeIn(element, 0, 420);
+            Arriving.AddOrUpdate(element, Environment.TickCount64 + Entrance + 40);
+            FadeIn(element, 0, Entrance);
         }
         double x = GetFromX(element), y = GetFromY(element);
         if (x == 0 && y == 0) return;
         var move = new TranslateTransform();
         element.RenderTransform = move;
-        move.BeginAnimation(TranslateTransform.XProperty, Animation(x, 0, 460));
-        move.BeginAnimation(TranslateTransform.YProperty, Animation(y, 0, 460));
+        move.BeginAnimation(TranslateTransform.XProperty, Animation(x, 0, Entrance));
+        move.BeginAnimation(TranslateTransform.YProperty, Animation(y, 0, Entrance));
     }
 
     // When each element that is fading in will have finished.
@@ -104,7 +108,7 @@ public static class Motion
         var ticket = new object();
         Leaving.AddOrUpdate(element, ticket);
         element.IsHitTestVisible = false;
-        var fade = Fade(element.Opacity, 0, 320);
+        var fade = Fade(element.Opacity, 0, Standard);
         fade.Completed += (_, _) =>
         {
             if (!Leaving.TryGetValue(element, out var current) || current != ticket) return;
@@ -118,7 +122,7 @@ public static class Motion
     public static void Pulse(UIElement element)
     {
         if (!Enabled || !element.IsVisible || IsArriving(element)) return;
-        FadeIn(element, 0.3, 420); // not from nothing, which reads as a blink
+        FadeIn(element, 0.3, Entrance); // not from nothing, which reads as a blink
     }
 
     // ---- Gliding lists ---------------------------------------------------------------------------------------------
@@ -157,6 +161,6 @@ public static class Motion
     private static void Travel(TranslateTransform shift, DependencyProperty axis, double from, double limit)
     {
         if (from == 0) return;
-        shift.BeginAnimation(axis, Animation(Math.Clamp(from, -limit, limit), 0, 240));
+        shift.BeginAnimation(axis, Animation(Math.Clamp(from, -limit, limit), 0, Standard));
     }
 }
