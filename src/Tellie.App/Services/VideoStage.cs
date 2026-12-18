@@ -134,7 +134,8 @@ public sealed class VideoStage
         // (A stream whose clock never moves counts as having one after a short while with a video output, so it is never hidden for good.)
         var output = _engine.State is PlayerState.Playing or PlayerState.Paused or PlayerState.Buffering && _engine.Player?.VoutCount > 0;
         if (!output) _outputSince = 0; else if (_outputSince == 0) _outputSince = Environment.TickCount64;
-        var playing = output && (_engine.HasPicture || Environment.TickCount64 - _outputSince > 1500);
+        if (output && !_engine.HasPicture) _engine.CheckPicture();
+        var playing = output && (_engine.HasPicture || Environment.TickCount64 - _outputSince > 3000);
         if (surface == null || !playing || PresentationSource.FromVisual(surface) == null)
         {
             Hide();
