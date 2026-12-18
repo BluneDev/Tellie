@@ -87,7 +87,8 @@ public partial class ShellWindow : Window
         _logo.Width = _logo.Height = side ? 34 : 24;
         _home ??= Tv.Button("TvTab", _logo, OpenCategories);
         _home.ToolTip = "Categories";
-        _home.Background = Brushes.Transparent; // no wash behind the logo on hover; keyboard focus still shows
+        _home.Background = Brushes.Transparent; // no wash behind the logo on hover
+        _home.Focusable = false; // a mouse click would leave the focus glow on it; keys reach the categories another way
         _home.Padding = new Thickness(3);
         _home.Margin = side ? new Thickness(0, 13, 0, 11) : new Thickness(0, 0, 11, 0);
         _home.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
