@@ -133,6 +133,7 @@ public sealed partial class PlayerView
         if (view.Table.Count > 0)
         {
             if (view.Scores.Count > 0) ScoreBody.Children.Add(new Border { Height = 8 });
+            if (view.TableIsLive) ScoreBody.Children.Add(Text("Live table, as the scores stand", 10.5, FontWeights.Normal, ScoreMuted, new Thickness(2, 0, 0, 3)));
             ScoreBody.Children.Add(TableHeader());
             foreach (var row in view.Table) ScoreBody.Children.Add(TableRow(row));
         }

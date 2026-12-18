@@ -328,6 +328,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Choice("League", "Automatic follows the game on this channel", new[] { ("Automatic", "") }.Concat(EspnClient.Leagues.Where(l => l.Sport == "Football").Select(l => (l.Name, l.Key))).ToArray(), vm.ScoreboardLeague, v => vm.ScoreboardLeague = v);
                 Toggle("Other Leagues", "Also list today's scores from your favourite competitions", vm.ScoreboardOtherLeagues, v => vm.ScoreboardOtherLeagues = v);
                 Numbers("Size", "How big the panel is", new[] { 70, 85, 100, 125, 150 }, n => n switch { 70 => "Smallest", 85 => "Small", 100 => "Normal", 125 => "Large", _ => "Largest" }, vm.ScoreboardSizePercent, v => vm.ScoreboardSizePercent = v);
+                Toggle("Live Table", "Work the table out from the scores as they stand, instead of waiting for games to end", vm.ScoreboardLiveTable, v => vm.ScoreboardLiveTable = v);
                 Numbers("Table Rows", "How many clubs the table lists", new[] { 5, 6, 8, 10, 12, 20 }, n => $"{n} clubs", vm.ScoreboardRows, v => vm.ScoreboardRows = v);
                 Numbers("Solid", "How see-through the panel is: lower lets more of the picture show", new[] { 20, 35, 55, 75, 100 }, n => $"{n}%", vm.ScoreboardOpacity, v => vm.ScoreboardOpacity = v);
                 Numbers("Refresh Every", "How often scores and the table update while it shows", new[] { 30, 60, 120, 300 }, n => $"{n} seconds", vm.ScoreboardRefreshSeconds, v => vm.ScoreboardRefreshSeconds = v);

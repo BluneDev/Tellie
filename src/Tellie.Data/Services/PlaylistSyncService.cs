@@ -121,7 +121,7 @@ public sealed class PlaylistSyncService
         {
             if (!StalkerAddress.IsValidMac(p.Username ?? ""))
                 throw new InvalidOperationException("This portal needs the MAC address of your box: open Settings, Playlists, choose it, then Edit.");
-            var catalogue = new StalkerCatalogue(new StalkerClient(_http, p.Url, StalkerLogin.From(p.Username, p.Password), p.UserAgent), p.Id);
+            var catalogue = new StalkerCatalogue(new StalkerClient(_http, p.Url, StalkerLogin.From(p.Username, p.Password), p.UserAgent), p.Id) { Progress = progress == null ? null : progress.Report };
             if (p.Loads(Kind.Live))
             {
                 progress?.Report("Loading channels…");

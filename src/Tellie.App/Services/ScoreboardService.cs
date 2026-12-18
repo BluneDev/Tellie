@@ -7,7 +7,7 @@ using Tellie.Data;
 namespace Tellie.App.Services;
 
 /// <summary>What the Scoreboard shows right now.</summary>
-public sealed record ScoreboardView(string LeagueName, List<ScoreLine> Scores, List<ScoreLine> Others, List<TableLine> Table, string Note);
+public sealed record ScoreboardView(string LeagueName, List<ScoreLine> Scores, List<ScoreLine> Others, List<TableLine> Table, string Note, bool TableIsLive = false);
 
 /// <summary>
 /// Gathers the Scoreboard's scores and table. The league is the one chosen in SportsHub settings, else the league of the game the
@@ -55,7 +55,11 @@ public sealed class ScoreboardService
         if (watching != null && watching.LeagueKey != league.Key) watching = null;
 
         var wantTable = s.ScoreboardShow != "Scores" && SportsViewModel.HasTable(league);
-        var table = wantTable ? Scoreboard.Table(await _espn.GetStandingsAsync(league, ct), watching, s.ScoreboardRows) : new List<TableLine>();
+        var standings = wantTable ? await _espn.GetStandingsAsync(league, ct) : new List<StandingRow>();
+        var leagueGames = fetched.Where(f => f.League.Key == league.Key).SelectMany(f => f.Games).ToList();
+        var tableIsLive = s.ScoreboardLiveTable && standings.Count > 0 && leagueGames.Any(g => g.IsLive);
+        if (tableIsLive) standings = Scoreboard.LiveTable(standings, leagueGames);
+        var table = wantTable ? Scoreboard.Table(standings, watching, s.ScoreboardRows) : new List<TableLine>();
         var scores = s.ScoreboardShow == "Table" ? new List<ScoreLine>() : Scoreboard.Lines(fetched.Where(f => f.League.Key == league.Key).SelectMany(f => f.Games), watching, 8);
 
         var others = new List<ScoreLine>();
@@ -63,6 +67,6 @@ public sealed class ScoreboardService
             others = Scoreboard.Lines(fetched.Where(f => f.League.Key != league.Key).SelectMany(f => f.Games).Where(g => g.State != GameState.Pre || g.Start < DateTimeOffset.Now.AddHours(3)), null, 6);
 
         var note = scores.Count == 0 && table.Count == 0 && others.Count == 0 ? "Nothing to show for this league today." : "";
-        return new ScoreboardView(league.Name, scores, others, table, note);
+        return new ScoreboardView(league.Name, scores, others, table, note, tableIsLive);
     }
 }

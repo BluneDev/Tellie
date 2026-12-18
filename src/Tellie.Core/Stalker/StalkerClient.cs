@@ -284,7 +284,17 @@ public sealed class StalkerClient
             req.Headers.TryAddWithoutValidation("Referer", Base + "/c/");
             req.Headers.TryAddWithoutValidation("Cookie", $"mac={Uri.EscapeDataString(_login.Mac)}; stb_lang=en; timezone={Uri.EscapeDataString(TimeZoneInfo.Local.Id)}");
             if (tok != null) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + tok);
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(RequestTimeout);
+            HttpResponseMessage resp;
+            try { resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // No answer in a minute: ask again, then say so rather than wait for ever.
+                if (attempt < TimeoutRetries) continue;
+                throw new HttpRequestException($"The portal did not answer in {RequestTimeout.TotalSeconds:0} seconds.");
+            }
+            using var _ = resp;
             if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new Expired();
             // 429 = "too many requests": back off and ask again instead of failing the whole import.
             if ((int)resp.StatusCode == 429 && attempt < RateLimitRetries)
@@ -294,7 +304,12 @@ public sealed class StalkerClient
                 continue;
             }
             if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode}", null, resp.StatusCode);
-            return await read(resp.Content, ct).ConfigureAwait(false);
+            try { return await read(resp.Content, limit.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                if (attempt < TimeoutRetries) continue;
+                throw new HttpRequestException($"The portal did not finish answering in {RequestTimeout.TotalSeconds:0} seconds.");
+            }
         }
     }
 
@@ -304,21 +319,48 @@ public sealed class StalkerClient
 
     // ---- paging and links ---------------------------------------------------------------------------------------
 
-    /// <summary>Every row of a paged get_ordered_list, four pages at a time.</summary>
+    /// <summary>Told how many rows each page brought, so a long import can show how far it has got.</summary>
+    public Action<int>? RowsRead { get; set; }
+
+    /// <summary>Pages asked for at once; a slow page holds up only itself, not a whole batch.</summary>
+    public const int PageConcurrency = 8;
+
+    /// <summary>How long one request may take before it is asked again, and how often.</summary>
+    public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
+    public const int TimeoutRetries = 2;
+
+    /// <summary>Every row of a paged get_ordered_list, <see cref="PageConcurrency"/> pages at a time.</summary>
     public async Task<List<JsonElement>> PagedAsync(CancellationToken ct, params (string, string)[] p)
     {
         async Task<JsonElement> Page(int n) => await CallAsync(ct, p.Concat(new[] { ("action", "get_ordered_list"), ("p", n.ToString()) }).ToArray()).ConfigureAwait(false);
         var first = await Page(1).ConfigureAwait(false);
         if (first.ValueKind != JsonValueKind.Object) return new();
         var rows = Rows(first);
+        RowsRead?.Invoke(rows.Count);
         var perPage = IntField(first, "max_page_items") is > 0 and var pp ? pp : rows.Count;
         if (perPage <= 0 || IntField(first, "total_items") is not int total) return rows;
         var pages = (total + perPage - 1) / perPage;
-        for (var from = 2; from <= pages; from += 4)
+        if (pages < 2) return rows;
+        var results = new List<JsonElement>?[pages + 1];
+        var ranOut = false; // a page came back empty: the portal has fewer than it said
+        using var gate = new SemaphoreSlim(PageConcurrency);
+        await Task.WhenAll(Enumerable.Range(2, pages - 1).Select(async n =>
         {
-            var got = await Task.WhenAll(Enumerable.Range(from, Math.Min(4, pages - from + 1)).Select(async n => Rows(await Page(n).ConfigureAwait(false)))).ConfigureAwait(false);
-            foreach (var g in got) rows.AddRange(g);
-            if (got.Any(g => g.Count == 0)) return rows; // the portal ran out early
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (Volatile.Read(ref ranOut)) return;
+                var got = Rows(await Page(n).ConfigureAwait(false));
+                results[n] = got;
+                RowsRead?.Invoke(got.Count);
+                if (got.Count == 0) Volatile.Write(ref ranOut, true);
+            }
+            finally { gate.Release(); }
+        })).ConfigureAwait(false);
+        for (var n = 2; n <= pages; n++)
+        {
+            if (results[n] is not { Count: > 0 } got) break;
+            rows.AddRange(got);
         }
         return rows;
     }
