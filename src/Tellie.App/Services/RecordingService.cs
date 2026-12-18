@@ -51,6 +51,21 @@ public sealed class RecordingService : IDisposable
     public IEnumerable<long> ActiveRecordingIds(long channelId) => _activeChannels.Where(kv => kv.Value == channelId).Select(kv => kv.Key).ToList();
     private readonly ConcurrentDictionary<long, long> _activeChannels = new();
 
+    /// <summary>
+    /// The recordings running of what this channel is showing now. A playlist often lists a channel more than once, so a recording
+    /// made from another entry of it (same playlist, same programme) counts: it holds the playlist's connection all the same.
+    /// </summary>
+    public async Task<List<long>> RunningForAsync(Channel ch)
+    {
+        var ids = ActiveRecordingIds(ch.Id).ToList();
+        if (ids.Count > 0 || _running.IsEmpty) return ids;
+        var (now, _) = await _epg.NowNextAsync(ch.Id, DateTimeOffset.UtcNow);
+        if (now == null) return ids;
+        foreach (var r in await _repo.WithStatusAsync(RecStatus.Recording))
+            if (_running.ContainsKey(r.Id) && r.ProviderId == ch.ProviderId && string.Equals(r.Title, now.Title, StringComparison.OrdinalIgnoreCase)) ids.Add(r.Id);
+        return ids;
+    }
+
     public static string Folder(AppSettings s) => string.IsNullOrWhiteSpace(s.RecordFolder) ? AppPaths.DefaultRecordings : s.RecordFolder;
 
     public async Task StartAsync()

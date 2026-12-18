@@ -134,6 +134,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool PlayerRecent { get => S.PlayerRecent; set => Set(s => s.PlayerRecent = value); }
     public bool ScoreboardButton { get => S.ScoreboardButton; set => Set(s => s.ScoreboardButton = value); }
     public string ScoreboardSide { get => S.ScoreboardSide; set => Set(s => s.ScoreboardSide = value); }
+    public string ScoreboardHeight { get => S.ScoreboardHeight; set => Set(s => s.ScoreboardHeight = value); }
     public string ScoreboardShow { get => S.ScoreboardShow; set => Set(s => s.ScoreboardShow = value); }
     public string ScoreboardLeague { get => S.ScoreboardLeague; set => Set(s => s.ScoreboardLeague = value); }
     public bool ScoreboardOtherLeagues { get => S.ScoreboardOtherLeagues; set => Set(s => s.ScoreboardOtherLeagues = value); }

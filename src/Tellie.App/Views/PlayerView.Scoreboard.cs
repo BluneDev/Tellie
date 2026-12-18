@@ -38,6 +38,9 @@ public sealed partial class PlayerView
         return _scoreButton;
     }
 
+    private void PlaceScoreboard(AppSettings s) =>
+        ScorePanel.VerticalAlignment = s.ScoreboardHeight switch { "Top" => VerticalAlignment.Top, "Middle" => VerticalAlignment.Center, _ => VerticalAlignment.Bottom };
+
     private static readonly Brush ScoreButtonOn = Frozen(Color.FromRgb(0x9B, 0x6B, 0xF0));
 
     /// <summary>The same as the Record button when off; filled purple while the Scoreboard shows, as Record goes red while recording.</summary>
@@ -68,6 +71,7 @@ public sealed partial class PlayerView
         if (!on) { _score.Stop(); _scoreTicket++; return; }
         ScorePanel.HorizontalAlignment = s.ScoreboardSide == "Left" ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         ScorePanel.LayoutTransform = new ScaleTransform(s.ScoreboardScale, s.ScoreboardScale);
+        PlaceScoreboard(s);
         _score.Interval = TimeSpan.FromSeconds(Math.Clamp(s.ScoreboardRefreshSeconds, 15, 600));
         _score.Start();
         _ = RefreshScoreboardAsync();
@@ -82,6 +86,7 @@ public sealed partial class PlayerView
         ScorePanel.Visibility = Visibility.Visible;
         ScorePanel.HorizontalAlignment = s.ScoreboardSide == "Left" ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         ScorePanel.LayoutTransform = new ScaleTransform(s.ScoreboardScale, s.ScoreboardScale);
+        PlaceScoreboard(s);
         Competitor C(string id, string name, string abbrev, string? score) => new(id, name, abbrev, score, null, false);
         Game G(string id, GameState st, Competitor h, Competitor a, string status) =>
             new(id, "soccer/eng.2", "Example League", DateTimeOffset.Now.AddHours(1), st, status, h, a, Array.Empty<string>(), null);
@@ -121,11 +126,10 @@ public sealed partial class PlayerView
         var alpha = (byte)(255 * Math.Clamp(s.ScoreboardOpacity, 20, 100) / 100.0 * 0.85);
         ScorePanel.Background = Frozen(Color.FromArgb(alpha, 8, 10, 24));
         ScoreBody.Children.Clear();
-        var live = TryFindResource("TvAccent") as Brush ?? Brushes.White; // a game in progress takes the theme's accent
 
         if (view.LeagueName.Length > 0)
             ScoreBody.Children.Add(Text(view.LeagueName, 13, FontWeights.SemiBold, null, new Thickness(2, 0, 0, 6)));
-        foreach (var line in view.Scores) ScoreBody.Children.Add(ScoreRow(line, live));
+        foreach (var line in view.Scores) ScoreBody.Children.Add(ScoreRow(line));
         if (view.Table.Count > 0)
         {
             if (view.Scores.Count > 0) ScoreBody.Children.Add(new Border { Height = 8 });
@@ -135,7 +139,7 @@ public sealed partial class PlayerView
         if (view.Others.Count > 0)
         {
             ScoreBody.Children.Add(Text("Other games", 11, FontWeights.SemiBold, ScoreMuted, new Thickness(2, 10, 0, 4)));
-            foreach (var line in view.Others) ScoreBody.Children.Add(ScoreRow(line, live));
+            foreach (var line in view.Others) ScoreBody.Children.Add(ScoreRow(line));
         }
         if (view.Note.Length > 0) ScoreBody.Children.Add(Text(view.Note, 12, FontWeights.Normal, ScoreMuted, new Thickness(2, 0, 0, 0)));
     }
@@ -146,9 +150,9 @@ public sealed partial class PlayerView
         TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private static Border ScoreRow(ScoreLine line, Brush live)
+    private static Border ScoreRow(ScoreLine line)
     {
-        var text = Text(line.Text, 11.5, line.Watching ? FontWeights.Bold : FontWeights.Normal, line.Live ? live : null, new Thickness(0));
+        var text = Text(line.Text, 11.5, line.Watching ? FontWeights.Bold : FontWeights.Normal, null, new Thickness(0));
         return new Border
         {
             Child = text, CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(0, 0, 0, 3),

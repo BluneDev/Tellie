@@ -61,7 +61,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         _epgTimer.Tick += async (_, _) => await RefreshEpgAsync();
         _messageTimer.Tick += (_, _) => { _messageTimer.Stop(); Message = ""; };
         _digitTimer.Tick += async (_, _) => await CommitDigitsAsync();
-        _recordings.Changed += () => IsRecording = _play.Current?.Channel is { } c && _recordings.IsRecordingChannel(c.Id);
+        _recordings.Changed += () => _ = RefreshRecordingAsync();
     }
 
     private void OnNowPlaying(NowPlaying? np)
@@ -70,7 +70,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         IsLive = np?.IsLive == true;
         Title = np?.Title ?? ""; Subtitle = np?.Subtitle ?? ""; Logo = np?.Logo;
         NowLine = ""; NextLine = ""; PositionMs = 0; LengthMs = 0; CanSeek = false;
-        IsRecording = np?.Channel is { } c && _recordings.IsRecordingChannel(c.Id);
+        _ = RefreshRecordingAsync();
         if (np?.Channel != null && np.Kind == PlaybackKind.Live) { _ = RefreshEpgAsync(); _epgTimer.Start(); }
         else _epgTimer.Stop();
         if (np != null) Flash(np.Title);
@@ -136,13 +136,22 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(150, Volume + 5); Flash($"Volume {Volume}%"); }
     [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, Volume - 5); Flash($"Volume {Volume}%"); }
 
+    /// <summary>Whether what is playing is being recorded, even from another entry of the same channel.</summary>
+    private async Task RefreshRecordingAsync()
+    {
+        var ch = _play.Current?.Channel;
+        var recording = ch != null && (await _recordings.RunningForAsync(ch)).Count > 0;
+        if (ch == _play.Current?.Channel) IsRecording = recording; // not if the channel changed while this was looked up
+    }
+
     [RelayCommand]
     private async Task RecordNowAsync()
     {
         if (_play.Current?.Channel is not { } ch || !IsLive) { _status.Info("Only a live channel can be recorded."); return; }
-        if (IsRecording)
+        var running = await _recordings.RunningForAsync(ch);
+        if (running.Count > 0)
         {
-            foreach (var id in _recordings.ActiveRecordingIds(ch.Id)) _recordings.Stop(id);
+            foreach (var id in running) _recordings.Stop(id);
             Flash("Recording stopped"); return;
         }
         if (ch.IsDrm) { _status.Error("This channel is copy-protected and cannot be recorded."); return; }

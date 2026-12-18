@@ -111,15 +111,17 @@ public sealed class AppSettings
     public bool ScoreboardOn { get; set; }
     /// <summary>"Right" or "Left".</summary>
     public string ScoreboardSide { get; set; } = "Right";
+    /// <summary>"Top", "Middle" or "Lower": where the panel sits down the side.</summary>
+    public string ScoreboardHeight { get; set; } = "Lower";
     /// <summary>"Both", "Scores" or "Table".</summary>
     public string ScoreboardShow { get; set; } = "Both";
     /// <summary>The league to show, or empty for the league of the game on this channel (else the first favourite competition).</summary>
     public string ScoreboardLeague { get; set; } = "";
     public bool ScoreboardOtherLeagues { get; set; } = true;
     public int ScoreboardRows { get; set; } = 10;
-    /// <summary>How big the panel is, as a percentage: 80 to 150.</summary>
-    public int ScoreboardSizePercent { get; set; } = 100;
-    public double ScoreboardScale => Math.Clamp(ScoreboardSizePercent, 80, 150) / 100.0;
+    /// <summary>How big the panel is, as a percentage: 70 to 150, small by default.</summary>
+    public int ScoreboardSizePercent { get; set; } = 85;
+    public double ScoreboardScale => Math.Clamp(ScoreboardSizePercent, 70, 150) / 100.0;
     /// <summary>How solid the panel is, 20 to 100 (percent): low lets the picture show through.</summary>
     public int ScoreboardOpacity { get; set; } = 55;
     public int ScoreboardRefreshSeconds { get; set; } = 60;

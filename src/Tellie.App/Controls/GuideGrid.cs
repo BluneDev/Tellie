@@ -6,6 +6,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Tellie.App.ViewModels;
 using Tellie.Core.Models;
+using Tellie.Core.Recording;
 
 namespace Tellie.App.Controls;
 
@@ -37,7 +38,8 @@ public sealed class GuideGrid : FrameworkElement
 
     public Func<IReadOnlyCollection<long>, Task<Dictionary<long, List<Programme>>>>? Load { get; set; }
     public HashSet<(long Channel, long Start)> Reminders { get; } = new();
-    public HashSet<(long Channel, long Start)> Recordings { get; } = new();
+    /// <summary>Every recording that could mark a programme: scheduled, running, or kept.</summary>
+    public IReadOnlyList<RecordedSpan> Recordings { get; set; } = Array.Empty<RecordedSpan>();
     public bool ShowNumbers { get; set; } = true;
     /// <summary>The trial look: rounder, borderless cells, progress through the current programme, a coloured now line.</summary>
     public bool Modern { get; set; }
@@ -560,7 +562,14 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
                 var rect = new Rect(x + 0.5, y + 0.5, w - 1, rowHeight - 1);
                 var onAir = channel.IsPlaying && !past && start <= now; // what is being watched this minute
                 var edge = here ? new Pen(Ink(0xCC), onAir ? 2 : 1) : onAir ? OnAirEdge : Modern ? null : new Pen(Ink((byte)(past ? 0x14 : 0x29)), 1);
+                var recMark = Recordings.Count == 0 ? GuideMark.None : GuideRecordings.For(Recordings, channel.Channel.ProviderId, channel.Id, p.Title, p.Start, p.Stop);
+                var red = Color.FromRgb(0xE5, 0x39, 0x35);
+                // Recording now: the whole cell red. Part of it recorded: outlined in red with a light red fill.
+                if (recMark == GuideMark.Recording) edge = new Pen(Solid(255, 0xE5, 0x39, 0x35), 2);
+                else if (recMark == GuideMark.Part) edge = new Pen(Solid(255, 0xE5, 0x39, 0x35), 1.5);
                 dc.DrawRoundedRectangle(onAir ? OnAir : here ? Res("TvCursor") : Tint(past ? strength * 0.55 : strength), edge, rect, round, round);
+                if (recMark is GuideMark.Recording or GuideMark.Part)
+                    dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb((byte)(recMark == GuideMark.Recording ? 0x70 : 0x30), red.R, red.G, red.B)), null, rect, round, round);
                 if (Modern && !past && start <= now && !onAir)
                 {
                     // How far through the current programme we are.
@@ -581,7 +590,7 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
                     var title = Text(p.Title, 12.5, onAir ? Brushes.White : past && !here ? Ink(0x8C) : text, here || onAir ? FontWeights.SemiBold : FontWeights.Normal, Math.Max(1, w - (w > 40 ? 20 : 8) - mark));
                     DrawMiddle(dc, title, x + (w > 40 ? 10 : 4) + mark, y, rowHeight);
                 }
-                if (Recordings.Contains((channel.Id, p.Start))) dc.DrawEllipse(Solid(255, 0xE5, 0x39, 0x35), null, new Point(x + w - 7, y + 7), 3, 3);
+                if (recMark != GuideMark.None) dc.DrawEllipse(Solid(255, 0xE5, 0x39, 0x35), null, new Point(x + w - 7, y + 7), 3, 3);
                 else if (Reminders.Contains((channel.Id, p.Start))) dc.DrawEllipse(Res("TvAccent"), null, new Point(x + w - 7, y + 7), 3, 3);
             }
             dc.Pop();
