@@ -27,6 +27,9 @@ public sealed class VideoStage
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private (IntPtr Above, int X, int Y, int W, int H) _placed;
     private bool _shown, _queued;
+    private long _shownAt;
+    /// <summary>How long the picture window is left to paint its black before the hole is opened over it. A window that was just shown has drawn nothing yet, and the programs behind Tellie show through.</summary>
+    private const long SettleMs = 450;
     private double? _sourceAspect;
     private string? _appliedAspect = "";
     private readonly Dictionary<FrameworkElement, (Rect Hole, Size Size, bool Feather, double Corner)> _masks = new();
@@ -134,7 +137,6 @@ public sealed class VideoStage
             foreach (var s in _surfaces) s.Cover = s == surface && s.Priority >= 1;
             return;
         }
-        foreach (var s in _surfaces) s.Cover = false;
 
         _sourceAspect ??= _engine.SourceAspect();
         var shape = _engine.Aspect switch { "16:9" => 16.0 / 9, "4:3" => 4.0 / 3, "stretch" => (double?)null, _ => _sourceAspect ?? 16.0 / 9 };
@@ -153,6 +155,7 @@ public sealed class VideoStage
         var place = (above, (int)Math.Round(from.X), (int)Math.Round(from.Y), Math.Max(2, (int)Math.Round(to.X - from.X)), Math.Max(2, (int)Math.Round(to.Y - from.Y)));
         if (!_shown || place != _placed)
         {
+            if (!_shown) _shownAt = Environment.TickCount64;
             _placed = place; _shown = true;
             // Directly behind the window it belongs to; that also gives it the pop-out's always-on-top.
             if (!window.Topmost) SetWindowPos(_video.Handle, new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
@@ -161,6 +164,16 @@ public sealed class VideoStage
 
         var aspect = _engine.Aspect == "stretch" ? $"{place.Item4}:{place.Item5}" : _engine.Aspect;
         if (aspect != _appliedAspect) { _appliedAspect = aspect; _engine.SetDrawnAspect(aspect); }
+
+        // Just shown: black over the place until the picture window has painted; the timer opens the hole a moment later.
+        if (Environment.TickCount64 - _shownAt < SettleMs)
+        {
+            foreach (var s in _surfaces) { s.Cover = s == surface; s.Hole = Rect.Empty; }
+            foreach (var b in _backdrops) { b.OpacityMask = null; }
+            _masks.Clear();
+            return;
+        }
+        foreach (var s in _surfaces) s.Cover = false;
 
         surface.Hole = hole;
         foreach (var other in _surfaces) if (other != surface) other.Hole = Rect.Empty;
