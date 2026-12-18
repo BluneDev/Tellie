@@ -43,6 +43,7 @@ public sealed class DownloadService
     private readonly SettingsStore _settings;
     private readonly ProviderRepository _providers;
     private readonly StatusService _status;
+    private readonly StreamLinks _links;
     private readonly ILogger<DownloadService> _log;
     private readonly List<DownloadItem> _items = new();
     private bool _running;
@@ -50,8 +51,8 @@ public sealed class DownloadService
     /// <summary>Raised on the UI thread when something is added, finishes, or moves on (at most twice a second).</summary>
     public event Action? Changed;
 
-    public DownloadService(HttpClient http, SettingsStore settings, ProviderRepository providers, StatusService status, ILogger<DownloadService> log)
-    { _http = http; _settings = settings; _providers = providers; _status = status; _log = log; }
+    public DownloadService(HttpClient http, SettingsStore settings, ProviderRepository providers, StatusService status, StreamLinks links, ILogger<DownloadService> log)
+    { _http = http; _settings = settings; _providers = providers; _status = status; _links = links; _log = log; }
 
     public string Folder => Path.Combine(RecordingService.Folder(_settings.Current), "Downloads");
 
@@ -89,11 +90,14 @@ public sealed class DownloadService
     {
         var provider = await _providers.GetAsync(providerId);
         if (provider == null || string.IsNullOrEmpty(streamUrl)) { _status.Error("This title has no address to download."); return; }
-        var url = UrlTokens.Resolve(streamUrl, provider);
+        PlayTarget target;
+        try { target = await _links.ResolveAsync(streamUrl, provider); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException) { _status.Error("Could not get the download address: " + ex.Message); return; }
+        var url = target.Url;
         var path = PathFor(title, url);
         if (StateOf(path) is DownloadState.Done or DownloadState.Queued or DownloadState.Active) return;
         _items.RemoveAll(i => i.Path == path); // a failed one is being tried again
-        _items.Add(new DownloadItem { Title = title, Path = path, Url = url, UserAgent = provider.UserAgent });
+        _items.Add(new DownloadItem { Title = title, Path = path, Url = url, UserAgent = target.UserAgent });
         _status.Info($"Downloading {title}");
         Changed?.Invoke();
         _ = RunAsync();

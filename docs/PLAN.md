@@ -216,7 +216,7 @@ Not verified (needs a person and a real provider): video picture and the on-scre
 real provider, a scheduled recording that runs unattended on a real stream, ESPN scores (endpoints are undocumented), the tray icon and balloons,
 keyboard-only navigation, high-DPI and multi-monitor behaviour, how each theme looks on every page.
 
-Known gaps: Stalker portals, Plex/Jellyfin/Emby/Stremio/SMB, Multi-Watch, DRM channels, box-to-box sync, installer.
+Known gaps: Plex/Stremio/SMB (Stalker and Jellyfin/Emby are built, tested against fakes only), Multi-Watch, DRM channels, box-to-box sync, installer.
 The nine themes are colour, shape and font variants of one layout, not nine different layouts.
 
 ## 12. Screen rebuild (2026-12-17)

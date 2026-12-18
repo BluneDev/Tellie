@@ -5,6 +5,7 @@ using Tellie.Core.Recording;
 using Tellie.Core.Settings;
 using Tellie.Core.Xtream;
 using Tellie.Data;
+using Tellie.Data.Services;
 using Tellie.Playback;
 using Microsoft.Extensions.Logging;
 
@@ -34,6 +35,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private readonly RecordingService _recordings;
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
+    private readonly StreamLinks _links;
     private readonly ILogger<PlaybackService>? _log;
 
     private List<Channel> _alternates = new();
@@ -55,10 +57,10 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     public event Action? TracksChanged;
 
     public PlaybackService(PlayerService engine, ProviderCache providers, ChannelIndex channels, CatalogueRepository cat, UserDataRepository user,
-        ParentalService parental, RecordingService recordings, SettingsStore settings, StatusService status, ILogger<PlaybackService>? log = null)
+        ParentalService parental, RecordingService recordings, SettingsStore settings, StatusService status, StreamLinks links, ILogger<PlaybackService>? log = null)
     {
         Engine = engine; _providers = providers; _channels = channels; _cat = cat; _user = user; _parental = parental;
-        _recordings = recordings; _settings = settings; _status = status; _log = log;
+        _recordings = recordings; _settings = settings; _status = status; _links = links; _log = log;
         EngineError = engine.Initialise();
         if (EngineError == null)
         {
@@ -98,11 +100,12 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var provider = await _providers.GetAsync(source.ProviderId);
         if (provider == null) { _status.Error("That channel's playlist is gone."); return false; }
         if (!ConnectionOk(provider, shown.Id)) return false;
-        var url = UrlTokens.Resolve(source.StreamUrl, provider);
-        var s = _settings.Current;
         var epoch = ++_epoch;
+        if (await TargetAsync(source.StreamUrl, provider, shown.DisplayName) is not { } target) return false;
+        if (epoch != _epoch) return false; // another channel was chosen while a portal was answering
+        var s = _settings.Current;
         SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, ChannelLogos.For(shown), shown, null, shown.ProviderId, shown.Id));
-        Engine.Play(new PlayRequest(url, true, provider.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding));
+        Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding));
         ApplyViewSettings();
         _ = _user.MarkWatchedAsync(shown);
         if (s.LastChannelOnStart) _settings.Update(x => x.LastLiveChannelId = shown.Id);
@@ -117,6 +120,14 @@ public sealed class PlaybackService : ObservableObject, IDisposable
             return Dialogs.Confirm("Connection limit", $"\"{p.Name}\" allows {max} connection(s) and {(_recordings.ActiveFor(p.Id) == 1 ? "a recording is" : "recordings are")} using them. Watching now may stop the recording. Watch anyway?", "Watch anyway");
         }
         return true;
+    }
+
+    /// <summary>The address to open for a saved link (a Stalker portal is asked each time); null, with the reason shown, when it cannot be had.</summary>
+    private async Task<PlayTarget?> TargetAsync(string stored, Provider provider, string name)
+    {
+        try { return await _links.ResolveAsync(stored, provider); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        { _status.Error($"\"{name}\": {ex.Message}"); return null; }
     }
 
     private static int NetworkCaching(AppSettings s) => s.BufferSeconds > 0 ? s.BufferSeconds * 1000 : 1500;
@@ -182,9 +193,11 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var prog = resume ? await _user.GetProgressAsync(m.ProviderId, Kind.Movie, m.Id) : null;
         var start = prog is { Completed: false, PositionMs: > 10_000 } ? prog.PositionMs : 0;
         var s = _settings.Current;
-        ++_epoch; _alternates = new();
+        var epoch = ++_epoch; _alternates = new();
+        if (await TargetAsync(m.StreamUrl, provider, m.Name) is not { } target) return false;
+        if (epoch != _epoch) return false;
         SetCurrent(new NowPlaying(PlaybackKind.Movie, m.Name, m.Year?.ToString(), m.Poster, null, null, m.ProviderId, m.Id));
-        Engine.Play(new PlayRequest(UrlTokens.Resolve(m.StreamUrl, provider), false, provider.UserAgent, start, NetworkCaching(s), s.HardwareDecoding));
+        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding));
         ApplyViewSettings();
         if (start > 0) _status.Info($"Resuming at {TimeSpan.FromMilliseconds(start):h\\:mm\\:ss}");
         return true;
@@ -198,11 +211,13 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var prog = resume ? await _user.GetProgressAsync(series.ProviderId, Kind.Series, series.Id, ep.RemoteId) : null;
         var start = prog is { Completed: false, PositionMs: > 10_000 } ? prog.PositionMs : 0;
         var s = _settings.Current;
-        ++_epoch; _alternates = new();
+        var epoch = ++_epoch; _alternates = new();
+        if (await TargetAsync(ep.StreamUrl, provider, series.Name) is not { } target) return false;
+        if (epoch != _epoch) return false;
         var label = $"S{ep.Season:00}E{ep.Number:00}";
         SetCurrent(new NowPlaying(PlaybackKind.Episode, string.IsNullOrWhiteSpace(ep.Title) ? $"{series.Name} {label}" : ep.Title, $"{series.Name} · {label}",
             series.Poster, null, null, series.ProviderId, series.Id, ep.RemoteId, series, all));
-        Engine.Play(new PlayRequest(UrlTokens.Resolve(ep.StreamUrl, provider), false, provider.UserAgent, start, NetworkCaching(s), s.HardwareDecoding));
+        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding));
         ApplyViewSettings();
         if (start > 0) _status.Info($"Resuming at {TimeSpan.FromMilliseconds(start):h\\:mm\\:ss}");
         return true;

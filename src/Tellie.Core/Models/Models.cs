@@ -2,8 +2,12 @@ namespace Tellie.Core.Models;
 
 public enum Kind { Live, Movie, Series }
 
-/// <summary>Stalker and media servers (Plex, Jellyfin, Emby, Stremio, SMB) are deferred, see docs/PLAN.md.</summary>
-public enum ProviderType { Xtream, M3u }
+/// <summary>
+/// Stored as numbers: new types go at the end. Jellyfin and Emby are media servers (Movies and Series only);
+/// a Stalker portal is a live, movie and series source signed in by the MAC address of a box.
+/// Plex, Stremio and SMB are still deferred, see docs/PLAN.md.
+/// </summary>
+public enum ProviderType { Xtream, M3u, Jellyfin, Emby, Stalker }
 
 public enum StreamFormat { Ts, Hls }
 

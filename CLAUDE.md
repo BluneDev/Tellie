@@ -4,8 +4,8 @@ Native Windows TV player, ported from the open-source Android TV IPTV player
 https://github.com/majorleeevil/imd-tv (GPL-3.0). Goal: match its full
 feature set (Xtream/M3U, 7-day EPG, movies/series, search, custom
 categories, recording, SportsHub, parental controls, nine themes,
-backup/restore). Personal use only. Stalker and media-server sources
-(Plex, Jellyfin, Emby, Stremio, SMB) are deferred.
+backup/restore). Personal use only. Stalker portals and Jellyfin/Emby servers are
+built (tested against fakes only); Plex, Stremio and SMB are deferred.
 
 ## Stack
 C# on .NET (LTS), WPF + WPF-UI, LibVLCSharp, SQLite (Microsoft.Data.Sqlite + Dapper),

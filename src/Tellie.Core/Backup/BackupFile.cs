@@ -77,7 +77,8 @@ public sealed class BPlaylist
     public List<BChannelNumber> ChannelNumbers { get; set; } = new();
     public List<BChannelOrder> ChannelOrder { get; set; } = new();
     public List<BMerge> Merges { get; set; } = new();
-    public bool NeedsLogin => Type == "Xtream" || UrlLoginTokens;
+    /// <summary>Logins are never in a backup; these are the playlists that ask for one again when restored.</summary>
+    public bool NeedsLogin => Type is "Xtream" or "Stalker" or "Jellyfin" or "Emby" || UrlLoginTokens;
     [JsonIgnore] public bool UrlLoginTokens => Security.UrlLogin.HasTokens(Url);
 }
 
