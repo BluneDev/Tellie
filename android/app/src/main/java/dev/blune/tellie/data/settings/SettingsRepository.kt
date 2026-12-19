@@ -53,6 +53,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val sportsKnown = androidx.datastore.preferences.core.stringSetPreferencesKey("sports_known")
     private val sportsSport = stringPreferencesKey("sports_sport")
     private val sportsLeagues = androidx.datastore.preferences.core.stringSetPreferencesKey("sports_leagues")
+    private val sportsLeagueOrder = stringPreferencesKey("sports_league_order")
     private val sportsTeams = androidx.datastore.preferences.core.stringSetPreferencesKey("sports_teams")
     private val sportsPreviewFade = booleanPreferencesKey("sports_preview_fade")
     private val sportsTeamResults = booleanPreferencesKey("sports_team_results")
@@ -192,6 +193,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             seenThemes = this[seenThemes].orEmpty(),
             sportsTab = this[sportsTab] ?: d.sportsTab, vodTabs = this[vodTabs] ?: d.vodTabs, vodAllOneList = this[vodAllOneList] ?: d.vodAllOneList, spoilerFree = this[spoilerFree] ?: d.spoilerFree, sportsReminders = this[sportsReminders] ?: d.sportsReminders, matchFrameRate = this[matchFrameRate] ?: d.matchFrameRate, homeLive = this[homeLive] ?: d.homeLive, homeVod = this[homeVod] ?: d.homeVod, nameGuideAuto = this[nameGuideAuto] ?: d.nameGuideAuto, nameGuideChannels = this[nameGuideChannels] ?: d.nameGuideChannels, sports = this[sports]?.let { it + (d.sports - (this[sportsKnown] ?: SPORTS_0_7)) } ?: d.sports, sportsSport = this[sportsSport] ?: d.sportsSport,
             sportsLeagues = this[sportsLeagues] ?: d.sportsLeagues, sportsTeams = this[sportsTeams] ?: d.sportsTeams,
+            sportsLeagueOrder = this[sportsLeagueOrder]?.split('\n')?.filter { it.isNotEmpty() } ?: d.sportsLeagueOrder,
             sportsPreviewFade = this[sportsPreviewFade] ?: d.sportsPreviewFade, sportsTeamResults = this[sportsTeamResults] ?: d.sportsTeamResults,
             sportsFocusPreview = this[sportsFocusPreview] ?: d.sportsFocusPreview,
             scoreboardOn = this[scoreboardOn] ?: d.scoreboardOn, scoreboardSide = this[scoreboardSide] ?: d.scoreboardSide, scoreboardShow = this[scoreboardShow] ?: d.scoreboardShow,
@@ -306,6 +308,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[guidesOff] = s.guidesOff
         this[seenThemes] = s.seenThemes
         this[sportsTab] = s.sportsTab; this[vodTabs] = s.vodTabs; this[vodAllOneList] = s.vodAllOneList; this[spoilerFree] = s.spoilerFree; this[sportsReminders] = s.sportsReminders; this[matchFrameRate] = s.matchFrameRate; this[homeLive] = s.homeLive; this[homeVod] = s.homeVod; this[nameGuideAuto] = s.nameGuideAuto; this[nameGuideChannels] = s.nameGuideChannels; this[sports] = s.sports; this[sportsKnown] = AppSettings().sports; this[sportsSport] = s.sportsSport
+        this[sportsLeagueOrder] = s.sportsLeagueOrder.joinToString("\n")
         this[sportsLeagues] = s.sportsLeagues; this[sportsTeams] = s.sportsTeams; this[sportsPreviewFade] = s.sportsPreviewFade; this[sportsTeamResults] = s.sportsTeamResults; this[sportsFocusPreview] = s.sportsFocusPreview
         this[scoreboardOn] = s.scoreboardOn; this[scoreboardSide] = s.scoreboardSide; this[scoreboardShow] = s.scoreboardShow; this[scoreboardLiveTable] = s.scoreboardLiveTable
         this[scoreboardOtherLeagues] = s.scoreboardOtherLeagues; this[scoreboardLeague] = s.scoreboardLeague; this[scoreboardRows] = s.scoreboardRows; this[scoreboardSize] = s.scoreboardSizePercent

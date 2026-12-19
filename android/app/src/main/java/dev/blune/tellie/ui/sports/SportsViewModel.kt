@@ -19,6 +19,8 @@ import dev.blune.tellie.data.db.ChannelEntity
 import dev.blune.tellie.data.repo.GuideProgramme
 import dev.blune.tellie.data.settings.AppSettings
 import dev.blune.tellie.data.sports.EspnClient
+import dev.blune.tellie.data.sports.moveLeague
+import dev.blune.tellie.data.sports.orderLeagues
 import dev.blune.tellie.data.sports.Fetched
 import dev.blune.tellie.data.sports.Game
 import dev.blune.tellie.data.sports.GameState
@@ -83,7 +85,13 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     /** The sports Games shows: the one picked, or all of them. */
     fun gameSports(s: AppSettings = settings.value): List<Sport> = if (s.sportsSport == ALL_SPORTS) Sport.entries.filter { it.key in s.sports } else listOf(sport(s))
 
-    fun leagues(s: Sport) = LEAGUES.filter { it.sport == s }
+    fun leagues(s: Sport) = orderLeagues(LEAGUES.filter { it.sport == s }, settings.value.sportsLeagueOrder, settings.value.sportsLeagues)
+
+    /** Moves [league] up or down ([by] places) in [shown], the list on screen; every list of competitions follows the new order. */
+    fun moveLeagueBy(shown: List<League>, league: League, by: Int) {
+        val at = shown.indexOf(league).takeIf { it >= 0 } ?: return
+        update { it.copy(sportsLeagueOrder = moveLeague(it.sportsLeagueOrder, shown.map { l -> l.id }, league.id, at + by)) }
+    }
 
     /** The leagues whose games a day shows: opt-in ones only when followed. */
     private fun dayLeagues(s: List<Sport>) = LEAGUES.filter { it.sport in s }.filter { !it.optIn || it.id in settings.value.sportsLeagues }
