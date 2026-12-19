@@ -1,0 +1,179 @@
+package dev.blune.tellie.ui.settings
+
+import dev.blune.tellie.ui.theme.ink
+import androidx.compose.ui.res.stringResource
+import dev.blune.tellie.R
+
+import dev.blune.tellie.data.settings.ThemeColour
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import dev.blune.tellie.data.settings.AppSettings
+import dev.blune.tellie.data.settings.DateFormat
+import dev.blune.tellie.data.settings.guideRowChoices
+import dev.blune.tellie.data.settings.HeaderSize
+import dev.blune.tellie.data.settings.PlayerClock
+import dev.blune.tellie.data.settings.ThemeId
+import dev.blune.tellie.data.settings.TitleSize
+
+private fun AppSettings.glass() = true
+
+/** Appearance › App: theme, its colour and mode, Date and time ›, Reset appearance. */
+@Composable
+fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map<ChannelPage, FocusRequester>, onOpen: (ChannelPage) -> Unit) {
+    val s by vm.settings.collectAsState()
+    // Glass themes add two rows and padding: more than fits, so the page scrolls (as Live TV does).
+    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+    // Each theme keeps its own colour, mode, rows, header and fade (withTheme).
+    SettingsHeading(R.string.set_h_theme, top = false)
+    ThemeGrid(s.theme, first) { t -> vm.update { it.withTheme(t) } }
+    ChoiceRow(stringResource(R.string.set_a_theme_colour), stringResource(R.string.set_a_theme_colour_expl, stringResource(s.theme.labelRes)), ThemeColour.entries, s.themeColour, { stringResource(it.labelRes) }) { c -> vm.update { it.copy(themeColour = c) } }
+    // One colour code, as on Windows; empty keeps the theme's own.
+    if (s.themeColour == ThemeColour.CUSTOM) {
+        val c = dev.blune.tellie.data.settings.CustomColours.parse(s.customColours)
+        val shown = c.accent?.let { "#%06X".format(it and 0xFFFFFF) }
+        EditRow(stringResource(R.string.set_a_custom_accent), stringResource(R.string.set_a_custom_colour_expl), shown ?: stringResource(R.string.set_a_colour_default), shown.orEmpty()) { typed ->
+            val parsed = dev.blune.tellie.data.settings.CustomColours.hex(typed)
+            if (typed.isBlank() || parsed != null) vm.update { it.copy(customColours = dev.blune.tellie.data.settings.CustomColours.parse(it.customColours).copy(accent = parsed).encode()) }
+        }
+    }
+    // A dark version, only for a light theme with no palette of its own (Daylight).
+    if (s.theme == ThemeId.DAYLIGHT) ChoiceRow(stringResource(R.string.set_a_theme_mode), stringResource(R.string.set_a_theme_mode_expl), listOf(false, true), s.themeDark, { if (it) stringResource(R.string.set_a_mode_dark) else stringResource(R.string.set_a_mode_light) }, default = AppSettings().themeDark, onPick = { d -> vm.update { it.copy(themeDark = d) } })
+    SettingsHeading(R.string.set_h_menu_top_bar)
+
+    SwitchRow(stringResource(R.string.set_a_auto_hide_menu), stringResource(R.string.set_a_auto_hide_menu_expl), s.autoHideMenu) { on -> vm.update { it.copy(autoHideMenu = on) } }
+    val dt = ChannelPage.DATE_TIME
+    SettingRow(stringResource(dt.titleRes), stringResource(dt.explanationRes), "›", Modifier.focusRequester(openers.getValue(dt))) { onOpen(dt) }
+    SwitchRow(stringResource(R.string.set_b_show_ping), stringResource(R.string.set_b_show_ping_expl), s.showPing) { on -> vm.update { it.copy(showPing = on) } }
+    var confirmReset by remember { mutableStateOf(false) }
+    val resetNotice = stringResource(R.string.set_b_appearance_reset)
+    SettingsHeading(R.string.set_h_reset)
+    SettingRow(stringResource(R.string.set_a_reset_appearance), if (confirmReset) stringResource(R.string.set_a_reset_appearance_confirm) else stringResource(R.string.set_a_reset_appearance_expl), null) {
+        if (confirmReset) { vm.update { it.resetAppearance() }; confirmReset = false; vm.notice.value = resetNotice } else confirmReset = true
+    }
+    }
+}
+
+/** Appearance › Live TV: guide rows, header size, preview fade (glass themes), multi-line names, title size. */
+@Composable
+fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
+    val s by vm.settings.collectAsState()
+    val f = Modifier.focusRequester(first)
+    // More rows than fit on screen since Wide channel names and Overlay buttons: the page scrolls (as the logo page does).
+    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+    SettingsHeading(R.string.set_h_guide_layout, top = false)
+    if (s.glass()) {
+        val rowChoices = guideRowChoices(s.headerSize, false)
+        ChoiceRow(stringResource(R.string.set_a_guide_rows), stringResource(R.string.set_a_guide_rows_expl), rowChoices, s.guideRows, { "$it" }, f, default = rowChoices.first()) { n -> vm.update { it.copy(guideRows = n) } }
+        ChoiceRow(stringResource(R.string.set_a_header_size), stringResource(R.string.set_a_header_size_expl), HeaderSize.entries, s.headerSize, { stringResource(it.labelRes) }, default = AppSettings().headerSize) { h -> vm.update { it.withHeader(h) } }
+        run {
+            SwitchRow(stringResource(R.string.set_a_preview_fade), stringResource(R.string.set_a_preview_fade_expl), s.previewFade) { on -> vm.update { it.copy(previewFade = on) } }
+        }
+        SwitchRow(stringResource(R.string.set_a_rail_docked), stringResource(R.string.set_a_rail_docked_expl), s.railDocked) { on -> vm.update { it.copy(railDocked = on) } }
+    }
+    SwitchRow(stringResource(R.string.set_a_multi_line), stringResource(R.string.set_a_multi_line_expl), s.multiLineGuide, Modifier) { on -> vm.update { it.copy(multiLineGuide = on) } }
+    SettingsHeading(R.string.set_h_channel_names)
+    SwitchRow(stringResource(R.string.set_a_wide_names), stringResource(R.string.set_a_wide_names_expl), s.wideGuideNames) { on -> vm.update { it.copy(wideGuideNames = on) } }
+    SwitchRow(stringResource(R.string.set_a_mark_playing), stringResource(R.string.set_a_mark_playing_expl), s.markPlaying) { on -> vm.update { it.copy(markPlaying = on) } }
+    SettingsHeading(R.string.set_h_playlist_name)
+    SwitchRow(stringResource(R.string.set_a_playlist_guide), stringResource(R.string.set_a_playlist_guide_expl), s.playlistInGuide) { on -> vm.update { it.copy(playlistInGuide = on) } }
+    SwitchRow(stringResource(R.string.set_a_playlist_player), stringResource(R.string.set_a_playlist_player_expl), s.playlistInPlayer) { on -> vm.update { it.copy(playlistInPlayer = on) } }
+    SettingsHeading(R.string.set_h_text)
+    ChoiceRow(stringResource(R.string.set_a_interface_size), stringResource(R.string.set_a_interface_size_expl), dev.blune.tellie.data.settings.INTERFACE_SIZES, s.interfaceSizePercent, { if (it == 100) stringResource(R.string.set_a_interface_normal) else "$it%" }, default = 100, onPick = { v -> vm.update { it.copy(interfaceSizePercent = v) } })
+    ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_live_expl), TitleSize.entries, s.titleSize, { stringResource(it.labelRes) }, default = AppSettings().titleSize, onPick = { v -> vm.update { it.copy(titleSize = v) } })
+    ChoiceRow(stringResource(R.string.set_a_logo_size), stringResource(R.string.set_a_logo_size_expl), dev.blune.tellie.data.settings.LogoSize.entries, s.logoSize, { stringResource(it.labelRes) }, default = AppSettings().logoSize, onPick = { v -> vm.update { it.copy(logoSize = v) } })
+    ChoiceRow(stringResource(R.string.set_a_epg_text_size), stringResource(R.string.set_a_epg_text_size_expl), dev.blune.tellie.data.settings.EpgTextSize.entries, s.epgTextSize, { stringResource(it.labelRes) }, default = AppSettings().epgTextSize, onPick = { v -> vm.update { it.copy(epgTextSize = v) } })
+    ChoiceRow(stringResource(R.string.set_a_desc_scroll), stringResource(R.string.set_a_desc_scroll_expl), listOf(5, 3, 2), s.descScrollSec, { stringResource(R.string.set_a_desc_scroll_sec, it) }, default = AppSettings().descScrollSec, onPick = { v -> vm.update { it.copy(descScrollSec = v) } })
+    }
+}
+
+/** Appearance › Movies & Series: rows and its own title size. */
+@Composable
+fun AppearanceVodRows(vm: SettingsViewModel, first: FocusRequester) {
+    val s by vm.settings.collectAsState()
+    ChoiceRow(stringResource(R.string.set_a_vod_rows), stringResource(R.string.set_a_vod_rows_expl), listOf(false, true), s.vodTwoRows, { if (it) stringResource(R.string.set_a_vod_rows_2) else stringResource(R.string.set_a_vod_rows_1) }, Modifier.focusRequester(first), default = AppSettings().vodTwoRows, onPick = { v -> vm.update { it.copy(vodTwoRows = v) } })
+    ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_vod_expl), TitleSize.entries, s.vodTitleSize, { stringResource(it.labelRes) }, default = AppSettings().vodTitleSize, onPick = { v -> vm.update { it.copy(vodTitleSize = v) } })
+}
+
+/** Appearance › Date and time. */
+@Composable
+fun DateTimeRows(vm: SettingsViewModel, first: FocusRequester) {
+    val s by vm.settings.collectAsState()
+    SettingsHeading(R.string.set_h_clock, top = false)
+    SwitchRow(stringResource(R.string.set_a_clock), stringResource(R.string.set_a_clock_expl), s.showDateTime, Modifier.focusRequester(first)) { on -> vm.update { it.copy(showDateTime = on) } }
+    SwitchRow(stringResource(R.string.set_a_date), stringResource(R.string.set_a_date_expl), s.showDate) { on -> vm.update { it.copy(showDate = on) } }
+    SwitchRow(stringResource(R.string.set_a_clock_24h), stringResource(R.string.set_a_clock_24h_expl), s.clock24h) { on -> vm.update { it.copy(clock24h = on) } }
+    // #116: the 12-hour style only matters with the 24-hour clock off.
+    if (!s.clock24h) SwitchRow(stringResource(R.string.set_a_clock_colon), stringResource(R.string.set_a_clock_colon_expl), s.clock12Colon) { on -> vm.update { it.copy(clock12Colon = on) } }
+    // Each with today's date as the example: the codes alone mean little to most people.
+    val today = java.time.LocalDate.now()
+    SettingsHeading(R.string.set_h_date)
+    ChoiceRow(stringResource(R.string.set_a_date_format), stringResource(R.string.set_a_date_format_expl), DateFormat.entries, s.dateFormat,
+        // "dd/mm - 15/12 (Default)" (user, 15 Dec).
+        { f -> f.code + " - " + java.time.format.DateTimeFormatter.ofPattern(f.pattern, dev.blune.tellie.ui.namesLocale).format(today) }, default = AppSettings().dateFormat) { f ->
+        vm.update { it.copy(dateFormat = f) }
+    }
+    SettingsHeading(R.string.set_h_full_screen)
+    ChoiceRow(stringResource(R.string.set_a_player_clock), stringResource(R.string.set_a_player_clock_expl), PlayerClock.entries, s.playerClock, { stringResource(it.labelRes) }, default = AppSettings().playerClock) { c ->
+        vm.update { it.copy(playerClock = c) }
+    }
+}
+
+/** The themes as coloured tiles, three to a row, as on Windows: two accent chips, the name, a tick on the one in use, a white ring on the focused one. */
+@Composable
+private fun ThemeGrid(current: ThemeId, first: FocusRequester, onPick: (ThemeId) -> Unit) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        ThemeId.entries.chunked(3).forEachIndexed { r, row ->
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                row.forEachIndexed { i, t ->
+                    val c = dev.blune.tellie.ui.theme.colorsOf(t)
+                    dev.blune.tellie.ui.FocusBox(onClick = { onPick(t) }, modifier = Modifier.weight(1f).height(84.dp).let { if (r == 0 && i == 0) it.focusRequester(first) else it }) { f ->
+                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().fillMaxHeight().padding(2.dp).clip(shape).background(c.bg[1.coerceAtMost(c.bg.lastIndex)])
+                            .then(if (f) Modifier.androidx_border(c) else Modifier).padding(12.dp)) {
+                            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                                androidx.compose.foundation.layout.Box(Modifier.width(30.dp).height(9.dp).background(c.accent, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
+                                androidx.compose.foundation.layout.Box(Modifier.width(30.dp).height(9.dp).background(c.cell.copy(alpha = 1f), androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
+                            }
+                            androidx.tv.material3.Text((if (t == current) "✓ " else "") + stringResource(t.labelRes), color = c.text, fontSize = 14.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterStart).padding(top = 8.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.androidx_border(c: dev.blune.tellie.ui.theme.ThemeColors) =
+    this.then(Modifier.border(2.5.dp, androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))
+
+/** Settings › System › Language. Not an AppSettings value: Android (13+) or AppLanguage keeps it, and the screen restarts in the new language. */
+@Composable
+fun LanguageChoiceRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(ctx) { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().first() }
+    ChoiceRow(stringResource(R.string.set_b_language), stringResource(R.string.set_b_language_expl), listOf("") + dev.blune.tellie.ui.AppLanguage.TAGS,
+        remember(activity) { dev.blune.tellie.ui.AppLanguage.get(activity).substringBefore('-').substringBefore(',') },
+        { if (it.isEmpty()) stringResource(R.string.set_b_system_default) else dev.blune.tellie.ui.AppLanguage.nativeName(it) }) { tag -> // no "(Default)": the option is already called System default
+        dev.blune.tellie.ui.AppLanguage.set(activity, tag)
+    }
+}
+

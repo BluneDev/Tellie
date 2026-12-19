@@ -55,11 +55,11 @@ remove them too.
 - **TV guide:** 7-day grid with catch-up, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
 - **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
 - **Movies and series:** resume, continue watching, favourites, sorting and downloads (episode lists need an Xtream playlist)
-- **Player:** video decoded on the graphics card where it can be, pop-out window, subtitles, audio track and picture shape
+- **Player:** video decoded on the graphics card where it can be, picture-in-picture (PiP) mode in a small pop-out window that stays on top of your other apps and can be resized, subtitles, audio track and picture shape
 - **Search:** channels, films, series and the guide in one place
 - **Recording:** now, scheduled or from catch-up, with clash warnings and the PC kept awake
 - **Close to tray:** stays running for reminders and recordings, and stops playback (both can be turned off)
-- **SportsHub:** scores, fixtures, tables and F1; search for any men's football club to follow; reminders 15 minutes before kick-off (adjustable); spoiler-free mode
+- **SportsHub:** scores, fixtures, tables and F1; darts (PDC World Championship); search for any men's football club to follow; reminders 15 minutes before kick-off (adjustable); spoiler-free mode
 - **Parental controls:** PIN, age limit, locked categories and channels, settings lock
 - **Channel merging:** duplicate channels become one, with automatic fail-over
 - **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and a trial side-menu look

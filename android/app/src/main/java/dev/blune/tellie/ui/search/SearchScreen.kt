@@ -1,0 +1,331 @@
+package dev.blune.tellie.ui.search
+
+import dev.blune.tellie.ui.theme.onInk
+import dev.blune.tellie.ui.theme.ink
+import dev.blune.tellie.ui.OpenOnTap
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import dev.blune.tellie.R
+import dev.blune.tellie.data.catalogue.displayName
+import dev.blune.tellie.data.db.ChannelEntity
+import dev.blune.tellie.ui.onLongOk
+import dev.blune.tellie.data.search.Section
+import dev.blune.tellie.ui.ChannelLogo
+import dev.blune.tellie.ui.FocusBox
+import dev.blune.tellie.ui.theme.LocalTheme
+import dev.blune.tellie.ui.theme.glass
+import dev.blune.tellie.ui.theme.themeBackground
+import dev.blune.tellie.ui.vod.Poster
+import dev.blune.tellie.ui.vod.VodItem
+
+/**
+ * Universal search (search spec): field at the top with the system keyboard open on arrival, then three separate
+ * sections — Channels, Movies, Series — each a row. Coming back from full screen or detail refocuses that result.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun SearchScreen(
+    vm: SearchViewModel, nav: @Composable () -> Unit, onChannel: (ChannelEntity) -> Unit, onOpen: (VodItem) -> Unit,
+    /** Retro and Xcube: three side-by-side lists of bars in the theme's colours, no theme background (the frame draws it). */
+    lists: Boolean = false,
+    /** Xcube: the field is the blade card (Left/Right switch blade). */
+    /** Given "is the field being typed in". */
+    fieldModifier: (typing: () -> Boolean) -> Modifier = { Modifier },
+    /** Headings and empty-state text in lists mode (Retro's pale sky needs its navy). */
+    textColor: Color = ink,
+    /** False where the field is reached by moving onto it (Xcube's blade card): the keyboard waits for OK there. */
+    openKeyboard: Boolean = true,
+    /** Long OK on a channel opens the guide's channel menu (favourites, categories, …). */
+    live: dev.blune.tellie.ui.live.LiveViewModel? = null,
+) {
+    val colors = LocalTheme.current.colors
+    val menus = live?.let { remember(it) { dev.blune.tellie.ui.live.GuideState(it, 0, androidx.compose.foundation.lazy.LazyListState(), false, previews = false) } }
+    if (live != null && menus != null) dev.blune.tellie.ui.live.GuideMenus(live, menus)
+    fun Modifier.channelMenu(ch: ChannelEntity) = if (menus == null) this else onLongOk { menus.menu = dev.blune.tellie.ui.live.GuideMenu.Channel(ch) }
+    // A film or series: long OK (a long press on touch) offers Open and Add to / Remove from Favourites.
+    var vodMenu by remember { mutableStateOf<VodItem?>(null) }
+    val vodFavs by vm.vodFavourites.collectAsState()
+    fun Modifier.vodLongPress(item: VodItem) = onLongOk { vodMenu = item }
+    vodMenu?.let { item ->
+        val fav = (item.kind to item.id) in vodFavs
+        dev.blune.tellie.ui.ContextMenu(item.name, listOf(
+            stringResource(R.string.vod_search_open) to { vodMenu = null; onOpen(item) },
+            stringResource(if (fav) R.string.live_menu_fav_remove else R.string.live_menu_fav_add) to { vm.toggleVodFavourite(item); vodMenu = null },
+        )) { vodMenu = null }
+    }
+    val query by vm.query.collectAsState()
+    val results by vm.results.collectAsState()
+    val guide by vm.guide.collectAsState()
+    val pastHits by vm.past.collectAsState()
+    // Over: its catch-up. On now: watch it. Later: the programme menu (Remind me, and Record when recording is on).
+    fun openHit(h: dev.blune.tellie.data.search.GuideHit) {
+        if (h.p.stop <= System.currentTimeMillis() && live != null) live.playCatchUp(h.ch, h.p)
+        else if (h.p.start > System.currentTimeMillis() && menus != null) menus.menu = dev.blune.tellie.ui.live.GuideMenu.Programme(h.ch, h.p)
+        else onChannel(h.ch)
+    }
+    val logos by vm.logoSource.collectAsState()
+    val strip by vm.strip.collectAsState()
+    val field = remember { FocusRequester() }
+    val back = remember { FocusRequester() }
+    val firstResult = remember { FocusRequester() } // Down from the field: the first tile, not the one under the field's middle
+    val returnTo = remember { vm.returnTo.also { vm.returnTo = null } }
+    // The keyboard opens on arrival and on OK only: read-only otherwise, so passing the field with the D-pad doesn't pop it up.
+    var editing by remember { mutableStateOf(returnTo == null && openKeyboard) }
+    /** #114: each time the keyboard is opened on the box (Back only hides it, so [editing] stays on). */
+    var opens by remember { mutableStateOf(0) }
+    val hadFocus = remember { mutableStateOf(false) } // onFocusChanged also reports "not focused" once on first layout
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val interaction = remember { MutableInteractionSource() }
+    OpenOnTap(interaction) { opens++; if (!editing) { editing = true; keyboard?.show() } }
+    LaunchedEffect(Unit) { vm.warm() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (returnTo != null && runCatching { back.requestFocus() }.isSuccess) return@LaunchedEffect
+        if (!openKeyboard) return@LaunchedEffect
+        runCatching { field.requestFocus() }
+        opens++ // #114: coming back to Search with an old query opens the keyboard too, so it empties the box the same way
+        keyboard?.show()
+    }
+
+    val page = if (lists) Modifier.fillMaxSize() else Modifier.fillMaxSize().themeBackground(colors.vodBg).padding(start = 24.dp, end = 24.dp, top = 22.dp)
+    val shape = RoundedCornerShape(if (lists) 4.dp else 24.dp)
+    Column(page) {
+        nav()
+        Row(
+            fieldModifier { editing }.padding(top = if (lists) 0.dp else 18.dp).fillMaxWidth().glass(shape).clip(shape)
+                .background(if (lists) colors.cell else ink.copy(alpha = 0.12f))
+                .border(2.dp, if (hadFocus.value) ink else Color.Transparent, shape).padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_tab_search), null, tint = ink, modifier = Modifier.size(20.dp))
+            Box(Modifier.padding(start = 12.dp).weight(1f)) {
+                // #114: opening the keyboard empties the box, so typing starts a new search; the last one stays as the hint (and its
+                // results) and comes back if nothing is typed. TV keyboards (Gboard) re-take the word before the cursor, so selecting it didn't work.
+                var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
+                var last by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(query) { if (query != tfv.text && last == null) tfv = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length)) }
+                LaunchedEffect(editing, opens) {
+                    if (editing && opens > 0 && tfv.text.isNotEmpty()) { last = tfv.text; tfv = androidx.compose.ui.text.input.TextFieldValue("") }
+                    else if (!editing) { last?.let { if (tfv.text.isEmpty()) tfv = androidx.compose.ui.text.input.TextFieldValue(it, androidx.compose.ui.text.TextRange(it.length)) }; last = null }
+                }
+                if (tfv.text.isEmpty()) Text(last ?: stringResource(R.string.vod_search_hint), fontSize = 18.sp, color = LocalTheme.current.colors.muted)
+                BasicTextField(
+                    tfv, { v ->
+                        if (v.text.isNotEmpty()) last = null
+                        tfv = v; vm.query.value = v.text.ifEmpty { last ?: "" }
+                    }, singleLine = true, readOnly = !editing, interactionSource = interaction,
+                    textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = ink, fontSize = 18.sp)), cursorBrush = SolidColor(ink),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    // Done/Search on the keyboard drops focus to the results.
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); runCatching { firstResult.requestFocus() } }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { if (hadFocus.value && !it.isFocused) editing = false; hadFocus.value = it.isFocused }.onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (e.key) {
+                            Key.DirectionDown -> { if (runCatching { firstResult.requestFocus() }.isFailure) focus.moveFocus(FocusDirection.Down); true }
+                            Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
+                            Key.DirectionCenter, Key.Enter -> { opens++; if (editing) false else { editing = true; keyboard?.show(); true } }
+                            else -> false
+                        }
+                    },
+                )
+            }
+        }
+        val r = results
+        if (r == null) {
+            Text(stringResource(R.string.vod_search_prompt), fontSize = 15.sp, color = if (lists) textColor else colors.muted, modifier = Modifier.padding(top = 14.dp))
+            return@Column
+        }
+        // Up out of the top results goes to the field: the wide field's far-off centre made focus search pick the nav tab.
+        val resultsGroup = Modifier.focusProperties { exit = { if (it == FocusDirection.Up) field else FocusRequester.Default } }.focusGroup()
+        val g = guide ?: GuideResults.EMPTY
+        val past = pastHits?.takeIf { live != null } ?: Section(emptyList(), 0)
+        val firstSection = listOf(r.channels.items, r.movies.items, r.series.items, g.today.items, g.later.items, past.items).indexOfFirst { it.isNotEmpty() }
+        if (lists) Row(resultsGroup.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val strip2 = strip
+            listOf(Triple(R.string.vod_search_channels, r.channels, 0), Triple(R.string.vod_search_movies, r.movies, 1), Triple(R.string.vod_search_series, r.series, 2)).forEach { (title, s, n) ->
+                Column(Modifier.weight(1f)) {
+                    @Suppress("UNCHECKED_CAST")
+                    ResultList(title, s as Section<Any>, n, returnTo, back, firstResult.takeIf { firstSection == n }, textColor) { i, item, m ->
+                        val name = if (item is ChannelEntity) item.displayName(strip2) else (item as VodItem).name
+                        ListBar(name, if (item is ChannelEntity) m.channelMenu(item) else m.vodLongPress(item as VodItem), vod = item !is ChannelEntity) { vm.returnTo = n to i; if (item is ChannelEntity) onChannel(item) else onOpen(item as VodItem) }
+                    }
+                }
+            }
+            // The guide as a fourth list: today's first, then later ones, then catch-up.
+            Column(Modifier.weight(1f)) {
+                val all = Section(g.today.items + g.later.items + past.items, g.today.total + g.later.total + past.total)
+                ResultList(R.string.set_b_group_epg, all, 3, returnTo, back, firstResult.takeIf { firstSection >= 3 }, textColor) { i, h, m ->
+                    ListBar("${hitTime(h)}  ${h.p.title}", m.channelMenu(h.ch), vod = false) { vm.returnTo = 3 to i; openHit(h) }
+                }
+            }
+        } else Column(resultsGroup.verticalScroll(rememberScrollState()).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ResultRow(R.string.vod_search_channels, R.string.vod_search_no_channels, r.channels, 0, returnTo, back, firstResult.takeIf { firstSection == 0 }) { i, ch, m ->
+                ChannelTile(ch, ch.displayName(strip), logos, m.channelMenu(ch)) { vm.returnTo = 0 to i; onChannel(ch) }
+            }
+            ResultRow(R.string.vod_search_movies, R.string.vod_search_no_movies, r.movies, 1, returnTo, back, firstResult.takeIf { firstSection == 1 }) { i, item, m -> Poster(item, m.vodLongPress(item), caption = true, onFocused = {}) { vm.returnTo = 1 to i; onOpen(item) } }
+            ResultRow(R.string.vod_search_series, R.string.vod_search_no_series, r.series, 2, returnTo, back, firstResult.takeIf { firstSection == 2 }) { i, item, m -> Poster(item, m.vodLongPress(item), caption = true, onFocused = {}) { vm.returnTo = 2 to i; onOpen(item) } }
+            // TV guide: what airs today on one row, later days on the next.
+            Text(stringResource(R.string.set_b_group_epg), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 6.dp))
+            ResultRow(R.string.live_today, R.string.vod_search_no_programmes, g.today, 3, returnTo, back, firstResult.takeIf { firstSection == 3 }) { i, h, m ->
+                ProgrammeTile(h, h.ch.displayName(strip), m.channelMenu(h.ch)) { vm.returnTo = 3 to i; openHit(h) }
+            }
+            ResultRow(R.string.vod_search_later, R.string.vod_search_no_programmes, g.later, 4, returnTo, back, firstResult.takeIf { firstSection == 4 }) { i, h, m ->
+                ProgrammeTile(h, h.ch.displayName(strip), m.channelMenu(h.ch)) { vm.returnTo = 4 to i; openHit(h) }
+            }
+            if (past.items.isNotEmpty()) ResultRow(R.string.live_menu_catchup, R.string.vod_search_no_programmes, past, 5, returnTo, back, firstResult.takeIf { firstSection == 5 }) { i, h, m ->
+                ProgrammeTile(h, h.ch.displayName(strip), m.channelMenu(h.ch)) { vm.returnTo = 5 to i; openHit(h) }
+            }
+        }
+    }
+}
+
+/** "Channels  12" or "Channels  50 of 312" over a row of tiles; [returnTo] in this section gets [back]. */
+@Composable
+private fun <T> ResultRow(
+    @StringRes title: Int, @StringRes none: Int, s: Section<T>, section: Int, returnTo: Pair<Int, Int>?, back: FocusRequester, first: FocusRequester?,
+    tile: @Composable (Int, T, Modifier) -> Unit,
+) {
+    val count = if (s.total > s.items.size) stringResource(R.string.vod_search_count_of, s.items.size, s.total) else "${s.total}"
+    Text(stringResource(R.string.vod_search_heading, stringResource(title), count), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+    if (s.items.isEmpty()) { Text(stringResource(none), fontSize = 13.sp, color = LocalTheme.current.colors.muted); return }
+    val start = returnTo?.takeIf { it.first == section }?.second?.coerceIn(0, s.items.size - 1)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = start ?: 0)
+    LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        itemsIndexed(s.items) { i, item ->
+            val m = if (i == start) Modifier.focusRequester(back) else Modifier
+            tile(i, item, if (i == 0 && first != null) m.focusRequester(first) else m)
+        }
+    }
+}
+
+@Composable
+private fun ChannelTile(ch: ChannelEntity, name: String, logos: List<dev.blune.tellie.data.settings.LogoKind>, modifier: Modifier, onClick: () -> Unit) {
+    FocusBox(onClick = onClick, modifier = modifier) { f ->
+        Column(
+            Modifier.width(168.dp).clip(RoundedCornerShape(10.dp)).background(if (f) ink else ink.copy(alpha = 0.12f))
+                .border(2.dp, if (f) ink else Color.Transparent, RoundedCornerShape(10.dp)).padding(8.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().size(width = 152.dp, height = 72.dp).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard).padding(6.dp)) {
+                ChannelLogo(ch, logos, Modifier.fillMaxSize())
+            }
+            Text(name, fontSize = 13.sp * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = FontWeight.Medium, color = if (f) onInk else ink, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            Text((ch.customNumber ?: ch.number)?.toString()?.takeIf { dev.blune.tellie.ui.LocalShowNumbers.current } ?: " ", fontSize = 11.sp, color = if (f) Color(0xFF555555) else LocalTheme.current.colors.muted)
+        }
+    }
+}
+
+/** "Now", "21:00" today, else "Sat 22/11 21:00". */
+@Composable
+private fun hitTime(h: dev.blune.tellie.data.search.GuideHit): String {
+    val now = System.currentTimeMillis()
+    if (h.p.start <= now && now < h.p.stop) return stringResource(R.string.vod_search_on_now)
+    val day = dev.blune.tellie.ui.dayDate(h.p.start).takeIf { it != dev.blune.tellie.ui.dayDate(now) }
+    return listOfNotNull(day, dev.blune.tellie.ui.clockTime(h.p.start)).joinToString(" ")
+}
+
+/** A guide result: when, the title, the channel, and the episode (number or the description's start). */
+@Composable
+private fun ProgrammeTile(h: dev.blune.tellie.data.search.GuideHit, channel: String, modifier: Modifier, onClick: () -> Unit) {
+    FocusBox(onClick = onClick, modifier = modifier) { f ->
+        val muted = if (f) Color(0xFF555555) else LocalTheme.current.colors.muted
+        Column(
+            Modifier.width(240.dp).clip(RoundedCornerShape(10.dp)).background(if (f) ink else ink.copy(alpha = 0.12f))
+                .border(2.dp, if (f) ink else Color.Transparent, RoundedCornerShape(10.dp)).padding(10.dp),
+        ) {
+            Text(hitTime(h), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (f) onInk else LocalTheme.current.colors.accent)
+            Text(h.p.title, fontSize = 14.sp * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = FontWeight.Medium, color = if (f) onInk else ink,
+                maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text(channel, fontSize = 12.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text(h.p.episodeNum ?: h.p.desc.orEmpty().lineSequence().firstOrNull().orEmpty(), fontSize = 11.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Retro/Xcube: a section as a vertical list of bars under its count. */
+@Composable
+private fun <T> ResultList(
+    @StringRes title: Int, s: Section<T>, section: Int, returnTo: Pair<Int, Int>?, back: FocusRequester, first: FocusRequester?,
+    textColor: Color, bar: @Composable (Int, T, Modifier) -> Unit,
+) {
+    val count = if (s.total > s.items.size) stringResource(R.string.vod_search_count_of, s.items.size, s.total) else "${s.total}"
+    Text(stringResource(R.string.vod_search_heading, stringResource(title).uppercase(), count), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.padding(bottom = 6.dp))
+    if (s.items.isEmpty()) { Text(stringResource(R.string.vod_search_none_found), fontSize = 13.sp, color = textColor); return }
+    val start = returnTo?.takeIf { it.first == section }?.second?.coerceIn(0, s.items.size - 1)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = start ?: 0)
+    LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        itemsIndexed(s.items) { i, item ->
+            val m = if (i == start) Modifier.focusRequester(back) else Modifier
+            bar(i, item, if (i == 0 && first != null) m.focusRequester(first) else m)
+        }
+    }
+}
+
+@Composable
+private fun ListBar(title: String, modifier: Modifier, vod: Boolean, onClick: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    FocusBox(onClick = onClick, modifier = modifier) { f ->
+        Text(title, fontSize = 14.sp * (if (vod) dev.blune.tellie.ui.LocalVodTitleScale.current else dev.blune.tellie.ui.LocalTitleScale.current), fontWeight = FontWeight.Bold, color = if (f) colors.onFocus else ink, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().background(if (f) colors.focus else colors.cell, RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
+    }
+}
