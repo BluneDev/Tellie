@@ -68,7 +68,20 @@ public sealed class EspnClient
         new("tennis/atp", "ATP", "Tennis"), new("tennis/wta", "WTA", "Tennis"),
         new("mma/ufc", "UFC", "MMA"), new("golf/pga", "PGA Tour", "Golf"),
         new("racing/f1", "Formula 1", "Motorsport"),
+        new("darts/pdc-world-championship", "PDC World Championship", "Darts"),
     };
+
+    /// <summary>
+    /// Darts is not on ESPN. Its fixtures and results come from the data behind BBC Sport's scores pages (undocumented, like ESPN's):
+    /// one request answers every darts tournament in a span of days, and the part of a league key after "darts/" names the tournament.
+    /// </summary>
+    public const string DartsPrefix = "darts/";
+    public const string DartsApi = "https://web-cdn.api.bbci.co.uk/wc-poll-data/container/sport-data-scores-fixtures";
+
+    public static bool IsDarts(League league) => league.Key.StartsWith(DartsPrefix, StringComparison.Ordinal);
+
+    private static string DartsUrl(DateOnly from, DateOnly to) =>
+        $"{DartsApi}?selectedStartDate={from:yyyy-MM-dd}&selectedEndDate={to:yyyy-MM-dd}&todayDate={DateOnly.FromDateTime(DateTime.Now):yyyy-MM-dd}&urn=urn%3Abbc%3Asportsdata%3Adarts&useSdApi=false";
 
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, (DateTime At, string Json)> _recent = new();
@@ -122,6 +135,12 @@ public sealed class EspnClient
 
     public async Task<List<Game>> GetGamesAsync(League league, DateOnly? date = null, CancellationToken ct = default)
     {
+        if (IsDarts(league))
+        {
+            var day = date ?? DateOnly.FromDateTime(DateTime.Now);
+            var darts = await TryGet(DartsUrl(day, day), ct).ConfigureAwait(false);
+            return darts == null ? new() : ParseDarts(darts, league);
+        }
         var url = $"{SiteApi}/site/v2/sports/{league.Key}/scoreboard" + (date is { } d ? $"?dates={d:yyyyMMdd}" : "");
         var json = await TryGet(url, ct).ConfigureAwait(false);
         return json == null ? new() : ParseScoreboard(json, league);
@@ -130,6 +149,12 @@ public sealed class EspnClient
     /// <summary>A whole month of a competition. ESPN accepts a month or a day here, but not a range of dates.</summary>
     public async Task<List<Game>> GetMonthAsync(League league, DateOnly month, CancellationToken ct = default)
     {
+        if (IsDarts(league))
+        {
+            var first = new DateOnly(month.Year, month.Month, 1);
+            var darts = await TryGet(DartsUrl(first, first.AddMonths(1).AddDays(-1)), ct).ConfigureAwait(false);
+            return darts == null ? new() : ParseDarts(darts, league);
+        }
         var json = await TryGet($"{SiteApi}/site/v2/sports/{league.Key}/scoreboard?dates={month:yyyyMM}", ct).ConfigureAwait(false);
         return json == null ? new() : ParseScoreboard(json, league);
     }
@@ -171,6 +196,7 @@ public sealed class EspnClient
 
     public async Task<List<StandingRow>> GetStandingsAsync(League league, CancellationToken ct = default)
     {
+        if (IsDarts(league)) return new(); // a knockout: there is no table
         var url = $"{SiteApi}/v2/sports/{league.Key}/standings";
         var json = await TryGet(url, ct).ConfigureAwait(false);
         return json == null ? new() : ParseStandings(json);
@@ -310,6 +336,52 @@ public sealed class EspnClient
         }
         catch (JsonException) { }
         return list.OrderBy(g => g.State == GameState.In ? 0 : 1).ThenBy(g => g.Start).ToList();
+    }
+
+    /// <summary>
+    /// A darts match is two players and a score in legs or sets. The answer holds every darts tournament, so only the league's own
+    /// ("darts/pdc-world-championship" keeps urn …:tournament:pdc-world-championship) is kept.
+    /// </summary>
+    public static List<Game> ParseDarts(string json, League league)
+    {
+        var list = new List<Game>();
+        var tournament = league.Key.StartsWith(DartsPrefix, StringComparison.Ordinal) ? league.Key[DartsPrefix.Length..] : league.Key;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("eventGroups", out var days) || days.ValueKind != JsonValueKind.Array) return list;
+            foreach (var day in days.EnumerateArray())
+            {
+                if (!day.TryGetProperty("secondaryGroups", out var groups) || groups.ValueKind != JsonValueKind.Array) continue;
+                foreach (var group in groups.EnumerateArray())
+                {
+                    if (!group.TryGetProperty("events", out var events) || events.ValueKind != JsonValueKind.Array) continue;
+                    foreach (var e in events.EnumerateArray())
+                    {
+                        var urn = e.TryGetProperty("tournament", out var tn) ? Str(tn, "urn") : null;
+                        if (urn == null || !urn.EndsWith(":" + tournament, StringComparison.Ordinal)) continue;
+                        if (!e.TryGetProperty("home", out var h) || !e.TryGetProperty("away", out var a)) continue;
+                        var state = Str(e, "status") switch { "PostEvent" => GameState.Post, "MidEvent" => GameState.In, _ => GameState.Pre };
+                        var round = e.TryGetProperty("round", out var r) ? Str(r, "fullName") : null;
+                        var winner = state == GameState.Post && int.TryParse(Str(h, "score"), out var hs) && int.TryParse(Str(a, "score"), out var asc) ? hs.CompareTo(asc) : 0;
+                        var start = DateTimeOffset.TryParse(Str(e, "startDateTime"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dt) ? dt : DateTimeOffset.MinValue;
+                        list.Add(new Game(Str(e, "id") ?? Guid.NewGuid().ToString("N"), league.Key, league.Name, start, state,
+                            state == GameState.Post ? "Full time" : state == GameState.In ? "Live" : round ?? "",
+                            DartsPlayer(h, state, winner > 0), DartsPlayer(a, state, winner < 0), Array.Empty<string>(),
+                            e.TryGetProperty("venue", out var v) ? Str(v, "name") : null));
+                    }
+                }
+            }
+        }
+        catch (JsonException) { }
+        return list.OrderBy(g => g.State == GameState.In ? 0 : 1).ThenBy(g => g.Start).ToList();
+    }
+
+    private static Competitor DartsPlayer(JsonElement p, GameState state, bool winner)
+    {
+        var name = Str(p, "fullName") ?? "TBC";
+        var score = state == GameState.Pre ? null : Str(p, "score");
+        return new Competitor(Str(p, "id") ?? "", name, Str(p, "shortName") ?? name, score == "-" ? null : score, null, winner);
     }
 
     public static List<StandingRow> ParseStandings(string json)

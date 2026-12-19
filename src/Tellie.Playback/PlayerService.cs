@@ -289,7 +289,7 @@ public sealed class PlayerService : IDisposable
 
     public bool CanSeek => !IsLive && Player.IsSeekable;
     public void SeekTo(long ms) { if (CanSeek) Player.Time = Math.Max(0, ms); }
-    public void SeekBy(long deltaMs) { if (CanSeek) Player.Time = Math.Clamp(Player.Time + deltaMs, 0, Math.Max(0, Player.Length - 500)); }
+    public void SeekBy(long deltaMs) { if (CanSeek) Player.Time = SeekMath.Target(Player.Time, deltaMs, Player.Length); }
     public long PositionMs => Player?.Time ?? 0;
     public long LengthMs => Player?.Length ?? 0;
 
