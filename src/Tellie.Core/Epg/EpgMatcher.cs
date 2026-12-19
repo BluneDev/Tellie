@@ -63,6 +63,15 @@ public static partial class EpgMatcher
             hit ??= Best(byName.GetValueOrDefault(NameNormaliser.Normalise(ch.Name)));
             foreach (var key in GuideNames.Candidates(ch.Name))
                 if ((hit ??= Best(byLooseName.GetValueOrDefault(key))) != null) break;
+            // An id can name an entry that lists nothing (a provider's guide that knows the channel and sends no programmes). Another
+            // guide with the same channel under its own spelling is then better; the empty entry stays if there is none.
+            if (hit is { NoProgrammes: true })
+            {
+                var named = new[] { Best(byName.GetValueOrDefault(NameNormaliser.Normalise(ch.Name))) }
+                    .Concat(GuideNames.Candidates(ch.Name).Select(k => Best(byLooseName.GetValueOrDefault(k))))
+                    .FirstOrDefault(e => e is { NoProgrammes: false });
+                if (named != null) hit = named;
+            }
             if (hit != null) links[ch.Id] = new EpgLink(ch.Id, hit.SourceId, hit.XmltvId, false);
         }
 

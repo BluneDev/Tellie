@@ -11,7 +11,9 @@ public static partial class GuideNames
     [GeneratedRegex(@"(?<=\p{L}{4})hd\b")] private static partial Regex JoinedHd();
     [GeneratedRegex(@"\buk\b")] private static partial Regex Country();
 
-    private static readonly (Regex From, string To)[] Everywhere = Rules(("skysp", "sky sports "), ("fball", "football"), ("netwrk", "network"), ("chnl", "channel"));
+    private static readonly (Regex From, string To)[] Everywhere = Rules(("skysp", "sky sports "), ("fball", "football"), ("netwrk", "network"), ("chnl", "channel"),
+        // "TNT Sport 1" in a playlist, "TNT Sports 1 HD" in the guide.
+        ("sport", "sports"));
 
     // Regional short forms, only applied to BBC names: "ni" or "wal" elsewhere can mean something else.
     private static readonly (Regex From, string To)[] Regions = Rules(
