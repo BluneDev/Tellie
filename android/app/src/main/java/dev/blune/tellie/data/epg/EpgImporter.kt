@@ -1,0 +1,158 @@
+package dev.blune.tellie.data.epg
+
+import dev.blune.tellie.data.security.withLogin
+import dev.blune.tellie.data.db.login
+
+import android.util.Log
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import dev.blune.tellie.data.db.AppDatabase
+import dev.blune.tellie.data.db.EpgChannelEntity
+import dev.blune.tellie.data.db.EpgSourceEntity
+import dev.blune.tellie.data.db.ProgrammeEntity
+import okio.buffer
+import okio.sink
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.zip.GZIPInputStream
+
+/**
+ * Runs [block], twice more after a momentary network failure (a DNS miss, "Unable to resolve host epgshare01.online" and fine
+ * seconds later; a refused or timed-out connection). HTTP errors aren't retried.
+ */
+suspend fun <T> retryNetwork(what: String, waits: List<Long> = listOf(2_000L, 5_000L), block: () -> T): T {
+    for (wait in waits) {
+        try { return block() } catch (e: IOException) {
+            if (e !is java.net.UnknownHostException && e !is java.net.SocketException && e !is java.net.SocketTimeoutException && e !is javax.net.ssl.SSLException) throw e
+            Log.w(EpgImporter.TAG, "$what: $e, retrying in ${wait / 1000} s")
+            kotlinx.coroutines.delay(wait)
+        }
+    }
+    return block()
+}
+
+/**
+ * Downloads one XMLTV source and replaces its channels and programmes in a single transaction,
+ * so a failed or truncated download leaves the previous guide intact. Streams end to end.
+ */
+class EpgImporter(
+    private val db: AppDatabase,
+    private val http: OkHttpClient,
+    private val parser: XmltvParser,
+    private val now: () -> Long = System::currentTimeMillis,
+    /** Test seam: receives each programme batch. Defaults to inserting it. */
+    programmeSink: ((List<ProgrammeEntity>) -> Unit)? = null,
+) {
+    private val sink: (List<ProgrammeEntity>) -> Unit = programmeSink ?: { db.programmeDao().insertAllBlocking(it) }
+
+    /** Returns the number of programmes stored. */
+    suspend fun import(source: EpgSourceEntity, daysToKeep: Int, pastDays: Int, batchSize: Int = 2000, /** Keep catch-up channels' programmes as far back as their archive goes (#75). */ catchUp: Boolean = false,
+               /** Called once the file is downloaded, before it is read and saved (#162's progress). */ onSaving: suspend () -> Unit = {}): Int =
+        withContext(GuideWork) {
+            val t = now()
+            val from = t - pastDays * DAY
+            val to = t + daysToKeep * DAY
+            // Spool to a temp file first so the DB write lock is never held during network I/O.
+            val file = File.createTempFile("epg-${source.id}-", ".xml")
+            try {
+                val provider = db.providerDao().get(source.providerId)
+                val url = withLogin(source.url, provider?.login())
+                // The playlist's own user agent on its own server only; no-cache: a cache in between may hold an old guide (#76, not proven).
+                val agent = provider?.userAgent?.takeIf { hostOf(source.url) == hostOf(provider.url) }
+                val request = Request.Builder().url(url).header("Cache-Control", "no-cache").apply { agent?.let { header("User-Agent", it) } }.build()
+                retryNetwork(logUrl(source.url)) {
+                    http.newCall(request).execute().use { resp ->
+                        if (!resp.isSuccessful) throw IOException("EPG request failed: HTTP ${resp.code} ${resp.message}")
+                        // For Send logs (#76): an old guide, from the provider or a cache on the way?
+                        Log.i(TAG, "Guide answer ${logUrl(source.url)}: agent ${if (agent == null) "default" else "playlist's"}, " +
+                            listOf("Date", "Last-Modified", "Age", "Cache-Control", "CF-Cache-Status", "Server").mapNotNull { h -> resp.header(h)?.let { "$h: $it" } }.joinToString("; "))
+                        file.sink().buffer().use { it.writeAll(resp.body!!.source()) }
+                    }
+                }
+                Log.i(TAG, "Downloaded ${logUrl(source.url)}: ${file.length() / 1024} KB in ${now() - t} ms")
+                onSaving()
+                // The generation from the database: a caller's copy of the source may be older than the last import.
+                val shown = db.epgDao().source(source.id)?.gen ?: return@withContext 0
+                val archive = if (!catchUp) emptyMap() else db.epgDao().archiveDays(source.id).associate { it.id to t - minOf(it.days, MAX_ARCHIVE_DAYS) * DAY }
+                importFile(source, shown, file, from, to, t, batchSize, archive)
+            } finally {
+                file.delete()
+            }
+        }
+
+    /**
+     * Writes the next programme generation in [batchSize] batches, each its own short transaction, then switches the
+     * source to it in one tiny transaction and drops the old one in small deletes: user writes (favourites, hides…)
+     * never wait behind a whole import, and the guide never shows a half-imported source.
+     */
+    private fun importFile(source: EpgSourceEntity, shown: Int, file: File, from: Long, to: Long, t: Long, batchSize: Int, archiveFrom: Map<String, Long>): Int =
+        maybeGunzip(file.inputStream()).use { body ->
+            val started = System.currentTimeMillis()
+            val gen = shown + 1
+            dropOtherGens(source.id, shown) // leftovers of an import that failed half-way
+            var stored = 0
+            var latest = 0L
+            val batch = ArrayList<ProgrammeEntity>(batchSize)
+            val channels = ArrayList<EpgChannelEntity>() // a few thousand at most: written with the switch
+            val skipped = parser.parse(
+                body,
+                onChannel = { c ->
+                    // A channel with no display-name is still matchable by id.
+                    c.displayNames.distinct().ifEmpty { listOf(c.id) }.forEach { n ->
+                        channels += EpgChannelEntity(source.id, c.id, n, simpleNormalise(n), c.icon)
+                    }
+                },
+                onProgramme = { p ->
+                    if (p.stop > latest) latest = p.stop
+                    if (p.stop >= minOf(from, archiveFrom[p.channelId] ?: from) && p.start <= to) {
+                        batch += ProgrammeEntity(
+                            sourceId = source.id, epgChannelKey = ProgrammeEntity.key(source.id, p.channelId),
+                            start = p.start, stop = p.stop, title = p.title, desc = p.desc,
+                            episodeNum = p.episodeNum, icon = p.icon, gen = gen, ageRating = p.ageRating,
+                        )
+                        if (batch.size >= batchSize) { sink(ArrayList(batch)); stored += batch.size; batch.clear() }
+                    }
+                },
+            )
+            if (batch.isNotEmpty()) { sink(ArrayList(batch)); stored += batch.size }
+            db.runInTransaction {
+                db.epgDao().deleteChannelsBlocking(source.id)
+                channels.chunked(batchSize).forEach { db.epgDao().insertChannelsBlocking(it) }
+                db.epgDao().setGenBlocking(source.id, gen, t)
+            }
+            dropOtherGens(source.id, gen)
+            Log.i(TAG, "Imported ${logUrl(source.url)}: $stored programmes, $skipped skipped in ${System.currentTimeMillis() - started} ms, " +
+                "guide runs to ${if (latest == 0L) "-" else java.time.Instant.ofEpochMilli(latest)}")
+            stored
+        }
+
+    private fun dropOtherGens(sourceId: Long, keep: Int) {
+        while (db.programmeDao().deleteOtherGensBlocking(sourceId, keep, 5_000) > 0) Unit
+    }
+
+    companion object {
+        const val TAG = "IptvEpg"
+        /** Xtream EPG URLs carry the username and password in the query. */
+        fun logUrl(url: String) = url.substringBefore('?')
+        private fun hostOf(url: String) = runCatching { java.net.URI(url).host }.getOrNull()
+        private const val MAX_ARCHIVE_DAYS = 7
+        private const val DAY = 86_400_000L
+
+        /** Gzip is detected by magic bytes, not by URL or headers. */
+        internal fun maybeGunzip(input: InputStream): InputStream {
+            val buffered = BufferedInputStream(input, 64 * 1024)
+            buffered.mark(2)
+            val b1 = buffered.read()
+            val b2 = buffered.read()
+            buffered.reset()
+            return if (b1 == 0x1F && b2 == 0x8B) BufferedInputStream(GZIPInputStream(buffered, 64 * 1024)) else buffered
+        }
+
+        /** Rule-free normalisation stored on `epg_channel`; EpgMatcher applies the provider's rules itself. */
+        internal fun simpleNormalise(name: String) = name.lowercase().replace(WHITESPACE, " ").trim()
+        private val WHITESPACE = Regex("""[\s\p{Z}]+""")
+    }
+}

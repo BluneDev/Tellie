@@ -1,0 +1,7 @@
+Tellie for Android TV
+This folder is a modified copy of IMD TV (https://github.com/majorleeevil/imd-tv), an open-source Android TV
+IPTV player by majorleeevil.
+Original work: Copyright (C) 2026 Jonathan Whittall, GPL-3.0.
+Changes in this copy: renamed to Tellie (package dev.blune.tellie), new icon, banner and opening logo, the update check
+and support links point at Tellie's own repository, and the sync and log-share names are Tellie's own.
+Licensed under the GNU General Public License, version 3 (see LICENSE).

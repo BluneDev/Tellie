@@ -1,0 +1,294 @@
+package dev.blune.tellie.ui
+
+import dev.blune.tellie.ui.theme.onInk
+import dev.blune.tellie.ui.theme.ink
+import dev.blune.tellie.R
+import dev.blune.tellie.ui.theme.LocalTheme
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import dev.blune.tellie.data.db.ProviderEntity
+import dev.blune.tellie.data.db.ProviderType
+
+/** Add a playlist, or edit [editId]'s URL, login and user agent (its EPG sources are managed in Settings). */
+@Composable
+fun ProviderFormScreen(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.settings.SettingsViewModel, editId: Long? = null) {
+    // Wait for the playlist being edited so the fields start filled in.
+    val editing by produceState<ProviderEntity?>(null, editId) { value = editId?.let { vm.provider(it) } }
+    if (editId != null && editing == null) return
+    key(editing?.id) { ProviderForm(vm, settingsVm, editing) }
+}
+
+@Composable
+private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.settings.SettingsViewModel, editing: ProviderEntity?) {
+    val state by vm.form.collectAsState()
+    var type by rememberSaveable { mutableStateOf(editing?.type ?: ProviderType.XTREAM) }
+    var url by rememberSaveable { mutableStateOf(editing?.url.orEmpty()) }
+    var user by rememberSaveable { mutableStateOf(editing?.username.orEmpty()) }
+    var pass by rememberSaveable { mutableStateOf(editing?.password.orEmpty().substringBefore('\n')) }
+    // Stalker keeps "serial\ndeviceId\ndeviceId2\nmodel" in the password column (StalkerLogin); the form shows them as separate fields.
+    val stalkerEdit = editing?.takeIf { it.type == ProviderType.STALKER }?.let { dev.blune.tellie.data.source.StalkerLogin.from(it.username, it.password) }
+    var deviceId by rememberSaveable { mutableStateOf(stalkerEdit?.deviceId.orEmpty()) }
+    var deviceId2 by rememberSaveable { mutableStateOf(stalkerEdit?.deviceId2.orEmpty()) }
+    var model by rememberSaveable { mutableStateOf(stalkerEdit?.model.orEmpty()) }
+    var epg by rememberSaveable { mutableStateOf("") }
+    var agent by rememberSaveable { mutableStateOf(editing?.userAgent.orEmpty()) }
+
+    var name by rememberSaveable { mutableStateOf(editing?.name.orEmpty()) }
+    var sendLogs by remember { mutableStateOf(false) }
+    val firstRun = editing == null && vm.stack.collectAsState().value.size == 1
+    var page by rememberSaveable { mutableStateOf(if (firstRun) SetupPage.WELCOME else SetupPage.FORM) }
+    // Where the form's focus starts: Save once there is something to send again or to correct, else its first row.
+    var toSave by remember { mutableStateOf(false) }
+    val start = remember { FocusRequester() }
+    val save = remember { FocusRequester() }
+    // What was typed may never have been saved (a failed add is removed), so the scrubber is given it directly.
+    if (sendLogs) dev.blune.tellie.ui.settings.SendLogsPage(listOf(user, pass, deviceId, deviceId2)) { sendLogs = false; runCatching { save.requestFocus() } }
+    val phoneForm: @Composable (Modifier) -> Unit = { mod ->
+        // Secrets are never sent to the phone (plain HTTP on the LAN): editing, they start blank and blank keeps them.
+        val edit = editing != null
+        val keep = stringResource(R.string.set_b_phone_blank_keeps)
+        fun f(key: String, label: String, value: String, secret: Boolean, vararg t: ProviderType) =
+            dev.blune.tellie.data.support.PhoneField(key, if (secret && edit) "$label ($keep)" else label, value, secret, t.map { it.name }.toSet())
+        val x = ProviderType.XTREAM; val m = ProviderType.M3U; val st = ProviderType.STALKER
+        val fields = listOf(
+            f("xurl", stringResource(R.string.set_b_server_url), url.takeIf { type == x }.orEmpty(), false, x),
+            f("murl", stringResource(R.string.set_b_playlist_url), url.takeIf { type == m }.orEmpty(), edit, m), // an M3U address often holds the login
+            f("surl", stringResource(R.string.set_b_portal_url), url.takeIf { type == st }.orEmpty(), false, st),
+            f("user", stringResource(R.string.set_b_username), user.takeIf { type == x }.orEmpty(), false, x),
+            f("pass", stringResource(R.string.set_b_password), "", true, x),
+            f("mac", stringResource(R.string.set_b_mac_form), "", true, st),
+            f("serial", stringResource(R.string.set_b_serial_optional), "", true, st),
+            f("deviceId", stringResource(R.string.set_b_device_id), "", true, st),
+            f("deviceId2", stringResource(R.string.set_b_device_id2), "", true, st),
+            f("model", stringResource(R.string.set_b_stb_model), model, false, st),
+        ) + (if (edit) emptyList() else listOf(f("epg", stringResource(R.string.set_b_epg_urls), epg, false, m))) + listOf(
+            f("agent", stringResource(R.string.set_b_user_agent), agent, false),
+            f("name", stringResource(R.string.set_b_name_optional), name, false),
+        )
+        dev.blune.tellie.ui.settings.PhoneFormQr(if (edit) "editplaylist" else "addplaylist",
+            if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name),
+            if (edit) emptyList() else FORM_TYPES.map { it.name }, type.name, fields,
+            onSubmit = { form ->
+                if (state.busy) return@PhoneFormQr
+                fun get(k: String) = form[k]?.trim().orEmpty()
+                fun secret(k: String, old: String) = get(k).ifEmpty { if (edit) old else "" }
+                if (!edit) type = FORM_TYPES.find { it.name == form["type"] } ?: type
+                when (type) {
+                    ProviderType.XTREAM -> { url = get("xurl"); user = get("user"); pass = secret("pass", pass) }
+                    ProviderType.M3U -> { url = secret("murl", url); epg = get("epg") }
+                    ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> Unit // added under Media servers, never by this form
+                    ProviderType.STALKER -> { url = get("surl"); user = secret("mac", user); pass = secret("serial", pass)
+                        deviceId = secret("deviceId", deviceId); deviceId2 = secret("deviceId2", deviceId2); model = get("model") }
+                }
+                agent = get("agent"); name = get("name")
+                if (page == SetupPage.WELCOME) { toSave = true; page = SetupPage.FORM } else runCatching { save.requestFocus() } // one OK on Save from here
+            }, mod)
+    }
+    val scroll = rememberScrollState()
+    val flow = state.busy || state.countries != null || state.popular != null || state.result != null
+    // Every page but Welcome, which has its own; not over a form scrolled under it.
+    if (flow || when (page) { SetupPage.WELCOME -> false; SetupPage.FORM -> scroll.value == 0; else -> true }) SetupLogo()
+    when {
+        state.busy -> {
+            toSave = true // cancelled or failed: what was typed is still here
+            LoadingScreen(state, onLeave = vm::leaveImport)
+            return
+        }
+        state.countries != null -> { CountriesScreen(state, vm::chooseCountries); return }
+        state.popular != null -> { FavouritesScreen(state, vm::pickFavourites); return }
+        state.result != null -> {
+            if (state.job == FormJob.RESTORE) LaunchedEffect(Unit) { settingsVm.cancelRestore() } // its logins are done with
+            PlaylistDoneScreen(state, onFinish = { if (state.job != FormJob.EDIT) vm.done() else vm.back() }, onBack = if (firstRun) vm::done else null)
+            return
+        }
+        firstRun && page == SetupPage.WELCOME -> {
+            WelcomeScreen(phoneForm, onRemote = { page = SetupPage.FORM }, onRestore = { page = SetupPage.RESTORE }, onFollow = { page = SetupPage.FOLLOWER })
+            return
+        }
+        firstRun && page == SetupPage.RESTORE -> {
+            RestorePage(settingsVm, state.error, onRestore = { b, logins -> vm.restoreBackup(b, logins, settingsVm::restoreMessage) }) { settingsVm.cancelRestore(); page = SetupPage.WELCOME; vm.clearError() }
+            return
+        }
+        firstRun && page == SetupPage.FOLLOWER -> {
+            FollowerPage(settingsVm.sync, state.error, onPaired = vm::followMaster) { page = SetupPage.WELCOME; vm.clearError() }
+            return
+        }
+    }
+    if (firstRun) BackHandler { toSave = false; page = SetupPage.WELCOME; vm.clearError() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (toSave) save else start).requestFocus() } }
+    // One 1080p screen (960×540 dp): labels sit beside the fields, the phone code on the right.
+    // Scrolls only when the Name box is open on the tallest (Stalker) form.
+    Column(Modifier.verticalScroll(scroll).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = ink, modifier = Modifier.padding(end = LOGO_ROOM))
+        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FORM_TYPES.forEach { t ->
+                        dev.blune.tellie.ui.FocusBox({ type = t }, if (t == FORM_TYPES.first()) Modifier.focusRequester(start) else Modifier) { f ->
+                            Text(typeName(t), fontSize = 15.sp, fontWeight = if (t == type) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+                                color = if (f) onInk else if (t == type) ink else LocalTheme.current.colors.muted,
+                                modifier = Modifier.background(if (f) ink else if (t == type) ink.copy(alpha = 0.20f) else ink.copy(alpha = 0.08f), RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+                FormField(stringResource(when (type) { ProviderType.XTREAM -> R.string.set_b_server_url; ProviderType.M3U -> R.string.set_b_playlist_url; ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> R.string.set_b_server_url; ProviderType.STALKER -> R.string.set_b_portal_url }),
+                    url, KeyboardType.Uri, modifier = if (editing != null) Modifier.focusRequester(start) else Modifier) { url = it }
+                if (type == ProviderType.STALKER) {
+                    FormField(stringResource(R.string.set_b_mac_form), user, KeyboardType.Password) { user = it }
+                    FormField(stringResource(R.string.set_b_serial_optional), pass, KeyboardType.Password) { pass = it }
+                    FormField(stringResource(R.string.set_b_device_id), deviceId, KeyboardType.Password) { deviceId = it }
+                    FormField(stringResource(R.string.set_b_device_id2), deviceId2, KeyboardType.Password) { deviceId2 = it }
+                    FormField(stringResource(R.string.set_b_stb_model), model, KeyboardType.Password) { model = it }
+                } else if (type == ProviderType.XTREAM) {
+                    // The password keyboard has the number row many providers' usernames need.
+                    FormField(stringResource(R.string.set_b_username), user, KeyboardType.Password) { user = it }
+                    FormField(stringResource(R.string.set_b_password), pass, KeyboardType.Password, secret = true) { pass = it }
+                } else if (editing == null) {
+                    FormField(stringResource(R.string.set_b_epg_urls), epg, KeyboardType.Uri) { epg = it }
+                }
+                FormField(stringResource(R.string.set_b_user_agent), agent) { agent = it }
+                dev.blune.tellie.ui.settings.EditRow(stringResource(R.string.set_b_name_optional), stringResource(R.string.set_b_name_expl),
+                    // Down goes to Save: the nearest-below search picked "Refresh guide now".
+                    modifier = Modifier.focusProperties { down = save },
+                    value = name.ifBlank { stringResource(R.string.set_b_automatic) }, initial = name, saveLabel = stringResource(R.string.set_b_confirm)) { name = it } // "Save" here read as the form's Save (user, 2026-11-15)
+                FormButton(stringResource(R.string.set_b_save), Modifier.fillMaxWidth().focusRequester(save)) {
+                    val secret = if (type == ProviderType.STALKER) dev.blune.tellie.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
+                    vm.save(type, url, user, secret, epg, agent, editing, name)
+                }
+                // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
+                state.error?.let {
+                    Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3)
+                    FormButton(stringResource(R.string.set_b_send_logs), Modifier.fillMaxWidth().padding(top = 4.dp)) { sendLogs = true }
+                }
+            }
+            Column(Modifier.width(240.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                phoneForm(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** A [Field] with its label on the left, so the form fits one screen. */
+@Composable
+private fun FormField(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+    // A secret gets Show / Hide on its right (Right from the field), so what's typed can be checked.
+    var shown by remember { mutableStateOf(false) }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, color = LocalTheme.current.colors.muted, fontSize = 14.sp, modifier = Modifier.width(170.dp))
+        Column(Modifier.weight(1f)) { Field("", value, keyboard, secret && !shown, modifier, openOnOk = true, onChange = onChange) }
+        if (secret) dev.blune.tellie.ui.FocusBox(onClick = { shown = !shown }, modifier = Modifier.padding(start = 10.dp)) { f ->
+            Text(stringResource(if (shown) R.string.set_b_hide else R.string.set_b_show), fontSize = 14.sp, color = if (f) onInk else ink,
+                modifier = Modifier.width(90.dp)
+                    .background(if (f) ink else ink.copy(alpha = 0.08f), RoundedCornerShape(12.dp)).padding(vertical = 12.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
+
+/** A wide button as the other screens' pills. */
+@Composable
+internal fun FormButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = dev.blune.tellie.ui.FocusBox(onClick, modifier) { f ->
+    Text(label, fontSize = 16.sp, color = if (f) onInk else ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().background(if (f) ink else ink.copy(alpha = 0.16f), RoundedCornerShape(16.dp)).padding(vertical = 11.dp))
+}
+
+@Composable
+fun Field(
+    label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false,
+    modifier: Modifier = Modifier, openOnOk: Boolean = false, onChange: (String) -> Unit,
+) {
+    // openOnOk: read-only until OK, so D-pad can pass through a form without a keyboard on every field.
+    var editing by remember { mutableStateOf(!openOnOk) }
+    val keyboardCtl = LocalSoftwareKeyboardController.current
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val focus = LocalFocusManager.current
+    OpenOnTap(interaction) { if (!editing) { editing = true; keyboardCtl?.show() } }
+    Column {
+        if (label.isNotEmpty()) Text(label, color = Color.LightGray)
+        BasicTextField(
+            value = value, onValueChange = onChange, singleLine = !label.startsWith("EPG"), readOnly = !editing,
+            interactionSource = interaction,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
+            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+            textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = ink, fontSize = 20.sp)),
+            cursorBrush = SolidColor(ink),
+            // A text field keeps Up/Down as cursor moves, which traps a D-pad: use them to leave the field.
+            modifier = modifier.onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionDown -> { focus.moveFocus(FocusDirection.Down); true }
+                    Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
+                    // Not typing: Right reaches what's beside the field (a password's Show), not the cursor.
+                    Key.DirectionRight -> if (editing) false else focus.moveFocus(FocusDirection.Right)
+                    Key.DirectionCenter, Key.Enter -> if (editing) false else { editing = true; keyboardCtl?.show(); true }
+                    else -> false
+                }
+            }.onFocusChanged { if (openOnOk && !it.isFocused) editing = false }.fillMaxWidth()
+                .background(ink.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                .border(2.dp, if (focused) ink else Color.Transparent, RoundedCornerShape(12.dp))
+                .padding(12.dp),
+        )
+    }
+}
+
+private fun typeName(t: ProviderType) = if (t == ProviderType.M3U) t.name else t.name.lowercase().replaceFirstChar { it.uppercase() }
+
+/** First run's pages. */
+private enum class SetupPage { WELCOME, FORM, RESTORE, FOLLOWER }
+
+/** The types this form adds (Plex and Jellyfin are added under Settings › Media servers). */
+private val FORM_TYPES = listOf(ProviderType.XTREAM, ProviderType.M3U, ProviderType.STALKER)

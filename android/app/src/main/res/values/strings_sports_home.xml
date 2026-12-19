@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sports_home">Home</string>
+    <string name="sports_upcoming">Upcoming</string>
+    <string name="sports_find_team">Find a team</string>
+    <string name="sports_competitions">Competitions</string>
+    <string name="sports_sport_label">Sport</string>
+    <string name="sports_next_game">Next game</string>
+    <string name="sports_featured">Featured games</string>
+    <string name="sports_stat_position">Position</string>
+    <string name="sports_stat_points">Points</string>
+    <string name="sports_stat_wdl">W-D-L</string>
+    <string name="sports_stat_goals">Goals</string>
+    <string name="sports_stat_diff">Difference</string>
+    <string name="sports_place_in">%1$s in %2$s</string>
+    <string name="sports_follow_hint">Follow a team under Find a team and it shows here.</string>
+    <string name="sports_no_upcoming">No games in the next week.</string>
+</resources>
