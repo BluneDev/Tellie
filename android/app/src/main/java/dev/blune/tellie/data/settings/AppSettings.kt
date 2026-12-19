@@ -354,6 +354,8 @@ data class AppSettings(
     val sportsSport: String = "soccer",
     /** Followed leagues ("soccer/eng.1") and favourite teams ("soccer:362:Aston Villa"). */
     val sportsLeagues: Set<String> = emptySet(),
+    /** The order competitions were moved into (league ids); those not named follow, followed ones first. */
+    val sportsLeagueOrder: List<String> = emptyList(),
     val sportsTeams: Set<String> = emptySet(),
     val sportsPreviewFade: Boolean = true,
     /** A favourite team's finished game stays in the favourites box (off: it moves to the league list). */

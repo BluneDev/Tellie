@@ -78,6 +78,7 @@ import dev.blune.tellie.data.sports.spoilerFree
 import dev.blune.tellie.data.sports.GameState
 import dev.blune.tellie.data.sports.LEAGUES
 import dev.blune.tellie.data.sports.League
+import dev.blune.tellie.data.sports.leagueRank
 import dev.blune.tellie.data.sports.Side
 import dev.blune.tellie.data.sports.Sport
 import dev.blune.tellie.data.sports.Table
@@ -467,8 +468,8 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     Box(Modifier.padding(start = 24.dp, top = 356.dp, end = 24.dp, bottom = 12.dp).fillMaxSize().panel().padding(horizontal = 12.dp, vertical = 6.dp)) {
         if (fetched != null && all.isEmpty()) Text(stringResource(R.string.sports_no_games), fontSize = 12.sp,
             color = colors.muted, modifier = Modifier.align(Alignment.Center))
-        val sections = remember(all, s.sportsLeagues) { all.groupBy { it.league.sport.key + it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
-            .sortedBy { it.second.first().league.id !in s.sportsLeagues } }
+        val sections = remember(all, s.sportsLeagues, s.sportsLeagueOrder) { all.groupBy { it.league.sport.key + it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
+            .sortedBy { leagueRank(it.second.first().league.id, s.sportsLeagueOrder, s.sportsLeagues) } }
         // Each league is exactly 76 dp (16 heading + 4 + 56 cards) and two plus their gap fill the panel, so no row is cut off at the bottom.
         // Exactly four cards across: with scroll-only-if-needed, moving along shifts by whole cards, none half off the edge.
         androidx.compose.foundation.layout.BoxWithConstraints {
@@ -781,7 +782,15 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     Column(Modifier.padding(start = 24.dp, top = 104.dp, end = 24.dp, bottom = 12.dp).focusProperties { enter = { picker } }.focusGroup()) {
         if (leagues.isEmpty()) { Text(stringResource(R.string.sports_no_tables), fontSize = 13.sp, color = colors.muted); return@Column }
         // One button for the competition: OK drops the list down over the table, on this screen.
-        Box(Modifier.zIndex(1f)) { DropDown((league?.name ?: "") + " ▾", leagues.map { it.name }, leagues.indexOf(league), Modifier.focusRequester(picker)) { league = leagues[it] } }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.zIndex(1f)) { DropDown((league?.name ?: "") + " ▾", leagues.map { it.name }, leagues.indexOf(league), Modifier.focusRequester(picker)) { league = leagues[it] } }
+            // Competitions can be put in the order wanted; every list of them (games, tables, teams) follows it.
+            val current = league
+            if (current != null && leagues.size > 1) {
+                Pill("▲", Modifier.padding(start = 10.dp), small = true) { vm.moveLeagueBy(leagues, current, -1) }
+                Pill("▼", Modifier.padding(start = 6.dp), small = true) { vm.moveLeagueBy(leagues, current, 1) }
+            }
+        }
         // Up from the table goes to the competition button (it went past it to the menu).
         Box(Modifier.padding(top = 10.dp).fillMaxSize().panel().padding(12.dp)
             .focusProperties { exit = { if (it == androidx.compose.ui.focus.FocusDirection.Up) picker else FocusRequester.Default } }.focusGroup()) {

@@ -159,6 +159,7 @@ data class BSettings(
     val sports: List<String> = AppSettings().sports.toList(),
     val sportsSport: String = AppSettings().sportsSport,
     val sportsLeagues: List<String> = emptyList(),
+    val sportsLeagueOrder: List<String> = emptyList(),
     val sportsTeams: List<String> = emptyList(),
     val sportsPreviewFade: Boolean = AppSettings().sportsPreviewFade,
     val sportsTeamResults: Boolean = AppSettings().sportsTeamResults,
@@ -294,7 +295,7 @@ data class BSettings(
             smbServer = smbServer, smbShare = smbShare, smbFolder = smbFolder, smbUser = smbUser,
             playlistUpdateHours = playlistUpdateHours, serverUpdateHours = serverUpdateHours ?: playlistUpdateHours,
             sportsTab = sportsTab, vodTabs = vodTabs, vodAllOneList = vodAllOneList, spoilerFree = spoilerFree, okFullScreen = okFullScreen, sportsReminders = sportsReminders, matchFrameRate = matchFrameRate, homeLive = homeLive, homeVod = homeVod, nameGuideAuto = nameGuideAuto, sports = sports.toSet(), sportsSport = sportsSport, sportsLeagues = sportsLeagues.toSet(),
-            sportsTeams = sportsTeams.toSet(), sportsPreviewFade = sportsPreviewFade, sportsTeamResults = sportsTeamResults, sportsFocusPreview = sportsFocusPreview,
+            sportsTeams = sportsTeams.toSet(), sportsLeagueOrder = sportsLeagueOrder, sportsPreviewFade = sportsPreviewFade, sportsTeamResults = sportsTeamResults, sportsFocusPreview = sportsFocusPreview,
             scoreboardOn = scoreboardOn, scoreboardSide = scoreboardSide, scoreboardShow = scoreboardShow, scoreboardLiveTable = scoreboardLiveTable, scoreboardOtherLeagues = scoreboardOtherLeagues,
             scoreboardLeague = scoreboardLeague, scoreboardRows = scoreboardRows, scoreboardSizePercent = scoreboardSizePercent,
         ).clamped()
@@ -314,7 +315,7 @@ data class BSettings(
             recordingOn = s.recordingOn, recordTo = s.recordTo.name, shiftTo = s.shiftTo.name, startEarlyMin = s.startEarlyMin, endLateMin = s.endLateMin,
             keepAwake = s.keepAwake, smbServer = s.smbServer, smbShare = s.smbShare, smbFolder = s.smbFolder, smbUser = s.smbUser, playlistUpdateHours = s.playlistUpdateHours, serverUpdateHours = s.serverUpdateHours,
             sportsTab = s.sportsTab, vodTabs = s.vodTabs, vodAllOneList = s.vodAllOneList, spoilerFree = s.spoilerFree, okFullScreen = s.okFullScreen, sportsReminders = s.sportsReminders, matchFrameRate = s.matchFrameRate, homeLive = s.homeLive, homeVod = s.homeVod, nameGuideAuto = s.nameGuideAuto, sports = s.sports.toList(), sportsSport = s.sportsSport, sportsLeagues = s.sportsLeagues.toList(),
-            sportsTeams = s.sportsTeams.toList(), sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
+            sportsTeams = s.sportsTeams.toList(), sportsLeagueOrder = s.sportsLeagueOrder, sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
             scoreboardOn = s.scoreboardOn, scoreboardSide = s.scoreboardSide, scoreboardShow = s.scoreboardShow, scoreboardLiveTable = s.scoreboardLiveTable, scoreboardOtherLeagues = s.scoreboardOtherLeagues,
             scoreboardLeague = s.scoreboardLeague, scoreboardRows = s.scoreboardRows, scoreboardSizePercent = s.scoreboardSizePercent,
         )

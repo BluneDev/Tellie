@@ -57,6 +57,10 @@ followed sport, a retry for a Stalker page that times out.
        5 s back / 15 s forward and Left/Right did nothing with the controls hidden; now 10 s both (`VOD_SKIP_MS`), Left/Right skip 10 s.
        Checked on the phone emulator against a timecode clip (about +10 s, about -10 s). Not checked on a TV or a remote.
 4f. [x] Android picture-in-picture added (see android-parity.md). Needs a real-device check.
+4g. [x] SportsHub (Windows): TNT Sport channels had no guide because the playlist's own guide listed them empty; a channel whose id names an empty guide entry now takes the guide that has programmes, and Sport and Sports are one word in names (EpgMatcher, GuideNames). Takes effect at the next guide refresh.
+4h. [x] SportsHub game channels: a channel may say Bournemouth for AFC Bournemouth; a game nothing else carries falls back to event channels named for it in categories that are switched off (shown as Possibly on). Windows only: Android picks channels on its match screen.
+4i. [x] Competitions can be put in an order: drag in Standings and Upcoming (Windows, or Ctrl+Up and Ctrl+Down); Android has up and down buttons beside the competition button on Standings. Saved as SportsLeagueOrder, in backups. Drag not yet tried by hand on a real screen.
+4j. [x] Upcoming (Windows) draws the saved copy at once and looks the guide up three games at a time, with a 10 minute memory per game.
 4c. [ ] Owner's report: on the Brentford game on TNT Sports 1 the guide shows "No guide information". The guide draws that text when the
        channel has no programme in the visible time (`GuideGrid.cs`; Android the same). Needs the owner's guide source for that channel
        to tell whether the data is missing or the channel is not matched to its guide id. Possible feature: fill the gap with the
