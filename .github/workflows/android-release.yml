@@ -32,3 +32,12 @@ jobs:
           case "${{ github.ref_name }}" in *test*) ;; *) flags="" ;; esac
           intro=$'**To install, download `tellie-tv.apk`** (on a Fire TV or Android TV, with the Downloader app).\n\nThis is the Android app, for Android TV, Fire TV, phones and tablets. A test build is signed with a debug key: a later properly signed version has to be installed after uninstalling this one. The two `Source code` entries are added by GitHub; the app is in the `android` folder.\n'
           gh release create '${{ github.ref_name }}' tellie-tv.apk --title 'Tellie for Android ${{ github.ref_name }}' --notes "$intro" --generate-notes --latest=false $flags
+
+          # One address that always gives the newest Android build, for a Downloader code (releases/latest would give a Windows release).
+          # releases/download/android-latest/tellie-tv.apk: its file is replaced by every Android release.
+          if ! gh release view android-latest >/dev/null 2>&1; then
+            gh release create android-latest --title 'Tellie for Android (newest)' --prerelease --latest=false \
+              --notes 'The newest Android build, under a fixed address.'
+          fi
+          gh release upload android-latest tellie-tv.apk --clobber
+          gh release edit android-latest --notes "The newest Android build is ${{ github.ref_name }}. Download tellie-tv.apk. This release's file is replaced by every Android release; the numbered releases keep the older ones."
