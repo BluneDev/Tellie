@@ -524,17 +524,48 @@ public static class SportsChannelMatcher
     public static IEnumerable<Channel> ByClubName(Game game, IEnumerable<Channel> channels)
     {
         if (!game.LeagueKey.StartsWith("soccer/", StringComparison.Ordinal)) return Enumerable.Empty<Channel>();
-        var clubs = new[] { game.Home.Name, game.Away.Name }.Select(NameNormaliser.Normalise).Where(n => n.Length >= 5).ToList();
+        var clubs = new[] { ClubKeys(game.Home), ClubKeys(game.Away) };
         return channels.Where(c =>
         {
             var name = NameNormaliser.Normalise(c.Name);
-            bool Named(string club) => name.Contains(club, StringComparison.Ordinal);
+            bool Named(List<string> keys) => keys.Any(k => name.Contains(k, StringComparison.Ordinal));
             // A channel named for a fixture ("20:00 Us v Them") shows that fixture only, so it must name both sides.
-            return Fixture.IsMatch(c.Name) ? clubs.Count == 2 && clubs.All(Named) : clubs.Any(Named);
+            return Fixture.IsMatch(c.Name) ? clubs.All(Named) : clubs.Any(Named);
         });
     }
 
+    /// <summary>Only channels made for this one fixture ("Bournemouth v. Coventry City"), not a club's own channel.</summary>
+    public static IEnumerable<Channel> ByFixtureName(Game game, IEnumerable<Channel> channels)
+    {
+        if (!game.LeagueKey.StartsWith("soccer/", StringComparison.Ordinal)) return Enumerable.Empty<Channel>();
+        var clubs = new[] { ClubKeys(game.Home), ClubKeys(game.Away) };
+        return channels.Where(c =>
+        {
+            if (!Fixture.IsMatch(c.Name)) return false;
+            var name = NameNormaliser.Normalise(c.Name);
+            return clubs.All(keys => keys.Any(k => name.Contains(k, StringComparison.Ordinal)));
+        });
+    }
+
+    private static readonly HashSet<string> LeadingDroppable = new() { "afc", "fc" };
+
+    /// <summary>What a channel may call a club: the full name, or without the bits listings leave off ("AFC Bournemouth" is "Bournemouth").</summary>
+    private static List<string> ClubKeys(Competitor club)
+    {
+        var keys = new List<string>();
+        var full = NameNormaliser.Normalise(club.Name);
+        if (full.Length >= 5) keys.Add(full);
+        var words = ClubWords(club.Name);
+        while (words.Count > 1 && LeadingDroppable.Contains(words[0])) words.RemoveAt(0);
+        var core = NameNormaliser.Normalise(string.Join(' ', words));
+        if (core.Length >= 5 && !keys.Contains(core)) keys.Add(core);
+        return keys;
+    }
+
     private static readonly Regex Fixture = new(@"\d{1,2}:\d{2}|\bvs?\b", RegexOptions.IgnoreCase);
+
+    /// <summary>True for a channel named for one fixture or event ("Us v Them", "20:00 Us"), not for a station.</summary>
+    public static bool IsFixtureName(string channelName) => Fixture.IsMatch(channelName);
 
     /// <summary>
     /// A programme that names both teams also counts: in its title ("Arsenal v Chelsea"), or in its description when the title is

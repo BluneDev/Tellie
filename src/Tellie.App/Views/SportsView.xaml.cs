@@ -1011,6 +1011,7 @@ public partial class SportsView : UserControl, ITvPage
         Body.ColumnDefinitions.Add(new ColumnDefinition());
 
         var side = new StackPanel { Margin = new Thickness(8) };
+        var pills = new List<(Button, League?)>();
         foreach (var l in followed.Cast<League?>().Prepend(null))
         {
             var league = l;
@@ -1019,7 +1020,10 @@ public partial class SportsView : UserControl, ITvPage
             pill.HorizontalAlignment = HorizontalAlignment.Left;
             Tv.SetSelected(pill, l == _upcomingLeague);
             side.Children.Add(pill);
+            pills.Add((pill, l));
         }
+        PillReorder.Attach(side, pills, (moved, to) => vm.MoveLeague(followed, moved, to));
+        side.Children.Add(ReorderHint());
         var sidePanel = Panel(Scroll(side));
         sidePanel.Margin = new Thickness(0, 6, 14, 0);
         Body.Children.Add(sidePanel);
@@ -1032,15 +1036,34 @@ public partial class SportsView : UserControl, ITvPage
         var note = Tv.Muted("Loading fixtures…", 12).With(margin: new Thickness(4, 8, 0, 0));
         main.Children.Add(note);
 
-        var games = await vm.UpcomingAsync(_upcomingLeague == null ? followed : new[] { _upcomingLeague });
-        if (ticket != _ticket) return;
-        if (games.Count == 0) { note.Text = vm.ScoresProblem ?? "Nothing is due in the next two weeks."; return; }
-        main.Children.Clear();
-        foreach (var day in games.GroupBy(g => g.Game.Start.LocalDateTime.Date))
+        // What was received last time is drawn at once; the channels and the newest scores follow when they are found.
+        await ShowSavedThenFreshAsync(ticket, async saved =>
         {
-            main.Children.Add(Section(DayName(day.Key)));
-            foreach (var g in day) main.Children.Add(FixtureRow(g, g.IsLive ? g.Game.StatusText : g.Game.Start.LocalDateTime.ToString("HH:mm"), detail: true));
-        }
+            var games = await vm.UpcomingAsync(_upcomingLeague == null ? followed : new[] { _upcomingLeague });
+            if (games.Count == 0)
+            {
+                if (saved) return null; // nothing saved yet: keep "Loading fixtures…"
+                var why = vm.ScoresProblem ?? "Nothing is due in the next two weeks.";
+                return () => { main.Children.Clear(); main.Children.Add(Tv.Muted(why, 12).With(margin: new Thickness(4, 8, 0, 0))); };
+            }
+            return () =>
+            {
+                main.Children.Clear();
+                foreach (var day in games.GroupBy(g => g.Game.Start.LocalDateTime.Date))
+                {
+                    main.Children.Add(Section(DayName(day.Key)));
+                    foreach (var g in day) main.Children.Add(FixtureRow(g, g.IsLive ? g.Game.StatusText : g.Game.Start.LocalDateTime.ToString("HH:mm"), detail: true));
+                }
+            };
+        });
+    }
+
+    private static TextBlock ReorderHint()
+    {
+        var hint = Tv.Muted("Drag to reorder, or press Ctrl+↑ / Ctrl+↓", 11);
+        hint.TextWrapping = TextWrapping.Wrap;
+        hint.Margin = new Thickness(4, 10, 0, 0);
+        return hint;
     }
 
     private static string DayName(DateTime day) =>
@@ -1052,7 +1075,8 @@ public partial class SportsView : UserControl, ITvPage
     {
         var vm = _vm!;
         // The followed team's own league is on the home page, so it goes last here.
-        var leagues = vm.Leagues.Where(SportsViewModel.HasTable).OrderBy(l => l == _homeLeague ? 1 : 0).ToList();
+        // Unless the person has put them in an order of their own, which then stands.
+        var leagues = vm.Leagues.Where(SportsViewModel.HasTable).OrderBy(l => !vm.HasLeagueOrder && l == _homeLeague ? 1 : 0).ToList();
         if (_tableLeague == null || !leagues.Contains(_tableLeague)) _tableLeague = leagues.FirstOrDefault();
         if (_tableLeague == null)
         {
@@ -1063,6 +1087,7 @@ public partial class SportsView : UserControl, ITvPage
         Body.ColumnDefinitions.Add(new ColumnDefinition());
 
         var side = new StackPanel { Margin = new Thickness(8) };
+        var pills = new List<(Button, League?)>();
         foreach (var l in leagues)
         {
             var league = l;
@@ -1071,7 +1096,10 @@ public partial class SportsView : UserControl, ITvPage
             pill.HorizontalAlignment = HorizontalAlignment.Left;
             Tv.SetSelected(pill, l == _tableLeague);
             side.Children.Add(pill);
+            pills.Add((pill, l));
         }
+        PillReorder.Attach(side, pills, (moved, to) => vm.MoveLeague(leagues, moved, to));
+        side.Children.Add(ReorderHint());
         var sidePanel = Panel(Scroll(side));
         sidePanel.Margin = new Thickness(0, 6, 14, 0);
         Body.Children.Add(sidePanel);
