@@ -92,7 +92,14 @@ public sealed partial class SportsViewModel : ObservableObject
     public bool IsFavouriteTeam(string team) => _settings.Current.SportsTeams.Contains(team);
 
     /// <summary>The competitions of the chosen sport, followed ones first.</summary>
-    public List<League> Leagues => EspnClient.Leagues.Where(l => l.Sport == Sport).OrderBy(l => IsFavouriteLeague(l) ? 0 : 1).ToList();
+    public List<League> Leagues => LeagueOrder.Apply(EspnClient.Leagues.Where(l => l.Sport == Sport), _settings.Current.SportsLeagueOrder, IsFavouriteLeague);
+
+    /// <summary>The person has dragged competitions into an order of their own.</summary>
+    public bool HasLeagueOrder => _settings.Current.SportsLeagueOrder.Count > 0;
+
+    /// <summary>Puts a competition at a new place in the list it is shown in. Every list of competitions follows the order saved here.</summary>
+    public void MoveLeague(IReadOnlyList<League> shown, League league, int toIndex) =>
+        _settings.Update(s => s.SportsLeagueOrder = LeagueOrder.Move(s.SportsLeagueOrder, shown.Select(l => l.Key).ToList(), league.Key, toIndex));
 
     /// <summary>What the games screen lists: the followed competitions of this sport, or all of it when none is followed.</summary>
     public List<League> GameLeagues
@@ -233,7 +240,7 @@ public sealed partial class SportsViewModel : ObservableObject
         return items;
     }
 
-    public List<League> FollowedLeagues => EspnClient.Leagues.Where(IsFavouriteLeague).ToList();
+    public List<League> FollowedLeagues => LeagueOrder.Apply(EspnClient.Leagues, _settings.Current.SportsLeagueOrder, IsFavouriteLeague).Where(IsFavouriteLeague).ToList();
 
     /// <summary>The fixtures of these competitions over the next fortnight.</summary>
     public async Task<List<GameItem>> UpcomingAsync(IReadOnlyList<League> leagues)
@@ -246,9 +253,14 @@ public sealed partial class SportsViewModel : ObservableObject
 
         var channels = await ShownChannelsAsync();
         // The guide only reaches a few days ahead, and searching it is slow, so only the nearest games ask it.
-        var guide = new Dictionary<string, IEnumerable<Channel>>();
-        foreach (var g in picked.Where(g => g.Start < DateTimeOffset.Now.AddDays(2)).Take(20))
-            guide[g.Id] = await GuideChannelsAsync(g, channels);
+        var near = picked.Where(g => g.Start < DateTimeOffset.Now.AddDays(2)).Take(20).ToList();
+        var gate = new SemaphoreSlim(3);
+        var looked = await Task.WhenAll(near.Select(async g =>
+        {
+            await gate.WaitAsync();
+            try { return (g.Id, Found: await GuideChannelsAsync(g, channels)); } finally { gate.Release(); }
+        }));
+        var guide = looked.ToDictionary(x => x.Id, x => x.Found);
         return await Task.Run(() => picked
             .Select(g => Item(g, channels, guide.GetValueOrDefault(g.Id) ?? Array.Empty<Channel>(), IsFavouriteTeam(g.Home.Name), IsFavouriteTeam(g.Away.Name)))
             .ToList());
@@ -259,15 +271,22 @@ public sealed partial class SportsViewModel : ObservableObject
     {
         if (_quick.Value) return new();
         var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
-        return (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null && !(c.CategoryId is long id && off.Contains(id))).ToList();
+        var all = (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null).ToList();
+        bool IsOff(Channel c) => c.CategoryId is long id && off.Contains(id);
+        // Event channels in categories that are switched off ("US Peacock PPV") are the last resort for a game nothing else carries.
+        _off = all.Where(c => IsOff(c) && SportsChannelMatcher.IsFixtureName(c.Name)).ToList();
+        return all.Where(c => !IsOff(c)).ToList();
     }
 
-    /// <summary>Club channels and guide entries are trusted; the broadcaster's name is used only when there is neither.</summary>
+    private List<Channel> _off = new();
+
+    /// <summary>Club channels and guide entries are trusted; then a channel made for this fixture, even from a category that is off; the broadcaster's name last.</summary>
     private GameItem Item(Game game, IReadOnlyList<Channel> channels, IEnumerable<Channel> fromGuide, bool homeFav, bool awayFav)
     {
         var on = SportsChannelMatcher.ByClubName(game, channels).Concat(fromGuide).DistinctBy(c => c.Id).ToList();
         var guessed = on.Count == 0;
-        if (guessed) on = SportsChannelMatcher.ByBroadcast(game, channels).ToList();
+        if (guessed) on = SportsChannelMatcher.ByFixtureName(game, _off).ToList();
+        if (on.Count == 0 && guessed) on = SportsChannelMatcher.ByBroadcast(game, channels).ToList();
         return new GameItem(game, SpoilerFree, SportsChannelMatcher.BestFew(on), homeFav, awayFav, guessed && on.Count > 0);
     }
 
@@ -275,6 +294,18 @@ public sealed partial class SportsViewModel : ObservableObject
     private async Task<IEnumerable<Channel>> GuideChannelsAsync(Game game, IReadOnlyList<Channel> channels)
     {
         if (channels.Count == 0) return Array.Empty<Channel>(); // nothing to point to, so no need to search
+        // Searching the guide is the slow part of a page of fixtures; the answer for a game does not change within minutes.
+        var key = game.Id + "|" + game.Start.ToUnixTimeSeconds();
+        if (_guideSeen.TryGetValue(key, out var seen) && DateTime.UtcNow - seen.At < TimeSpan.FromMinutes(10)) return seen.Found;
+        var found = (await SearchGuideAsync(game, channels)).ToList();
+        _guideSeen[key] = (DateTime.UtcNow, found);
+        return found;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, List<Channel> Found)> _guideSeen = new();
+
+    private async Task<IEnumerable<Channel>> SearchGuideAsync(Game game, IReadOnlyList<Channel> channels)
+    {
         // Without the three-letter codes: "SHE" is also inside plenty of ordinary words.
         var names = game with { Home = game.Home with { Abbrev = "" }, Away = game.Away with { Abbrev = "" } };
         // Off the screen's thread: the guide is large and SQLite does its reading where it is called.

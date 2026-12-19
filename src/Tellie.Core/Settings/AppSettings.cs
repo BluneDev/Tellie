@@ -102,6 +102,8 @@ public sealed class AppSettings
 
     // SportsHub
     public List<string> SportsLeagues { get; set; } = new() { "soccer/eng.1", "soccer/uefa.champions" };
+    /// <summary>The order the competitions were dragged into, by key. Competitions not named here follow, followed ones first.</summary>
+    public List<string> SportsLeagueOrder { get; set; } = new();
     public List<string> SportsTeams { get; set; } = new();
     /// <summary>Where each team followed from a search plays, by the team's name.</summary>
     public Dictionary<string, Sports.TeamRef> SportsTeamRefs { get; set; } = new();
