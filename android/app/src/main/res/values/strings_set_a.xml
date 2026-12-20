@@ -204,6 +204,8 @@
     <string name="set_a_my_logo_pack">My logo pack</string>
     <string name="set_a_show_all">Show All</string>
     <string name="set_a_hide_all">Hide All</string>
+    <string name="set_a_search_categories">Search categories</string>
+    <string name="set_a_search_categories_expl">Type part of a name to list just those. Show All and Hide All then apply to what is listed.</string>
     <string name="set_a_show_all_live">Show every Live category</string>
     <string name="set_a_show_all_movies">Show every Movies category</string>
     <string name="set_a_show_all_series">Show every Series category</string>

@@ -86,7 +86,8 @@ public sealed record SearchHit(Kind Kind, long ItemId, long ProviderId, string N
 public sealed class SearchRepository
 {
     private readonly Database _db;
-    public SearchRepository(Database db) => _db = db;
+    private readonly Tellie.Core.Settings.SettingsStore? _settings;
+    public SearchRepository(Database db, Tellie.Core.Settings.SettingsStore? settings = null) { _db = db; _settings = settings; }
 
     public async Task RebuildAsync(long providerId)
     {
@@ -100,17 +101,24 @@ public sealed class SearchRepository
     }
 
     /// <summary>Prefix search on every word ("sky spo" finds "Sky Sports"), best matches first.</summary>
+    /// <summary>The category of a search row, whichever table it is from.</summary>
+    private const string CategoryOf = "CASE f.kind WHEN 0 THEN (SELECT categoryId FROM channel WHERE id=f.itemId) WHEN 1 THEN (SELECT categoryId FROM movie WHERE id=f.itemId) ELSE (SELECT categoryId FROM series WHERE id=f.itemId) END";
+
     public async Task<List<SearchHit>> SearchAsync(string text, IReadOnlyCollection<Kind>? kinds = null, int limit = 80)
     {
         var match = ToMatch(text);
         if (match == null) return new();
         await using var c = await _db.OpenAsync();
         var kindList = (kinds ?? new[] { Kind.Live, Kind.Movie, Kind.Series }).Select(k => (int)k).ToArray();
-        var rows = await c.QueryAsync<HitRow>("""
+        var rows = await c.QueryAsync<HitRow>($"""
             SELECT f.kind AS Kind, f.itemId AS ItemId, f.providerId AS ProviderId, f.name AS Name
             FROM search_fts f JOIN provider p ON p.id=f.providerId
-            WHERE search_fts MATCH @match AND p.enabled=1 AND f.kind IN @kinds ORDER BY rank LIMIT @limit
-            """, new { match, kinds = kindList, limit });
+            WHERE search_fts MATCH @match AND p.enabled=1 AND f.kind IN @kinds
+              AND NOT EXISTS (SELECT 1 FROM category cc WHERE cc.hidden=1 AND cc.id = {CategoryOf})
+              AND NOT (f.kind=0 AND EXISTS (SELECT 1 FROM channel hc WHERE hc.id=f.itemId AND hc.hidden=1))
+              AND (@noAdult=0 OR (NOT {AdultFilter.Title("f.name")} AND NOT EXISTS (SELECT 1 FROM category cc WHERE {AdultFilter.Category("cc.name")} AND cc.id = {CategoryOf})))
+            ORDER BY rank LIMIT @limit
+            """, new { match, kinds = kindList, limit, noAdult = _settings?.Current.HideAdult == true ? 1 : 0 });
         return rows.Select(r => new SearchHit((Kind)r.Kind, r.ItemId, r.ProviderId, r.Name)).ToList();
     }
 

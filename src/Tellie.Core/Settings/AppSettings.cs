@@ -139,6 +139,8 @@ public sealed class AppSettings
     public string? WordHash { get; set; }
     public int AgeLimit { get; set; } = 12;
     public bool LockUnrated { get; set; }
+    /// <summary>Leave adult (XXX) categories and titles out of Movies, Series, the category lists and search.</summary>
+    public bool HideAdult { get; set; }
     public bool LockSettings { get; set; }
     public UnlockFor UnlockFor { get; set; } = UnlockFor.App;
 

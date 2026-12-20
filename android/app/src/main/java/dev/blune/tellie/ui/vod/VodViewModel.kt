@@ -1,5 +1,6 @@
 package dev.blune.tellie.ui.vod
 
+import dev.blune.tellie.data.parental.hideAdult
 import dev.blune.tellie.data.db.login
 import dev.blune.tellie.R
 
@@ -127,7 +128,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     val categories: StateFlow<List<RailCategory>> = combine(providerId, kind) { p, k -> p to k }
         .flatMapLatest { (p, k) ->
             val counts = if (k == Kind.MOVIE) c.db.movieDao().observeCounts(p) else c.db.seriesDao().observeCounts(p)
-            combine(c.db.categoryDao().observeVisible(p, k), counts, categoryStrip, continueWatching) { cats, n, strip, cont ->
+            combine(c.db.categoryDao().observeVisible(p, k).hideAdult(), counts, categoryStrip, continueWatching) { cats, n, strip, cont ->
                 val byId = n.associate { it.categoryId to it.n }
                 // Continue watching is a category too, so every theme's rows, rails and lists show it first.
                 listOfNotNull(cont.takeIf { it.isNotEmpty() }?.let { RailCategory(CategoryEntity(CONTINUE_ID, p, k, "", app.getString(R.string.vod_continue_watching)), it.size) }) +
@@ -231,16 +232,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     suspend fun inCategory(categoryId: Long, limit: Int = ROW_LIMIT): List<VodItem> {
         if (categoryId == CONTINUE_ID) return continueWatching.value.take(limit)
         val sort = c.settings.settings.first().vodSort.name // Settings › Movies & Series › Sort by
-        return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategory(categoryId, limit, sort).map { it.item() }
-        else c.db.seriesDao().inCategory(categoryId, limit, sort).map { it.item() }
+        return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategory(categoryId, limit, sort).map { it.item() }.untagged()
+        else c.db.seriesDao().inCategory(categoryId, limit, sort).map { it.item() }.untagged()
     }
 
     // shortcut: All as one list covers this playlist only (the rows view adds the other playlists in use); widen if asked.
     private suspend fun inCategories(ids: List<Long>): List<VodItem> {
         if (ids.isEmpty()) return emptyList()
         val sort = c.settings.settings.first().vodSort.name
-        return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategories(ids, GRID_LIMIT, sort).map { it.item() }
-        else c.db.seriesDao().inCategories(ids, GRID_LIMIT, sort).map { it.item() }
+        return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategories(ids, GRID_LIMIT, sort).map { it.item() }.untagged()
+        else c.db.seriesDao().inCategories(ids, GRID_LIMIT, sort).map { it.item() }.untagged()
     }
 
     private suspend fun items(k: Kind, ids: List<Long>): List<VodItem> {
@@ -418,3 +419,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         const val CONTINUE_ID = -2L
     }
 }
+
+/** Without the titles tagged as adult while Hide Adult Content is on (their categories are already left out). */
+private fun List<VodItem>.untagged(): List<VodItem> =
+    if (dev.blune.tellie.data.parental.AdultFilter.hide.value) filterNot { dev.blune.tellie.data.parental.AdultFilter.isAdultTitle(it.name) } else this

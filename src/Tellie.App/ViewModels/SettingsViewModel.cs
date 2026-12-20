@@ -197,6 +197,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- Parental ----
     public int AgeLimit { get => S.AgeLimit; set => Set(s => s.AgeLimit = value); }
     public bool LockUnrated { get => S.LockUnrated; set => Set(s => s.LockUnrated = value); }
+    /// <summary>Turning it off asks for the PIN when there is one, so a child cannot undo it.</summary>
+    public bool HideAdult
+    {
+        get => S.HideAdult;
+        set
+        {
+            if (!value && S.HideAdult && !_parental.RequestUnlock("Enter your PIN to show adult content again.")) { OnPropertyChanged(); return; }
+            Set(s => s.HideAdult = value);
+            _providers.Invalidate(); _index.Invalidate(); _index.NotifyCatalogueChanged();
+        }
+    }
     public bool LockSettings { get => S.LockSettings; set => Set(s => s.LockSettings = value); }
     public UnlockFor UnlockFor { get => S.UnlockFor; set => Set(s => s.UnlockFor = value); }
     public bool HasPin => !string.IsNullOrEmpty(S.PinHash);

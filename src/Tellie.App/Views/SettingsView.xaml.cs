@@ -465,6 +465,8 @@ public partial class SettingsView : UserControl, ITvPage
                 Numbers("Age Limit", "Programmes rated at or above this need the PIN", new[] { 0, 7, 12, 15, 16, 18, 21 }, a => a == 0 ? "Off" : $"{a}+", vm.AgeLimit, v => vm.AgeLimit = v);
                 Toggle("Lock Unrated Programmes", "Treat programmes with no rating as locked", vm.LockUnrated, v => vm.LockUnrated = v);
                 Toggle("Lock Settings", "Ask for the PIN to open this screen", vm.LockSettings, v => vm.LockSettings = v);
+                Heading("Adult Content");
+                Toggle("Hide Adult Content", "Leaves XXX and adult categories and titles out of Movies, Series, the category lists and search. It goes by names, so a few may slip through. Turning it off asks for the PIN when there is one", vm.HideAdult, v => vm.HideAdult = v);
                 break;
 
             case "app":
@@ -663,8 +665,11 @@ public partial class SettingsView : UserControl, ITvPage
         if (vm.HiddenChannels.Count == 0) Row("Back", null, null, Up);
     }
 
+    private string _categoryFilter = "";
+
     private async Task OpenCategoriesAsync(string page)
     {
+        _categoryFilter = "";
         await _vm!.LoadCategoryChoicesAsync();
         Open(page);
     }
@@ -672,19 +677,30 @@ public partial class SettingsView : UserControl, ITvPage
     private void BuildCategories(string title, Func<SettingsViewModel, List<CategoryChoice>> list, string thing)
     {
         var vm = _vm!;
-        async void Set(IEnumerable<CategoryChoice> which, bool shown) { await vm.ShowCategoriesAsync(which, shown); Queue(); }
+        var rows = new List<(CategoryChoice Category, Button Row)>();
+        bool Matches(CategoryChoice c) => _categoryFilter.Length == 0 || c.Name.Contains(_categoryFilter, StringComparison.OrdinalIgnoreCase);
+        // Hide All and Show All apply to what the search leaves showing.
+        async void Set(bool shown) { await vm.ShowCategoriesAsync(rows.Where(r => Matches(r.Category)).Select(r => r.Category).ToList(), shown); Queue(); }
         Title(title);
         var categories = list(vm);
         if (categories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
-        Row("Hide All", "Then switch on the ones you want", null, () => Set(categories, false), "hideall");
-        Row("Show All", null, null, () => Set(categories, true), "showall");
+        Label("Search categories");
+        var search = Field(_categoryFilter, "categorysearch", text =>
+        {
+            _categoryFilter = text.Trim();
+            foreach (var (category, row) in rows) row.Visibility = Matches(category) ? Visibility.Visible : Visibility.Collapsed;
+        });
+        Row("Hide All", "Hides the ones shown below, so clear the search to hide every category. Then switch on the ones you want", null, () => Set(false), "hideall");
+        Row("Show All", "Shows the ones shown below", null, () => Set(true), "showall");
         Note("Right-click a category to rename it.");
         // "series" is the same for one and for many.
-        foreach (var c in categories) CategoryRow(c, c.Count == 1 || thing == "series" ? $"{c.Count} {thing}" : $"{c.Count} {thing}s");
+        foreach (var c in categories) rows.Add((c, CategoryRow(c, c.Count == 1 || thing == "series" ? $"{c.Count} {thing}" : $"{c.Count} {thing}s")));
+        foreach (var (category, row) in rows) row.Visibility = Matches(category) ? Visibility.Visible : Visibility.Collapsed;
+        if (_categoryFilter.Length > 0) search.CaretIndex = search.Text.Length;
     }
 
     /// <summary>One category with its switch. Turning it redraws the switch alone, not the hundreds of rows around it.</summary>
-    private void CategoryRow(CategoryChoice category, string? description)
+    private Button CategoryRow(CategoryChoice category, string? description)
     {
         Button? row = null;
         row = Row(category.Name, description, Tv.Switch(category.Shown), async () =>
@@ -704,6 +720,7 @@ public partial class SettingsView : UserControl, ITvPage
         });
         row.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
         row.KeyDown += (_, e) => { if (e.Key == Key.Apps) { e.Handled = true; Menu(); } };
+        return row;
     }
 
     private void BuildThemes()

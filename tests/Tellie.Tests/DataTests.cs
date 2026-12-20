@@ -668,3 +668,50 @@ public class SyncAndBackupTests
         Assert.Equal(1, await db2.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM category WHERE userOrder=0"));
     }
 }
+
+public class AdultFilterTests
+{
+    [Theory]
+    [InlineData("XXX", true)] [InlineData("Adult Movies", true)] [InlineData("18+ Premium", true)] [InlineData("For Adults", true)] [InlineData("PORN HD", true)]
+    [InlineData("Erotic Cinema", true)] [InlineData("Adult Swim", false)] [InlineData("NETFLIX ADULT-SWIM", false)] [InlineData("FOR ADULTS", true)] [InlineData("Action", false)] [InlineData("Kids", false)] [InlineData("", false)]
+    public void Category_names(string name, bool adult) => Assert.Equal(adult, Tellie.Data.AdultFilter.IsAdultCategory(name));
+
+    [Theory]
+    [InlineData("XXX - Natural 7 (2025)", true)] [InlineData("Some Title [XXX]", true)] [InlineData("Title (xxx)", true)] [InlineData("XXX: State of the Union", false)] [InlineData("Sex Education", false)]
+    public void Titles_only_when_tagged(string name, bool adult) => Assert.Equal(adult, Tellie.Data.AdultFilter.IsAdultTitle(name));
+
+    [Fact]
+    public async Task Movies_categories_and_search_leave_adult_out_when_the_setting_is_on()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "tellie-adult-" + Guid.NewGuid().ToString("N") + ".db");
+        try
+        {
+            var db = new Tellie.Data.Database(path);
+            var provider = await new Tellie.Data.ProviderRepository(db, new Tellie.Core.Security.NullProtector()).SaveAsync(new Tellie.Core.Models.Provider { Name = "P", Url = "http://h" });
+            var settings = new Tellie.Core.Settings.SettingsStore(Path.Combine(Path.GetTempPath(), "tellie-adult-settings-" + Guid.NewGuid().ToString("N") + ".json"));
+            var cat = new Tellie.Data.CatalogueRepository(db, settings);
+            await cat.AddVodAsync(provider,
+                new[] { new Tellie.Core.Models.Category { RemoteId = "1", Name = "Action", Kind = Tellie.Core.Models.Kind.Movie }, new Tellie.Core.Models.Category { RemoteId = "2", Name = "XXX Movies", Kind = Tellie.Core.Models.Kind.Movie } },
+                new[] { new Tellie.Core.Models.Movie { RemoteId = "m1", Name = "Big Fight", CategoryRemoteId = "1" }, new Tellie.Core.Models.Movie { RemoteId = "m2", Name = "Night Tape", CategoryRemoteId = "2" } },
+                Array.Empty<Tellie.Core.Models.Series>());
+            Assert.Equal(2, (await cat.GetMoviesAsync(null, null, Tellie.Data.CatalogueRepository.VodSortKey.Az)).Count);
+            Assert.Equal(2, (await cat.GetCategoriesAsync(null, Tellie.Core.Models.Kind.Movie)).Count);
+            var search = new Tellie.Data.SearchRepository(db, settings);
+            await search.RebuildAsync(provider);
+            Assert.Equal(2, (await search.SearchAsync("Night")).Count + (await search.SearchAsync("Fight")).Count);
+
+            settings.Update(s => s.HideAdult = true);
+            Assert.Equal(new[] { "Big Fight" }, (await cat.GetMoviesAsync(null, null, Tellie.Data.CatalogueRepository.VodSortKey.Az)).Select(m => m.Name));
+            Assert.Equal(new[] { "Action" }, (await cat.GetCategoriesAsync(null, Tellie.Core.Models.Kind.Movie)).Select(c => c.Name));
+            Assert.Empty(await search.SearchAsync("Night"));
+            Assert.Single(await search.SearchAsync("Fight"));
+            // a hidden category is out of search whatever this setting says
+            settings.Update(s => s.HideAdult = false);
+            Assert.Equal(1, (await search.SearchAsync("Night")).Count);
+            var cats = await cat.GetCategoriesAsync(null, Tellie.Core.Models.Kind.Movie, includeHidden: true);
+            await cat.SetCategoriesHiddenAsync(cats.Where(c => c.Name == "XXX Movies").Select(c => c.Id).ToList(), true);
+            Assert.Empty(await search.SearchAsync("Night"));
+        }
+        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) { try { File.Delete(f); } catch (IOException) { } } }
+    }
+}

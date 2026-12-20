@@ -233,6 +233,8 @@ internal fun PageRows(pages: List<ChannelPage>, vm: SettingsViewModel, first: Fo
 private fun CategoryListPage(vm: SettingsViewModel, kind: Kind, first: FocusRequester, onClose: () -> Unit) {
     LaunchedEffect(kind) { vm.categoryKind.value = kind }
     val rows = vm.categoryRows.collectAsState().value.filter { it.category.kind == kind } // not the previous kind's list
+    var filter by remember { mutableStateOf("") }
+    val shown = if (filter.isEmpty()) rows else rows.filter { it.category.name.contains(filter, ignoreCase = true) }
     /** Toggles pressed but not yet written back by the database: category id → hidden. */
     val pending = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     var moving by remember { mutableStateOf<Long?>(null) }
@@ -240,20 +242,21 @@ private fun CategoryListPage(vm: SettingsViewModel, kind: Kind, first: FocusRequ
     BackHandler(enabled = moving == null, onBack = onClose)
     val list = rememberLazyListState()
     val movingIndex = rows.indexOfFirst { it.category.id == moving }
-    // Keep the row being moved on screen (+2 for the Show all / Hide all rows above it).
+    // Keep the row being moved on screen (+3 for the search, Show all and Hide all rows above it).
     LaunchedEffect(movingIndex) {
         if (movingIndex < 0) return@LaunchedEffect
         val visible = list.layoutInfo.visibleItemsInfo.map { it.index }
-        if (movingIndex + 2 !in visible.drop(1).dropLast(1)) list.scrollToItem((movingIndex + 2 - 3).coerceAtLeast(0))
+        if (movingIndex + 3 !in visible.drop(1).dropLast(1)) list.scrollToItem((movingIndex + 3 - 3).coerceAtLeast(0))
     }
     val countHint = when (kind) { Kind.LIVE -> R.plurals.set_a_cat_hint_channels; Kind.MOVIE -> R.plurals.set_a_cat_hint_movies; Kind.SERIES -> R.plurals.set_a_cat_hint_series }
     val scope = rememberCoroutineScope()
     // Leaving the list (to the tabs or the group list) resets it, so coming back starts at the top.
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.onFocusChanged { if (!it.hasFocus && moving == null) scope.launch { list.scrollToItem(0) } }) {
-        item { SettingRow(stringResource(R.string.set_a_show_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_show_all_live; Kind.MOVIE -> R.string.set_a_show_all_movies; Kind.SERIES -> R.string.set_a_show_all_series }), null, Modifier.focusRequester(first)) { pending.clear(); vm.setAllHidden(false) } }
-        item { SettingRow(stringResource(R.string.set_a_hide_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_hide_all_live; Kind.MOVIE -> R.string.set_a_hide_all_movies; Kind.SERIES -> R.string.set_a_hide_all_series }), null) { pending.clear(); vm.setAllHidden(true) } }
-        items(rows, key = { it.category.id }) { r ->
+        item { EditRow(stringResource(R.string.set_a_search_categories), stringResource(R.string.set_a_search_categories_expl), filter.ifEmpty { null }, filter) { filter = it.trim() } }
+        item { SettingRow(stringResource(R.string.set_a_show_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_show_all_live; Kind.MOVIE -> R.string.set_a_show_all_movies; Kind.SERIES -> R.string.set_a_show_all_series }), null, Modifier.focusRequester(first)) { pending.clear(); if (filter.isEmpty()) vm.setAllHidden(false) else shown.forEach { vm.setHidden(it.category, false) } } }
+        item { SettingRow(stringResource(R.string.set_a_hide_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_hide_all_live; Kind.MOVIE -> R.string.set_a_hide_all_movies; Kind.SERIES -> R.string.set_a_hide_all_series }), null) { pending.clear(); if (filter.isEmpty()) vm.setAllHidden(true) else shown.forEach { vm.setHidden(it.category, true) } } }
+        items(shown, key = { it.category.id }) { r ->
             val cat = r.category
             val isMoving = moving == cat.id
             // Shown at once: the write can queue behind a playlist sync or guide import for a while (user bug, 2026-11-12).
@@ -265,7 +268,7 @@ private fun CategoryListPage(vm: SettingsViewModel, kind: Kind, first: FocusRequ
                 onClick = { if (moving != null) moving = null else { pending[cat.id] = !hidden; vm.setHidden(cat, !hidden) } }, // touch: any tap drops
                 // Hold OK picks it up at once, as Manage channels (no Move up / Move down box).
                 modifier = Modifier.focusProperties { canFocus = moving == null || moving == cat.id }
-                    .onLongOk { if (moving == null) { moving = cat.id; movedFrom = rows.indexOfFirst { it.category.id == cat.id } } }
+                    .onLongOk { if (moving == null && filter.isEmpty()) { moving = cat.id; movedFrom = rows.indexOfFirst { it.category.id == cat.id } } }
                     .then(if (isMoving) Modifier.onSwipe(horizontal = false) { _, dy -> vm.move(cat, dy) } else Modifier) // touch: drag it
                     .onPreviewKeyEvent { e ->
                         if (!isMoving) return@onPreviewKeyEvent false

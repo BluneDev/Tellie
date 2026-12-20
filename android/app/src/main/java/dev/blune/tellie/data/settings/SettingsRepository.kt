@@ -86,6 +86,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val unlockFor = stringPreferencesKey("unlock_for")
     private val lockUnrated = booleanPreferencesKey("lock_unrated")
     private val lockSettings = booleanPreferencesKey("lock_settings")
+    private val hideAdult = booleanPreferencesKey("hide_adult")
     private val catchUpOn = booleanPreferencesKey("catch_up_on")
     private val holdBackOther = booleanPreferencesKey("hold_back_other")
     private val guideTimeoutMin = intPreferencesKey("guide_timeout_min")
@@ -216,7 +217,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             parentalPin = this[parentalPin], parentalWord = this[parentalWord],
             ageLimit = dev.blune.tellie.data.parental.AgeLimit.entries.find { it.name == this[ageLimit] } ?: d.ageLimit,
             unlockFor = dev.blune.tellie.data.parental.UnlockFor.entries.find { it.name == this[unlockFor] } ?: d.unlockFor,
-            lockUnrated = this[lockUnrated] ?: d.lockUnrated, lockSettings = this[lockSettings] ?: d.lockSettings,
+            lockUnrated = this[lockUnrated] ?: d.lockUnrated, lockSettings = this[lockSettings] ?: d.lockSettings, hideAdult = this[hideAdult] ?: d.hideAdult,
             catchUpOn = this[catchUpOn] ?: d.catchUpOn,
             holdBackOther = this[holdBackOther] ?: d.holdBackOther,
             guideTimeoutMin = this[guideTimeoutMin] ?: d.guideTimeoutMin,
@@ -332,6 +333,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[unlockFor] = s.unlockFor.name
         this[lockUnrated] = s.lockUnrated
         this[lockSettings] = s.lockSettings
+        this[hideAdult] = s.hideAdult
         this[catchUpOn] = s.catchUpOn
         this[holdBackOther] = s.holdBackOther
         this[guideTimeoutMin] = s.guideTimeoutMin

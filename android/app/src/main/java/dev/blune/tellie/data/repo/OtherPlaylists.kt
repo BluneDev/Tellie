@@ -1,5 +1,6 @@
 package dev.blune.tellie.data.repo
 
+import dev.blune.tellie.data.parental.hideAdult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -42,7 +43,7 @@ private fun section(db: AppDatabase, p: ProviderEntity, k: Kind): Flow<OtherPlay
         Kind.SERIES -> db.seriesDao().observeCounts(p.id)
     }
     val strip = parseStripList(p.categoryStrip)
-    return combine(db.categoryDao().observeVisible(p.id, k), counts.map { n -> n.associate { it.categoryId to it.n } }) { cats, n ->
+    return combine(db.categoryDao().observeVisible(p.id, k).hideAdult(), counts.map { n -> n.associate { it.categoryId to it.n } }) { cats, n ->
         OtherPlaylist(p, cats.map { it.cleaned(strip) to (n[it.id] ?: 0) }.filter { it.second > 0 })
     }
 }

@@ -268,6 +268,8 @@
     <string name="set_b_lock_unrated_expl">Programmes the guide gives no age rating, and all films and series (playlists don\'t rate them), need the PIN too.</string>
     <string name="set_b_lock_settings">Lock Settings</string>
     <string name="set_b_lock_settings_expl">Opening Settings needs the PIN, so nobody else can change them.</string>
+    <string name="set_b_hide_adult">Hide Adult Content</string>
+    <string name="set_b_hide_adult_expl">Leaves XXX and adult categories and titles out of the lists, Movies, Series and search. It goes by names, so a few may slip through. Settings can be locked with the PIN so it stays on.</string>
     <string name="set_b_unlock_app">Until the app closes</string>
     <string name="set_b_unlock_every_time">Every time</string>
     <string name="set_b_unlock_programme">Per programme</string>

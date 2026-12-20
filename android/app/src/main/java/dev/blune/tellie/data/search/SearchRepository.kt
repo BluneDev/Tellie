@@ -53,7 +53,7 @@ class SearchRepository(private val db: AppDatabase) {
 
     private fun tableOf(kind: Kind) = when (kind) { Kind.LIVE -> "channel"; Kind.MOVIE -> "movie"; Kind.SERIES -> "series" }
 
-    private class Entry(val id: Long, val folded: String, val number: Int?, val categoryId: Long?)
+    private class Entry(val id: Long, val folded: String, val number: Int?, val categoryId: Long?, val tagged: Boolean = false)
     private class Index(val key: String, val entries: List<Entry>)
 
     private val lock = Mutex()
@@ -143,8 +143,10 @@ class SearchRepository(private val db: AppDatabase) {
     /** Ranked ids of the matches. */
     private suspend fun find(providerId: Long, kind: Kind, strip: List<String>, words: List<String>, categoryId: Long?): List<Long> {
         val entries = index(providerId, kind, strip)
+        val hide = dev.blune.tellie.data.parental.AdultFilter.hide.value
+        val adultCategories = if (hide) db.categoryDao().allKinds(providerId).filter { dev.blune.tellie.data.parental.AdultFilter.isAdultCategory(it.name) }.map { it.id }.toSet() else emptySet()
         return withContext(Dispatchers.Default) {
-            val hits = entries.filter { (categoryId == null || it.categoryId == categoryId) && matchesAll(it.folded, words) }
+            val hits = entries.filter { !(hide && (it.tagged || it.categoryId in adultCategories)) && (categoryId == null || it.categoryId == categoryId) && matchesAll(it.folded, words) }
             rank(hits.map { Hit(it.id, it.folded, it.number) }, words)
         }
     }
@@ -161,7 +163,7 @@ class SearchRepository(private val db: AppDatabase) {
         val entries = withContext(Dispatchers.Default) {
             rows.mapNotNull { r ->
                 when {
-                    kind != Kind.LIVE -> Entry(r.id, foldForSearch(r.name), null, r.categoryId)
+                    kind != Kind.LIVE -> Entry(r.id, foldForSearch(r.name), null, r.categoryId, dev.blune.tellie.data.parental.AdultFilter.isAdultTitle(r.name))
                     isHeaderChannel(r.name) -> null // "#### SKY CINEMA ####" divider rows are not channels
                     // Shown name first (ranking reads its start), then the provider name so a stripped tag still matches.
                     else -> Entry(r.id, foldForSearch(displayName(r.name, r.customName, strip)) + " " + foldForSearch(r.name), r.number, r.categoryId)

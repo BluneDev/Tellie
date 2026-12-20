@@ -1,5 +1,6 @@
 package dev.blune.tellie.data.repo
 
+import dev.blune.tellie.data.parental.hideAdult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -57,7 +58,7 @@ class RailRepository(private val db: AppDatabase) {
         combine(db.channelDao().observeFavourites(providerId), db.recentDao().observe(providerId), db.channelDao().observeCatchUpCount(providerId).distinctUntilChanged(), ::Triple),
         if (globalGroups) db.customGroupDao().observeGlobal(providerId) else db.customGroupDao().observe(providerId),
         if (globalGroups) db.customGroupDao().observeCountsAll() else db.customGroupDao().observeCounts(providerId),
-        db.categoryDao().observeVisible(providerId, Kind.LIVE),
+        db.categoryDao().observeVisible(providerId, Kind.LIVE).hideAdult(),
         db.channelDao().observeCounts(providerId),
     ) { (favs, recents, catchUp), groups, groupCounts, cats, catCounts ->
         val gn = groupCounts.associate { it.groupId to it.n }

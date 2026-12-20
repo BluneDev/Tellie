@@ -2,6 +2,9 @@ package dev.blune.tellie
 
 import android.content.Context
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -98,6 +101,10 @@ class AppContainer(context: Context) {
     }
     /** App-lifetime work that must not hold up the caller (logo matching after a sync). */
     val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    init {
+        // Hide Adult Content: the lists and search read it from here; search runs its query again when it changes.
+        background.launch { settings.settings.map { it.hideAdult }.distinctUntilChanged().collect { dev.blune.tellie.data.parental.AdultFilter.hide.value = it; search.version.update { v -> v + 1 } } }
+    }
     /** tv-logos list, packs in `<providerId>/` and hand-picked logos in `custom/` share this folder. */
     private val logoDir by lazy { java.io.File(appContext.filesDir, "logos") }
     val logos: LogoRepository by lazy { LogoRepository(db, http, logoDir, tvCountry = { dev.blune.tellie.data.catalogue.tvCountry() }, chosen = { settings.settings.first().logoCountries }) }

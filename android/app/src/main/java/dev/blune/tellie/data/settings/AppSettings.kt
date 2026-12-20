@@ -314,6 +314,8 @@ data class AppSettings(
     val lockUnrated: Boolean = false,
     /** #142: opening Settings needs the PIN. */
     val lockSettings: Boolean = false,
+    /** Leave adult (XXX) categories and tagged titles out of the lists and search. */
+    val hideAdult: Boolean = false,
     /** Playback › Catch-up: off hides every catch-up control, even on channels that have it. */
     val catchUpOn: Boolean = true,
     val headerSize: HeaderSize = HeaderSize.LARGE,

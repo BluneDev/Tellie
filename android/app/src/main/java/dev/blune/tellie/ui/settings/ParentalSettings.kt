@@ -38,6 +38,7 @@ fun ParentalRows(vm: SettingsViewModel, first: FocusRequester) {
             default = AppSettings().unlockFor) { v -> vm.update { it.copy(unlockFor = v) } }
         SwitchRow(stringResource(R.string.set_b_lock_unrated), stringResource(R.string.set_b_lock_unrated_expl), s.lockUnrated) { on -> vm.update { it.copy(lockUnrated = on) } }
         SwitchRow(stringResource(R.string.set_b_lock_settings), stringResource(R.string.set_b_lock_settings_expl), s.lockSettings) { on -> vm.update { it.copy(lockSettings = on) } }
+        SwitchRow(stringResource(R.string.set_b_hide_adult), stringResource(R.string.set_b_hide_adult_expl), s.hideAdult) { on -> vm.update { it.copy(hideAdult = on) } }
         SettingsHeading(R.string.set_h_pin)
         SettingRow(stringResource(R.string.set_b_change_pin), stringResource(R.string.set_b_change_pin_expl), null) { step = 0 }
     }

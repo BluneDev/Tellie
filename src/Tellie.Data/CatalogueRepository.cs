@@ -23,7 +23,9 @@ public sealed class CatalogueData
 public sealed class CatalogueRepository
 {
     private readonly Database _db;
-    public CatalogueRepository(Database db) => _db = db;
+    private readonly Tellie.Core.Settings.SettingsStore? _settings;
+    public CatalogueRepository(Database db, Tellie.Core.Settings.SettingsStore? settings = null) { _db = db; _settings = settings; }
+    private int NoAdult => _settings?.Current.HideAdult == true ? 1 : 0;
 
     // ---------- sync ----------
 
@@ -150,8 +152,9 @@ public sealed class CatalogueRepository
         var rows = await c.QueryAsync<Category>($"""
             SELECT c.*, {count} AS Count FROM category c JOIN provider p ON p.id=c.providerId {join}
             WHERE c.kind=@kind AND p.enabled=1 AND (@pid IS NULL OR c.providerId=@pid) AND (@all=1 OR c.hidden=0)
+              AND (@noAdult=0 OR NOT {AdultFilter.Category("c.name")})
             ORDER BY c.pinned DESC, c.providerId, c.userOrder IS NULL, c.userOrder, c.sortOrder, c.name
-            """, new { kind = (int)kind, pid = providerId, all = includeHidden ? 1 : 0 });
+            """, new { kind = (int)kind, pid = providerId, all = includeHidden ? 1 : 0, noAdult = NoAdult });
         return rows.Where(r => includeHidden || r.Count > 0).ToList();
     }
 
@@ -267,6 +270,7 @@ public sealed class CatalogueRepository
 
     // "All" leaves out what is in a hidden category; asked for by name, a category still gives what is in it.
     private const string NotHidden = "(@cat IS NOT NULL OR categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE hidden=1))";
+    private static readonly string NotAdult = $"(@noAdult=0 OR (NOT {AdultFilter.Title("name")} AND (categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE {AdultFilter.Category("name")}))))";
 
     public async Task<List<Movie>> GetMoviesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
     {
@@ -275,8 +279,9 @@ public sealed class CatalogueRepository
             SELECT * FROM movie
             WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
               AND {NotHidden}
+              AND {NotAdult}
             ORDER BY {Order(sort)} LIMIT @limit
-            """, new { cat = categoryId, pid = providerId, limit })).ToList();
+            """, new { cat = categoryId, pid = providerId, limit, noAdult = NoAdult })).ToList();
     }
 
     public async Task<List<Series>> GetSeriesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
@@ -286,8 +291,9 @@ public sealed class CatalogueRepository
             SELECT * FROM series
             WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
               AND {NotHidden}
+              AND {NotAdult}
             ORDER BY {Order(sort)} LIMIT @limit
-            """, new { cat = categoryId, pid = providerId, limit })).ToList();
+            """, new { cat = categoryId, pid = providerId, limit, noAdult = NoAdult })).ToList();
     }
 
     public async Task<Movie?> GetMovieAsync(long id)
