@@ -66,7 +66,7 @@ class RecordingRepository(
         val s = settings()
         val t = now()
         val r = row(ch, displayName, s, current?.title ?: "Live recording", current?.desc, t,
-            current?.let { it.stop + s.endLateMin * MIN } ?: (t + NO_GUIDE_CAP), null)
+            current?.let { it.stop + s.endLateMin * MIN } ?: (t + NO_GUIDE_CAP), current?.start) // its start ties it to the programme, so the guide marks it at once
         startNow(r, displayName)
     }
 

@@ -65,7 +65,7 @@ class RecordingRepositoryTest {
         r.recordNow(ch, "BBC One", prog(now - 10 * MIN, now + 20 * MIN))
         val row = only()
         assertEquals(now, row.scheduledStart); assertEquals(now + 25 * MIN, row.scheduledEnd)
-        assertEquals("News", row.title); assertEquals("http://l/1.png", row.channelLogo); assertEquals(null, row.programmeStart)
+        assertEquals("News", row.title); assertEquals("http://l/1.png", row.channelLogo); assertEquals(now - 10 * MIN, row.programmeStart) // tied to the programme so the guide marks it
         assertEquals(listOf(row.id), started)
     }
 
