@@ -4,6 +4,8 @@
 
 <p align="center"><strong>A TV experience on Windows:</strong> live TV, films, series and sport from your own playlists.</p>
 
+<p align="center">Based on <a href="https://github.com/majorleeevil/imd-tv">IMD TV</a>, the open-source Android TV player (GPL-3.0). See <a href="NOTICE">NOTICE</a>.</p>
+
 <p align="center"><a href="https://ko-fi.com/blunedev"><strong>Support Tellie on Ko-fi</strong></a> · free, no ads, no accounts, tips never required</p>
 
 **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
