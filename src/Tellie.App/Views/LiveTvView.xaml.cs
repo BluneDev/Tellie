@@ -43,6 +43,9 @@ public partial class LiveTvView : UserControl, ITvPage
         AddButton.Click += (_, _) => Service<IPlayerHost>().Navigate("playlists");
         Preview.MouseLeftButtonUp += (_, _) => { if (Playback.Current != null) Service<IPlayerHost>().ShowFull(); };
         Preview.Cursor = Cursors.Hand;
+        PauseButton.MouseLeftButtonUp += (_, e) => { e.Handled = true; PauseOrStop(); }; // handled: the picture below opens full screen
+        PauseButton.MouseEnter += (_, _) => PauseIcon.Opacity = 1;
+        PauseButton.MouseLeave += (_, _) => PauseIcon.Opacity = 0.75;
         SizeChanged += (_, _) => Arrange();
         DataContextChanged += (_, _) => Attach(DataContext as LiveTvViewModel);
         _minute.Tick += (_, _) =>
@@ -70,6 +73,7 @@ public partial class LiveTvView : UserControl, ITvPage
         vm.Channels.CollectionChanged += OnChannelsChanged;
         vm.PropertyChanged += OnVmChanged;
         Playback.NowPlayingChanged += np => Dispatcher.BeginInvoke(() => { UpdateState(); Guide.InvalidateVisual(); });
+        Playback.StateChanged += _ => Dispatcher.BeginInvoke(UpdatePauseButton);
         Service<RecordingService>().Changed += () => Dispatcher.BeginInvoke(() => _ = LoadMarksAsync());
         Service<ChannelIndex>().GuideChanged += () => Dispatcher.BeginInvoke(() => { Guide.Reload(); _ = LoadMarksAsync(); });
         Service<SettingsStore>().Changed += _ => Dispatcher.BeginInvoke(Arrange);
@@ -147,8 +151,26 @@ public partial class LiveTvView : UserControl, ITvPage
         Hero.Width = card && ActualWidth > 0 ? Math.Clamp(ActualWidth - Preview.Width - 14 - 24 - 16, 360, 575) : 575;
     }
 
+    /// <summary>The badge's button: pause, or play when paused; a channel that cannot be paused gets Stop instead.</summary>
+    private void PauseOrStop()
+    {
+        if (Playback.Current is not { Kind: PlaybackKind.Live }) return;
+        if (Playback.State == PlayerState.Paused || Playback.Engine.CanPause) Playback.Engine.TogglePause();
+        else Playback.Stop();
+        UpdatePauseButton();
+    }
+
+    private void UpdatePauseButton()
+    {
+        var paused = Playback.State == PlayerState.Paused;
+        var canPause = Playback.Engine.CanPause;
+        PauseIcon.Data = System.Windows.Media.Geometry.Parse(paused ? Icons.Play : canPause ? Icons.Pause : Icons.Stop);
+        PauseButton.ToolTip = paused ? "Play" : canPause ? "Pause" : "Stop";
+    }
+
     private void UpdateState()
     {
+        UpdatePauseButton();
         if (_vm == null) return;
         var none = _vm.NoPlaylists;
         Welcome.Visibility = none ? Visibility.Visible : Visibility.Collapsed;

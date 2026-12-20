@@ -264,6 +264,8 @@ public sealed class PlayerService : IDisposable
 
     public void Pause() { if (Player.IsPlaying) Player.SetPause(true); }
     public void Resume() { if (!Player.IsPlaying) Player.SetPause(false); }
+    /// <summary>The stream in hand can be paused (a live one that cannot has nothing kept to resume from).</summary>
+    public bool CanPause => _vlc != null && Player.CanPause;
     public void TogglePause() { if (Player.CanPause || State == PlayerState.Paused) Player.Pause(); }
     /// <summary>A live channel that can be paused and wound back, because what has been received is kept.</summary>
     public bool CanRewind => _liveStream != null && _vlc != null && _current != null;
