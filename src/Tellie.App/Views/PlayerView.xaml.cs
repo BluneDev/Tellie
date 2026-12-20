@@ -92,7 +92,7 @@ public partial class PlayerView : UserControl
         if (_vm == null) return;
         var was = _shown;
         _shown = true;
-        Motion.Show(Chrome);
+        Motion.Reveal(Chrome);
         Zap.Visibility = Visibility.Collapsed;
         Cursor = Cursors.Arrow;
         _hide.Stop(); _hide.Start();
@@ -193,7 +193,7 @@ public partial class PlayerView : UserControl
         ZapLogo.Address = ChannelLogos.For(channel);
         ZapName.Text = $"{channel.DisplayNumber}  {channel.DisplayName}".Trim();
         ZapNow.Text = ""; ZapNext.Text = "";
-        Motion.Show(Zap);
+        Motion.Reveal(Zap);
         _zapHide.Stop(); _zapHide.Start();
         var (now, next) = await Service<EpgRepository>().NowNextAsync(channel.Id, DateTimeOffset.UtcNow);
         if (_vm?.Playback.Current?.Channel?.Id != channel.Id) return;

@@ -90,6 +90,7 @@ public static class Motion
     // ---- Leaving ---------------------------------------------------------------------------------------------------
 
     private static readonly ConditionalWeakTable<UIElement, object> Leaving = new();
+    private static readonly ConditionalWeakTable<UIElement, object> Entering = new();
 
     /// <summary>Shows an element, cancelling a fade-out that is under way.</summary>
     public static void Show(UIElement element)
@@ -100,11 +101,36 @@ public static class Motion
         element.Visibility = Visibility.Visible;
     }
 
+    /// <summary>Shows an element the way [Hide] leaves it: faded in, from where it is if it was part way out. Already showing, it stays.</summary>
+    public static void Reveal(UIElement element, int ms = Entrance)
+    {
+        // Already showing: leave it. This is called on every mouse move, and Show would cancel a fade-in that is still under way.
+        if (element.Visibility == Visibility.Visible && !Leaving.TryGetValue(element, out _)) return;
+        var from = element.Visibility == Visibility.Visible ? element.Opacity : 0;
+        Show(element);
+        if (!Enabled) return;
+        // A plain animation, not FadeIn: that one starts its clock at the last frame, and after a while with nothing moving the
+        // last frame is long ago, so it ran to the end at once and the element just appeared.
+        element.Opacity = from;
+        var ticket = new object();
+        Entering.AddOrUpdate(element, ticket);
+        var fade = Fade(from, 1, ms);
+        fade.Completed += (_, _) =>
+        {
+            if (!Entering.TryGetValue(element, out var current) || current != ticket) return;
+            Entering.Remove(element);
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Opacity = 1;
+        };
+        element.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
     /// <summary>Fades an element away, then collapses it.</summary>
     public static void Hide(UIElement element)
     {
         if (element.Visibility != Visibility.Visible) return;
         if (!Enabled) { element.Visibility = Visibility.Collapsed; return; }
+        Entering.Remove(element);
         var ticket = new object();
         Leaving.AddOrUpdate(element, ticket);
         element.IsHitTestVisible = false;
