@@ -17,6 +17,9 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
 
+      # Keeps Gradle and the downloaded dependencies between runs, so a build no longer fetches and compiles everything again.
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Build the release APK
         working-directory: android
         # Without the release key (kept outside the repo) the build is signed with the debug key: fine for a test build, but a
