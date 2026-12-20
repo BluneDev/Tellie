@@ -54,7 +54,7 @@ public partial class ShellWindow : Window
         StateChanged += (_, _) => Rescale();
         // Coming back from the taskbar while full screen has to cover the whole screen again.
         StateChanged += (_, _) => Dispatcher.BeginInvoke(CoverScreen);
-        Loaded += (_, _) => { Rescale(); Page?.FocusDefault(); };
+        Loaded += (_, _) => { Rescale(); Page?.FocusDefault(); PreloadPages(); };
         Closed += (_, _) => ClosePopOut();
         vm.Selected = vm.Pages.FirstOrDefault(p => p.Key == "live") ?? vm.Pages.FirstOrDefault();
     }
@@ -176,27 +176,40 @@ public partial class ShellWindow : Window
         if (_vm.Selected != null && _tabs.TryGetValue(_vm.Selected.Key, out var tab)) tab.Focus();
     }
 
+    /// <summary>The page for a view model, made the first time it is asked for and kept.</summary>
+    private FrameworkElement ViewFor(object model)
+    {
+        if (_views.TryGetValue(model, out var view)) return view;
+        view = model switch
+        {
+            LiveTvViewModel => new LiveTvView(),
+            VodViewModel => new VodView(),
+            SearchViewModel => new SearchView(),
+            RecordingsViewModel => new RecordingsView(),
+            SportsViewModel => new SportsView(),
+            SettingsViewModel => new SettingsView(),
+            _ => new UserControl(),
+        };
+        view.DataContext = model;
+        Motion.SetFromY(view, 12);
+        Motion.SetAppear(view, true);
+        _views[model] = view;
+        return view;
+    }
+
+    /// <summary>Once Tellie is up and idle, builds Movies and Series in the background, so the first switch to them has its rows ready.</summary>
+    private void PreloadPages() =>
+        Dispatcher.BeginInvoke(() =>
+        {
+            foreach (var model in _vm.Pages.Select(p => p.Instance).OfType<VodViewModel>().ToList())
+                if (model != _vm.CurrentPage) ViewFor(model);
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
     private void ShowPage()
     {
         var model = _vm.CurrentPage;
         if (model == null) return;
-        if (!_views.TryGetValue(model, out var view))
-        {
-            view = model switch
-            {
-                LiveTvViewModel => new LiveTvView(),
-                VodViewModel => new VodView(),
-                SearchViewModel => new SearchView(),
-                RecordingsViewModel => new RecordingsView(),
-                SportsViewModel => new SportsView(),
-                SettingsViewModel => new SettingsView(),
-                _ => new UserControl(),
-            };
-            view.DataContext = model;
-            Motion.SetFromY(view, 12);
-            Motion.SetAppear(view, true);
-            _views[model] = view;
-        }
+        var view = ViewFor(model);
         ShowNav(true);
         PageHost.Content = view;
         SetClock();

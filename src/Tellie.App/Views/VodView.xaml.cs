@@ -183,7 +183,7 @@ public partial class VodView : UserControl, ITvPage
     {
         if (_vm == null) return;
         var ticket = ++_rebuild;
-        await Task.Delay(60);
+        if (ticket > 1) await Task.Delay(60); // the first build is not waited on; later ones gather the changes made in quick succession
         if (ticket != _rebuild) return;
 
         _rows.Clear();
