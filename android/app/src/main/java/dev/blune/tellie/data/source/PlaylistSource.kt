@@ -28,6 +28,14 @@ interface PlaylistSource {
     suspend fun moviesIn(cat: String, since: Long?, fetched: (Int, Int?) -> Unit): LibraryPage<Movie>? = null
     suspend fun seriesIn(cat: String, since: Long?, fetched: (Int, Int?) -> Unit): LibraryPage<Series>? = null
 
+    /**
+     * Stalker portals: [movies] and [series] give only the first page of each category (the newest titles), so a big portal is ready
+     * in seconds. Sync then keeps the titles already stored instead of deleting what this import did not list, and
+     * [completeCategory] gets the rest of a category when it is opened.
+     */
+    val firstPagesOnly: Boolean get() = false
+    suspend fun completeCategory(cat: Category): CategoryTitles? = null
+
     /** Media servers: what the account is part-way through on the server itself, for Continue watching. */
     suspend fun resumePoints(): List<ResumePoint> = emptyList()
 
@@ -50,6 +58,9 @@ data class ProgressReport(val kind: dev.blune.tellie.data.model.Kind, val remote
 
 /** A part-watched movie ([episode] "") or episode of series [remoteId], as the server last saw it ([at] epoch ms). */
 data class ResumePoint(val kind: dev.blune.tellie.data.model.Kind, val remoteId: String, val episode: String, val positionMs: Long, val durationMs: Long, val at: Long)
+
+/** Every title of one category, from [PlaylistSource.completeCategory]; [seriesCategories] are ones the titles name that may not be stored yet. */
+class CategoryTitles(val movies: List<Movie>, val series: List<Series>, val seriesCategories: List<Category>)
 
 /** A library's titles; [changesOnly] = only those changed since the asked time, out of [total] the library holds now. */
 class LibraryPage<T>(val items: List<T>, val total: Int, val changesOnly: Boolean)

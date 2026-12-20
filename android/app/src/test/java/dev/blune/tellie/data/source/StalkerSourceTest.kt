@@ -159,9 +159,27 @@ class StalkerSourceTest {
         assertEquals(2, tokens)
     }
 
+    @Test fun importReadsOnlyTheFirstPageOfEachCategory() = runTest {
+        val s = source()
+        assertTrue(s.firstPagesOnly)
+        assertEquals(listOf("Film A"), s.movies().map { it.name }) // Film B is on page 2
+        assertEquals(setOf("1"), requests.filter { it.requestUrl!!.queryParameter("category") == "5" }.map { it.requestUrl!!.queryParameter("p") }.toSet())
+    }
+
+    @Test fun openingACategoryFetchesTheRestOfIt() = runTest {
+        val s = source()
+        val all = s.completeCategory(dev.blune.tellie.data.model.Category("5", "Films", dev.blune.tellie.data.model.Kind.MOVIE))!!
+        assertEquals(listOf("Film A", "Film B"), all.movies.map { it.name })
+        assertEquals(listOf("vod:300"), all.series.map { it.remoteId })
+        assertEquals(listOf("vod:5"), all.seriesCategories.map { it.remoteId })
+        // a series category that came from a movie category reads the same pages and keeps only the series
+        val fromMovies = s.completeCategory(dev.blune.tellie.data.model.Category("vod:5", "Films", dev.blune.tellie.data.model.Kind.SERIES))!!
+        assertTrue(fromMovies.movies.isEmpty()); assertEquals(listOf("vod:300"), fromMovies.series.map { it.remoteId })
+    }
+
     @Test fun vodPagesAndSplitsOldStyleSeries() = runTest {
         val s = source()
-        assertEquals(listOf("Film A", "Film B"), s.movies().map { it.name })
+        assertEquals(listOf("Film A"), s.movies().map { it.name })
         val a = s.movies().first()
         assertEquals(2019, a.year); assertEquals(7.1, a.rating!!, 0.0); assertEquals("5", a.categoryRemoteId)
         assertEquals(setOf("vod:300" to "Old Show", "400" to "New Show"), s.series().map { it.remoteId to it.name }.toSet())

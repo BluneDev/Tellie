@@ -168,7 +168,9 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
     /** #134: All shows one grid (Settings › Movies & Series › All as one list). */
     val allOneList: StateFlow<Boolean> = c.settings.settings.map { it.vodAllOneList }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    val grid: StateFlow<List<VodItem>> = combine(gridCategory, allOneList, categories) { cat, one, cats -> Triple(cat, one, cats) }
+    /** Counts up each time opening a category added titles a first-pages-only import (Stalker) had left out, so the grid reads again. */
+    private val filled = MutableStateFlow(0)
+    val grid: StateFlow<List<VodItem>> = combine(gridCategory, allOneList, categories, filled) { cat, one, cats, _ -> Triple(cat, one, cats) }
         .flatMapLatest { (cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else kotlinx.coroutines.flow.flow {
             emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: if (one) inCategories(cats.map { it.category.id } - CONTINUE_ID) else emptyList())
         } }
@@ -199,6 +201,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { clearQueryOnScopeChange(searchScope, query) }
+        // A Stalker category was imported as its first page: opening it fetches the rest (not cancelled by moving on; it is saved either way).
+        viewModelScope.launch {
+            gridCategory.filterNotNull().collect { cat ->
+                launch {
+                    try { if (c.providerRepository.fillCategory(cat)) filled.value++ }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { android.util.Log.w("VodViewModel", "Couldn't load the rest of ${cat.name}: $e") }
+                }
+            }
+        }
         // Leave a grid whose category vanished or belongs to a previously active provider.
         viewModelScope.launch {
             categories.collect { list ->

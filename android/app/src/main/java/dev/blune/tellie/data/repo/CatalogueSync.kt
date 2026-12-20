@@ -13,6 +13,7 @@ import dev.blune.tellie.data.db.MovieEntity
 import dev.blune.tellie.data.db.SeriesEntity
 import dev.blune.tellie.data.model.Category
 import dev.blune.tellie.data.model.Kind
+import dev.blune.tellie.data.source.CategoryTitles
 import dev.blune.tellie.data.source.LibraryPage
 import dev.blune.tellie.data.source.PlaylistSource
 import kotlinx.coroutines.async
@@ -92,13 +93,13 @@ class CatalogueSync(
         onProgress("Downloading movies…" + if (liveSaved.isEmpty()) "" else " · $liveSaved saved")
         val vod = kind(Kind.MOVIE, source::vodCategories) { cats ->
             val lib = byLibrary(cats, { db.movieDao().byCategory(providerId) }, since, { it.remoteId }, { d, t -> step(Kind.MOVIE, "Downloading movies", d, t, liveSaved) }) { c, s, f -> source.moviesIn(c, s, f) }
-            syncMovies(providerId, cats, lib?.items ?: source.movies(), lib?.keep.orEmpty()) { d, t -> step(Kind.MOVIE, "Saving movies", d, t, liveSaved) }
+            syncMovies(providerId, cats, lib?.items ?: source.movies(), keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.MOVIE, "Saving movies", d, t, liveSaved) }
         }
         val vodSaved = listOf(liveSaved, if (vod.items > 0) "${n(vod.items)} movies" else "").filter { it.isNotEmpty() }.joinToString(", ")
         onProgress("Downloading series…" + if (vodSaved.isEmpty()) "" else " · $vodSaved saved")
         val ser = kind(Kind.SERIES, source::seriesCategories) { cats ->
             val lib = byLibrary(cats, { db.seriesDao().byCategory(providerId) }, since, { it.remoteId }, { d, t -> step(Kind.SERIES, "Downloading series", d, t, vodSaved) }) { c, s, f -> source.seriesIn(c, s, f) }
-            syncSeries(providerId, cats, lib?.items ?: source.series(), lib?.keep.orEmpty()) { d, t -> step(Kind.SERIES, "Saving series", d, t, vodSaved) }
+            syncSeries(providerId, cats, lib?.items ?: source.series(), keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.SERIES, "Saving series", d, t, vodSaved) }
         }
         Kind.entries.forEach { if (!loads(it)) clear(providerId, it) } // switched off mid-sync; cheap when already empty
         return SyncResult(
@@ -107,6 +108,53 @@ class CatalogueSync(
             newlyHidden = live.newlyHidden + vod.newlyHidden + ser.newlyHidden,
             skipped = source.skipped(),
         )
+    }
+
+    /** Categories whose stored titles survive this sync: the media-server libraries that sent only changes, or, for a first-pages-only source (Stalker), all of them. */
+    private fun keepAll(source: PlaylistSource, cats: List<Category>, libraries: Set<String>?): Set<String> =
+        if (source.firstPagesOnly) cats.mapTo(HashSet<String>()) { it.remoteId } + UNCATEGORISED else libraries.orEmpty()
+
+    /**
+     * Adds the titles [completeCategory][PlaylistSource.completeCategory] fetched to what is stored: new ones are saved, known ones get the
+     * provider's columns, nothing is deleted. Categories the titles name that are not stored yet (series inside a movie list) are made.
+     */
+    suspend fun addTitles(providerId: Long, titles: CategoryTitles) {
+        val t = now()
+        if (titles.movies.isNotEmpty()) {
+            val catIds = db.categoryDao().byRemoteIds(providerId, Kind.MOVIE).associate { it.remoteId to it.id }
+            val dao = db.movieDao()
+            val unique = titles.movies.distinctBy { it.remoteId }
+            val have = unique.chunked(SQL_DELETE_CHUNK).flatMap { dao.idsFor(providerId, it.map { m -> m.remoteId }) }.associate { it.remoteId to it.id }
+            val fresh = ArrayList<MovieEntity>(); val changed = ArrayList<MovieFromProvider>()
+            unique.forEach { m ->
+                val catId = catIds[m.categoryRemoteId] ?: catIds[UNCATEGORISED]
+                val id = have[m.remoteId]
+                if (id == null) fresh += MovieEntity(providerId = providerId, categoryId = catId, remoteId = m.remoteId, name = m.name,
+                    poster = m.poster, year = m.year, rating = m.rating, streamUrl = m.streamUrl, addedAt = m.added ?: t)
+                else if (m.added != null) changed += MovieFromProvider(id, m.name, m.poster, m.year, m.rating, m.streamUrl, catId, m.added)
+            }
+            fresh.chunked(WRITE_CHUNK).forEach { dao.upsert(it) }
+            changed.chunked(WRITE_CHUNK).forEach { dao.updateFromProvider(it) }
+        }
+        if (titles.series.isNotEmpty()) {
+            val stored = db.categoryDao().byRemoteIds(providerId, Kind.SERIES)
+            val missing = titles.seriesCategories.filter { n -> stored.none { it.remoteId == n.remoteId } }
+            if (missing.isNotEmpty()) db.withTransaction { syncCategories(providerId, Kind.SERIES, stored.map { Category(it.remoteId, it.name, Kind.SERIES) } + missing) }
+            val catIds = db.categoryDao().byRemoteIds(providerId, Kind.SERIES).associate { it.remoteId to it.id }
+            val dao = db.seriesDao()
+            val unique = titles.series.distinctBy { it.remoteId }
+            val have = unique.chunked(SQL_DELETE_CHUNK).flatMap { dao.idsFor(providerId, it.map { s -> s.remoteId }) }.associate { it.remoteId to it.id }
+            val fresh = ArrayList<SeriesEntity>(); val changed = ArrayList<SeriesFromProvider>()
+            unique.forEach { s ->
+                val catId = catIds[s.categoryRemoteId] ?: catIds[UNCATEGORISED]
+                val id = have[s.remoteId]
+                if (id == null) fresh += SeriesEntity(providerId = providerId, categoryId = catId, remoteId = s.remoteId, name = s.name,
+                    poster = s.poster, year = s.year, rating = s.rating, addedAt = s.added ?: t)
+                else if (s.added != null) changed += SeriesFromProvider(id, s.name, s.poster, s.year, s.rating, catId, s.added)
+            }
+            fresh.chunked(WRITE_CHUNK).forEach { dao.upsert(it) }
+            changed.chunked(WRITE_CHUNK).forEach { dao.updateFromProvider(it) }
+        }
     }
 
     /** Removes one kind of [providerId]'s catalogue (with its favourites/progress) without fetching anything. */

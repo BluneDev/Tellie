@@ -57,6 +57,30 @@ class ProviderRepository(
     suspend fun inUse(active: Long, k: Kind): List<Long> =
         listOf(active) + db.providerDao().all().filter { it.id != active && it.enabled && it.loads(k) }.sortedBy { it.name }.map { it.id }
 
+    private val filled = HashSet<Long>()
+
+    /**
+     * Stalker portals are imported as the first page of each category; opening one fetches the rest of it, once a session.
+     * True = titles were added (the grid should read them again). False = nothing to add, or not a Stalker category.
+     * Throws if the portal did not answer; the category can then be tried again.
+     */
+    suspend fun fillCategory(cat: dev.blune.tellie.data.db.CategoryEntity): Boolean {
+        if (cat.kind == Kind.LIVE || cat.providerId <= 0) return false
+        if (!synchronized(filled) { filled.add(cat.id) }) return false
+        try {
+            val p = db.providerDao().get(cat.providerId) ?: return false
+            val src = sourceFor(p)
+            if (!src.firstPagesOnly) return false
+            val titles = src.completeCategory(dev.blune.tellie.data.model.Category(cat.remoteId, cat.name, cat.kind)) ?: return false
+            if (titles.movies.isEmpty() && titles.series.isEmpty()) return false
+            sync.addTitles(p.id, titles)
+            return true
+        } catch (e: Throwable) {
+            synchronized(filled) { filled.remove(cat.id) }
+            throw e
+        }
+    }
+
     private val resumeChecked = java.util.concurrent.ConcurrentHashMap<Long, Long>()
 
     /**

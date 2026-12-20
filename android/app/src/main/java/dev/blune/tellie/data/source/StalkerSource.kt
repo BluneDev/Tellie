@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -202,13 +203,16 @@ class StalkerClient(
     }
 
     /** Every row of a paged `get_ordered_list`, four pages at a time. */
-    suspend fun paged(vararg params: Pair<String, String>): List<JsonObject> {
+    suspend fun paged(vararg params: Pair<String, String>): List<JsonObject> = pagedUpTo(Int.MAX_VALUE, *params)
+
+    /** The first [maxPages] pages of a paged `get_ordered_list` (the newest titles, for `sortby=added`). */
+    suspend fun pagedUpTo(maxPages: Int, vararg params: Pair<String, String>): List<JsonObject> {
         suspend fun page(p: Int) = call(*params, "action" to "get_ordered_list", "p" to "$p") as? JsonObject
         val first = page(1) ?: return emptyList()
         val rows = first.rows().toMutableList()
         val perPage = first.str("max_page_items")?.toIntOrNull()?.takeIf { it > 0 } ?: rows.size.takeIf { it > 0 } ?: return rows
         val total = first.str("total_items")?.toIntOrNull() ?: return rows
-        val pages = (total + perPage - 1) / perPage
+        val pages = minOf((total + perPage - 1) / perPage, maxPages)
         // shortcut: the whole VOD list is imported (portals give 10–20 rows a page); load per category on demand if that is too slow.
         (2..pages).chunked(4).forEach { chunk ->
             val got = coroutineScope { chunk.map { async { page(it)?.rows().orEmpty() } }.awaitAll() }
@@ -230,6 +234,8 @@ class StalkerClient(
 }
 
 internal const val RATE_LIMIT_RETRIES = 6
+/** Categories asked for their first page at the same time during an import (the portal limits more than a few). */
+internal const val FIRST_PAGE_CONCURRENCY = 4
 /** How many times a page that times out is asked again. */
 internal const val TIMEOUT_RETRIES = 2
 
@@ -306,22 +312,48 @@ class StalkerSource(
         vod ?: run {
             val cats = categories(client.call("type" to "vod", "action" to "get_categories"), Kind.MOVIE)
             val movies = ArrayList<Movie>(); val series = ArrayList<Series>(); val seriesCats = LinkedHashSet<Category>()
-            cats.forEach { c ->
-                client.paged("type" to "vod", "category" to c.remoteId, "sortby" to "added").forEach { r ->
-                    val id = r.str("id") ?: return@forEach
-                    val name = r.str("name") ?: r.str("o_name") ?: id
-                    if (r.str("is_series") == "1") {
-                        series += Series("vod:$id", "vod:${c.remoteId}", name, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf), r.str("rating_imdb")?.toDoubleOrNull(), addedMs(r.str("added")))
-                        seriesCats += Category("vod:${c.remoteId}", c.name, Kind.SERIES)
-                    } else {
-                        val cmd = r.str("cmd") ?: return@forEach
-                        movies += Movie(id, c.remoteId, name, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf),
-                            r.str("rating_imdb")?.toDoubleOrNull(), StalkerLink(providerId, "vod", cmd).toString(), addedMs(r.str("added")))
-                    }
-                }
-            }
+            // First page of each category only, a few categories at a time: the rest of one comes when it is opened (completeCategory).
+            val gate = kotlinx.coroutines.sync.Semaphore(FIRST_PAGE_CONCURRENCY)
+            val rows = coroutineScope { cats.map { c -> async { gate.withPermit { client.pagedUpTo(1, "type" to "vod", "category" to c.remoteId, "sortby" to "added") } } }.awaitAll() }
+            cats.forEachIndexed { i, c -> addVodRows(rows[i], c, movies, series, seriesCats) }
             Vod(cats, movies, series, seriesCats.toList()).also { vod = it }
         }
+    }
+
+    private fun addVodRows(rows: List<JsonObject>, c: Category, movies: MutableList<Movie>, series: MutableList<Series>, seriesCats: MutableSet<Category>) {
+        rows.forEach { r ->
+            val id = r.str("id") ?: return@forEach
+            val name = r.str("name") ?: r.str("o_name") ?: id
+            if (r.str("is_series") == "1") {
+                series += Series("vod:$id", "vod:${c.remoteId}", name, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf), r.str("rating_imdb")?.toDoubleOrNull(), addedMs(r.str("added")))
+                seriesCats += Category("vod:${c.remoteId}", c.name, Kind.SERIES)
+            } else {
+                val cmd = r.str("cmd") ?: return@forEach
+                movies += Movie(id, c.remoteId, name, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf),
+                    r.str("rating_imdb")?.toDoubleOrNull(), StalkerLink(providerId, "vod", cmd).toString(), addedMs(r.str("added")))
+            }
+        }
+    }
+
+    override val firstPagesOnly get() = true
+
+    /** Every title of [cat], which the import left at its first page: a movie category, a "vod:" series category (series inside a movie list) or a series-module one. */
+    override suspend fun completeCategory(cat: Category): CategoryTitles {
+        val movies = ArrayList<Movie>(); val series = ArrayList<Series>(); val seriesCats = LinkedHashSet<Category>()
+        when {
+            cat.kind == Kind.MOVIE -> addVodRows(client.paged("type" to "vod", "category" to cat.remoteId, "sortby" to "added"), cat, movies, series, seriesCats)
+            cat.remoteId.startsWith("vod:") -> { // the same pages as the movie category it came from; only its series are wanted here
+                val from = Category(cat.remoteId.removePrefix("vod:"), cat.name, Kind.MOVIE)
+                addVodRows(client.paged("type" to "vod", "category" to from.remoteId, "sortby" to "added"), from, ArrayList(), series, seriesCats)
+            }
+            else -> series += seriesRows(client.paged("type" to "series", "category" to cat.remoteId), cat.remoteId)
+        }
+        return CategoryTitles(movies, series, seriesCats.toList())
+    }
+
+    private fun seriesRows(rows: List<JsonObject>, categoryId: String) = rows.mapNotNull { r ->
+        val id = r.str("id") ?: return@mapNotNull null
+        Series(id, categoryId, r.str("name") ?: id, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf), r.str("rating_imdb")?.toDoubleOrNull())
     }
 
     override suspend fun vodCategories() = vod().categories
@@ -338,12 +370,10 @@ class StalkerSource(
 
     override suspend fun series(): List<Series> {
         val own = optional {
-            categories(client.call("type" to "series", "action" to "get_categories"), Kind.SERIES).flatMap { c ->
-                client.paged("type" to "series", "category" to c.remoteId).mapNotNull { r ->
-                    val id = r.str("id") ?: return@mapNotNull null
-                    Series(id, c.remoteId, r.str("name") ?: id, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf), r.str("rating_imdb")?.toDoubleOrNull())
-                }
-            }
+            val cats = categories(client.call("type" to "series", "action" to "get_categories"), Kind.SERIES)
+            val gate = kotlinx.coroutines.sync.Semaphore(FIRST_PAGE_CONCURRENCY)
+            val rows = coroutineScope { cats.map { c -> async { gate.withPermit { client.pagedUpTo(1, "type" to "series", "category" to c.remoteId) } } }.awaitAll() }
+            cats.flatMapIndexed { i, c -> seriesRows(rows[i], c.remoteId) }
         }
         return own + vod().series
     }
