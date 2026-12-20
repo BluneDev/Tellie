@@ -86,6 +86,7 @@ public partial class ShellWindow : Window
         PageHost.Margin = new Thickness(side ? SideMenu : 0, 0, 0, 0);
         NavShade.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
         _logo.Width = _logo.Height = side ? 34 : 24;
+        _logo.Margin = side ? new Thickness(0) : new Thickness(0, 0, 14, 0); // the gap to the tabs belongs to the top look only: in the side menu it pushed the logo off the middle
         _home ??= Tv.Button("TvTab", _logo, OpenCategories);
         _home.ToolTip = "Categories";
         _home.Background = Brushes.Transparent; // no wash behind the logo on hover
@@ -94,6 +95,9 @@ public partial class ShellWindow : Window
         _home.Margin = side ? new Thickness(0, 13, 0, 11) : new Thickness(0, 0, 11, 0);
         _home.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         _home.VerticalAlignment = VerticalAlignment.Center;
+        _home.HorizontalContentAlignment = HorizontalAlignment.Center; // the picture in the middle of its button, level with the menu items below
+        _home.VerticalContentAlignment = VerticalAlignment.Center;
+        _logo.HorizontalAlignment = HorizontalAlignment.Center;
         var wasFocused = _tabs.FirstOrDefault(t => t.Value.IsKeyboardFocused).Key;
         Nav.Children.Clear();
         _tabs.Clear();
