@@ -69,6 +69,12 @@ public sealed class GuideGrid : FrameworkElement
     public ChannelItem? Channel => _row >= 0 && _row < _channels.Count ? _channels[_row] : null;
     public Programme? Programme => Channel is { } c ? At(c.Id, _cursorTime) : null;
 
+    /// <summary>The pointer has left the guide, so no row is shown as selected.</summary>
+    public bool PointerAway => _cursorHidden;
+
+    /// <summary>What is on a channel this minute, if its guide has been read.</summary>
+    public Programme? OnNow(ChannelItem channel) => At(channel.Id, DateTime.Now);
+
     public void SetChannels(IReadOnlyList<ChannelItem> channels)
     {
         // The same channels in the same order, as after moving one by hand: stay where you are.
@@ -184,7 +190,7 @@ public sealed class GuideGrid : FrameworkElement
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (_cursorHidden) { _cursorHidden = false; InvalidateVisual(); }
+        if (_cursorHidden) { _cursorHidden = false; InvalidateVisual(); CursorChanged?.Invoke(); }
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var handled = true;
         switch (key)
@@ -391,6 +397,7 @@ public sealed class GuideGrid : FrameworkElement
         base.OnMouseLeave(e);
         if (_carrying || _dragging || IsMouseCaptured || _cursorHidden) return;
         _cursorHidden = true; InvalidateVisual();
+        CursorChanged?.Invoke(); // the hero goes back to the channel that is playing
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -412,7 +419,7 @@ public sealed class GuideGrid : FrameworkElement
         _lastPointer = screen;
         if (!Hit(e.GetPosition(this), out var row, out _, out var time)) return;
         if (!IsKeyboardFocused) Focus();
-        if (_cursorHidden) { _cursorHidden = false; InvalidateVisual(); }
+        if (_cursorHidden) { _cursorHidden = false; InvalidateVisual(); CursorChanged?.Invoke(); }
         if (row == _row && At(_channels[row].Id, time) == Programme) return;
         _row = row; _cursorTime = time;
         Changed();

@@ -200,6 +200,12 @@ public partial class LiveTvView : UserControl, ITvPage
     {
         var channel = Guide.Channel;
         var programme = Guide.Programme;
+        // With the pointer away no row is highlighted, so the panel shows what is playing rather than the last row the mouse crossed.
+        if (Guide.PointerAway && _vm?.Channels.FirstOrDefault(c => c.IsPlaying) is { } playing)
+        {
+            channel = playing;
+            programme = Guide.OnNow(playing);
+        }
         var shown = (channel?.Id, programme?.Start);
         if (shown != _heroShown) { _heroShown = shown; Motion.Pulse(Hero); }
         HeroMeta.Children.Clear();
