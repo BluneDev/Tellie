@@ -216,6 +216,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- Sports ----
     public bool SpoilerFree { get => S.SpoilerFree; set => Set(s => s.SpoilerFree = value); }
     public bool SportsReminders { get => S.SportsReminders; set => Set(s => s.SportsReminders = value); }
+    public bool ReminderSwitchesChannel { get => S.ReminderSwitchesChannel; set => Set(s => s.ReminderSwitchesChannel = value); }
     public int SportsReminderMinutes { get => S.SportsReminderMinutes; set => Set(s => s.SportsReminderMinutes = value); }
     private void OnLeagueToggled(SelectableItem i) => _store.Update(s => { s.SportsLeagues.Remove(i.Key); if (i.IsOn) s.SportsLeagues.Add(i.Key); });
     [RelayCommand] private void SaveTeams() { var t = TeamsText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList(); _store.Update(s => s.SportsTeams = t); _status.Info("Teams saved"); }

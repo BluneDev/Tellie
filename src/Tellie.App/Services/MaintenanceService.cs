@@ -21,6 +21,7 @@ public sealed class MaintenanceService : IDisposable
     private readonly ParentalService _parental;
     private readonly EspnClient _espn;
     private readonly StatusService _status;
+    private readonly PlaybackService _play;
     private readonly ILogger<MaintenanceService>? _log;
     private readonly HashSet<string> _fired = new();
     private readonly SemaphoreSlim _busy = new(1, 1);
@@ -29,9 +30,9 @@ public sealed class MaintenanceService : IDisposable
     private DateTime _lastSports = DateTime.MinValue, _lastPurge = DateTime.MinValue;
 
     public MaintenanceService(SettingsStore settings, ProviderCache providers, PlaylistSyncService sync, EpgService epgSvc, EpgRepository epg, UserDataRepository user,
-        ChannelIndex index, ParentalService parental, EspnClient espn, StatusService status, ILogger<MaintenanceService>? log = null)
+        ChannelIndex index, ParentalService parental, EspnClient espn, StatusService status, PlaybackService play, ILogger<MaintenanceService>? log = null)
     {
-        _settings = settings; _providers = providers; _sync = sync; _epgSvc = epgSvc; _epg = epg; _user = user; _index = index; _parental = parental; _espn = espn; _status = status; _log = log;
+        _settings = settings; _providers = providers; _sync = sync; _epgSvc = epgSvc; _epg = epg; _user = user; _index = index; _parental = parental; _espn = espn; _status = status; _play = play; _log = log;
     }
 
     public void Start()
@@ -140,6 +141,7 @@ public sealed class MaintenanceService : IDisposable
         {
             var key = r.ChannelId + ":" + r.ProgrammeStart;
             if (now - r.ProgrammeStart > 10 * 60_000) { await _user.RemoveReminderAsync(r.ChannelId, r.ProgrammeStart); _fired.Remove(key); continue; }
+            await SwitchIfStartedAsync(r, key, now);
             if (!ReminderTiming.IsDue(r, now, _settings.Current.SportsReminderMinutes) || !_fired.Add(key)) continue;
             var channel = r.ChannelId > 0 ? (await _index.ByIdAsync(r.ChannelId))?.DisplayName : null;
             var mins = (int)Math.Round((r.ProgrammeStart - now) / 60000.0);
@@ -148,5 +150,19 @@ public sealed class MaintenanceService : IDisposable
         }
     }
 
+
+    private readonly HashSet<string> _switched = new();
+
+    /// <summary>At the programme's start, with the setting on, changes to its channel (not over a movie, episode or recording).</summary>
+    private async Task SwitchIfStartedAsync(Reminder r, string key, long now)
+    {
+        if (now < r.ProgrammeStart || now - r.ProgrammeStart > 2 * 60_000 || _switched.Contains(key)) return; // not for one that began long ago (the app was closed)
+        _switched.Add(key);
+        var onDemand = _play.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode or PlaybackKind.Recording or PlaybackKind.CatchUp;
+        if (!ReminderTiming.ShouldSwitch(r, _settings.Current.ReminderSwitchesChannel, onDemand)) return;
+        var channel = await _index.ByIdAsync(r.ChannelId);
+        if (channel == null) return; // removed in a later update: the notice alone
+        Ui.Post(async () => { try { await _play.PlayChannelAsync(channel); } catch { } });
+    }
     public void Dispose() { _fast?.Dispose(); _slow?.Dispose(); }
 }

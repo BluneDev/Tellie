@@ -60,6 +60,8 @@ public sealed class AppSettings
     public bool OkFullScreen { get; set; }
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;
+    /// <summary>A programme reminder also changes to its channel when the programme starts.</summary>
+    public bool ReminderSwitchesChannel { get; set; }
     public bool StartMinimisedToTray { get; set; }
     public bool StartMaximised { get; set; } = true; // the window, not full screen
     /// <summary>Closing the window only puts Tellie away (for reminders and recordings). Off for a new install: people expect the X to quit.</summary>

@@ -25,3 +25,13 @@ public class ReminderTimingTests
     public void A_programme_reminder_still_comes_two_minutes_early(int minutesBefore, bool due) =>
         Assert.Equal(due, ReminderTiming.IsDue(Programme, Before(minutesBefore), 15));
 }
+
+public class ReminderSwitchTests
+{
+    private static Reminder Programme => new() { ChannelId = 7, ProgrammeStart = 1 };
+
+    [Fact] public void Switches_when_on_and_a_channel_reminder_and_nothing_on_demand_is_playing() => Assert.True(ReminderTiming.ShouldSwitch(Programme, true, false));
+    [Fact] public void Never_switches_for_a_game_reminder() => Assert.False(ReminderTiming.ShouldSwitch(new Reminder { ChannelId = 0 }, true, false));
+    [Fact] public void Never_switches_while_a_movie_or_recording_plays() => Assert.False(ReminderTiming.ShouldSwitch(Programme, true, true));
+    [Fact] public void Off_never_switches() => Assert.False(ReminderTiming.ShouldSwitch(Programme, false, false));
+}
