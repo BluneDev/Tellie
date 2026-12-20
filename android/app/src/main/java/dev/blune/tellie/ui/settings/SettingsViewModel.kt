@@ -147,6 +147,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val again = mutableSetOf<Long>()
 
     /** Turns loading [kind] from [p] on (then updates the playlist so it's fetched now) or off (removed at once). */
+    /** Moves a playlist one place up (-1) or down (+1) in your order. */
+    fun movePlaylist(id: Long, direction: Int) { viewModelScope.launch { c.db.providerDao().move(id, direction) } }
+
     fun setLoads(p: dev.blune.tellie.data.db.ProviderEntity, kind: Kind, on: Boolean) {
         viewModelScope.launch {
             // The row passed in can be stale after a quick second toggle: start from what's saved.

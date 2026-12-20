@@ -38,8 +38,8 @@ abstract class ProviderDao {
     @Update protected abstract suspend fun updateRaw(p: ProviderEntity)
     @Query("SELECT * FROM provider WHERE id = :id") protected abstract suspend fun getRaw(id: Long): ProviderEntity?
     @Query("SELECT * FROM provider WHERE id = :id") protected abstract fun observeRaw(id: Long): Flow<ProviderEntity?>
-    @Query("SELECT * FROM provider ORDER BY name") protected abstract fun observeAllRaw(): Flow<List<ProviderEntity>>
-    @Query("SELECT * FROM provider ORDER BY name") protected abstract suspend fun allRaw(): List<ProviderEntity>
+    @Query("SELECT * FROM provider ORDER BY position, name") protected abstract fun observeAllRaw(): Flow<List<ProviderEntity>>
+    @Query("SELECT * FROM provider ORDER BY position, name") protected abstract suspend fun allRaw(): List<ProviderEntity>
 
     suspend fun insert(p: ProviderEntity): Long = insertRaw(p.sealed())
     suspend fun update(p: ProviderEntity) = updateRaw(p.sealed())
@@ -48,9 +48,20 @@ abstract class ProviderDao {
     fun observe(id: Long): Flow<ProviderEntity?> = observeRaw(id).map { it?.opened() }
     fun observeAll(): Flow<List<ProviderEntity>> = observeAllRaw().map { l -> l.map { it.opened() } }
     suspend fun all(): List<ProviderEntity> = allRaw().map { it.opened() }
-    @Query("SELECT id FROM provider ORDER BY name") abstract suspend fun ids(): List<Long>
+    @Query("UPDATE provider SET position = :position WHERE id = :id") abstract suspend fun setPosition(id: Long, position: Int)
+    /** Moves a playlist one place up (-1) or down (+1) in your order. At either end, or for an unknown id, nothing happens. */
+    @androidx.room.Transaction
+    open suspend fun move(id: Long, direction: Int) {
+        val order = allRaw().map { it.id }.toMutableList()
+        val i = order.indexOf(id)
+        val j = i + Integer.signum(direction)
+        if (i < 0 || j < 0 || j >= order.size) return
+        java.util.Collections.swap(order, i, j)
+        order.forEachIndexed { n, pid -> setPosition(pid, n + 1) }
+    }
+    @Query("SELECT id FROM provider ORDER BY position, name") abstract suspend fun ids(): List<Long>
     /** Playlists that can have live TV (not Plex, Jellyfin, Emby, Stremio or a network share), by name. */
-    @Query("SELECT id FROM provider WHERE type NOT IN ('PLEX', 'JELLYFIN', 'STREMIO', 'EMBY', 'SMB') ORDER BY name") abstract suspend fun liveIds(): List<Long>
+    @Query("SELECT id FROM provider WHERE type NOT IN ('PLEX', 'JELLYFIN', 'STREMIO', 'EMBY', 'SMB') ORDER BY position, name") abstract suspend fun liveIds(): List<Long>
     /** Rows whose login is still plain text (saved before encryption), as stored. */
     suspend fun unsealed(): List<ProviderEntity> = allRaw().filter { !Secrets.isEncrypted(it.url) }
     @Query("UPDATE provider SET nameStrip = :s WHERE id = :id") abstract suspend fun setNameStrip(id: Long, s: String)

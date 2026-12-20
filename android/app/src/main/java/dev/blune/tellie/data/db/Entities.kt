@@ -54,6 +54,8 @@ data class ProviderEntity(
     @ColumnInfo(defaultValue = "") val skipLibraries: String = "",
     /** #149: added to catch-up start/stop times when the provider's archive runs off from its guide (minutes). */
     @ColumnInfo(defaultValue = "0") val catchUpOffsetMinutes: Int = 0,
+    /** Your order of playlists: 1, 2, 3 once moved; 0 until then (they then sort by name). */
+    @ColumnInfo(defaultValue = "0") val position: Int = 0,
 ) {
     fun loads(kind: dev.blune.tellie.data.model.Kind) = kind.name !in contentOff.split(',')
 }

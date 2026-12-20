@@ -120,6 +120,8 @@ fun PlaylistPage(
             if (on || activeId != id) vm.setEnabled(id, on)
             else providers.filter { it.id != id && it.enabled }.minByOrNull { it.type.mediaServer }?.let { vm.setEnabled(id, false); onUse(it.id) }
         }
+        SettingRow(stringResource(R.string.v13_move_up), "", null) { vm.movePlaylist(id, -1) }
+        SettingRow(stringResource(R.string.v13_move_down), "", null) { vm.movePlaylist(id, +1) }
         if (p.type == dev.blune.tellie.data.db.ProviderType.XTREAM) AccountRow(vm, p)
         SettingRow(stringResource(if (plex) R.string.set_a_update_server else R.string.set_a_update_playlist), update[id] ?: updatedLabel(p.lastSync), null) { vm.updatePlaylist(id) }
         listOf(dev.blune.tellie.data.model.Kind.LIVE to R.string.set_a_kind_live, dev.blune.tellie.data.model.Kind.MOVIE to R.string.set_a_kind_movies, dev.blune.tellie.data.model.Kind.SERIES to R.string.set_a_kind_series).filter { !plex || it.first != dev.blune.tellie.data.model.Kind.LIVE }.forEach { (kind, labelRes) ->
