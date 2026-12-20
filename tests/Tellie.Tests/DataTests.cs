@@ -270,6 +270,24 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task A_name_search_reaches_titles_past_the_five_thousand_a_list_shows()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = new CatalogueData { Kinds = { Kind.Movie, Kind.Series } };
+        d.Categories.Add(new Category { Kind = Kind.Series, RemoteId = "s", Name = "Shows" });
+        for (var i = 0; i < 5200; i++) d.Series.Add(new Series { RemoteId = "a" + i, Name = $"A{i:0000} show", CategoryRemoteId = "s" });
+        d.Series.Add(new Series { RemoteId = "z", Name = "EN - The Simpsons (1989)", CategoryRemoteId = "s" });
+        d.Series.Add(new Series { RemoteId = "p", Name = "100% Wolf", CategoryRemoteId = "s" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+        var az = CatalogueRepository.VodSortKey.Az;
+
+        Assert.DoesNotContain(await f.Cat.GetSeriesAsync(null, pid, az), s => s.Name.Contains("Simpsons"));
+        Assert.Single(await f.Cat.GetSeriesAsync(null, pid, az, name: "the simpson"));
+        Assert.Equal("100% Wolf", Assert.Single(await f.Cat.GetSeriesAsync(null, pid, az, name: "100%")).Name); // % is a letter, not a wildcard
+    }
+
+    [Fact]
     public async Task Each_film_and_series_category_counts_its_own_titles()
     {
         using var f = new Fixture();

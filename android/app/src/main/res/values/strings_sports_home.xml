@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sports_home">Home</string>
+    <string name="sports_home">My Sport</string>
     <string name="sports_upcoming">Upcoming</string>
     <string name="sports_find_team">Find a team</string>
     <string name="sports_competitions">Competitions</string>

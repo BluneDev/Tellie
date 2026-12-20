@@ -272,28 +272,34 @@ public sealed class CatalogueRepository
     private const string NotHidden = "(@cat IS NOT NULL OR categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE hidden=1))";
     private static readonly string NotAdult = $"(@noAdult=0 OR (NOT {AdultFilter.Title("name")} AND (categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE {AdultFilter.Category("name")}))))";
 
-    public async Task<List<Movie>> GetMoviesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
+    /// <summary>A name typed in a search box as a LIKE pattern (anywhere in the name), or null for no filter.</summary>
+    private static string? NameLike(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : "%" + text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
+    public async Task<List<Movie>> GetMoviesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000, string? name = null)
     {
         await using var c = await _db.OpenAsync();
         return (await c.QueryAsync<Movie>($"""
             SELECT * FROM movie
             WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
+              AND (@name IS NULL OR name LIKE @name ESCAPE '\')
               AND {NotHidden}
               AND {NotAdult}
             ORDER BY {Order(sort)} LIMIT @limit
-            """, new { cat = categoryId, pid = providerId, limit, noAdult = NoAdult })).ToList();
+            """, new { cat = categoryId, pid = providerId, limit, noAdult = NoAdult, name = NameLike(name) })).ToList();
     }
 
-    public async Task<List<Series>> GetSeriesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000)
+    public async Task<List<Series>> GetSeriesAsync(long? categoryId, long? providerId, VodSortKey sort, int limit = 5000, string? name = null)
     {
         await using var c = await _db.OpenAsync();
         return (await c.QueryAsync<Series>($"""
             SELECT * FROM series
             WHERE providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@cat IS NULL OR categoryId=@cat) AND (@pid IS NULL OR providerId=@pid)
+              AND (@name IS NULL OR name LIKE @name ESCAPE '\')
               AND {NotHidden}
               AND {NotAdult}
             ORDER BY {Order(sort)} LIMIT @limit
-            """, new { cat = categoryId, pid = providerId, limit, noAdult = NoAdult })).ToList();
+            """, new { cat = categoryId, pid = providerId, limit, noAdult = NoAdult, name = NameLike(name) })).ToList();
     }
 
     public async Task<Movie?> GetMovieAsync(long id)

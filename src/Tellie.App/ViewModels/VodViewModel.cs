@@ -202,7 +202,13 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     }
 
     partial void OnSelectedCategoryChanged(CategoryItem? value) { if (value != null) _ = LoadItemsAsync(value); }
-    partial void OnFilterChanged(string value) => Rebuild();
+    // A category lists at most 5000 titles, so a search asks the database for matches instead of filtering what is already loaded
+    // (the first 5000 of "All series" left out most titles). Favourites and Continue Watching are short and are filtered here.
+    partial void OnFilterChanged(string value)
+    {
+        if (SelectedCategory is { Key: not ("fav" or "continue") } cat) _ = LoadItemsAsync(cat);
+        else Rebuild();
+    }
 
     public VodSort SortOrder => _settings.Current.VodSort;
     public PosterSize PosterSize => _settings.Current.PosterSize;
@@ -304,8 +310,8 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                     }
                     break;
                 case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
-                case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort)).Cast<object>()); break;
-                default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>()); break;
+                case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort, name: Filter)).Cast<object>()); break;
+                default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>()); break;
             }
             if (ticket != _ticket) return;
             _all = list.Select(m => new VodItem(m, favs.Contains(m is Movie mm ? mm.Id : ((Series)m).Id))).ToList();

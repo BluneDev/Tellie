@@ -19,8 +19,11 @@ public static class PillReorder
     /// <param name="moved">Called with the competition and its new place among the movable ones.</param>
     public static void Attach(StackPanel list, IReadOnlyList<(Button Pill, League? League)> items, Action<League, int> moved)
     {
-        var movable = items.Where(i => i.League != null).ToList();
-        if (movable.Count < 2) return;
+        var fixedSet = items.Where(i => i.League != null).ToList();
+        // In the order they are on screen now: the list may have been rearranged in place.
+        List<(Button Pill, League? League)> Movable() => fixedSet.OrderBy(i => list.Children.IndexOf(i.Pill)).ToList();
+        var movable = fixedSet;
+        if (fixedSet.Count < 2) return;
         list.AllowDrop = true;
         Point? down = null;
         Button? dragging = null;
@@ -59,9 +62,10 @@ public static class PillReorder
             {
                 if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.Up or Key.Down)) return;
                 e.Handled = true;
-                var at = movable.FindIndex(m => m.Pill == p);
+                var ordered = Movable();
+                var at = ordered.FindIndex(m => m.Pill == p);
                 var to = at + (e.Key == Key.Up ? -1 : 1);
-                if (to >= 0 && to < movable.Count) moved(l, to);
+                if (to >= 0 && to < ordered.Count) moved(l, to);
             };
         }
 
@@ -72,7 +76,7 @@ public static class PillReorder
             e.Handled = true;
             Clear();
             var place = PlaceAt(e.GetPosition(list).Y, dragging);
-            var others = movable.Where(m => m.Pill != dragging).ToList();
+            var others = Movable().Where(m => m.Pill != dragging).ToList();
             if (place < others.Count) others[place].Pill.Margin = Gap;
         };
         list.DragLeave += (_, _) => Clear();
@@ -84,7 +88,7 @@ public static class PillReorder
             if (league == null) return;
             e.Handled = true;
             var place = PlaceAt(e.GetPosition(list).Y, movable.First(m => m.League == league).Pill);
-            if (place != movable.FindIndex(m => m.League == league)) moved(league, place);
+            if (place != Movable().FindIndex(m => m.League == league)) moved(league, place);
         };
     }
 }

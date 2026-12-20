@@ -42,7 +42,7 @@ public sealed class GuideGrid : FrameworkElement
     /// <summary>Every recording that could mark a programme: scheduled, running, or kept.</summary>
     public IReadOnlyList<RecordedSpan> Recordings { get; set; } = Array.Empty<RecordedSpan>();
     public bool ShowNumbers { get; set; } = true;
-    /// <summary>The trial look: rounder, borderless cells, progress through the current programme, a coloured now line.</summary>
+    /// <summary>The Alternative UI: rounder, borderless cells, progress through the current programme, a coloured now line.</summary>
     public bool Modern { get; set; }
     public int Rows { get; set; } = 7;
 

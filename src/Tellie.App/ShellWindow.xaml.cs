@@ -126,6 +126,7 @@ public partial class ShellWindow : Window
             new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x39, 0x35)), VerticalAlignment = VerticalAlignment.Center },
             Tv.Text("LIVE", side ? 9 : 11, FontWeights.Bold).With(margin: new Thickness(6, 0, 0, 0))), BackToLive);
         _watching.ToolTip = "Back to live TV";
+        if (_settings.Current.ModernLayout) Tv.SetRadius(_watching, new CornerRadius(20)); // the Alternative UI: a round pill
         _watching.Padding = new Thickness(10, 5, 10, 5);
         _watching.Margin = side ? new Thickness(7, 10, 7, 0) : new Thickness(12, 0, 0, 0);
         _watching.VerticalAlignment = VerticalAlignment.Center;

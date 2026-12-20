@@ -44,7 +44,7 @@ public partial class SportsView : UserControl, ITvPage
         {
             if (_vm != null || DataContext is not SportsViewModel vm) return;
             _vm = vm;
-            vm.Changed += () => _ = ShowAsync(keepFocus: true);
+            vm.Changed += () => { if (_skipChanged) { _skipChanged = false; return; } _ = ShowAsync(keepFocus: true); };
             BuildPills();
             _ = ShowAsync(keepFocus: false);
         };
@@ -79,7 +79,7 @@ public partial class SportsView : UserControl, ITvPage
         Picker.Children.Clear();
         Picker.Children.Add(Tv.Muted("Sport", 11).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 6, 0)));
         Picker.Children.Add(sport);
-        foreach (var (key, label) in new[] { ("home", "Home"), ("games", "Games"), ("upcoming", "Upcoming"), ("standings", "Standings"), ("settings", "SportsHub settings") })
+        foreach (var (key, label) in new[] { ("home", "My Sport"), ("games", "Games"), ("upcoming", "Upcoming"), ("standings", "Standings"), ("settings", "SportsHub settings") })
         {
             var pill = Tv.Button("TvPill", label, () => Go(key));
             Tv.SetSelected(pill, key == _page);
@@ -92,6 +92,26 @@ public partial class SportsView : UserControl, ITvPage
     }
 
     private Button? _findPill;
+    private bool _skipChanged; // the next change was made by this page and is already on screen
+
+    /// <summary>
+    /// A competition dragged to a new place: the buttons are moved where they are and the order saved, without drawing the page again
+    /// (which blanked it and brought it back).
+    /// </summary>
+    private void MoveLeagueInPlace(StackPanel side, IReadOnlyList<(Button Pill, League? League)> pills, IReadOnlyList<League> shown, League moved, int to)
+    {
+        var order = pills.Where(p => p.League != null).Select(p => p.Pill).OrderBy(b => side.Children.IndexOf(b)).ToList();
+        var pill = pills.First(p => p.League == moved).Pill;
+        order.Remove(pill);
+        var at = Math.Clamp(to, 0, order.Count);
+        side.Children.Remove(pill);
+        var slot = at < order.Count ? side.Children.IndexOf(order[at]) : side.Children.IndexOf(order[^1]) + 1;
+        side.Children.Insert(slot, pill);
+        _skipChanged = true;
+        _vm!.MoveLeague(shown, moved, to);
+        Dispatcher.BeginInvoke(() => _skipChanged = false, System.Windows.Threading.DispatcherPriority.ApplicationIdle); // in case no change followed
+        Tv.FocusLater(pill);
+    }
 
     private void Go(string page)
     {
@@ -1012,17 +1032,24 @@ public partial class SportsView : UserControl, ITvPage
 
         var side = new StackPanel { Margin = new Thickness(8) };
         var pills = new List<(Button, League?)>();
+        Func<Task> reload = () => Task.CompletedTask;
         foreach (var l in followed.Cast<League?>().Prepend(null))
         {
             var league = l;
-            var pill = Tv.Button("TvPill", l?.Name ?? "All favourites", () => { _upcomingLeague = league; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 0, 5));
+            // Another competition: only the fixtures change. The list beside them stays, and so do the old fixtures until the new ones are ready.
+            var pill = Tv.Button("TvPill", l?.Name ?? "All favourites", () =>
+            {
+                _upcomingLeague = league;
+                foreach (var (p, pl) in pills) Tv.SetSelected(p, pl == league);
+                _ = reload();
+            }, new Thickness(0, 0, 0, 5));
             pill.Tag = "upcoming" + l?.Key;
             pill.HorizontalAlignment = HorizontalAlignment.Left;
             Tv.SetSelected(pill, l == _upcomingLeague);
             side.Children.Add(pill);
             pills.Add((pill, l));
         }
-        PillReorder.Attach(side, pills, (moved, to) => vm.MoveLeague(followed, moved, to));
+        PillReorder.Attach(side, pills, (moved, to) => MoveLeagueInPlace(side, pills, followed, moved, to));
         side.Children.Add(ReorderHint());
         var sidePanel = Panel(Scroll(side));
         sidePanel.Margin = new Thickness(0, 6, 14, 0);
@@ -1037,7 +1064,10 @@ public partial class SportsView : UserControl, ITvPage
         main.Children.Add(note);
 
         // What was received last time is drawn at once; the channels and the newest scores follow when they are found.
-        await ShowSavedThenFreshAsync(ticket, async saved =>
+        reload = () => LoadFixtures(++_ticket);
+        await LoadFixtures(ticket);
+
+        Task LoadFixtures(int t) => ShowSavedThenFreshAsync(t, async saved =>
         {
             var games = await vm.UpcomingAsync(_upcomingLeague == null ? followed : new[] { _upcomingLeague });
             if (games.Count == 0)
@@ -1088,17 +1118,24 @@ public partial class SportsView : UserControl, ITvPage
 
         var side = new StackPanel { Margin = new Thickness(8) };
         var pills = new List<(Button, League?)>();
+        Func<Task> reload = () => Task.CompletedTask;
         foreach (var l in leagues)
         {
             var league = l;
-            var pill = Tv.Button("TvPill", l.Name, () => { _tableLeague = league; _ = ShowAsync(keepFocus: true); }, new Thickness(0, 0, 0, 5));
+            var pill = Tv.Button("TvPill", l.Name, () =>
+            {
+                // Only the table changes: the list stays, and the old table stays until the new one is ready.
+                _tableLeague = league;
+                foreach (var (p, pl) in pills) Tv.SetSelected(p, pl == league);
+                _ = reload();
+            }, new Thickness(0, 0, 0, 5));
             pill.Tag = "table" + l.Key;
             pill.HorizontalAlignment = HorizontalAlignment.Left;
             Tv.SetSelected(pill, l == _tableLeague);
             side.Children.Add(pill);
             pills.Add((pill, l));
         }
-        PillReorder.Attach(side, pills, (moved, to) => vm.MoveLeague(leagues, moved, to));
+        PillReorder.Attach(side, pills, (moved, to) => MoveLeagueInPlace(side, pills, leagues, moved, to));
         side.Children.Add(ReorderHint());
         var sidePanel = Panel(Scroll(side));
         sidePanel.Margin = new Thickness(0, 6, 14, 0);
@@ -1112,11 +1149,18 @@ public partial class SportsView : UserControl, ITvPage
         var note = Tv.Muted("Loading table…", 12);
         main.Children.Add(note);
 
-        var rows = await vm.StandingsForAsync(_tableLeague);
-        if (ticket != _ticket) return;
-        if (rows.Count == 0) { note.Text = "No table for this competition, or the score service could not be reached."; return; }
-        main.Children.Clear();
-        main.Children.Add(Table(rows, highlight: null, compact: false, _tableLeague));
+        reload = () => LoadTable(++_ticket);
+        await LoadTable(ticket);
+
+        async Task LoadTable(int t)
+        {
+            var shown = _tableLeague;
+            var rows = await vm.StandingsForAsync(shown);
+            if (t != _ticket) return;
+            main.Children.Clear();
+            if (rows.Count == 0) main.Children.Add(Tv.Muted("No table for this competition, or the score service could not be reached.", 12));
+            else main.Children.Add(Table(rows, highlight: null, compact: false, shown));
+        }
     }
 
     // ---- Keys ---------------------------------------------------------------------------------------------------------
