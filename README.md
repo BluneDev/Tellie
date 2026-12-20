@@ -11,23 +11,23 @@ or M3U) from a source you are entitled to use. It is a personal-use project.
 
 **TV guide**
 
-<img src="docs/screenshots/guide.jpg" alt="TV guide with six channels" width="100%">
+<img src="screenshots/guide.jpg" alt="TV guide with six channels" width="100%">
 
 **Player**
 
-<img src="docs/screenshots/player.jpg" alt="Player controls over a film" width="100%">
+<img src="screenshots/player.jpg" alt="Player controls over a film" width="100%">
 
 **SportsHub**
 
-<img src="docs/screenshots/sports.jpg" alt="SportsHub home with a followed team, its next game, featured games and the league table" width="100%">
+<img src="screenshots/sports.jpg" alt="SportsHub home with a followed team, its next game, featured games and the league table" width="100%">
 
 **Movies**
 
-<img src="docs/screenshots/movies.jpg" alt="Film posters" width="100%">
+<img src="screenshots/movies.jpg" alt="Film posters" width="100%">
 
 **Themes**
 
-<img src="docs/screenshots/themes.jpg" alt="Theme picker" width="100%">
+<img src="screenshots/themes.jpg" alt="Theme picker" width="100%">
 
 <sub>The channels and listings shown are made up. SportsHub shows real fixtures and club badges, which belong to their
 owners, as they come from ESPN. Films are the Blender Foundation's open movies:
