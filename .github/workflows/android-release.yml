@@ -20,6 +20,21 @@ jobs:
       # Keeps Gradle and the downloaded dependencies between runs, so a build no longer fetches and compiles everything again.
       - uses: gradle/actions/setup-gradle@v4
 
+      # The permanent release key, from two repository secrets (Settings > Secrets and variables > Actions). With it every build is
+      # signed alike, so a new build installs over the last. Without the secrets the build falls back to the debug key.
+      - name: Set up the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TELLIE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TELLIE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/tellie-release.jks"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=tellie\nkeyPassword=%s\n' "$RUNNER_TEMP/tellie-release.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
+            echo "TELLIE_KEYSTORE_PROPERTIES=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No release key secrets: this build is signed with the debug key."
+          fi
+
       - name: Build the release APK
         working-directory: android
         # Without the release key (kept outside the repo) the build is signed with the debug key: fine for a test build, but a
