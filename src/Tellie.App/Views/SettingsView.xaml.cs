@@ -384,6 +384,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Reminders");
                 Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
                 Toggle("Wrap Around Channel List", "Down on the last channel goes to the first", vm.WrapChannelList, v => vm.WrapChannelList = v);
+                Numbers("Skip Step", "How far the skip buttons and Left and Right jump", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);
                 Toggle("Switch Channel For Reminders", "When a reminded programme starts, change to its channel", vm.ReminderSwitchesChannel, v => vm.ReminderSwitchesChannel = v);
                 Row("Send a Test Reminder", "Shows one now, so you know what to look for", null, () => vm.TestReminderCommand.Execute(null));
                 Numbers("Remind Me", "How long before a game starts", new[] { 5, 10, 15, 30, 60 }, n => $"{n} minutes before", vm.SportsReminderMinutes, v => vm.SportsReminderMinutes = v);

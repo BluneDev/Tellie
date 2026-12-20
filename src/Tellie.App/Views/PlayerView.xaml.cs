@@ -320,8 +320,8 @@ public partial class PlayerView : UserControl
     }
 
     /// <summary>The circling arrow with the number of seconds beside it.</summary>
-    private static StackPanel Skip(string icon) =>
-        Tv.Row(Tv.Icon(icon, 10), new TextBlock { Text = "10", FontSize = 9, FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+    private static StackPanel Skip(string icon, int seconds) =>
+        Tv.Row(Tv.Icon(icon, 10), new TextBlock { Text = seconds.ToString(), FontSize = 9, FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
 
     private void BuildControls()
     {
@@ -337,9 +337,9 @@ public partial class PlayerView : UserControl
 
         // Pause sits in the middle of the window: what follows Forward is as wide as Stop.
         Control(CentreRow, Tv.Icon(Icons.Stop, 11), "Stop", () => vm.StopCommand.Execute(null));
-        Control(CentreRow, Skip(Icons.Back10), "Back 10 seconds", () => vm.SeekBackCommand.Execute(null));
+        Control(CentreRow, Skip(Icons.Back10, vm.Skip), $"Back {vm.Skip} seconds", () => vm.SeekBackCommand.Execute(null));
         _playButton = Control(CentreRow, Tv.Icon(Icons.Pause, 12), "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null));
-        Control(CentreRow, Skip(Icons.Forward), "Forward 10 seconds", () => vm.SeekForwardCommand.Execute(null));
+        Control(CentreRow, Skip(Icons.Forward, vm.Skip), $"Forward {vm.Skip} seconds", () => vm.SeekForwardCommand.Execute(null));
 
         // The way back to live, on live TV only: not on a film, an episode or a recording.
         _liveButton = live
