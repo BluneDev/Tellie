@@ -152,6 +152,8 @@ class MainActivity : ComponentActivity() {
                 LocalTheme provides theme,
                 dev.blune.tellie.ui.LocalShowNumbers provides app.settings.collectAsState().value.showChannelNumbers,
                 dev.blune.tellie.ui.LocalRailHoldJump provides app.settings.collectAsState().value.railHoldJump,
+                dev.blune.tellie.ui.LocalShowChannelCount provides app.settings.collectAsState().value.showChannelCount,
+                dev.blune.tellie.ui.LocalShowNavHints provides app.settings.collectAsState().value.showNavHints,
                 dev.blune.tellie.ui.LocalRailHoldSides provides app.settings.collectAsState().value.let { it.railHoldJump && it.railHoldSides },
                 dev.blune.tellie.ui.LocalLogoScale provides app.settings.collectAsState().value.logoSize.scale,
                 dev.blune.tellie.ui.LocalDescScrollMs provides app.settings.collectAsState().value.descScrollSec * 1000L,

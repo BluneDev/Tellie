@@ -37,6 +37,15 @@ fun ReminderPrompt(vm: LiveViewModel, onWatch: (dev.blune.tellie.data.db.Channel
     val looked by androidx.compose.runtime.produceState<Pair<ReminderEntity?, dev.blune.tellie.data.db.ChannelEntity?>>(null to null, r) { value = r to vm.reminderChannel(r) }
     // Unanswered (the app was in the background): it closes once the programme counts as gone.
     androidx.compose.runtime.LaunchedEffect(r) { kotlinx.coroutines.delay((r.programmeStart + REMIND_LATE - System.currentTimeMillis()).coerceAtLeast(0)); vm.answerReminder(r) }
+    // With "Switch channel for reminders" on: when the programme starts and the popup is still up, go to the channel (not over a film or episode).
+    val switchOn = vm.settings.collectAsState().value.reminderSwitchesChannel
+    androidx.compose.runtime.LaunchedEffect(r, switchOn) {
+        if (!switchOn) return@LaunchedEffect
+        kotlinx.coroutines.delay((r.programmeStart - System.currentTimeMillis()).coerceAtLeast(0))
+        val ch = vm.reminderChannel(r) ?: return@LaunchedEffect // removed in a later update: the popup alone
+        if (vm.player.isVodPlaying) return@LaunchedEffect
+        vm.answerReminder(r); onWatch(ch)
+    }
     if (looked.first != r) return
     val c = looked.second
     dev.blune.tellie.ui.MenuFrame(stringResource(R.string.live_reminder_title), onDismiss = { vm.answerReminder(r) }) { first ->

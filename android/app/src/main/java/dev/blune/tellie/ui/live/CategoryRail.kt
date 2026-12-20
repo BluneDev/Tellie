@@ -155,7 +155,7 @@ internal fun Rail(
                 modifier = Modifier.weight(1f))
             AppLogo(Modifier.size(60.dp))
         }
-        if (move == null && dev.blune.tellie.ui.LocalRailHoldJump.current) Text(stringResource(if (dev.blune.tellie.ui.LocalRailHoldSides.current) R.string.live_rail_jump_hint_sides else R.string.live_rail_jump_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted,
+        if (move == null && dev.blune.tellie.ui.LocalRailHoldJump.current && dev.blune.tellie.ui.LocalShowNavHints.current) Text(stringResource(if (dev.blune.tellie.ui.LocalRailHoldSides.current) R.string.live_rail_jump_hint_sides else R.string.live_rail_jump_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted,
             modifier = Modifier.padding(bottom = 8.dp))
         if (move != null) Text(stringResource(R.string.live_rail_move_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted,
             modifier = Modifier.padding(bottom = 8.dp))
@@ -189,7 +189,7 @@ internal fun Rail(
                             fontWeight = if (docked && rc.entry.key == selectedKey) FontWeight.SemiBold else null,
                             overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(RAIL_MARQUEE_TIMES) else Modifier))
-                        Text(rc.count.toString(), fontSize = 11.sp, color = if (f || isMoving) fg else LocalTheme.current.colors.muted)
+                        if (dev.blune.tellie.ui.LocalShowChannelCount.current) Text(rc.count.toString(), fontSize = 11.sp, color = if (f || isMoving) fg else LocalTheme.current.colors.muted)
                     }
                 }
             }
