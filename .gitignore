@@ -7,3 +7,6 @@ reference/
 TestResults/
 publish/
 artifacts/
+
+# Reddit post drafts and banners: kept on this PC, not in the repository
+docs/reddit/
