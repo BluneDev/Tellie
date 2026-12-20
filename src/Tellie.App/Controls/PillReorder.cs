@@ -27,6 +27,8 @@ public static class PillReorder
         list.AllowDrop = true;
         Point? down = null;
         Button? dragging = null;
+        Dictionary<Button, double>? mids = null;
+        int? gapAt = null; // where the gap is open now
 
         // Where a drop at this height would put the dragged button: after every other movable one whose middle is above it.
         int PlaceAt(double y, Button? skip)
@@ -35,13 +37,15 @@ public static class PillReorder
             foreach (var (pill, _) in movable)
             {
                 if (pill == skip) continue;
-                var middle = pill.TranslatePoint(new Point(0, pill.ActualHeight / 2), list).Y;
+                // Measured once when the drag began: with the live positions, opening the gap moved the buttons, which moved the place, which
+                // opened the gap somewhere else, and the list flickered.
+                var middle = mids != null && mids.TryGetValue(pill, out var m) ? m : pill.TranslatePoint(new Point(0, pill.ActualHeight / 2), list).Y;
                 if (middle < y) place++;
             }
             return place;
         }
 
-        void Clear() { foreach (var (pill, _) in movable) pill.Margin = new Thickness(0, 0, 0, 5); }
+        void Clear() { foreach (var (pill, _) in movable) pill.Margin = new Thickness(0, 0, 0, 5); gapAt = null; }
 
         foreach (var (pill, league) in movable)
         {
@@ -53,9 +57,10 @@ public static class PillReorder
                 var d = e.GetPosition(null) - down.Value;
                 if (Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance && Math.Abs(d.X) < SystemParameters.MinimumHorizontalDragDistance) return;
                 down = null;
+                mids = movable.ToDictionary(m => m.Pill, m => m.Pill.TranslatePoint(new Point(0, m.Pill.ActualHeight / 2), list).Y);
                 p.Opacity = 0.5;
                 try { DragDrop.DoDragDrop(p, new DataObject(Format, l.Key), DragDropEffects.Move); }
-                finally { p.Opacity = 1; Clear(); dragging = null; }
+                finally { p.Opacity = 1; Clear(); dragging = null; mids = null; gapAt = null; }
             };
             p.PreviewMouseLeftButtonUp += (_, _) => { down = null; dragging = null; };
             p.PreviewKeyDown += (_, e) =>
@@ -74,10 +79,12 @@ public static class PillReorder
             if (!e.Data.GetDataPresent(Format)) { e.Effects = DragDropEffects.None; return; }
             e.Effects = DragDropEffects.Move;
             e.Handled = true;
-            Clear();
             var place = PlaceAt(e.GetPosition(list).Y, dragging);
+            if (place == gapAt) return; // the gap is already there: leave the layout alone
+            Clear();
             var others = Movable().Where(m => m.Pill != dragging).ToList();
             if (place < others.Count) others[place].Pill.Margin = Gap;
+            gapAt = place;
         };
         list.DragLeave += (_, _) => Clear();
         list.Drop += (_, e) =>

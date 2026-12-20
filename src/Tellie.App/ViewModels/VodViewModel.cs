@@ -19,7 +19,7 @@ public sealed partial class VodItem : ObservableObject
     public long ProviderId => Model is Movie m ? m.ProviderId : ((Series)Model).ProviderId;
     public string Name => Model is Movie m ? m.Name : ((Series)Model).Name;
     public string? Poster => Model is Movie m ? m.Poster : ((Series)Model).Poster;
-    public int? Year => Model is Movie m ? m.Year : ((Series)Model).Year;
+    public int? Year => Model is Movie m ? TitleYear.Resolve(m.Year, m.Name) : TitleYear.Resolve(((Series)Model).Year, ((Series)Model).Name);
     public double? Rating => Model is Movie m ? m.Rating : ((Series)Model).Rating;
     public string YearText => Year?.ToString() ?? "";
     public string RatingText => Rating is > 0 ? Rating.Value.ToString("0.0") : "";

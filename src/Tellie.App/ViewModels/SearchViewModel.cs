@@ -30,6 +30,7 @@ public sealed partial class SearchViewModel : ObservableObject
     private readonly IPlayerHost _host;
     private readonly ParentalService _parental;
     private readonly UserDataRepository _user;
+    private readonly ProviderRepository _providers;
     private CancellationTokenSource? _cts;
 
     public ObservableCollection<SearchResult> Results { get; } = new();
@@ -43,8 +44,8 @@ public sealed partial class SearchViewModel : ObservableObject
     /// <summary>Raised when a movie or series result is chosen; the shell then opens that page.</summary>
     public event Action<Kind, long>? OpenVod;
 
-    public SearchViewModel(SearchRepository search, CatalogueRepository cat, EpgRepository epg, ChannelIndex index, PlaybackService play, IPlayerHost host, ParentalService parental, UserDataRepository user)
-    { _search = search; _cat = cat; _epg = epg; _index = index; _play = play; _host = host; _parental = parental; _user = user; }
+    public SearchViewModel(SearchRepository search, CatalogueRepository cat, EpgRepository epg, ChannelIndex index, PlaybackService play, IPlayerHost host, ParentalService parental, UserDataRepository user, ProviderRepository providers)
+    { _search = search; _cat = cat; _epg = epg; _index = index; _play = play; _host = host; _parental = parental; _user = user; _providers = providers; }
 
     /// <summary>What a result stands for when it is favourited: the channel for a channel or a programme, the title for a film or series.</summary>
     private static (long Provider, Kind Kind, long Id)? FavouriteKey(SearchResult r) => r.Target switch
@@ -84,15 +85,18 @@ public sealed partial class SearchViewModel : ObservableObject
             var hits = kinds.Count == 0 ? new List<SearchHit>() : await _search.SearchAsync(q, kinds, 120);
             var list = new List<SearchResult>();
             var chans = (await _index.AllAsync()).ToDictionary(c => c.Id);
+            // With more than one playlist each result says which one it is from.
+            var names = (await _providers.ListAsync()).ToDictionary(p => p.Id, p => p.Name);
+            string From(string detail, long provider) => names.Count > 1 && names.TryGetValue(provider, out var n) ? (detail.Length > 0 ? detail + " · " : "") + n : detail;
             foreach (var h in hits)
             {
                 if (cts.IsCancellationRequested) return;
                 if (h.Kind == Kind.Live && chans.TryGetValue(h.ItemId, out var c))
-                    list.Add(new SearchResult { Group = "Channels", Title = c.DisplayName, Detail = c.DisplayNumber is int n ? "Channel " + n : "", Logo = ChannelLogos.For(c), Badge = "LIVE", Target = c });
+                    list.Add(new SearchResult { Group = "Channels", Title = c.DisplayName, Detail = From(c.DisplayNumber is int num ? "Channel " + num : "", c.ProviderId), Logo = ChannelLogos.For(c), Badge = "LIVE", Target = c });
                 else if (h.Kind == Kind.Movie && await _cat.GetMovieAsync(h.ItemId) is { } m)
-                    list.Add(new SearchResult { Group = "Movies", Title = m.Name, Detail = m.Year?.ToString() ?? "", Logo = m.Poster, Badge = "MOVIE", Target = m });
+                    list.Add(new SearchResult { Group = "Movies", Title = m.Name, Detail = From(TitleYear.Resolve(m.Year, m.Name)?.ToString() ?? "", m.ProviderId), Logo = m.Poster, Badge = "MOVIE", Target = m });
                 else if (h.Kind == Kind.Series && await _cat.GetSeriesByIdAsync(h.ItemId) is { } s)
-                    list.Add(new SearchResult { Group = "Series", Title = s.Name, Detail = s.Year?.ToString() ?? "", Logo = s.Poster, Badge = "SERIES", Target = s });
+                    list.Add(new SearchResult { Group = "Series", Title = s.Name, Detail = From(TitleYear.Resolve(s.Year, s.Name)?.ToString() ?? "", s.ProviderId), Logo = s.Poster, Badge = "SERIES", Target = s });
             }
             if (IncludeGuide)
             {

@@ -37,6 +37,7 @@ public partial class VodView : UserControl, ITvPage
         public required StackPanel Posters;
         public List<VodItem>? Items;
         public bool Loading;
+        public Button? SeeAll;   // the last tile, which opens the whole category
         public int Current;
     }
 
@@ -72,7 +73,7 @@ public partial class VodView : UserControl, ITvPage
             if (_focused?.Model is not Movie m || _vm == null) return;
             var item = _focused;
             var full = await _vm.DetailAsync(m);
-            if (ReferenceEquals(item, _focused)) ShowHero(full.Name, full.Year, full.Rating, full.Genre, full.DurationSecs, full.Plot, full.Backdrop ?? full.Poster);
+            if (ReferenceEquals(item, _focused)) ShowHero(full.Name, TitleYear.Resolve(full.Year, full.Name), full.Rating, full.Genre, full.DurationSecs, full.Plot, full.Backdrop ?? full.Poster);
         };
         DataContextChanged += (_, _) => Attach(DataContext as VodViewModel);
         Loaded += (_, _) => Tint();
@@ -228,7 +229,8 @@ public partial class VodView : UserControl, ITvPage
     private void AddPosters(Row row, int upTo)
     {
         if (row.Items == null) return;
-        for (var i = row.Posters.Children.Count; i < Math.Min(upTo, row.Items.Count); i++)
+        var loaded = row.Posters.Children.Count - (row.SeeAll != null && row.Posters.Children.Contains(row.SeeAll) ? 1 : 0); // the "See all" tile is not a title
+        for (var i = loaded; i < Math.Min(upTo, row.Items.Count); i++)
         {
             var poster = Poster(row.Items[i]);
             var index = i;
@@ -245,6 +247,27 @@ public partial class VodView : UserControl, ITvPage
             poster.Margin = new Thickness(3, 0, 3, 0);
             row.Posters.Children.Add(poster);
         }
+        SeeAllTile(row);
+    }
+
+    /// <summary>"See all" at the start of the row, opening the category as a grid.</summary>
+    private void SeeAllTile(Row row)
+    {
+        if (row.Items == null || row.Items.Count == 0 || row.Category.Key == "continue") return; // Continue Watching is short and is not a list to browse
+        if (row.SeeAll == null)
+        {
+            var box = new Grid { Width = _size.Width, Height = _size.Height, Clip = new RectangleGeometry(new Rect(0, 0, _size.Width, _size.Height), 6, 6) };
+            box.SetResourceReference(Panel.BackgroundProperty, "TvCard");
+            box.Children.Add(Tv.Column(Tv.Icon(Icons.Chevron, 16).With(h: HorizontalAlignment.Center), Tv.Text("See all", 12, FontWeights.SemiBold).With(h: HorizontalAlignment.Center, margin: new Thickness(0, 8, 0, 0)))
+                .With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center));
+            var tile = Tv.Button("TvFrame", box, () => Pick(row.Category));
+            tile.VerticalAlignment = VerticalAlignment.Top;
+            tile.Margin = new Thickness(3, 0, 3, 0);
+            tile.ToolTip = "Show every title in " + row.Category.Name;
+            row.SeeAll = tile;
+        }
+        // On the left, before the first title; it stays there as more posters are added after the others.
+        if (!row.Posters.Children.Contains(row.SeeAll)) row.Posters.Children.Insert(0, row.SeeAll);
     }
 
     private readonly WheelPace _pace = new();
@@ -408,8 +431,8 @@ public partial class VodView : UserControl, ITvPage
     {
         if (ReferenceEquals(item, _focused)) return;
         _focused = item;
-        if (item.Model is Movie m) ShowHero(m.Name, m.Year, m.Rating, m.Genre, m.DurationSecs, m.Plot, m.Backdrop ?? m.Poster);
-        else if (item.Model is Series s) ShowHero(s.Name, s.Year, s.Rating, s.Genre, null, s.Plot, s.Backdrop ?? s.Poster);
+        if (item.Model is Movie m) ShowHero(m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, m.Backdrop ?? m.Poster);
+        else if (item.Model is Series s) ShowHero(s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, s.Backdrop ?? s.Poster);
         _detailDelay.Stop(); _detailDelay.Start();
     }
 
@@ -433,12 +456,21 @@ public partial class VodView : UserControl, ITvPage
             Text = name, FontSize = compact ? 26 : 40, FontWeight = FontWeights.ExtraBold, LineHeight = compact ? 30 : 44, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             TextWrapping = titleLines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxHeight = (compact ? 30 : 44) * titleLines, TextTrimming = TextTrimming.CharacterEllipsis,
         });
-        var meta = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, compact ? 3 : 7, 0, 0) };
-        void Add(string text, string? brush = null) => meta.Children.Add(Tv.Text(text, 12, brush: brush).With(margin: new Thickness(0, 0, 8, 0)));
+        var meta = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, compact ? 4 : 8, 0, 0)};
+        // Facts separated by a dot with room either side, the rating as a small outlined tag: one cramped straight line read poorly.
+        void Dot() { if (meta.Children.Count > 0) meta.Children.Add(Tv.Muted("·", 14, FontWeights.Bold).With(v: VerticalAlignment.Center, margin: new Thickness(9, 0, 9, 0))); }
+        void Add(string text) { Dot(); meta.Children.Add(Tv.Text(text, 12.5, FontWeights.Medium).With(v: VerticalAlignment.Center)); }
+        void Tag(string text)
+        {
+            Dot();
+            var tag = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1), VerticalAlignment = VerticalAlignment.Center, Child = Tv.Text(text, 12, FontWeights.SemiBold, "TvAccent") };
+            tag.SetResourceReference(Border.BorderBrushProperty, "TvAccent");
+            meta.Children.Add(tag);
+        }
         if (year != null) Add(year.ToString()!);
         if (extra != null) Add(extra);
         if (seconds is > 0) Add(seconds >= 3600 ? $"{seconds / 3600}h {seconds % 3600 / 60}m" : $"{seconds / 60}m");
-        if (rating is > 0) Add($"★ {rating:0.0}", "TvAccent");
+        if (rating is > 0) Tag($"★ {rating:0.0}");
         if (!string.IsNullOrWhiteSpace(genre)) Add(genre.Replace(", ", " · "));
         into.Children.Add(meta);
         if (!string.IsNullOrWhiteSpace(plot))
@@ -506,7 +538,7 @@ public partial class VodView : UserControl, ITvPage
 
         if (vm.Movie is { } m && !vm.IsSeries)
         {
-            AddHeading(DetailHead, m.Name, m.Year, m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2);
+            AddHeading(DetailHead, m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2);
             BackdropImage.Address = m.Backdrop ?? m.Poster;
             var credits = string.Join("  ·  ", new[] { m.Director == null ? null : "Director: " + m.Director, m.Cast == null ? null : "Cast: " + m.Cast }.Where(x => !string.IsNullOrWhiteSpace(x)));
             if (credits.Length > 0) DetailHead.Children.Add(Tv.Muted(credits, 10.5).With(margin: new Thickness(0, 9, 0, 0)));
@@ -535,7 +567,7 @@ public partial class VodView : UserControl, ITvPage
         else if (vm.Series is { } s)
         {
             var seasons = vm.Seasons.Count;
-            AddHeading(DetailHead, s.Name, s.Year, s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons");
+            AddHeading(DetailHead, s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons");
             BackdropImage.Address = s.Backdrop ?? s.Poster;
             var next = vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = vm.ContinueSeriesCommand.ExecuteAsync(null));
@@ -805,7 +837,7 @@ public partial class VodView : UserControl, ITvPage
     {
         if (index < 0 || index >= _rows.Count) return;
         var row = _rows[index];
-        var posters = row.Posters.Children.OfType<Button>().ToList();
+        var posters = row.Posters.Children.OfType<Button>().Where(b => b != row.SeeAll).ToList(); // the "See all" tile is not a title
         if (posters.Count > 0) { posters[Math.Min(row.Current, posters.Count - 1)].Focus(); return; }
         FillRows(index, index + 1);
         RowScroll.ScrollToVerticalOffset(index * _size.RowHeight);
@@ -825,7 +857,7 @@ public partial class VodView : UserControl, ITvPage
         if (_vm?.DetailOpen == true) return;
         var target = GridMode
             ? PosterGrid.Children.OfType<Button>().FirstOrDefault()
-            : _rows.SelectMany(r => r.Posters.Children.OfType<Button>()).FirstOrDefault();
+            : _rows.SelectMany(r => r.Posters.Children.OfType<Button>().Where(b => b != r.SeeAll)).FirstOrDefault();
         if (target != null) target.Focus();
         else { _focusFirst = GridMode; CategoryPill.Focus(); }
     }

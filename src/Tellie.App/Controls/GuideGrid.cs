@@ -17,7 +17,7 @@ namespace Tellie.App.Controls;
 public sealed class GuideGrid : FrameworkElement
 {
     // Wider than the original's 195: provider names such as "UK: SKY SPORTS MAIN EVENT SD" were cut off.
-    private const double ChannelCol = 290, DpPerMin = 5.9, HeaderHeight = 25;
+    private const double ChannelCol = 290, DpPerMin = 5.9, HeaderHeight = 29, HeaderGap = 4; // the last HeaderGap of the header is empty space, which keeps the first row off the line under the times
     public const double RowPitch = 38;
 
     private IReadOnlyList<ChannelItem> _channels = Array.Empty<ChannelItem>();
@@ -521,17 +521,17 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
         // Header: the day, then half hours.
         var day = _windowStart.Date == DateTime.Today ? "Today" : _windowStart.Date == DateTime.Today.AddDays(1) ? "Tomorrow" : _windowStart.ToString("ddd d MMM");
         var dayText = Text(day, 13, text, FontWeights.SemiBold);
-        dc.DrawText(dayText, new Point(0, HeaderHeight - 5 - dayText.Height));
+        dc.DrawText(dayText, new Point(0, HeaderHeight - HeaderGap - 5 - dayText.Height));
         double shiftX = (double)GetValue(ShiftXProperty), shiftY = (double)GetValue(ShiftYProperty);
         dc.PushClip(new RectangleGeometry(new Rect(ChannelCol, 0, Math.Max(0, width - ChannelCol), HeaderHeight)));
         var times = _windowStart.AddMinutes(-30 * Math.Ceiling(Math.Abs(shiftX) / (30 * DpPerMin)));
         for (var x = ChannelCol + (times - _windowStart).TotalMinutes * DpPerMin + shiftX; x < width; x += 30 * DpPerMin, times = times.AddMinutes(30))
         {
             var label = Text(times.ToString("HH:mm"), 11, muted, FontWeights.Normal);
-            dc.DrawText(label, new Point(x, HeaderHeight - 4 - label.Height));
+            dc.DrawText(label, new Point(x, HeaderHeight - HeaderGap - 4 - label.Height));
         }
         dc.Pop();
-        if (!Modern) dc.DrawRectangle(Ink(0x33), null, new Rect(0, HeaderHeight - 1, width, 1));
+        if (!Modern) dc.DrawRectangle(Ink(0x33), null, new Rect(0, HeaderHeight - HeaderGap - 1, width, 1));
 
         var rows = VisibleRows;
         var pitch = Pitch;
@@ -626,8 +626,8 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
             if (!Modern) dc.DrawRectangle(Ink(0xB3), null, new Rect(nowX, HeaderHeight, 1, drawn * pitch));
             else
             {
-                dc.DrawRectangle(Res("TvAccent"), null, new Rect(nowX - 1, HeaderHeight - 2, 2, drawn * pitch));
-                dc.DrawEllipse(Res("TvAccent"), null, new Point(nowX, HeaderHeight - 2), 3.5, 3.5);
+                dc.DrawRectangle(Res("TvAccent"), null, new Rect(nowX - 1, HeaderHeight - HeaderGap - 2, 2, drawn * pitch + HeaderGap));
+                dc.DrawEllipse(Res("TvAccent"), null, new Point(nowX, HeaderHeight - HeaderGap - 2), 3.5, 3.5);
             }
         }
 

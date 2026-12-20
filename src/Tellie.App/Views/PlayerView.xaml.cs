@@ -341,9 +341,8 @@ public partial class PlayerView : UserControl
         _playButton = Control(CentreRow, Tv.Icon(Icons.Pause, 12), "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null));
         Control(CentreRow, Skip(Icons.Forward), "Forward 10 seconds", () => vm.SeekForwardCommand.Execute(null));
 
-        // The way back to live: catching up on live TV, and from a film or episode back to the channel watched last.
-        var onDemand = vm.Playback.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode;
-        _liveButton = live || onDemand
+        // The way back to live, on live TV only: not on a film, an episode or a recording.
+        _liveButton = live
             ? Control(CentreRow, new TextBlock { Text = "LIVE", FontSize = 9, FontWeight = FontWeights.Bold }, "Back to live", () => _ = ReturnToLive())
             : null;
         if (_liveButton == null) CentreRow.Children.Add(new Border { Width = ButtonSize + 6 });
@@ -544,6 +543,7 @@ public partial class PlayerView : UserControl
         var settings = Card(Tv.Icon(Icons.Settings, 13).With(h: HorizontalAlignment.Center), 32, () => Service<IPlayerHost>().Navigate("settings"));
         Cards.Children.Add(settings);
         Cards.Children.Add(new Border { Width = 1, Background = new SolidColorBrush(Color.FromArgb(0x4D, 255, 255, 255)), Margin = new Thickness(0, 6, 10, 6) });
+        if (rows.Count > 0) Cards.Children.Add(Tv.Muted("Recent", 10).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 10, 0)));
         foreach (var (channel, now) in rows)
         {
             var text = Tv.Column(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 10, FontWeights.SemiBold),
