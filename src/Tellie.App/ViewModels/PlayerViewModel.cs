@@ -22,6 +22,20 @@ public sealed partial class PlayerViewModel : ObservableObject
     private string _digits = "";
     private readonly DispatcherTimer _digitTimer = new() { Interval = TimeSpan.FromMilliseconds(1600) };
 
+    private readonly Tellie.Core.Playback.SleepTimer _sleep = new(() => DateTimeOffset.Now);
+    private readonly DispatcherTimer _sleepTick = new() { Interval = TimeSpan.FromSeconds(15) };
+
+    /// <summary>Stops playback after this many minutes; 0 cancels.</summary>
+    public void SleepIn(int minutes)
+    {
+        if (minutes <= 0) { _sleep.Cancel(); _sleepTick.Stop(); Flash("Sleep timer off"); return; }
+        _sleep.Start(TimeSpan.FromMinutes(minutes)); _sleepTick.Start();
+        Flash($"Sleep timer: {minutes} min");
+    }
+
+    /// <summary>The menu's line for the timer: how long is left, or null when none is set.</summary>
+    public string? SleepLabel => _sleep.Remaining is { } left ? $"{Math.Ceiling(left.TotalMinutes):0} min left" : null;
+
     public bool HasDigits => _digits.Length > 0;
     public PlaybackService Playback => _play;
     public PlayerService Engine => _play.Engine;
@@ -53,6 +67,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public PlayerViewModel(PlaybackService play, EpgRepository epg, SettingsStore settings, RecordingService recordings, StatusService status)
     {
+        _sleepTick.Tick += (_, _) => { if (!_sleep.Poll()) return; _sleepTick.Stop(); _play.Stop(); CloseRequested?.Invoke(); Flash("Sleep timer: stopped"); };
         _play = play; _epg = epg; _settings = settings; _recordings = recordings; _status = status;
         _volume = settings.Current.Volume;
         _play.NowPlayingChanged += OnNowPlaying;
@@ -122,7 +137,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_play.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode) _play.Stop();
         CloseRequested?.Invoke();
     }
-    [RelayCommand] private void Stop() { _play.Stop(); CloseRequested?.Invoke(); }
+    [RelayCommand] private void Stop() { _sleep.Cancel(); _sleepTick.Stop(); _play.Stop(); CloseRequested?.Invoke(); }
     [RelayCommand] private void SeekBack() { if (CanSeek) { Engine.SeekBy(-10_000); Flash("−10 s"); } else Rewind(-10); }
     [RelayCommand] private void SeekForward() { if (CanSeek) { Engine.SeekBy(10_000); Flash("+10 s"); } else Rewind(10); }
     private void Rewind(int seconds)

@@ -485,10 +485,20 @@ public partial class PlayerView : UserControl
             new("Subtitles", Sub: SubtitleEntries),
             new("Audio", Sub: AudioEntries),
             new("Picture shape", Sub: AspectEntries),
+            new(_vm.SleepLabel is { } left ? $"Sleep timer ({left})" : "Sleep timer", Sub: SleepEntries),
         };
         if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
             entries.Add(new MenuEntry(RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent));
         TvMenu.Show("More", entries);
+    }
+
+    private List<MenuEntry> SleepEntries()
+    {
+        var vm = _vm!;
+        var entries = new[] { 15, 30, 45, 60, 90, 120 }
+            .Select(m => new MenuEntry(m < 60 ? $"{m} minutes" : m == 60 ? "1 hour" : m == 90 ? "1 hour 30 minutes" : "2 hours", () => vm.SleepIn(m))).ToList();
+        if (vm.SleepLabel != null) entries.Add(new MenuEntry("Off", () => vm.SleepIn(0)));
+        return entries;
     }
 
     private List<MenuEntry> AudioEntries()
