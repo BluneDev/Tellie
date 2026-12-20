@@ -80,7 +80,19 @@ public sealed partial class SportsViewModel : ObservableObject
         _day = Days[0];
         var first = EspnClient.Leagues.FirstOrDefault(IsFavouriteLeague);
         _sport = first?.Sport ?? EspnClient.Leagues[0].Sport;
-        settings.Changed += _ => Ui.Post(() => Changed?.Invoke());
+        // Only a change to what this page shows redraws it: any other setting (a window moved, a channel remembered) would blank it for nothing.
+        _seen = Signature();
+        settings.Changed += _ => Ui.Post(() => { var now = Signature(); if (now == _seen) return; _seen = now; Changed?.Invoke(); });
+    }
+
+    private string _seen = "";
+
+    /// <summary>The settings the SportsHub pages are drawn from, as one line to compare.</summary>
+    private string Signature()
+    {
+        var s = _settings.Current;
+        return string.Join("|", s.SpoilerFree, s.SportsReminders, s.SportsReminderMinutes, string.Join(",", s.SportsLeagueOrder), string.Join(",", s.SportsLeagues),
+            string.Join(",", s.SportsTeams), string.Join(",", s.SportsTeamRefs.OrderBy(k => k.Key).Select(k => k.Key + "=" + k.Value)));
     }
 
     public bool SpoilerFree { get => _settings.Current.SpoilerFree; set => _settings.Update(s => s.SpoilerFree = value); }
