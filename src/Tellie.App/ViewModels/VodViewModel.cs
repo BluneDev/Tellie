@@ -92,7 +92,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
         _ = RefreshProgressAsync();
     }
 
-    public async Task ReloadAsync() => await LoadCategoriesAsync();
+    public async Task ReloadAsync() { await LoadCategoriesAsync(); await RefreshProgressAsync(); }
 
     /// <summary>Right-click on a category: takes it off the list.</summary>
     // ---- Resuming -------------------------------------------------------------------------------------------------

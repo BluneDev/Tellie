@@ -1,4 +1,5 @@
 using Dapper;
+using Tellie.Core.Settings;
 using Tellie.Core.Models;
 using Microsoft.Data.Sqlite;
 
@@ -8,7 +9,8 @@ namespace Tellie.Data;
 public sealed class UserDataRepository
 {
     private readonly Database _db;
-    public UserDataRepository(Database db) => _db = db;
+    private readonly SettingsStore? _settings;
+    public UserDataRepository(Database db, SettingsStore? settings = null) { _db = db; _settings = settings; }
 
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -103,14 +105,26 @@ public sealed class UserDataRepository
         return (await c.QueryAsync<Progress>("SELECT * FROM progress WHERE providerId=@providerId AND kind=2 AND itemId=@seriesId", new { providerId, seriesId })).ToList();
     }
 
-    /// <summary>Part-watched films and series, newest first (Continue watching).</summary>
+    /// <summary>Part-watched films and series, newest first (Continue watching). Adult titles are left out while Hide Adult Content is on.</summary>
     public async Task<List<Progress>> GetContinueWatchingAsync(int limit = 30)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Progress>("""
-            SELECT * FROM progress WHERE completed=0 AND positionMs>10000 AND (durationMs<=0 OR positionMs<durationMs*0.95)
-            ORDER BY updatedAt DESC LIMIT @limit
-            """, new { limit })).ToList();
+        var noAdult = _settings?.Current.HideAdult == true ? 1 : 0;
+        string Hidden(string table) => $"(NOT {AdultFilter.Title("name")} AND (categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE {AdultFilter.Category("name")})))";
+        return (await c.QueryAsync<Progress>($"""
+            SELECT p.* FROM progress p WHERE p.completed=0 AND p.positionMs>10000 AND (p.durationMs<=0 OR p.positionMs<p.durationMs*0.95)
+              AND (@noAdult=0 OR (
+                    (p.kind<>1 OR p.itemId IN (SELECT id FROM movie WHERE {Hidden("movie")}))
+                AND (p.kind<>2 OR p.itemId IN (SELECT id FROM series WHERE {Hidden("series")}))))
+            ORDER BY p.updatedAt DESC LIMIT @limit
+            """, new { limit, noAdult })).ToList();
+    }
+
+    /// <summary>Empties Continue watching: forgets the place in every part-watched film and episode. Finished ones stay marked as watched.</summary>
+    public async Task<int> ClearContinueWatchingAsync()
+    {
+        await using var c = await _db.OpenAsync();
+        return await c.ExecuteAsync("DELETE FROM progress WHERE completed=0");
     }
 
     // ---------- reminders ----------

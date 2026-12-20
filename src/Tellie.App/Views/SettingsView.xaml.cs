@@ -467,6 +467,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Lock Settings", "Ask for the PIN to open this screen", vm.LockSettings, v => vm.LockSettings = v);
                 Heading("Adult Content");
                 Toggle("Hide Adult Content", "Leaves XXX and adult categories and titles out of Movies, Series, the category lists and search. It goes by names, so a few may slip through. Turning it off asks for the PIN when there is one", vm.HideAdult, v => vm.HideAdult = v);
+                Row("Clear Continue Watching", "Empties the Continue watching lists in Movies and Series", null, () => _ = vm.ClearContinueWatchingCommand.ExecuteAsync(null));
                 break;
 
             case "app":

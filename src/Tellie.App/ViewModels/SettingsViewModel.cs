@@ -96,10 +96,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string LogFolder => AppPaths.LogDir;
 
     public SettingsViewModel(SettingsStore store, ParentalService parental, EpgService epgSvc, LogoService logos, BackupService backup, PlaylistSyncService sync, ProviderCache providers,
-        ChannelIndex index, CatalogueRepository cat, EpgRepository epg, RecordingRepository recRepo, StatusService status, HttpClient http, ILogger<SettingsViewModel>? log = null)
+        ChannelIndex index, CatalogueRepository cat, EpgRepository epg, RecordingRepository recRepo, StatusService status, HttpClient http, UserDataRepository user, ILogger<SettingsViewModel>? log = null)
     {
         _store = store; _parental = parental; _epgSvc = epgSvc; _logos = logos; _backup = backup; _sync = sync; _providers = providers; _index = index;
-        _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _http = http; _log = log;
+        _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _http = http; _user = user; _log = log;
         foreach (var t in ThemeService.All)
         {
             // A colour theme's tile shows what the screen will look like, not the base colours behind it.
@@ -261,6 +261,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         _status.Reminder($"Test reminder: {team} v Opponents starts in {S.SportsReminderMinutes} min");
     }
     [RelayCommand] private void ClearLogoCache() { _logos.ClearCache(); _status.Info("Logo cache cleared"); }
+
+    private readonly UserDataRepository _user;
+
+    [RelayCommand]
+    private async Task ClearContinueWatching()
+    {
+        if (!Dialogs.Confirm("Clear Continue Watching", "Forget where you got to in every part-watched film and episode? Finished ones stay marked as watched.", "Clear")) return;
+        var n = await _user.ClearContinueWatchingAsync();
+        _index.NotifyCatalogueChanged(); // the Movies and Series pages read their lists again
+        _status.Info(n == 0 ? "Continue watching was already empty" : "Continue watching cleared");
+    }
 
     [RelayCommand]
     private async Task ClearGuide()

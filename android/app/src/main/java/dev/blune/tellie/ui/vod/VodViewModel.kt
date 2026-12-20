@@ -113,16 +113,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Movies left part-way, and series with an episode in progress or one watched in the last 30 days (the next is due). */
-    val continueWatching: StateFlow<List<VodItem>> = combine(progress, kind) { rows, k -> rows to k }
+    val continueWatching: StateFlow<List<VodItem>> = combine(progress, kind, dev.blune.tellie.data.parental.AdultFilter.hide) { rows, k, _ -> rows to k }
         .mapLatest { (rows, k) -> continueItems(k, rows) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Celestial Q's Home: one kind's Continue watching, whichever tab was last open. */
-    fun continueWatchingOf(k: Kind): kotlinx.coroutines.flow.Flow<List<VodItem>> = progress.mapLatest { continueItems(k, it) }
+    fun continueWatchingOf(k: Kind): kotlinx.coroutines.flow.Flow<List<VodItem>> = combine(progress, dev.blune.tellie.data.parental.AdultFilter.hide) { rows, _ -> rows }.mapLatest { continueItems(k, it) }
 
     private suspend fun continueItems(k: Kind, rows: List<ProgressEntity>): List<VodItem> {
         val recent = System.currentTimeMillis() - 30L * 24 * 3600_000
         return items(k, rows.filter { it.kind == k }.distinctBy { it.itemId } // newest row per movie/series
-            .filter { !it.completed || (k == Kind.SERIES && it.updatedAt > recent) }.map { it.itemId })
+            .filter { !it.completed || (k == Kind.SERIES && it.updatedAt > recent) }.map { it.itemId }).noAdult(c)
     }
 
     val categories: StateFlow<List<RailCategory>> = combine(providerId, kind) { p, k -> p to k }
@@ -423,3 +423,11 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 /** Without the titles tagged as adult while Hide Adult Content is on (their categories are already left out). */
 private fun List<VodItem>.untagged(): List<VodItem> =
     if (dev.blune.tellie.data.parental.AdultFilter.hide.value) filterNot { dev.blune.tellie.data.parental.AdultFilter.isAdultTitle(it.name) } else this
+
+/** Without adult titles while Hide Adult Content is on: by tag, or by their category's name (any playlist). */
+private suspend fun List<VodItem>.noAdult(c: dev.blune.tellie.AppContainer): List<VodItem> {
+    val f = dev.blune.tellie.data.parental.AdultFilter
+    if (!f.hide.value) return this
+    val adultCategories = map { it.providerId }.distinct().flatMap { c.db.categoryDao().allKinds(it) }.filter { f.isAdultCategory(it.name) }.map { it.id }.toSet()
+    return filterNot { it.categoryId in adultCategories || f.isAdultTitle(it.name) }
+}

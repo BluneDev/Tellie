@@ -711,7 +711,25 @@ public class AdultFilterTests
             var cats = await cat.GetCategoriesAsync(null, Tellie.Core.Models.Kind.Movie, includeHidden: true);
             await cat.SetCategoriesHiddenAsync(cats.Where(c => c.Name == "XXX Movies").Select(c => c.Id).ToList(), true);
             Assert.Empty(await search.SearchAsync("Night"));
+            await ContinueWatchingAsync(db, settings, provider);
         }
         finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) { try { File.Delete(f); } catch (IOException) { } } }
+    }
+
+    private static async Task ContinueWatchingAsync(Tellie.Data.Database db, Tellie.Core.Settings.SettingsStore settings, long provider)
+    {
+        var user = new Tellie.Data.UserDataRepository(db, settings);
+        var cat = new Tellie.Data.CatalogueRepository(db, settings);
+        var all = await cat.GetCategoriesAsync(null, Tellie.Core.Models.Kind.Movie, includeHidden: true);
+        await cat.SetCategoriesHiddenAsync(all.Select(c => c.Id).ToList(), false);
+        var movies = await cat.GetMoviesAsync(null, null, Tellie.Data.CatalogueRepository.VodSortKey.Az);
+        foreach (var m in movies) await user.SaveProgressAsync(new Tellie.Core.Models.Progress { ProviderId = provider, Kind = Tellie.Core.Models.Kind.Movie, ItemId = m.Id, PositionMs = 600_000, DurationMs = 6_000_000 });
+        settings.Update(s => s.HideAdult = false);
+        Assert.Equal(2, (await user.GetContinueWatchingAsync()).Count);
+        settings.Update(s => s.HideAdult = true);
+        Assert.Equal(new[] { movies.Single(m => m.Name == "Big Fight").Id }, (await user.GetContinueWatchingAsync()).Select(p => p.ItemId));
+        settings.Update(s => s.HideAdult = false);
+        Assert.Equal(2, await user.ClearContinueWatchingAsync());
+        Assert.Empty(await user.GetContinueWatchingAsync());
     }
 }

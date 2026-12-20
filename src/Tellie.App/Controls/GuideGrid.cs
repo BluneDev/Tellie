@@ -33,6 +33,7 @@ public sealed class GuideGrid : FrameworkElement
     private int _pressTop;
     private DateTime _pressStart;
     private bool _dragging;
+    private bool _cursorHidden;         // the pointer left the guide: no row or cell is shown as selected until it comes back or a key is pressed
     private bool _held, _carrying;         // the button was held on a channel's name; the channel is being moved
     private DispatcherTimer? _hold, _edge;
 
@@ -183,6 +184,7 @@ public sealed class GuideGrid : FrameworkElement
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (_cursorHidden) { _cursorHidden = false; InvalidateVisual(); }
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var handled = true;
         switch (key)
@@ -384,6 +386,13 @@ public sealed class GuideGrid : FrameworkElement
         Changed();
     }
 
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (_carrying || _dragging || IsMouseCaptured || _cursorHidden) return;
+        _cursorHidden = true; InvalidateVisual();
+    }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
@@ -403,6 +412,7 @@ public sealed class GuideGrid : FrameworkElement
         _lastPointer = screen;
         if (!Hit(e.GetPosition(this), out var row, out _, out var time)) return;
         if (!IsKeyboardFocused) Focus();
+        if (_cursorHidden) { _cursorHidden = false; InvalidateVisual(); }
         if (row == _row && At(_channels[row].Id, time) == Programme) return;
         _row = row; _cursorTime = time;
         Changed();
@@ -521,7 +531,7 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
         var rowHeight = pitch - (Modern ? 5 : rows > 5 ? 2 : 4);
         var round = Modern ? 9 : 4;
         var strength = TryFindResource("TvGuideStrength") is double g ? g : 0.35;
-        var focused = IsKeyboardFocused;
+        var focused = IsKeyboardFocused && !_cursorHidden;
         var now = DateTime.Now;
         var missing = new List<long>();
 
