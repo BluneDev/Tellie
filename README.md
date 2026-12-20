@@ -2,9 +2,9 @@
 
 <h1 align="center">Tellie</h1>
 
+<p align="center"><strong>A TV experience on Windows:</strong> live TV, films, series and sport from your own playlists.</p>
 
 <p align="center"><a href="https://ko-fi.com/blunedev"><strong>Support Tellie on Ko-fi</strong></a> · free, no ads, no accounts, tips never required</p>
-<p align="center"><strong>A TV experience on Windows:</strong> live TV, films, series and sport from your own playlists.</p>
 
 **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 or M3U) from a source you are entitled to use. It is a personal-use project.
