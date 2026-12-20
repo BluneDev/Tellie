@@ -171,7 +171,7 @@ public partial class PlayerView : UserControl
                 MessageText.Text = _vm!.Message;
                 MessagePanel.Visibility = _vm.Message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 break;
-            case nameof(PlayerViewModel.IsBuffering): Buffering.Visibility = _vm!.IsBuffering ? Visibility.Visible : Visibility.Collapsed; break;
+            case nameof(PlayerViewModel.IsBuffering): ShowBuffering(_vm!.IsBuffering); break;
             case nameof(PlayerViewModel.PositionMs) or nameof(PlayerViewModel.LengthMs) or nameof(PlayerViewModel.CanSeek): if (_shown) UpdatePosition(); break;
             case nameof(PlayerViewModel.IsPaused) or nameof(PlayerViewModel.Muted) or nameof(PlayerViewModel.IsRecording) or nameof(PlayerViewModel.IsBehindLive): RefreshButtons(); if (_vm!.IsPaused && _active) Show(); break;
         }
@@ -490,6 +490,18 @@ public partial class PlayerView : UserControl
         if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
             entries.Add(new MenuEntry(RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent));
         TvMenu.Show("More", entries);
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _bufferWait;
+
+    /// <summary>"Loading…" only when the wait is a real one: a seek or skip buffers for a moment, and a label that flicks up for that looks poor.</summary>
+    private void ShowBuffering(bool on)
+    {
+        _bufferWait?.Stop();
+        if (!on) { Buffering.Visibility = Visibility.Collapsed; return; }
+        _bufferWait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        _bufferWait.Tick += (_, _) => { _bufferWait?.Stop(); if (_vm?.IsBuffering == true) Buffering.Visibility = Visibility.Visible; };
+        _bufferWait.Start();
     }
 
     private List<MenuEntry> SleepEntries()
