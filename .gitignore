@@ -10,3 +10,7 @@ artifacts/
 
 # Notes, plans, specs, Reddit drafts and banners: kept on this PC, not in the repository
 docs/
+
+# Project instructions and the early port plan: kept on this PC, not in the repository
+CLAUDE.md
+Tellie Port Plan.md
