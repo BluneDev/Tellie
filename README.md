@@ -2,11 +2,28 @@
 
 <h1 align="center">Tellie</h1>
 
-<p align="center"><strong>A TV experience on Windows:</strong> live TV, films, series and sport from your own playlists.</p>
+<p align="center"><strong>Live TV, films, series and sport on Windows and Android TV. One app.</strong><br>
+Free and open source, with no ads, accounts or tracking.</p>
+
+<p align="center">
+  <a href="https://github.com/BluneDev/Tellie/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/BluneDev/Tellie?label=release&color=007ec6"></a>
+  <a href="https://github.com/BluneDev/Tellie/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/BluneDev/Tellie/total?label=downloads&color=2ea44f"></a>
+  <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/license-GPL--3.0-007ec6"></a>
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2ea44f">
+  <img alt="Android TV" src="https://img.shields.io/badge/Android%20TV-7.1%2B-2ea44f">
+  <a href="https://ko-fi.com/blunedev"><img alt="Ko-fi" src="https://img.shields.io/badge/buy%20me%20a%20coffee-Ko--fi-ffd000?logo=ko-fi&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="#download">Download</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Everything inside</a> ·
+  <a href="https://github.com/BluneDev/Tellie/releases">What's new</a>
+</p>
+
+<p align="center"><strong>On your TV:</strong> install Downloader from the Play Store and enter code <code>2914122</code></p>
 
 <p align="center">Based on <a href="https://github.com/majorleeevil/imd-tv">IMD TV</a>, the open-source Android TV player (GPL-3.0). See <a href="NOTICE">NOTICE</a>.</p>
-
-<p align="center"><a href="https://ko-fi.com/blunedev"><strong>Support Tellie on Ko-fi</strong></a> · free, no ads, no accounts, tips never required</p>
 
 **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 or M3U) from a source you are entitled to use. It is a personal-use project.
