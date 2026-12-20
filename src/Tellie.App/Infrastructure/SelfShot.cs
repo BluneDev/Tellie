@@ -50,12 +50,13 @@ public static class SelfShot
         var i = Array.IndexOf(args, "--do");
         if (i < 0 || i + 1 >= args.Length) return;
         var steps = new Queue<string>(args[i + 1].Split(','));
-        var d = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        var d = new DispatcherTimer { Interval = TimeSpan.FromSeconds(args.Contains("--fast") ? 1.0 : 1.5) };
         d.Tick += (_, _) =>
         {
             if (steps.Count == 0) { d.Stop(); return; }
             var step = steps.Dequeue();
-            if (step == "tabs") ((ShellWindow)w).GoToNav();   // highlight the current tab
+            if (step.StartsWith("go=")) navigate?.Invoke(step[3..]);  // switch page, as a tab click does
+            else if (step == "tabs") ((ShellWindow)w).GoToNav();   // highlight the current tab
             else if (step == "rail") ((ShellWindow)w).OpenCategories(); // the guide's category list, as the logo opens it
             else if (step == "popout") ((ShellWindow)w).PopOut();
             else if (step == "popbar") Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault()?.ShowControls();

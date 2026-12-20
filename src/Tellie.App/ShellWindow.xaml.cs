@@ -54,12 +54,16 @@ public partial class ShellWindow : Window
         StateChanged += (_, _) => Rescale();
         // Coming back from the taskbar while full screen has to cover the whole screen again.
         StateChanged += (_, _) => Dispatcher.BeginInvoke(CoverScreen);
-        Loaded += (_, _) => { Rescale(); Page?.FocusDefault(); PreloadPages(); };
+        Loaded += (_, _) => { Rescale(); Page?.FocusDefault(); };
         Closed += (_, _) => ClosePopOut();
         vm.Selected = vm.Pages.FirstOrDefault(p => p.Key == "live") ?? vm.Pages.FirstOrDefault();
     }
 
-    private ITvPage? Page => PageHost.Content as ITvPage;
+    // Every page stays in this grid once made, and is hidden rather than taken out: putting a big page (hundreds of poster rows) back into the
+    // window made WPF send all its pictures and brushes again, a quarter of a second for Movies.
+    private readonly Grid _pages = new();
+    private FrameworkElement? _pageView;
+    private ITvPage? Page => _pageView as ITvPage;
     internal ITvPage? CurrentPage => Page;
 
     private void Rescale()
@@ -198,6 +202,7 @@ public partial class ShellWindow : Window
     }
 
     /// <summary>Once Tellie is up and idle, builds Movies and Series in the background, so the first switch to them has its rows ready.</summary>
+    private bool _preloaded;
     private void PreloadPages() =>
         Dispatcher.BeginInvoke(() =>
         {
@@ -211,12 +216,22 @@ public partial class ShellWindow : Window
         if (model == null) return;
         var view = ViewFor(model);
         ShowNav(true);
-        PageHost.Content = view;
+        if (PageHost.Content != _pages) PageHost.Content = _pages;
+        var revisit = _pages.Children.Contains(view);
+        if (!revisit) _pages.Children.Add(view);
+        // The page being left is told so, as taking it out of the window used to: its Unloaded code lets go of what its Loaded code took.
+        if (_pageView != null && _pageView != view) _pageView.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent, _pageView));
+        foreach (FrameworkElement other in _pages.Children) if (other != view) other.Visibility = Visibility.Collapsed;
+        _pageView = view;
+        view.Visibility = Visibility.Visible;
+        // Coming back to a page that stayed in the window: its Loaded code (re-reading what was watched, the sort order...) is run again.
+        if (revisit) view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent, view));
         SetClock();
         ShowWatching();
         foreach (var (key, tab) in _tabs) Tv.SetSelected(tab, key == _vm.Selected?.Key);
         // Keep the focus on the tabs while the user is moving along them.
         if (!Nav.IsKeyboardFocusWithin) Dispatcher.BeginInvoke(() => Page?.FocusDefault(), System.Windows.Threading.DispatcherPriority.Loaded);
+        if (!_preloaded) { _preloaded = true; PreloadPages(); }
     }
 
     // ---- View model ------------------------------------------------------------------------------------------

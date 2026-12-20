@@ -104,15 +104,23 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
     /// <summary>Reads again what is part watched, for the page and for the title that is open.</summary>
     public async Task RefreshProgressAsync()
     {
+        // The database work runs off the UI thread: done on it, switching to this page waited for it every time.
+        var found = await Task.Run(async () =>
+        {
+            foreach (var p in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
+            {
+                var name = _kind == Kind.Movie ? (await _cat.GetMovieAsync(p.ItemId))?.Name : (await _cat.GetSeriesByIdAsync(p.ItemId))?.Name;
+                if (name == null) continue; // gone from the playlist
+                return (p, name);
+            }
+            return default((Progress p, string name)?);
+        });
         var label = "";
         _resumeFrom = null;
-        foreach (var p in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
+        if (found is { } f)
         {
-            var name = _kind == Kind.Movie ? (await _cat.GetMovieAsync(p.ItemId))?.Name : (await _cat.GetSeriesByIdAsync(p.ItemId))?.Name;
-            if (name == null) continue; // gone from the playlist
-            _resumeFrom = p;
-            label = $"▶  Resume {name} · {TimeSpan.FromMilliseconds(p.PositionMs):h\\:mm\\:ss}";
-            break;
+            _resumeFrom = f.p;
+            label = $"▶  Resume {f.name} · {TimeSpan.FromMilliseconds(f.p.PositionMs):h\\:mm\\:ss}";
         }
         ResumeLabel = label;
 

@@ -39,6 +39,7 @@ public partial class VodView : UserControl, ITvPage
         public bool Loading;
         public Button? SeeAll;   // the last tile, which opens the whole category
         public int Current;
+        public Action? Build;     // makes the row's title and strip; null once made
     }
 
     public VodView()
@@ -205,25 +206,33 @@ public partial class VodView : UserControl, ITvPage
     private void AddRow(CategoryItem category, List<VodItem>? items)
     {
         var posters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 40, 4) };
-        var scroll = new ScrollViewer
-        {
-            Content = posters, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Focusable = false, Height = _size.Height + 12,
-        };
-        Tv.SidewaysWheel(scroll);
-        // More titles as the end comes into view, however the row is being moved.
-        scroll.ScrollChanged += (_, e) =>
-        {
-            if (e.HorizontalChange > 0 && e.HorizontalOffset + e.ViewportWidth > e.ExtentWidth - 600 && _rows.FirstOrDefault(r => r.Posters == posters) is { } here)
-                AddPosters(here, posters.Children.Count + 14);
-        };
-        var title = Tv.Text(category.Name.Length == 0 ? "Uncategorised" : category.Name, 14, FontWeights.SemiBold).With(margin: new Thickness(8, 0, 0, 0), height: 18);
-        var host = Tv.Column(title, scroll);
+        // The title and the scrolling strip are made only when the row is near the screen: hundreds of categories laid out at once
+        // took a fifth of a second every time the page was shown.
+        var host = Tv.Column();
         host.Height = _size.RowHeight;
         var row = new Row { Category = category, Host = host, Posters = posters, Items = items };
+        row.Build = () =>
+        {
+            row.Build = null;
+            var scroll = new ScrollViewer
+            {
+                Content = posters, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Focusable = false, Height = _size.Height + 12,
+            };
+            Tv.SidewaysWheel(scroll);
+            // More titles as the end comes into view, however the row is being moved.
+            scroll.ScrollChanged += (_, e) =>
+            {
+                if (e.HorizontalChange > 0 && e.HorizontalOffset + e.ViewportWidth > e.ExtentWidth - 600 && _rows.FirstOrDefault(r => r.Posters == posters) is { } here)
+                    AddPosters(here, posters.Children.Count + 14);
+            };
+            var title = Tv.Text(category.Name.Length == 0 ? "Uncategorised" : category.Name, 14, FontWeights.SemiBold).With(margin: new Thickness(8, 0, 0, 0), height: 18);
+            host.Children.Add(title);
+            host.Children.Add(scroll);
+        };
         _rows.Add(row);
         RowStack.Children.Add(host);
-        if (items != null) AddPosters(row, 14);
+        if (items != null) { row.Build(); AddPosters(row, 14); }
     }
 
     private void AddPosters(Row row, int upTo)
@@ -304,7 +313,7 @@ public partial class VodView : UserControl, ITvPage
     {
         if (_rows.Count == 0) return;
         var first = (int)(RowScroll.VerticalOffset / _size.RowHeight);
-        FillRows(first, first + 3);
+        FillRows(first - 1, first + 4);
     }
 
     private async void FillRows(int first, int last)
@@ -314,6 +323,7 @@ public partial class VodView : UserControl, ITvPage
         for (var i = Math.Max(0, first); i <= last && i < _rows.Count; i++)
         {
             var row = _rows[i];
+            row.Build?.Invoke();
             if (row.Items != null || row.Loading) continue;
             row.Loading = true;
             var items = await _vm.CanShowAsync(row.Category) ? await _vm.QueryAsync(row.Category) : new List<VodItem>();
