@@ -60,6 +60,8 @@ public sealed class AppSettings
     public bool OkFullScreen { get; set; }
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;
+    /// <summary>Down on the last channel of the guide goes to the first (and the reverse when Up is held).</summary>
+    public bool WrapChannelList { get; set; } = true;
     /// <summary>A programme reminder also changes to its channel when the programme starts.</summary>
     public bool ReminderSwitchesChannel { get; set; }
     public bool StartMinimisedToTray { get; set; }

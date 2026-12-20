@@ -122,6 +122,7 @@ public partial class LiveTvView : UserControl, ITvPage
     {
         var settings = Service<SettingsStore>().Current;
         Guide.ShowNumbers = settings.ShowChannelNumbers;
+        Guide.WrapRows = settings.WrapChannelList;
         Guide.Rows = settings.GuideRows;
         var height = ActualHeight > 0 ? ActualHeight : 540;
         // A big Interface Size leaves little height: the lower limit wins, so the guide is short rather than the screen failing to open.

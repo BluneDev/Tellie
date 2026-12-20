@@ -53,6 +53,8 @@ public sealed class GuideGrid : FrameworkElement
     public event Action? LeftEdge;
     /// <summary>Up from the first row: the top tabs.</summary>
     public event Action? TopEdge;
+    /// <summary>Down on the last row goes to the first, and holding Up on the first goes to the last.</summary>
+    public bool WrapRows { get; set; }
     /// <summary>Asked when a channel's name is held: may the list be put in another order?</summary>
     public Func<bool>? MayReorder { get; set; }
     public event Action<IReadOnlyList<ChannelItem>>? Reordered;
@@ -197,6 +199,7 @@ public sealed class GuideGrid : FrameworkElement
         {
             case Key.Up:
                 if (_row > 0) { _row--; EnsureVisible(); Changed(); }
+                else if (WrapRows && e.IsRepeat && _channels.Count > 1) { _row = _channels.Count - 1; EnsureVisible(); Changed(); }
                 else if (!e.IsRepeat) TopEdge?.Invoke();
                 break;
             case Key.Down: MoveRow(+1); break;
@@ -240,7 +243,8 @@ public sealed class GuideGrid : FrameworkElement
     private void MoveRow(int delta)
     {
         if (_channels.Count == 0) return;
-        _row = Math.Clamp(_row + delta, 0, _channels.Count - 1);
+        // Home and End (and page keys) stop at the ends; a single step round the end is the wrap.
+        _row = Math.Abs(delta) == 1 ? Tellie.Core.Input.ListStep.Move(_row, delta, _channels.Count, WrapRows) : Math.Clamp(_row + delta, 0, _channels.Count - 1);
         EnsureVisible();
         Changed();
     }
