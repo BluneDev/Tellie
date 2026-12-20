@@ -136,6 +136,17 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Recently added row: the newest titles of this playlist, over the shown (not hidden, not adult) categories. Empty when the setting is off. */
+    val recentlyAdded: StateFlow<List<VodItem>> = combine(providerId, kind, c.settings.settings.map { it.showRecentlyAdded }.distinctUntilChanged()) { p, k, on -> Triple(p, k, on) }
+        .flatMapLatest { (p, k, on) ->
+            if (!on) kotlinx.coroutines.flow.flowOf(emptyList()) else c.db.categoryDao().observeVisible(p, k).hideAdult().mapLatest { cats ->
+                val ids = cats.map { it.id }
+                if (ids.isEmpty()) emptyList()
+                else if (k == Kind.MOVIE) c.db.movieDao().inCategories(ids, 30, "ADDED").map { it.item() }.untagged()
+                else c.db.seriesDao().inCategories(ids, 30, "ADDED").map { it.item() }.untagged()
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val favourites: StateFlow<List<VodItem>> = combine(providerId, kind) { p, k -> p to k }
         .flatMapLatest { (p, k) -> c.db.favouriteDao().observeShown(p, k) }
         .mapLatest { favs -> items(kind.value, favs.map(FavouriteEntity::itemId)) }

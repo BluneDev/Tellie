@@ -122,6 +122,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
     val kind by vm.kind.collectAsState()
     val cats by vm.categories.collectAsState()
     val favs by vm.favourites.collectAsState()
+    val recent by vm.recentlyAdded.collectAsState()
     val gridCat by vm.gridCategory.collectAsState()
     val grid by vm.grid.collectAsState()
     val allOneList by vm.allOneList.collectAsState()
@@ -238,12 +239,16 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                         PosterRow(stringResource(R.string.vod_favourites_row), favs, firstItem.takeIf { back == null }, vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways,
                             back = back?.takeIf { it.row == "fav" }?.index?.let { it to firstItem }, onOpened = { opened("fav", it, rows = true) })
                     }
+                    if (recent.isNotEmpty()) item(key = "recent") {
+                        PosterRow(stringResource(R.string.v13_recently_added), recent, firstItem.takeIf { back == null && favs.isEmpty() }, vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways,
+                            back = back?.takeIf { it.row == "recent" }?.index?.let { it to firstItem }, onOpened = { opened("recent", it, rows = true) })
+                    }
                     itemsIndexed(cats, key = { _, c -> c.category.id }) { i, rc ->
                         val cont = rc.category.id == VodViewModel.CONTINUE_ID
                         val items by if (cont) vm.continueWatching.collectAsState()
                             else produceState<List<VodItem>?>(null, rc.category.id) { value = vm.inCategory(rc.category.id) }
                         val rows by vm.progress.collectAsState()
-                        PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && i == 0 && favs.isEmpty() }, vm, onOpen, openRail, claim,
+                        PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && i == 0 && favs.isEmpty() && recent.isEmpty() }, vm, onOpen, openRail, claim,
                             progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
                             back = back?.takeIf { it.row == rc.category.id }?.index?.let { it to firstItem }, onOpened = { opened(rc.category.id, it, rows = true) },
                             onSeeAll = if (cont) null else { { vm.gridCategory.value = rc.category } })
@@ -490,6 +495,7 @@ internal fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Uni
 fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onOpen: (VodItem) -> Unit) {
     val details by vm.details.collectAsState()
     val favs by vm.favourites.collectAsState()
+    val recent by vm.recentlyAdded.collectAsState()
     val rows by vm.progress.collectAsState()
     val d = details[item.detailKey]
     val context = androidx.compose.ui.platform.LocalContext.current
