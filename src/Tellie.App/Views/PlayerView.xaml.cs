@@ -108,6 +108,7 @@ public partial class PlayerView : UserControl
         _shown = false;
         CloseVolume();
         _hide.Stop();
+        CloseQuickGuide(restoreFocus: false);
         Motion.Hide(Chrome);
         Cursor = Cursors.None;
         Focus();
@@ -131,6 +132,55 @@ public partial class PlayerView : UserControl
         if (_shown) Hide(); else Show();
     }
 
+    // ---- Quick guide: the category's channels, now and next, over the picture ----------------------------------------
+
+    private bool _quickOpen;
+
+    private async void OpenQuickGuide()
+    {
+        var vm = _vm;
+        if (vm?.Playback.Current is not { Kind: PlaybackKind.Live, Channel: { } current }) return;
+        var list = vm.Playback.ZapList;
+        if (list.Count == 0) return;
+        var epg = Service<EpgRepository>();
+        const int Window = 7;
+        var guide = new Dictionary<long, (Programme?, Programme?)>();
+        foreach (var row in Tellie.Core.Channels.QuickGuideRows.Build(list, _ => (null, null), current.Id, Window))
+            guide[row.Channel.Id] = await epg.NowNextAsync(row.Channel.Id, DateTimeOffset.UtcNow);
+        var rows = Tellie.Core.Channels.QuickGuideRows.Build(list, id => guide.GetValueOrDefault(id), current.Id, Window);
+        QuickRows.Children.Clear();
+        Button? focus = null;
+        foreach (var r in rows)
+        {
+            var row = r;
+            var name = Tv.Text($"{(row.Channel.DisplayNumber is { } n ? n + "  " : "")}{row.Channel.DisplayName}", 14, FontWeights.SemiBold);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            var detail = Tv.Muted(row.NowTitle.Length == 0 ? "No guide" : row.NowTitle + (row.NextTitle.Length > 0 ? "   ›   " + row.NextTitle : ""), 12);
+            detail.TextTrimming = TextTrimming.CharacterEllipsis;
+            var button = Tv.Button("TvRow", Tv.Column(name, detail), () => { CloseQuickGuide(); _ = Service<PlaybackService>().PlayChannelAsync(row.Channel); });
+            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.Padding = new Thickness(14, 7, 14, 7);
+            Tv.SetRadius(button, new CornerRadius(10));
+            if (row.IsCurrent) { Tv.SetSelected(button, true); focus = button; }
+            QuickRows.Children.Add(button);
+        }
+        KeyboardNavigation.SetDirectionalNavigation(QuickPanel, KeyboardNavigationMode.Contained);
+        _quickOpen = true;
+        Motion.Reveal(QuickPanel);
+        _hide.Stop(); // stays up while it is in use; Back puts it away
+        Tv.FocusLater(focus ?? QuickRows.Children.OfType<Button>().FirstOrDefault());
+    }
+
+    private void CloseQuickGuide(bool restoreFocus = true)
+    {
+        if (!_quickOpen) return;
+        _quickOpen = false;
+        Motion.Hide(QuickPanel);
+        if (!restoreFocus) return;
+        _hide.Stop(); _hide.Start();
+        Tv.FocusLater(_playButton);
+    }
+
     // ---- Keys ---------------------------------------------------------------------------------------------------
 
     public bool HandleKey(Key key, ModifierKeys mods)
@@ -138,6 +188,7 @@ public partial class PlayerView : UserControl
         if (_vm == null) return false;
         if (key is Key.Escape or Key.Back or Key.BrowserBack)
         {
+            if (_quickOpen) { CloseQuickGuide(); return true; }
             if (_volumeOpen) { CloseVolume(); _muteButton?.Focus(); return true; }
             if (_shown && !_vm.IsPaused && _vm.HasContent) { Hide(); return true; }
             _vm.CloseCommand.Execute(null);
@@ -150,6 +201,9 @@ public partial class PlayerView : UserControl
             _hide.Stop(); _hide.Start();
             // With nothing lit (the pointer moved off), the first press of an arrow brings the highlight back to Pause.
             if (IsKeyboardFocused && key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.Tab) { _playButton?.Focus(); return true; }
+            // Up from the buttons: the quick guide (live TV).
+            if (key == Key.Up && !_quickOpen && _vm.IsLive && Service<SettingsStore>().Current.QuickGuideKeys && Keyboard.FocusedElement is Button fb && AllButtons().Contains(fb) && !Cards.Children.Contains(fb)) { OpenQuickGuide(); return true; }
+            if (_quickOpen) { _hide.Stop(); return key is Key.Left or Key.Right ? true : false; }
             // Arrows move between the buttons and cards while the overlay is up.
             if (key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.Tab) return false;
             if (key == Key.Space && Keyboard.FocusedElement is Button) return false;
@@ -330,6 +384,7 @@ public partial class PlayerView : UserControl
         Control(LeftRow, Tv.Icon(Icons.More, 12), "Subtitles, audio, picture shape and more", ShowMoreMenu);
         _recordButton = live ? Control(LeftRow, RecordDot(false), "Record this channel", () => vm.RecordNowCommand.Execute(null)) : null;
         ScoreboardButton(LeftRow, live);
+        if (live && Service<SettingsStore>().Current.QuickGuideKeys) Control(LeftRow, Tv.Text("☰", 14), "Channels, now and next (Up)", OpenQuickGuide);
 
         // Pause sits in the middle of the window: what follows Forward is as wide as Stop.
         Control(CentreRow, Tv.Icon(Icons.Stop, 11), "Stop", () => vm.StopCommand.Execute(null));

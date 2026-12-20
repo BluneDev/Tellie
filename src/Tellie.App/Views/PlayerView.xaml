@@ -71,6 +71,9 @@
                     </LinearGradientBrush>
                 </Rectangle.Fill>
             </Rectangle>
+            <Border x:Name="QuickPanel" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,40" Width="460" Padding="8" CornerRadius="14" Background="#E6101018">
+                <StackPanel x:Name="QuickRows"/>
+            </Border>
             <!-- The time, when the setting puts it in a top corner (otherwise it is in the details at the bottom right). -->
             <TextBlock x:Name="CornerClock" Visibility="Collapsed" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Top" IsHitTestVisible="False"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="48,28,0,0">
