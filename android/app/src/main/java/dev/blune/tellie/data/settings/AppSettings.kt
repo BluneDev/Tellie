@@ -11,7 +11,7 @@ enum class ThemeId(val label: String, @StringRes val labelRes: Int) {
     BLUE("Blue", R.string.set_a_theme_blue), GREEN("Green", R.string.set_a_theme_green), RED("Red", R.string.set_a_theme_red),
     BLACK("Black", R.string.set_a_theme_black), WHITE("White", R.string.set_a_theme_white), PURPLE("Purple", R.string.set_a_theme_purple),
     SLATE("Slate", R.string.set_a_theme_slate), MIDNIGHT("Midnight", R.string.set_a_theme_celestial_q), OCEAN("Ocean", R.string.set_a_theme_celestial_plus),
-    NEON("Neon", R.string.set_a_theme_celestial_retro), DAYLIGHT("Daylight", R.string.set_a_theme_tv_friend), TERMINAL("Terminal", R.string.set_a_theme_teletext),
+    NEON("Neon", R.string.set_a_theme_celestial_retro), DAYLIGHT("Sunburst", R.string.set_a_theme_tv_friend), TERMINAL("Terminal", R.string.set_a_theme_teletext),
     FROST("Frost", R.string.set_a_theme_liquid_glass), LIME("Lime", R.string.set_a_theme_xcube), INDIGO("Indigo", R.string.set_a_theme_gamestation),
     ;
     val isNew get() = false

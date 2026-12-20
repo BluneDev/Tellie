@@ -369,7 +369,7 @@
     <string name="set_a_custom_colour_expl">En hexfärg som #E5A00D. Lämna tomt för temats egen</string>
     <string name="set_a_custom_colours_expl">Accent-, bakgrunds- och textfärger</string>
     <string name="set_a_theme_teletext">Terminal</string>
-    <string name="set_a_theme_tv_friend">Daylight</string>
+    <string name="set_a_theme_tv_friend">Sunburst</string>
     <string name="set_a_global_groups">Dina kategorier i alla spellistor</string>
     <string name="set_a_global_groups_expl">Dina kategorier från alla spellistor visas i den spellista som används och kan innehålla kanaler från flera spellistor. Favoriter gör det redan</string>
     <string name="set_a_genre_groups">Genrer</string>

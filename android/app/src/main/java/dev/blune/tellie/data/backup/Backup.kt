@@ -27,7 +27,9 @@ class BackupException(message: String, @androidx.annotation.StringRes val resId:
 
 /** Backup file (spec §7). Never holds a username or password; enums are stored by name so unknown ones read as defaults. */
 @Serializable
-data class Backup(val version: Int = BACKUP_VERSION, val playlists: List<BPlaylist>, val settings: BSettings)
+data class Backup(val version: Int = BACKUP_VERSION, val playlists: List<BPlaylist>, val settings: BSettings,
+    /** A file made by Tellie for Windows, which has no matching settings: restoring it leaves this box's settings as they are. */
+    val keepSettings: Boolean = false)
 
 @Serializable
 data class BPlaylist(

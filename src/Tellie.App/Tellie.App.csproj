@@ -9,6 +9,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="LibVLCSharp.WPF" Version="3.10.2" />
+    <PackageReference Include="Makaretu.Dns.Multicast" Version="0.27.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />

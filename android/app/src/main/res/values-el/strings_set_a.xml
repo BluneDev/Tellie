@@ -369,7 +369,7 @@
     <string name="set_a_custom_colour_expl">Ένα χρώμα hex όπως #E5A00D. Αφήστε κενό για το χρώμα του θέματος</string>
     <string name="set_a_custom_colours_expl">Χρώματα έμφασης, φόντου και κειμένου</string>
     <string name="set_a_theme_teletext">Terminal</string>
-    <string name="set_a_theme_tv_friend">Daylight</string>
+    <string name="set_a_theme_tv_friend">Sunburst</string>
     <string name="set_a_global_groups">Οι κατηγορίες σας σε κάθε λίστα</string>
     <string name="set_a_global_groups_expl">Οι κατηγορίες σας από όλες τις λίστες εμφανίζονται σε όποια λίστα χρησιμοποιείται και μπορούν να περιέχουν κανάλια από πολλές λίστες. Τα Αγαπημένα ήδη το κάνουν</string>
     <string name="set_a_genre_groups">Είδη</string>

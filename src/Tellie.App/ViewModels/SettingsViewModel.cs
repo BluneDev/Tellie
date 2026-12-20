@@ -361,14 +361,40 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task ExportAndroid()
+    {
+        var path = Dialogs.SaveFile("Save backup for Android TV", "Tellie backup (*.tellie-backup.json)|*.tellie-backup.json|JSON (*.json)|*.json", $"Tellie-Android-{DateTime.Now:yyyy-MM-dd}.tellie-backup.json");
+        if (path == null) return;
+        try
+        {
+            var left = await _backup.SaveForAndroidAsync(path);
+            BackupStatus = "Saved " + path + ". Restore it in the Android app under Settings, Backup. It has your playlists, categories, favourites, groups and watch progress, but no logins and no settings, so the Android box keeps its own."
+                + (left.Count > 0 ? " Left out, as Android cannot use them: " + string.Join(", ", left) + "." : "");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupStatus = "Could not save: " + ex.Message; }
+    }
+
+    [RelayCommand]
     private async Task Import()
     {
         var path = Dialogs.OpenFile("Choose a backup", "Tellie backup (*.json)|*.json|All files|*.*");
         if (path == null) return;
         BackupFile file;
-        try { file = BackupFile.Decode(await File.ReadAllTextAsync(path)); }
+        var fromAndroid = false; var notUsed = new List<string>();
+        try
+        {
+            var text = await File.ReadAllTextAsync(path);
+            if (Core.Sync.SyncConverter.IsAndroidBackup(text))
+            {
+                // An Android backup: its playlists come across, its settings do not (they would not fit, and must not replace these).
+                var got = Core.Sync.SyncConverter.FromAndroidBackup(text);
+                file = new BackupFile { Playlists = got.Playlists.Select(p => p.Playlist).ToList() };
+                notUsed = got.Skipped; fromAndroid = true;
+            }
+            else file = BackupFile.Decode(text);
+        }
         catch (Exception ex) when (ex is BackupException or IOException) { BackupStatus = "That file cannot be restored: " + ex.Message; return; }
-        if (!Dialogs.Confirm("Restore backup", $"This backup has {file.Playlists.Count} playlist(s). Restoring adds them and applies the settings. It asks for logins, because backups never contain them. Continue?", "Restore")) return;
+        if (!Dialogs.Confirm("Restore backup", $"This backup has {file.Playlists.Count} playlist(s){(fromAndroid ? ", made by the Android app" : "")}. Restoring adds them{(fromAndroid ? " and leaves your settings as they are" : " and applies the settings")}. It asks for logins, because backups never contain them. Continue?", "Restore")) return;
 
         var restored = 0;
         foreach (var b in file.Playlists)
@@ -400,9 +426,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or Core.Xtream.XtreamAuthException or IOException)
             { BackupStatus = $"{b.Name} could not be loaded: {ex.Message}"; _status.Error($"{b.Name}: {ex.Message}"); }
         }
-        ApplyBackupSettings(file.Settings);
+        if (!fromAndroid) ApplyBackupSettings(file.Settings);
         _providers.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged();
-        BackupStatus = $"Restored {restored} of {file.Playlists.Count} playlist(s) and the settings.";
+        BackupStatus = $"Restored {restored} of {file.Playlists.Count} playlist(s){(fromAndroid ? "." : " and the settings.")}" + (notUsed.Count > 0 ? $" Not used here: {string.Join(", ", notUsed)}." : "");
         _status.Info(BackupStatus);
     }
 

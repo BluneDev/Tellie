@@ -12,6 +12,7 @@ public sealed class AppLifecycle
 {
     private readonly RecordingService _recordings;
     private readonly MaintenanceService _maintenance;
+    private readonly SyncService _sync;
     private readonly ParentalService _parental;
     private readonly PlaybackService _playback;
     private readonly RecordingRepository _recRepo;
@@ -25,8 +26,8 @@ public sealed class AppLifecycle
     public TrayService? Tray { get; private set; }
 
     public AppLifecycle(RecordingService recordings, MaintenanceService maintenance, ParentalService parental, PlaybackService playback, RecordingRepository recRepo,
-        SettingsStore settings, StatusService status, DownloadService downloads, UpdateService updates, LogoService logos, ChannelIndex index, ILogger<AppLifecycle>? log = null)
-    { _recordings = recordings; _maintenance = maintenance; _parental = parental; _playback = playback; _recRepo = recRepo; _settings = settings; _status = status; _downloads = downloads; _updates = updates; _logos = logos; _index = index; _log = log; }
+        SettingsStore settings, StatusService status, DownloadService downloads, UpdateService updates, LogoService logos, ChannelIndex index, SyncService sync, ILogger<AppLifecycle>? log = null)
+    { _recordings = recordings; _maintenance = maintenance; _parental = parental; _playback = playback; _recRepo = recRepo; _settings = settings; _status = status; _downloads = downloads; _updates = updates; _logos = logos; _index = index; _sync = sync; _log = log; }
 
     public void Start(ShellWindow shell)
     {
@@ -47,6 +48,7 @@ public sealed class AppLifecycle
             catch (Exception ex) { _log?.LogError(ex, "Recording scheduler did not start"); }
         });
         _maintenance.Start();
+        _sync.Start();
         _ = Task.Run(_updates.CheckAsync);
         if (_settings.Current.LogoOrder.Contains(LogoKind.OpenSource))
             _ = Task.Run(async () =>
@@ -74,5 +76,5 @@ public sealed class AppLifecycle
         return true;
     }
 
-    public void Shutdown() { _downloads.CancelAll(); Tray?.Dispose(); _maintenance.Dispose(); }
+    public void Shutdown() { _downloads.CancelAll(); Tray?.Dispose(); _maintenance.Dispose(); _sync.Dispose(); }
 }

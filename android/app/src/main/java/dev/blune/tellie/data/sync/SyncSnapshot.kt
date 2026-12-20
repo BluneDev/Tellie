@@ -10,7 +10,9 @@ data class SLogin(val username: String, val password: String)
 
 /** What a master sends a follower: the backup plus the logins a backup never holds, and [active] = the playlist in use (index). Only ever sent encrypted. */
 @Serializable
-data class SyncSnapshot(val backup: Backup, val logins: List<SLogin?>, val active: Int? = null)
+data class SyncSnapshot(val backup: Backup, val logins: List<SLogin?>, val active: Int? = null,
+    /** A master with no matching settings of its own (Tellie for Windows) sets this: the follower keeps its own settings. */
+    val keepSettings: Boolean = false)
 
 private val syncJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 

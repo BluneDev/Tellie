@@ -28,7 +28,7 @@ public static class RecordingPlanner
         ChannelLogo = ch.DisplayLogo,
         Title = current?.Title ?? $"{ch.DisplayName} {now.LocalDateTime:g}",
         Description = current?.Desc,
-        ProgrammeStart = null,
+        ProgrammeStart = current?.Start,   // ties the recording to the programme that is on, so the guide marks that cell
         ScheduledStart = now.ToUnixTimeMilliseconds(),
         ScheduledEnd = (current?.Stop ?? now.AddMinutes(fallbackMinutes).ToUnixTimeMilliseconds()) + endLateMin * 60_000L,
         Status = RecStatus.Scheduled,

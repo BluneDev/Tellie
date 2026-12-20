@@ -72,7 +72,8 @@ remove them too.
 - **Parental controls:** PIN, age limit, locked categories and channels, settings lock
 - **Channel merging:** duplicate channels become one, with automatic fail-over
 - **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and a trial side-menu look
-- **Backup and restore:** never includes your logins or PIN
+- **Backup and restore:** never includes your logins or PIN. "Save a Backup for Android TV" writes a file the Android app restores, and the Windows app restores a backup made by the Android app
+- **Sync:** keep playlists, categories, favourites, groups and watch progress the same on every Tellie box on your network, Windows or Android TV. One box is the master and shows a pairing code; the others follow it. Settings, PIN and recordings stay on each box. New, and not yet tried between real devices
 
 **Not done:** Plex/Stremio/SMB sources, Multi-Watch, DRM channels. Jellyfin, Emby and Stalker portals are in, but have only been tested against test servers, not a real one yet.
 

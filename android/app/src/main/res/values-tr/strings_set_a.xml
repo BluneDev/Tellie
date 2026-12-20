@@ -369,7 +369,7 @@
     <string name="set_a_custom_colour_expl">#E5A00D gibi bir hex renk. Temanın kendi rengi için boş bırakın</string>
     <string name="set_a_custom_colours_expl">Vurgu, arka plan ve metin renkleri</string>
     <string name="set_a_theme_teletext">Terminal</string>
-    <string name="set_a_theme_tv_friend">Daylight</string>
+    <string name="set_a_theme_tv_friend">Sunburst</string>
     <string name="set_a_global_groups">Kategorileriniz her listede</string>
     <string name="set_a_global_groups_expl">Tüm listelerdeki kategorileriniz kullanılan listede görünür ve birden fazla listeden kanal içerebilir. Favoriler zaten böyledir</string>
     <string name="set_a_genre_groups">Türler</string>

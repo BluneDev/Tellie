@@ -19,11 +19,14 @@ public sealed class BackupService
 
     public BackupService(Database db, ProviderRepository providers, SettingsStore settings) { _db = db; _providers = providers; _settings = settings; }
 
-    public async Task<BackupFile> BuildAsync(CancellationToken ct = default)
+    public async Task<BackupFile> BuildAsync(CancellationToken ct = default) => await BuildAsync(await _providers.ListAsync(ct), ct);
+
+    /// <summary>The backup of exactly these playlists, in this order (sync pairs each with its login by position).</summary>
+    public async Task<BackupFile> BuildAsync(IReadOnlyList<Provider> providers, CancellationToken ct = default)
     {
         var file = new BackupFile { Settings = _settings.Current.Clone() };
         await using var c = await _db.OpenAsync(ct);
-        foreach (var p in await _providers.ListAsync(ct))
+        foreach (var p in providers)
         {
             var b = new BPlaylist
             {
@@ -94,6 +97,16 @@ public sealed class BackupService
         var json = BackupFile.Encode(await BuildAsync(ct));
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         await File.WriteAllTextAsync(path, json, ct);
+    }
+
+    /// <summary>Writes the backup in the Android app's format: playlists only, no logins, and the Android box keeps its own settings. Returns the playlists that cannot go (Jellyfin, Emby).</summary>
+    public async Task<List<string>> SaveForAndroidAsync(string path, CancellationToken ct = default)
+    {
+        var skipped = new List<string>();
+        var json = Tellie.Core.Sync.SyncConverter.ToAndroidBackupJson(await BuildAsync(ct), skipped);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        await File.WriteAllTextAsync(path, json, ct);
+        return skipped;
     }
 
     /// <summary>Step 1 of a restore: the playlist row, with the login the user typed (Xtream) or filled into the address (M3U).</summary>

@@ -369,7 +369,7 @@
     <string name="set_a_custom_colour_expl">Eine Hex-Farbe wie #E5A00D. Leer lassen für die Farbe des Themes</string>
     <string name="set_a_custom_colours_expl">Akzent-, Hintergrund- und Textfarben</string>
     <string name="set_a_theme_teletext">Terminal</string>
-    <string name="set_a_theme_tv_friend">Daylight</string>
+    <string name="set_a_theme_tv_friend">Sunburst</string>
     <string name="set_a_global_groups">Deine Kategorien in jeder Playlist</string>
     <string name="set_a_global_groups_expl">Deine Kategorien aus allen Playlists erscheinen in jeder verwendeten Playlist und können Sender aus mehreren Playlists enthalten. Favoriten tun das schon</string>
     <string name="set_a_genre_groups">Genres</string>

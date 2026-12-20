@@ -69,3 +69,20 @@ public class GuideRecordingsTests
         Assert.Equal(GuideMark.Scheduled, Mark(Span(RecStatus.Scheduled, Kick, End)));
     }
 }
+
+public class RecordNowMarkTests
+{
+    [Fact]
+    public void Record_now_marks_the_programme_that_is_on_even_in_its_first_minute()
+    {
+        var ch = new Tellie.Core.Models.Channel { Id = 5, ProviderId = 1, Name = "One" };
+        var now = DateTimeOffset.UtcNow;
+        var on = new Tellie.Core.Models.Programme { ChannelId = 5, Title = "News", Start = now.AddSeconds(-30).ToUnixTimeMilliseconds(), Stop = now.AddMinutes(30).ToUnixTimeMilliseconds() };
+        var r = Tellie.Core.Recording.RecordingPlanner.RecordNow(ch, on, now, 0);
+        Assert.Equal(on.Start, r.ProgrammeStart);
+        var spans = new List<Tellie.Core.Recording.RecordedSpan> { Tellie.Core.Recording.GuideRecordings.Span(r, now.ToUnixTimeMilliseconds()) };
+        Assert.Equal(Tellie.Core.Recording.GuideMark.Scheduled, Tellie.Core.Recording.GuideRecordings.For(spans, 1, 5, "News", on.Start, on.Stop));
+        // the programme after it is not marked
+        Assert.Equal(Tellie.Core.Recording.GuideMark.None, Tellie.Core.Recording.GuideRecordings.For(spans, 1, 5, "Film", on.Stop, on.Stop + 3_600_000));
+    }
+}

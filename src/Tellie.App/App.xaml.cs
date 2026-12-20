@@ -163,6 +163,8 @@ public partial class App : Application
         s.AddSingleton<PlayerViewModel>();
         s.AddSingleton<PlaylistsViewModel>(); s.AddSingleton<LiveTvViewModel>(); s.AddSingleton<SearchViewModel>(); s.AddSingleton<RecordingsViewModel>(); s.AddSingleton<SportsViewModel>(); s.AddSingleton<SettingsViewModel>();
         s.AddSingleton<MaintenanceService>();
+        s.AddSingleton(p => new Tellie.Core.Sync.SyncStateFile(System.IO.Path.Combine(AppPaths.Root, "sync.dat"), p.GetRequiredService<ICredentialProtector>()));
+        s.AddSingleton<SyncService>();
         s.AddSingleton<UpdateService>();
         s.AddSingleton<AppLifecycle>();
 

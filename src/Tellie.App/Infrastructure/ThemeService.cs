@@ -19,7 +19,7 @@ public sealed class ThemeService
         new(ThemeId.CelestialQ,     "Midnight",     true,  "#07090F", "#0F131F", "#171D2E", "#F1F5F9", "#94A3B8", "#A78BFA", "#232B40", 10, "Segoe UI Variable Text", 14),
         new(ThemeId.CelestialPlus,  "Ocean",     true,  "#08121A", "#0E1E2B", "#142D40", "#E6F7FF", "#8FB4C9", "#22D3EE", "#1F4157", 12, "Segoe UI Variable Text", 14),
         new(ThemeId.CelestialRetro, "Neon", true,  "#1A1030", "#25184A", "#31205F", "#FFE9F8", "#C9A6D9", "#FF6EC7", "#4A2F7C", 2,  "Segoe UI", 14),
-        new(ThemeId.TvFriend,       "Daylight",       false, "#F3F5FA", "#FFFFFF", "#E7ECF6", "#111827", "#5B6475", "#2563EB", "#CBD3E3", 16, "Segoe UI", 16),
+        new(ThemeId.TvFriend,       "Sunburst",       false, "#FFF1C2", "#FFF9E3", "#FFDF85", "#3B2300", "#8A5A1A", "#EA580C", "#F2C75C", 16, "Segoe UI", 16),
         new(ThemeId.Teletext,       "Terminal",        true,  "#000000", "#000000", "#101010", "#FFFFFF", "#00FFFF", "#FFFF00", "#00FF00", 0,  "Consolas", 15),
         new(ThemeId.LiquidGlass,    "Frost",    true,  "#0E1726", "#1B2A41", "#25395A", "#F2F8FF", "#A5B8D6", "#5EEAD4", "#35507A", 22, "Segoe UI Variable Display", 14),
         new(ThemeId.Xcube360,       "Lime",       true,  "#0A140A", "#122412", "#1B3A1B", "#EAF7E6", "#9CC490", "#9BE564", "#2C5A2C", 6,  "Segoe UI Semibold", 14),

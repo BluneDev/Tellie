@@ -328,14 +328,18 @@ public partial class LiveTvView : UserControl, ITvPage
         }
         entries.Add(new("Recording", Sub: () =>
         {
-            var list = new List<MenuEntry> { new("Record now", () => _ = AfterAsync(channel, () => vm.RecordNowCommand.ExecuteAsync(channel))) };
+            // "Record now" is for what is on now: the channel itself, or the programme that is on. Any other programme just says Record.
+            var onNow = programme == null || (programme.StartTime <= now && programme.StopTime > now);
+            var marked = mark is GuideMark.Recording or GuideMark.Scheduled;
+            var list = new List<MenuEntry>();
+            if (onNow && !marked) list.Add(new("Record now", () => _ = AfterAsync(channel, () => vm.RecordNowCommand.ExecuteAsync(channel))));
             if (item != null)
             {
                 var past = programme!.StopTime <= now;
-                if (mark is GuideMark.Recording or GuideMark.Scheduled)
+                if (marked)
                     list.Add(new(mark == GuideMark.Recording ? "Stop recording" : "Cancel recording", () => _ = AfterAsync(channel, () => vm.StopRecordingAsync(channel, programme))));
-                else
-                list.Add(new(past ? "Save from catch-up" : $"Record \"{item.Title}\"", () => _ = AfterAsync(channel, () => vm.RecordProgrammeCommand.ExecuteAsync(item))));
+                else if (!onNow)
+                    list.Add(new(past ? "Save from catch-up" : "Record", () => _ = AfterAsync(channel, () => vm.RecordProgrammeCommand.ExecuteAsync(item))));
                 if (programme.StartTime > now)
                     list.Add(new(item.HasReminder ? "Remove reminder" : "Remind me", () => _ = AfterAsync(channel, () => vm.RemindProgrammeCommand.ExecuteAsync(item))));
             }

@@ -369,7 +369,7 @@
     <string name="set_a_custom_colour_expl">Een hexkleur zoals #E5A00D. Leeg laten voor die van het thema</string>
     <string name="set_a_custom_colours_expl">Accent-, achtergrond- en tekstkleuren</string>
     <string name="set_a_theme_teletext">Terminal</string>
-    <string name="set_a_theme_tv_friend">Daylight</string>
+    <string name="set_a_theme_tv_friend">Sunburst</string>
     <string name="set_a_global_groups">Je categorieën in elke playlist</string>
     <string name="set_a_global_groups_expl">Je categorieën uit alle playlists staan in de playlist die je gebruikt en kunnen zenders uit meerdere playlists bevatten. Favorieten doen dat al</string>
     <string name="set_a_genre_groups">Genres</string>

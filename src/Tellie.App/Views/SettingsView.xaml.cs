@@ -1,3 +1,4 @@
+using Tellie.Core.Sync;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -26,7 +27,7 @@ public partial class SettingsView : UserControl, ITvPage
         ("playlists", "Playlists"), ("channels", "Channels & Categories"), ("live", "Live TV"), ("guide", "TV Guide"),
         ("vod", "Movies & Series"), ("sports", "SportsHub"), ("recording", "Recording"), ("picture", "Picture & Sound"),
         ("appearance", "Appearance"), ("remote", "Keyboard & Mouse"), ("parental", "Parental Controls"), ("app", "App"),
-        ("backup", "Backup"), ("about", "About"),
+        ("backup", "Backup"), ("sync", "Sync"), ("about", "About"),
     };
 
     private SettingsViewModel? _vm;
@@ -65,6 +66,7 @@ public partial class SettingsView : UserControl, ITvPage
         shell.SettingsRequested += () => { if (IsLoaded) TakeRequest(); };
         // While a form is open, outside changes must not rebuild it under the user's hands.
         vm.PropertyChanged += (_, e) => { if (e.PropertyName != nameof(SettingsViewModel.TeamsText) && !_lists.FormOpen) Queue(); };
+        Service<SyncService>().Changed += () => Dispatcher.BeginInvoke(() => { if (_group == "sync" && IsLoaded) Queue(); });
         vm.GuideFiles.CollectionChanged += (_, _) => Queue();
         vm.HiddenChannels.CollectionChanged += (_, _) => Queue();
         _lists.Items.CollectionChanged += (_, _) => { if (!_lists.FormOpen) Queue(); };
@@ -184,6 +186,52 @@ public partial class SettingsView : UserControl, ITvPage
     private Button Go(string title, string? description, Action click, string? tag = null) => Row(title, description, Tv.Text("›", 20), click, tag);
 
     private void Toggle(string title, string description, bool on, Action<bool> set) => Row(title, description, Tv.Switch(on), () => { set(!on); Queue(); });
+
+    // ---- Sync ---------------------------------------------------------------------------------------------------------
+
+    private void SyncPage()
+    {
+        var sync = Service<SyncService>();
+        Heading("Sync with other boxes");
+        Note("Keep your playlists, categories, favourites, groups and watch progress the same on every box on this network, including the Tellie app on Android TV. One box is the master; the others follow it. Settings, your PIN and recordings stay on each box, and a follower never removes a playlist.");
+        Choice("This Box Is", "Off, the master others copy from, or a follower that copies from one",
+            new[] { ("Off", SyncRole.Off), ("Master", SyncRole.Master), ("Follower", SyncRole.Follower) }, sync.Role, r => sync.SetRole(r));
+        if (sync.Status.Length > 0) Note(sync.Status);
+        var state = sync.State;
+
+        if (state.Role == SyncRole.Master)
+        {
+            Heading("Pairing");
+            Note("On the other box choose this PC (" + sync.DeviceName + ") to pair. It then asks for the six-digit code that appears here. Windows may ask to allow Tellie through its firewall the first time: allow it on private networks.");
+            if (sync.OpenPairing is { } p) Note($"Code for {p.FollowerName}:   {p.Code}");
+            if (sync.MyAddress is { } addr) Note("If the other box cannot find this PC, type this address on it: " + addr);
+            Heading("Boxes that can take your lists");
+            if (state.Followers.Count == 0) Note("None yet.");
+            foreach (var f in state.Followers)
+                Row("Forget " + f.Name, "It has to pair again to take your lists", null, () => { sync.ForgetFollower(f.Id); Queue(); }, "forget:" + f.Id);
+        }
+        else if (state.Role == SyncRole.Follower)
+        {
+            Heading("Take lists from");
+            foreach (var m in state.Masters)
+            {
+                var last = m.LastSyncUtc == 0 ? "not yet" : DateTimeOffset.FromUnixTimeSeconds(m.LastSyncUtc).ToLocalTime().ToString("g");
+                Row("Sync Now: " + m.Name, "Last time: " + last + ". It also happens at start and every six hours", null, () => _ = sync.PullAsync(m.ServiceName), "pull:" + m.ServiceName);
+                Row("Forget " + m.Name, "Stop taking its lists", null, () => { sync.ForgetMaster(m.ServiceName); Queue(); }, "forgetm:" + m.ServiceName);
+            }
+            Heading("Boxes found on the network");
+            var paired = state.Masters.Select(m => m.ServiceName).ToHashSet();
+            var found = sync.Found.Where(f => !paired.Contains(f.ServiceName)).ToList();
+            if (found.Count == 0) Note("Looking… Make sure the other box is set to Master on the same network.");
+            foreach (var f in found)
+                Row("Pair with " + f.DisplayName, "Asks it to show a code, then you type the code here", null, () => _ = sync.PairAsync(f, () => Dialogs.Prompt("Pair with " + f.DisplayName, "Type the six-digit code shown on " + f.DisplayName, "", ok: "Pair")), "pair:" + f.ServiceName);
+            Row("Add by Address", "If a box is not listed, type the address it shows, like 192.168.1.20:51234", null, () =>
+            {
+                var text = Dialogs.Prompt("Add by address", "Address shown on the master (host:port)", "", ok: "Next");
+                if (!string.IsNullOrWhiteSpace(text)) _ = sync.PairByAddressAsync(text, () => Dialogs.Prompt("Pair", "Type the six-digit code shown on the master", "", ok: "Pair"));
+            });
+        }
+    }
 
     private void Choice<T>(string title, string description, IEnumerable<(string Label, T Value)> options, T current, Action<T> set)
     {
@@ -435,8 +483,13 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Backup & Restore");
                 Note("A backup holds your playlists (without usernames or passwords), categories, favourites, custom groups, watch progress and settings. It never holds logins or your PIN. When you restore, you type the logins again.");
                 Row("Save a Backup", "Write everything to a file", null, () => _ = vm.ExportCommand.ExecuteAsync(null));
+                Row("Save a Backup for Android TV", "The same lists in the format the Android app restores, with no logins and no settings", null, () => _ = vm.ExportAndroidCommand.ExecuteAsync(null));
                 Row("Restore from a Backup", "Add the playlists and settings from a file", null, () => _ = vm.ImportCommand.ExecuteAsync(null));
                 if (vm.BackupStatus.Length > 0) Note(vm.BackupStatus);
+                break;
+
+            case "sync":
+                SyncPage();
                 break;
 
             case "about":

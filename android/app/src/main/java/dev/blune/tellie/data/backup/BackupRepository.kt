@@ -128,7 +128,7 @@ class BackupRepository(
                 failed += "${pl.name} (${message(e)})"
             }
         }
-        restoreSettings(b.settings)
+        if (!b.keepSettings) restoreSettings(b.settings)
         // The first one added is in use, and may be one the backup has switched off.
         val all = db.providerDao().all()
         if (all.find { it.id == providers.activeProviderId.first() }?.enabled == false) all.filter { it.enabled }.minByOrNull { it.type.mediaServer }?.let { providers.setActive(it.id) }
@@ -171,7 +171,7 @@ class BackupRepository(
         // The playlist in use here is going: switch to the master's (else remove() would pick the first by name).
         if (wasActive !in keep) s.active?.let(ids::get)?.let { providers.setActive(it) }
         db.providerDao().ids().filter { it !in keep }.forEach { providers.remove(it) }
-        restoreSettings(s.backup.settings)
+        if (!s.keepSettings) restoreSettings(s.backup.settings)
         return MirrorResult(keep.filter { it !in before }, failed, guideInputs() != guideBefore)
     }
 
