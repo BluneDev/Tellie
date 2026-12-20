@@ -31,6 +31,8 @@ import dev.blune.tellie.ui.TextPrompt
 
 internal sealed interface GuideMenu {
     data class Channel(val ch: ChannelEntity) : GuideMenu
+    /** Player menu › Sleep timer. */
+    data class Sleep(val ch: ChannelEntity) : GuideMenu
     data class AddTo(val ch: ChannelEntity) : GuideMenu
     data class NewGroup(val ch: ChannelEntity) : GuideMenu
     /** Category menu › Copy channels to (#104): one of your categories, or a new one. */
@@ -153,12 +155,18 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 if (m.ch.hasCatchUp) add(stringResource(R.string.live_menu_from_start) to { state.menu = null; vm.jumpBack(m.ch, fromStart = true) }) // #140
                 if (m.ch.hasCatchUp) add(stringResource(R.string.live_menu_catchup) to { state.menu = GuideMenu.CatchUp(m.ch) })
                 add(stringResource(R.string.multi_add) to { vm.multiWatch.tryEmit(m.ch); state.menu = null })
+                val left = vm.player.sleep.remainingMs()?.let { ((it + 59_999) / 60_000).toInt() }
+                add((if (left != null) stringResource(R.string.v13_sleep_timer_left, left) else stringResource(R.string.v13_sleep_timer)) to { state.menu = GuideMenu.Sleep(m.ch) })
                 add(stringResource(R.string.live_menu_audio_sync, syncLabel(vm.channelAudioDelay(m.ch) ?: vm.settings.collectAsState().value.audioDelayMs)) to { state.menu = GuideMenu.AudioSync(m.ch) })
                 val fav = m.ch.id in favourites
                 add((if (fav) stringResource(R.string.live_menu_fav_remove) else stringResource(R.string.live_menu_fav_add)) to { vm.toggleFavourite(m.ch); state.menu = null })
                 add(stringResource(R.string.live_menu_add_to_category) to { state.menu = GuideMenu.AddTo(m.ch) })
             }) { state.menu = null }
         }
+        is GuideMenu.Sleep -> ContextMenu(stringResource(R.string.v13_sleep_timer), buildList {
+            for (min in listOf(15, 30, 45, 60, 90, 120)) add(stringResource(R.string.v13_sleep_set, min) to { vm.player.sleepIn(min); state.menu = null })
+            if (vm.player.sleep.remainingMs() != null) add(stringResource(R.string.v13_sleep_off) to { vm.player.sleepIn(0); state.menu = null })
+        }) { state.menu = GuideMenu.Player(m.ch) }
         // Back from a sub-menu returns to the channel's menu.
         is GuideMenu.Recording -> ContextMenu(stringResource(R.string.live_menu_recording_title, m.ch.displayName(strip)), buildList {
             val rec = recordingOnChannel[m.ch.id]

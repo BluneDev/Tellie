@@ -104,6 +104,7 @@ class AppContainer(context: Context) {
     init {
         // Hide Adult Content: the lists and search read it from here; search runs its query again when it changes.
         background.launch { settings.settings.map { it.hideAdult }.distinctUntilChanged().collect { dev.blune.tellie.data.parental.AdultFilter.hide.value = it; search.version.update { v -> v + 1 } } }
+        background.launch { settings.settings.map { it.skipSeconds }.distinctUntilChanged().collect { dev.blune.tellie.player.SkipStep.ms = it * 1000L } }
     }
     /** tv-logos list, packs in `<providerId>/` and hand-picked logos in `custom/` share this folder. */
     private val logoDir by lazy { java.io.File(appContext.filesDir, "logos") }

@@ -393,7 +393,9 @@ private class VodPlayerView(context: android.content.Context, private val skip: 
         if (side && useController && p != null && p.playbackState != androidx.media3.common.Player.STATE_ENDED
             && (!isControllerFullyVisible || event.eventTime - lastSkip < 3_000)) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                if (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) p.seekBack() else p.seekForward()
+                val step = dev.blune.tellie.player.SkipStep.ms // Settings: Skip step
+                val back = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                p.seekTo((p.currentPosition + if (back) -step else step).coerceIn(0L, if (p.duration > 0) p.duration else Long.MAX_VALUE))
                 lastSkip = event.eventTime
                 showController() // the time bar says where it went
             }

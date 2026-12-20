@@ -75,6 +75,9 @@ internal fun readAheadFor(availRam: Long, maxHeap: Long): Long = minOf(availRam 
 /** How far back and forward go in a film or episode: the controller's buttons, the remote's rewind and fast-forward keys, Left and Right. */
 const val VOD_SKIP_MS = 10_000L
 
+/** How far the skip keys jump, from Settings (Skip step). Read when a key is pressed; set whenever the setting changes. */
+object SkipStep { @Volatile var ms = VOD_SKIP_MS }
+
 class PlayerManager(private val context: Context) {
     /** The mode [player] was built with. A change waits until the player is idle (spec §4.4). */
     var audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE
@@ -121,8 +124,8 @@ class PlayerManager(private val context: Context) {
         ),
     ).apply {
         // Films and episodes: back and forward are 10 s, as in Tellie for Windows (Media3's own are 5 s back and 15 s forward).
-        setSeekBackIncrementMs(VOD_SKIP_MS)
-        setSeekForwardIncrementMs(VOD_SKIP_MS)
+        setSeekBackIncrementMs(SkipStep.ms)
+        setSeekForwardIncrementMs(SkipStep.ms)
         bufferMs(bufferS)?.let { (start, stall) ->
             setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(
                 maxOf(androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, start), maxOf(androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, start), start, stall).build())
@@ -760,6 +763,24 @@ class PlayerManager(private val context: Context) {
 
     /** #65: the stream [toBackground] saved isn't wanted back (Multi-Watch closed by picking another channel). */
     fun forgetResume() { resume = null }
+
+    // ---- Sleep timer: stops playback after a chosen time (Live player menu) ----------------------------------------
+    val sleep = SleepTimer { System.currentTimeMillis() }
+    private val sleepHandler = Handler(Looper.getMainLooper())
+    private val sleepCheck = object : Runnable {
+        override fun run() {
+            if (sleep.poll()) stop()
+            else if (sleep.remainingMs() != null) sleepHandler.postDelayed(this, 15_000)
+        }
+    }
+
+    /** Stops playback in [minutes]; 0 cancels. */
+    fun sleepIn(minutes: Int) {
+        sleepHandler.removeCallbacks(sleepCheck)
+        if (minutes <= 0) { sleep.cancel(); return }
+        sleep.start(minutes * 60_000L)
+        sleepHandler.postDelayed(sleepCheck, 15_000)
+    }
 
     fun stop() {
         fallback = null; clipMs = 0

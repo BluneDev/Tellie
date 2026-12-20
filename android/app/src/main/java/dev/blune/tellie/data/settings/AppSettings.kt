@@ -287,6 +287,20 @@ data class AppSettings(
     val backToCategories: Boolean = false,
     /** Holding Back in the live TV guide does what a tap doesn't (full screen or the menu). */
     val holdBackOther: Boolean = true,
+    /** A reminder also changes to its channel when the programme starts. */
+    val reminderSwitchesChannel: Boolean = false,
+    /** Down on the last guide channel goes to the first (and Up held on the first goes to the last). */
+    val wrapChannelList: Boolean = true,
+    /** Movies and Series show a row of the newest titles. */
+    val showRecentlyAdded: Boolean = true,
+    /** Seconds the skip keys jump (5, 10, 15, 30 or 60). */
+    val skipSeconds: Int = 10,
+    val showChannelCount: Boolean = true,
+    val showNavHints: Boolean = true,
+    /** With more than one playlist, a Favourites category for each beside the one for all. */
+    val favouritesPerPlaylist: Boolean = false,
+    /** In the player, Up from the info bar lists the category's channels with now and next. */
+    val quickGuideKeys: Boolean = true,
     /** Minutes without a key press in the live TV guide before the playing channel goes full screen; 0 = never. */
     val guideTimeoutMin: Int = 0,
     /** Seconds a long programme description waits at each end before it scrolls. */

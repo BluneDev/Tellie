@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v13_sleep_timer">Sleep timer</string>
+    <string name="v13_sleep_timer_left">Sleep timer (%1$d min left)</string>
+    <string name="v13_sleep_off">Off</string>
+    <string name="v13_sleep_set">Sleep timer: %1$d min</string>
+    <string name="v13_sleep_stopped">Sleep timer: stopped</string>
+    <string name="v13_reminder_switch">Switch channel for reminders</string>
+    <string name="v13_reminder_switch_expl">When a reminded programme starts, change to its channel</string>
+    <string name="v13_wrap">Wrap around channel list</string>
+    <string name="v13_wrap_expl">Down on the last channel goes to the first</string>
+    <string name="v13_recent_added">Recently added row</string>
+    <string name="v13_recent_added_expl">Movies and Series show a row of the newest titles</string>
+    <string name="v13_recently_added">Recently added</string>
+    <string name="v13_skip_step">Skip step</string>
+    <string name="v13_skip_step_expl">How far the skip keys jump</string>
+    <string name="v13_seconds">%1$d seconds</string>
+    <string name="v13_channel_count">Channel count in categories</string>
+    <string name="v13_channel_count_expl">Show how many channels each category has</string>
+    <string name="v13_nav_hints">Navigation hints</string>
+    <string name="v13_nav_hints_expl">The line of key hints under the guide</string>
+    <string name="v13_fav_each">Favourites for each playlist</string>
+    <string name="v13_fav_each_expl">With several playlists, also list the favourites of each one on its own</string>
+    <string name="v13_fav_playlist">Favourites · %1$s</string>
+    <string name="v13_quick_guide">Quick guide while watching</string>
+    <string name="v13_quick_guide_expl">Up from the info bar lists the category\'s channels with now and next</string>
+    <string name="v13_move_up">Move up</string>
+    <string name="v13_move_down">Move down</string>
+    <string name="v13_move_first">%1$s is already first</string>
+    <string name="v13_move_last">%1$s is already last</string>
+    <string name="v13_record_series">Record every episode</string>
+    <string name="v13_record_keyword">Record by keyword</string>
+    <string name="v13_rule_added">Recording every showing of %1$s</string>
+    <string name="v13_rules">Recording rules</string>
+    <string name="v13_rule_scheduled">Scheduled %1$d recording(s) from your rules</string>
+</resources>
