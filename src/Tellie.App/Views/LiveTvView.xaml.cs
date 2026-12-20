@@ -177,7 +177,8 @@ public partial class LiveTvView : UserControl, ITvPage
         Welcome.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
         Guide.Visibility = CategoryLine.Visibility = Hero.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
         CategoryPill.Content = "◀ " + (_vm.SelectedCategory?.Name ?? "Categories");
-        Hint.Text = "Hold left for categories  |  Hold right to jump to top" + (_vm.Loading ? "  |  Loading…" : "");
+        var hints = Service<SettingsStore>().Current.ShowNavHints;
+        Hint.Text = (hints ? "Hold left for categories  |  Hold right to jump to top" : "") + (_vm.Loading ? (hints ? "  |  " : "") + "Loading…" : "");
         Empty.Text = none || _vm.Loading || _vm.Channels.Count > 0 ? "" : _vm.EmptyText;
         LiveBadge.Visibility = Playback.Current?.Kind == PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed;
         Preview.Visibility = Playback.Current != null ? Visibility.Visible : Visibility.Collapsed;
@@ -387,7 +388,7 @@ public partial class LiveTvView : UserControl, ITvPage
             provider = category.ProviderName;
 
             var row = new DockPanel();
-            if (category.Count > 0)
+            if (category.Count > 0 && Service<SettingsStore>().Current.ShowChannelCount)
             {
                 var count = Tv.Text(category.Count.ToString(), 11, opacity: 0.65).With(v: VerticalAlignment.Center, margin: new Thickness(8, 0, 0, 0));
                 DockPanel.SetDock(count, Dock.Right);

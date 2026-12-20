@@ -60,6 +60,10 @@ public sealed class AppSettings
     public bool OkFullScreen { get; set; }
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;
+    /// <summary>The number of channels beside each category in the guide's category list.</summary>
+    public bool ShowChannelCount { get; set; } = true;
+    /// <summary>The line of key hints under the guide ("Hold left for categories...").</summary>
+    public bool ShowNavHints { get; set; } = true;
     /// <summary>Seconds the skip buttons and Left/Right jump (5, 10, 15, 30 or 60).</summary>
     public int SkipSeconds { get; set; } = 10;
     /// <summary>Down on the last channel of the guide goes to the first (and the reverse when Up is held).</summary>

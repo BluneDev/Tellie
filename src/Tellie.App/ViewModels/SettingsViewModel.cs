@@ -216,6 +216,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- Sports ----
     public bool SpoilerFree { get => S.SpoilerFree; set => Set(s => s.SpoilerFree = value); }
     public bool SportsReminders { get => S.SportsReminders; set => Set(s => s.SportsReminders = value); }
+    public bool ShowChannelCount { get => S.ShowChannelCount; set => Set(s => s.ShowChannelCount = value); }
+    public bool ShowNavHints { get => S.ShowNavHints; set => Set(s => s.ShowNavHints = value); }
     public int SkipSeconds { get => Tellie.Core.Models.SkipSteps.Clamp(S.SkipSeconds); set => Set(s => s.SkipSeconds = value); }
     public bool ShowRecentlyAdded { get => S.ShowRecentlyAdded; set => Set(s => s.ShowRecentlyAdded = value); }
     public bool WrapChannelList { get => S.WrapChannelList; set => Set(s => s.WrapChannelList = value); }
