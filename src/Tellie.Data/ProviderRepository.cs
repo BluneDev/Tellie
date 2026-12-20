@@ -23,8 +23,22 @@ public sealed class ProviderRepository
     public async Task<List<Provider>> ListAsync(CancellationToken ct = default)
     {
         await using var c = await _db.OpenAsync(ct);
-        var rows = await c.QueryAsync<Provider>("SELECT * FROM provider ORDER BY id");
+        var rows = await c.QueryAsync<Provider>("SELECT * FROM provider ORDER BY position, id");
         return rows.Select(Unprotect).ToList();
+    }
+
+    /// <summary>Moves a playlist one place up (-1) or down (+1) in the list. At either end, or for an unknown id, nothing happens.</summary>
+    public async Task MoveAsync(long id, int direction)
+    {
+        await using var c = await _db.OpenAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        var order = (await c.QueryAsync<long>("SELECT id FROM provider ORDER BY position, id", transaction: tx)).ToList();
+        var i = order.IndexOf(id);
+        var j = i + Math.Sign(direction);
+        if (i < 0 || j < 0 || j >= order.Count) return;
+        (order[i], order[j]) = (order[j], order[i]);
+        for (var n = 0; n < order.Count; n++) await c.ExecuteAsync("UPDATE provider SET position=@n WHERE id=@id", new { n = n + 1, id = order[n] }, tx);
+        await tx.CommitAsync();
     }
 
     public async Task<Provider?> GetAsync(long id, CancellationToken ct = default)
@@ -48,8 +62,8 @@ public sealed class ProviderRepository
         if (p.Id == 0)
         {
             p.Id = await c.ExecuteScalarAsync<long>("""
-                INSERT INTO provider(name,type,url,username,password,userAgent,streamFormat,epgUrls,lastSync,nameStrip,categoryStrip,maxConnections,contentOff,enabled,mergeOn,catchUpOffsetMinutes)
-                VALUES(@Name,@Type,@Url,@Username,@Password,@UserAgent,@StreamFormat,@EpgUrls,@LastSync,@NameStrip,@CategoryStrip,@MaxConnections,@ContentOff,@Enabled,@MergeOn,@CatchUpOffsetMinutes);
+                INSERT INTO provider(name,type,url,username,password,userAgent,streamFormat,epgUrls,lastSync,nameStrip,categoryStrip,maxConnections,contentOff,enabled,mergeOn,catchUpOffsetMinutes,position)
+                VALUES(@Name,@Type,@Url,@Username,@Password,@UserAgent,@StreamFormat,@EpgUrls,@LastSync,@NameStrip,@CategoryStrip,@MaxConnections,@ContentOff,@Enabled,@MergeOn,@CatchUpOffsetMinutes,(SELECT COALESCE(MAX(position),0)+1 FROM provider));
                 SELECT last_insert_rowid();
                 """, args);
         }

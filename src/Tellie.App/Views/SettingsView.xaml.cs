@@ -537,6 +537,8 @@ public partial class SettingsView : UserControl, ITvPage
         Follow(item, ((StackPanel)((DockPanel)update.Content).Children[^1]).Children.OfType<TextBlock>().Last());
         Row("Edit", "Address, login and options", null, () => _lists.EditCommand.Execute(item));
         Row("In Use", "Show this playlist's channels, films and series", Tv.Switch(item.Provider.Enabled), () => _ = _lists.ToggleCommand.ExecuteAsync(item));
+        Row("Move Up", "Earlier in the list of playlists", null, () => _ = _lists.MoveAsync(item, -1));
+        Row("Move Down", "Later in the list of playlists", null, () => _ = _lists.MoveAsync(item, +1));
         var mediaServer = item.Provider.Type is ProviderType.Jellyfin or ProviderType.Emby;
         if (!mediaServer) KindRow(item, "Channels", "Live channels from this playlist", Kind.Live);
         KindRow(item, "Films", "Films from this playlist", Kind.Movie);

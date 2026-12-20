@@ -187,6 +187,16 @@ public sealed partial class PlaylistsViewModel : ObservableObject
 
     [RelayCommand] private async Task Refresh(PlaylistItem item) => await SyncOne(item);
 
+    /// <summary>Moves a playlist one place up (-1) or down (+1) in the list.</summary>
+    public async Task MoveAsync(PlaylistItem item, int direction)
+    {
+        var at = Items.IndexOf(item);
+        if (at < 0 || at + direction < 0 || at + direction >= Items.Count) { _status.Info(direction < 0 ? $"{item.Name} is already first" : $"{item.Name} is already last"); return; }
+        await _repo.MoveAsync(item.Provider.Id, direction);
+        await ReloadAsync();
+        _status.Info(direction < 0 ? $"Moved {item.Name} up" : $"Moved {item.Name} down");
+    }
+
     /// <summary>Switches channels, films or series on or off for one playlist. Off removes them; on downloads them (the others are left as they are).</summary>
     public async Task SetKindAsync(PlaylistItem item, Kind kind, bool on)
     {

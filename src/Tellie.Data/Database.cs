@@ -49,7 +49,7 @@ public sealed class Database
         }
     }
 
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
 
     /// <summary>Append new migrations; never edit a released one.</summary>
     private static readonly string[] Migrations =
@@ -171,5 +171,7 @@ public sealed class Database
         """,
         // 4: your own name for a category, kept apart from the provider's, which every refresh rewrites
         "ALTER TABLE category ADD COLUMN customName TEXT;",
+        // 5: your own order for playlists
+        "ALTER TABLE provider ADD COLUMN position INTEGER NOT NULL DEFAULT 0; UPDATE provider SET position = id;",
     };
 }

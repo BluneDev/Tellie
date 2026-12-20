@@ -285,6 +285,30 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task A_playlist_can_be_moved_up_or_down_and_new_ones_go_last()
+    {
+        using var f = new Fixture();
+        var a = await f.AddProvider("A"); var b = await f.AddProvider("B"); var c = await f.AddProvider("C");
+        async Task<string> Names() => string.Join("", (await f.Providers.ListAsync()).Select(p => p.Name));
+        Assert.Equal("ABC", await Names());
+
+        await f.Providers.MoveAsync(b, +1);  Assert.Equal("ACB", await Names());
+        await f.Providers.MoveAsync(b, -1);  Assert.Equal("ABC", await Names());
+        await f.Providers.MoveAsync(a, -1);  Assert.Equal("ABC", await Names()); // the first, up: nothing
+        await f.Providers.MoveAsync(c, +1);  Assert.Equal("ABC", await Names()); // the last, down: nothing
+        await f.Providers.MoveAsync(999, +1); // not there: no error
+    }
+
+    [Fact]
+    public async Task One_playlist_can_be_moved_without_error()
+    {
+        using var f = new Fixture();
+        var a = await f.AddProvider("A");
+        await f.Providers.MoveAsync(a, +1); await f.Providers.MoveAsync(a, -1);
+        Assert.Single(await f.Providers.ListAsync());
+    }
+
+    [Fact]
     public async Task A_name_search_reaches_titles_past_the_five_thousand_a_list_shows()
     {
         using var f = new Fixture();
