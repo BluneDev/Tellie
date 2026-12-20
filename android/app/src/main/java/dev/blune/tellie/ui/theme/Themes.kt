@@ -57,7 +57,7 @@ private fun themeColors(id: ThemeId): ThemeColors = palette(id) ?: when (id) {
     ThemeId.MIDNIGHT -> basic(true, 0xFF07090F, 0xFF0F131F, 0xFF171D2E, 0xFFF1F5F9, 0xFFA78BFA)
     ThemeId.OCEAN -> basic(true, 0xFF08121A, 0xFF0E1E2B, 0xFF142D40, 0xFFE6F7FF, 0xFF22D3EE)
     ThemeId.NEON -> basic(true, 0xFF1A1030, 0xFF25184A, 0xFF31205F, 0xFFFFE9F8, 0xFFFF6EC7)
-    ThemeId.DAYLIGHT -> basic(false, 0xFFFFF1C2, 0xFFFFF9E3, 0xFFFFDF85, 0xFF3B2300, 0xFFEA580C)
+    ThemeId.DAYLIGHT -> basic(false, 0xFFF28C28, 0xFFF9AE5B, 0xFFE07A12, 0xFF2B1600, 0xFF7A2E00)
     ThemeId.TERMINAL -> basic(true, 0xFF000000, 0xFF000000, 0xFF101010, 0xFFFFFFFF, 0xFFFFFF00)
     ThemeId.FROST -> basic(true, 0xFF0E1726, 0xFF1B2A41, 0xFF25395A, 0xFFF2F8FF, 0xFF5EEAD4)
     ThemeId.LIME -> basic(true, 0xFF0A140A, 0xFF122412, 0xFF1B3A1B, 0xFFEAF7E6, 0xFF9BE564)
@@ -66,6 +66,13 @@ private fun themeColors(id: ThemeId): ThemeColors = palette(id) ?: when (id) {
 }
 
 /** Dark Variant (Appearance): for the light themes without a palette (Daylight) a dark version. */
+/** Sunburst dark: a deep burnt orange, not the blue-grey the other themes share. */
+private fun sunburstDark(t: ThemeColors): ThemeColors {
+    val back = c(0xFF2E1503); val fg = c(0xFFFFE8CC); val cell = c(0xFF5A2D0E)
+    return t.copy(bg = listOf(back, back), panel = c(0xFF43200A).copy(alpha = 0xF0 / 255f), cell = cell, cellDim = cell.copy(alpha = 0x8C / 255f), focus = fg, onFocus = back,
+        text = fg, muted = fg.copy(alpha = 0x9E / 255f), vodBg = back, vodCard = c(0xFF43200A), menu = c(0xFF43200A).copy(alpha = 0xF2 / 255f), cursor = fg.copy(alpha = 0x40 / 255f), accent = c(0xFFFF8A2A), dark = true)
+}
+
 private fun darkVariant(t: ThemeColors): ThemeColors {
     val back = c(0xFF10141C); val fg = c(0xFFF1F5F9)
     val cell = c(0xFF242C3C)
@@ -75,7 +82,7 @@ private fun darkVariant(t: ThemeColors): ThemeColors {
 
 fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false, custom: CustomColours? = null): ThemeColors {
     var t = themeColors(id)
-    if (dark && !t.dark && palette(id) == null) t = darkVariant(t)
+    if (dark && !t.dark && palette(id) == null) t = if (id == ThemeId.DAYLIGHT) sunburstDark(t) else darkVariant(t) // Sunburst's dark version stays orange
     val accent = when (colour) {
         ThemeColour.DEFAULT -> null
         ThemeColour.CUSTOM -> custom?.accent
