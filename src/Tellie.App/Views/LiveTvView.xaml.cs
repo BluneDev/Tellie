@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Tellie.App.Controls;
+using Tellie.App.Infrastructure;
 using Tellie.App.Services;
 using Tellie.App.ViewModels;
 using Tellie.Core.Models;
@@ -299,8 +300,23 @@ public partial class LiveTvView : UserControl, ITvPage
         {
             new MenuEntry(item.HasReminder ? "Remove reminder" : "Remind me", () => _ = AfterAsync(channel, () => _vm.RemindProgrammeCommand.ExecuteAsync(item))),
             record,
+            new MenuEntry("Record every episode", () => _ = AddRuleAsync(new RecordingRule(0, RuleKind.Series, programme.Title, channel.Id), $"Recording every showing of {programme.Title} on {channel.Name}")),
+            new MenuEntry("Record by keyword…", () => PromptKeywordRule(programme.Title)),
             new MenuEntry($"Watch {channel.Name} now", () => _ = _vm.PlayCommand.ExecuteAsync(channel)),
         });
+    }
+
+    private async Task AddRuleAsync(RecordingRule rule, string message)
+    {
+        await Service<RecordingService>().AddRuleAsync(rule);
+        Service<StatusService>().Info(message);
+    }
+
+    private void PromptKeywordRule(string suggestion)
+    {
+        var text = Dialogs.Prompt("Record by keyword", "Record anything in the next seven days of guide with this in its title or description:", suggestion, ok: "Add rule")?.Trim();
+        if (string.IsNullOrEmpty(text)) return;
+        _ = AddRuleAsync(new RecordingRule(0, RuleKind.Keyword, text), $"Recording anything with “{text}”");
     }
 
     private async Task AfterAsync(ChannelItem channel, Func<Task> action)

@@ -30,12 +30,13 @@ internal sealed class Fixture : IDisposable
     public UserDataRepository User;
     public RecordingRepository Rec;
     public SearchRepository Search;
+    public RecordingRuleRepository Rules;
     public SettingsStore Settings;
 
     public Fixture()
     {
         Db = new Database(Path.Combine(_dir, "t.db"));
-        Providers = new(Db, Protector); Cat = new(Db); Epg = new(Db); User = new(Db); Rec = new(Db); Search = new(Db);
+        Providers = new(Db, Protector); Cat = new(Db); Epg = new(Db); User = new(Db); Rec = new(Db); Search = new(Db); Rules = new(Db);
         Settings = new(Path.Combine(_dir, "settings.json"));
     }
 
@@ -334,6 +335,22 @@ public class CatalogueRepositoryTests
         Assert.Equal(new[] { "Chan " + a }, (await f.User.GetFavouriteChannelsAsync(a)).Select(x => x.Name));
         Assert.Equal(new[] { "Film " + b }, (await f.User.GetFavouriteMoviesAsync(b)).Select(x => x.Name));
         Assert.Equal(new[] { "Show " + a }, (await f.User.GetFavouriteSeriesAsync(a)).Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task Recording_rules_save_list_and_delete()
+    {
+        using var f = new Fixture();
+        var id = await f.Rules.SaveAsync(new Tellie.Core.Recording.RecordingRule(0, Tellie.Core.Recording.RuleKind.Series, "News", 7, 20 * 60));
+        var key = await f.Rules.SaveAsync(new Tellie.Core.Recording.RecordingRule(0, Tellie.Core.Recording.RuleKind.Keyword, "snooker"));
+        var rules = await f.Rules.ListAsync();
+        Assert.Equal(2, rules.Count);
+        Assert.Equal((Tellie.Core.Recording.RuleKind.Series, "News", 7L, 1200), (rules[0].Kind, rules[0].Text, rules[0].ChannelId, rules[0].StartMinuteOfDay));
+        Assert.Null(rules[1].ChannelId); Assert.True(rules[1].Enabled);
+        await f.Rules.SaveAsync(rules[1] with { Enabled = false });
+        Assert.False((await f.Rules.ListAsync())[1].Enabled);
+        await f.Rules.DeleteAsync(id);
+        Assert.Equal(new[] { key }, (await f.Rules.ListAsync()).Select(r => r.Id));
     }
 
     [Fact]

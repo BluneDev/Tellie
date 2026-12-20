@@ -17,6 +17,9 @@ namespace Tellie.App.Services;
 public sealed class RecordingService : IDisposable
 {
     private readonly RecordingRepository _repo;
+    private readonly RecordingRuleRepository _rules;
+    private readonly DispatcherTimer _rulesTimer = new() { Interval = TimeSpan.FromMinutes(30) };
+    private readonly SemaphoreSlim _rulesGate = new(1, 1);
     private readonly CatalogueRepository _cat;
     private readonly EpgRepository _epg;
     private readonly ProviderCache _providers;
@@ -35,12 +38,13 @@ public sealed class RecordingService : IDisposable
     [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint flags);
     private const uint EsContinuous = 0x80000000, EsSystemRequired = 0x00000001;
 
-    public RecordingService(RecordingRepository repo, CatalogueRepository cat, EpgRepository epg, ProviderCache providers, ChannelIndex channels,
+    public RecordingService(RecordingRepository repo, RecordingRuleRepository rules, CatalogueRepository cat, EpgRepository epg, ProviderCache providers, ChannelIndex channels,
         SettingsStore settings, StatusService status, HttpClient http, StreamLinks links, ILogger<RecordingService>? log = null)
     {
-        _repo = repo; _cat = cat; _epg = epg; _providers = providers; _channels = channels; _settings = settings; _status = status; _log = log; _links = links;
+        _repo = repo; _rules = rules; _cat = cat; _epg = epg; _providers = providers; _channels = channels; _settings = settings; _status = status; _log = log; _links = links;
         _recorder = new StreamRecorder(http, log);
         _timer.Tick += async (_, _) => await TickAsync();
+        _rulesTimer.Tick += async (_, _) => await ApplyRulesAsync();
     }
 
     public int ActiveFor(long providerId) => _running.Keys.Count(id => _active.TryGetValue(id, out var p) && p == providerId);
@@ -74,6 +78,8 @@ public sealed class RecordingService : IDisposable
         var (changed, startNow) = RecordingPlanner.Reconcile(await _repo.ListAsync(), DateTimeOffset.UtcNow);
         foreach (var r in changed) await _repo.SaveAsync(r);
         _timer.Start();
+        _rulesTimer.Start();
+        _ = ApplyRulesAsync();
         Changed?.Invoke();
         await TickAsync();
         UpdateAwake();
@@ -92,6 +98,49 @@ public sealed class RecordingService : IDisposable
         var s = _settings.Current;
         var r = RecordingPlanner.ForProgramme(ch, p, s.StartEarlyMin, s.EndLateMin);
         return await ScheduleAsync(r);
+    }
+
+    // ---- Rules: a whole series, or a keyword ------------------------------------------------------------------
+
+    public Task<List<RecordingRule>> ListRulesAsync() => _rules.ListAsync();
+
+    public async Task AddRuleAsync(RecordingRule rule)
+    {
+        await _rules.SaveAsync(rule);
+        await ApplyRulesAsync();
+        Changed?.Invoke();
+    }
+
+    public async Task DeleteRuleAsync(long id) { await _rules.DeleteAsync(id); Changed?.Invoke(); }
+
+    /// <summary>Schedules what the rules match in the next seven days of guide. Run at start, every half hour, and when a rule is added.</summary>
+    public async Task<int> ApplyRulesAsync()
+    {
+        if (!await _rulesGate.WaitAsync(0)) return 0;
+        try
+        {
+            var rules = (await _rules.ListAsync()).Where(r => r.Enabled).ToList();
+            if (rules.Count == 0) return 0;
+            var now = DateTimeOffset.UtcNow;
+            var found = new Dictionary<(long, long), Programme>();
+            foreach (var text in rules.Select(r => r.Text).Distinct(StringComparer.OrdinalIgnoreCase))
+                foreach (var p in await _epg.SearchProgrammesContainingAllAsync(new[] { text }, now, now.AddDays(7), 500)) found[(p.ChannelId, p.Start)] = p;
+            var have = (await _repo.ListAsync()).Where(r => r.ChannelId != null && r.ProgrammeStart != null).ToList();
+            var plan = RecordingRules.PlanNew(rules, found.Values,
+                have.Select(r => (r.ChannelId!.Value, r.ProgrammeStart!.Value)).ToHashSet(), now, TimeZoneInfo.Local,
+                have.Select(r => (r.Title, r.ProgrammeStart!.Value)));
+            var made = 0;
+            foreach (var p in plan)
+            {
+                var ch = await _channels.ByIdAsync(p.ChannelId);
+                if (ch == null || ch.IsDrm) continue;
+                await ScheduleProgrammeAsync(ch, p); made++;
+            }
+            if (made > 0) Ui.Post(() => _status.Info(made == 1 ? "Scheduled 1 recording from your rules" : $"Scheduled {made} recordings from your rules"));
+            return made;
+        }
+        catch (Exception ex) { _log?.LogError(ex, "Applying recording rules failed"); return 0; }
+        finally { _rulesGate.Release(); }
     }
 
     public async Task<Rec> RecordNowAsync(Channel ch)

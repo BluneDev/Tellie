@@ -6,6 +6,7 @@ using Tellie.App.Infrastructure;
 using Tellie.App.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Tellie.App.ViewModels;
+using Tellie.Core.Recording;
 
 namespace Tellie.App.Views;
 
@@ -18,6 +19,8 @@ public partial class RecordingsView : UserControl, ITvPage
         Loaded += (_, _) =>
         {
             Service<DownloadService>().Changed += DownloadsChanged;
+            Service<RecordingService>().Changed += RulesChanged;
+            RulesChanged();
             Vm.PropertyChanged += OnVmChanged;
             _savedShape = "\0";
             DownloadsChanged();
@@ -25,6 +28,7 @@ public partial class RecordingsView : UserControl, ITvPage
         Unloaded += (_, _) =>
         {
             Service<DownloadService>().Changed -= DownloadsChanged;
+            Service<RecordingService>().Changed -= RulesChanged;
             Vm.PropertyChanged -= OnVmChanged;
         };
     }
@@ -66,15 +70,26 @@ public partial class RecordingsView : UserControl, ITvPage
     private readonly Dictionary<string, TextBlock> _savedStatus = new();
     private string _savedShape = "\0";
 
+    private List<RecordingRule> _ruleList = new();
+
+    private async void RulesChanged()
+    {
+        try { _ruleList = await Service<RecordingService>().ListRulesAsync(); } catch { return; }
+        Dispatcher.Invoke(DownloadsChanged);
+    }
+
+    private static string DescribeRule(RecordingRule r) =>
+        (r.Kind == RuleKind.Series ? "Every showing of " : "Anything with ") + $"“{r.Text}”" + (r.StartMinuteOfDay is { } m ? $" at {m / 60:00}:{m % 60:00}" : "");
+
     private void DownloadsChanged()
     {
         var service = Service<DownloadService>();
         var pending = service.Pending.ToList();
         var finished = service.Finished().Where(f => pending.All(p => p.Path != f.FullName)).ToList();
-        Empty.Visibility = Vm.IsEmpty && pending.Count == 0 && finished.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Visibility = Vm.IsEmpty && pending.Count == 0 && finished.Count == 0 && _ruleList.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // Rebuild only when a row appears, goes or changes state; progress is written into the rows that are there.
-        var shape = string.Join("|", pending.Select(p => p.Path + p.State)) + "/" + string.Join("|", finished.Select(f => f.FullName));
+        var shape = string.Join("|", pending.Select(p => p.Path + p.State)) + "/" + string.Join("|", finished.Select(f => f.FullName)) + "/" + string.Join("|", _ruleList.Select(r => r.Id + r.Text));
         if (shape == _savedShape)
         {
             foreach (var p in pending) if (_savedStatus.TryGetValue(p.Path, out var text)) text.Text = p.Status;
@@ -84,6 +99,16 @@ public partial class RecordingsView : UserControl, ITvPage
         var focused = Saved.IsKeyboardFocusWithin ? (Keyboard.FocusedElement as FrameworkElement)?.Tag as string : null;
         Saved.Children.Clear();
         _savedStatus.Clear();
+        if (_ruleList.Count > 0)
+        {
+            Saved.Children.Add(Tv.Text("Recording rules", 15, FontWeights.SemiBold).With(margin: new Thickness(0, 14, 0, 8)));
+            foreach (var rule in _ruleList)
+            {
+                var r = rule;
+                void Remove() => TvMenu.Show(DescribeRule(r), new[] { new MenuEntry("Delete rule", () => _ = Service<RecordingService>().DeleteRuleAsync(r.Id)) });
+                Row("rule" + r.Id, DescribeRule(r), r.Kind == RuleKind.Series ? "Series" : "Keyword", Remove, null);
+            }
+        }
         if (pending.Count + finished.Count == 0) return;
         Saved.Children.Add(Tv.Text("Downloads", 15, FontWeights.SemiBold).With(margin: new Thickness(0, 14, 0, 8)));
         foreach (var p in pending)

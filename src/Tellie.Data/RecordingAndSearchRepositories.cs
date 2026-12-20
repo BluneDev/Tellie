@@ -1,6 +1,7 @@
 using Dapper;
 using Tellie.Core.Epg;
 using Tellie.Core.Models;
+using Tellie.Core.Recording;
 using Microsoft.Data.Sqlite;
 
 namespace Tellie.Data;
@@ -130,5 +131,35 @@ public sealed class SearchRepository
         var terms = text.Split(new[] { ' ', '\t', '"', '*', '(', ')', ':', '^', '-', '+', ',', '.' }, StringSplitOptions.RemoveEmptyEntries)
             .Where(t => t.Length > 0).Take(8).ToList();
         return terms.Count == 0 ? null : string.Join(" AND ", terms.Select(t => $"\"{t}\"*"));
+    }
+}
+
+public sealed class RecordingRuleRepository
+{
+    private readonly Database _db;
+    public RecordingRuleRepository(Database db) => _db = db;
+
+    private sealed class Row { public long Id { get; set; } public int Kind { get; set; } public string Text { get; set; } = ""; public long? ChannelId { get; set; } public int? StartMinute { get; set; } public bool Enabled { get; set; } }
+    private static RecordingRule ToRule(Row r) => new(r.Id, (RuleKind)r.Kind, r.Text, r.ChannelId, r.StartMinute, r.Enabled);
+
+    public async Task<List<RecordingRule>> ListAsync()
+    {
+        await using var c = await _db.OpenAsync();
+        return (await c.QueryAsync<Row>("SELECT id, kind, text, channelId, startMinute, enabled FROM recording_rule ORDER BY id")).Select(ToRule).ToList();
+    }
+
+    public async Task<long> SaveAsync(RecordingRule r)
+    {
+        await using var c = await _db.OpenAsync();
+        var args = new { r.Id, Kind = (int)r.Kind, r.Text, r.ChannelId, StartMinute = r.StartMinuteOfDay, r.Enabled };
+        if (r.Id == 0) return await c.ExecuteScalarAsync<long>("INSERT INTO recording_rule(kind,text,channelId,startMinute,enabled) VALUES(@Kind,@Text,@ChannelId,@StartMinute,@Enabled); SELECT last_insert_rowid();", args);
+        await c.ExecuteAsync("UPDATE recording_rule SET kind=@Kind,text=@Text,channelId=@ChannelId,startMinute=@StartMinute,enabled=@Enabled WHERE id=@Id", args);
+        return r.Id;
+    }
+
+    public async Task DeleteAsync(long id)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync("DELETE FROM recording_rule WHERE id=@id", new { id });
     }
 }
