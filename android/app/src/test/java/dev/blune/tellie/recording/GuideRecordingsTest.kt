@@ -47,6 +47,20 @@ class GuideRecordingsTest {
         assertEquals(GuideMark.NONE, mark(span(RecStatus.SCHEDULED, from = stop + min, to = stop + 60 * min, ch = 2, prog = null)))
     }
 
+    @Test fun aRecordingPaddedIntoTheProgrammeBeforeItDoesNotMarkThatOne() {
+        // two programmes with one title in a row; the second is scheduled 5 minutes early, so it overlaps the first
+        val second = span(RecStatus.SCHEDULED, from = stop - 5 * min, to = stop + 65 * min, prog = stop)
+        assertEquals(GuideMark.NONE, GuideRecordings.mark(listOf(second), 1, 1, "News", start, stop))
+        assertEquals(GuideMark.NONE, GuideRecordings.mark(listOf(second), 1, 2, "News", start, stop)) // the channel's other entry
+        assertEquals(GuideMark.SCHEDULED, GuideRecordings.mark(listOf(second), 1, 1, "News", stop, stop + 60 * min))
+    }
+
+    @Test fun recordNowCountsWhereItOverlapsByMoreThanTheSlack() {
+        val now = span(RecStatus.RECORDING, from = start + 20 * min, to = stop + 5 * min, prog = null)
+        assertEquals(GuideMark.RECORDING, mark(now, ch = 2))
+        assertEquals(GuideMark.NONE, GuideRecordings.mark(listOf(now), 1, 2, "News", start - 60 * min, start + 21 * min)) // 1 minute of overlap
+    }
+
     @Test fun theStrongestMarkWins() {
         assertEquals(GuideMark.RECORDING, mark(span(RecStatus.DONE, to = stop - 20 * min), span(RecStatus.RECORDING)))
     }

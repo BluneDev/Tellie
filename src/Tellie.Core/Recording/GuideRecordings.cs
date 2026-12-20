@@ -31,8 +31,13 @@ public static class GuideRecordings
         foreach (var s in spans)
         {
             var sameChannel = s.ChannelId == channelId && s.ProgrammeStart == programmeStart;
+            // A recording made from a programme knows where that programme began, so it belongs to the one that begins then. Matching on
+            // title and overlap alone marked the programme before as well when both had one title ("Live PL" twice) and the start-early
+            // padding reached back into it. Record-now has no programme start: it counts where it overlaps by more than the slack.
             var sameShow = s.ProviderId == providerId && string.Equals(s.Title, title, StringComparison.OrdinalIgnoreCase)
-                && s.Start < programmeStop && s.End > programmeStart;
+                && (s.ProgrammeStart is { } ps
+                    ? Math.Abs(ps - programmeStart) <= SlackMs
+                    : Math.Min(s.End, programmeStop) - Math.Max(s.Start, programmeStart) > SlackMs);
             if (!sameChannel && !sameShow) continue;
             var mark = s.Status switch
             {

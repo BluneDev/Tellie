@@ -40,6 +40,28 @@ public class GuideRecordingsTests
     }
 
     [Fact]
+    public void A_recording_padded_into_the_programme_before_it_does_not_mark_that_one_even_with_the_same_title()
+    {
+        // Two "Live PL" in a row on one channel; the second is scheduled from 5 minutes early, so it overlaps the first.
+        var before = Kick - 150 * Min;
+        var second = Span(RecStatus.Scheduled, Kick - 5 * Min, End + 5 * Min);
+        Assert.Equal(GuideMark.Scheduled, Mark(second));
+        Assert.Equal(GuideMark.None, GuideRecordings.For(new[] { second }, 1, 10, "Live EFL", before, Kick));
+        // the same on another entry of the same channel
+        Assert.Equal(GuideMark.None, GuideRecordings.For(new[] { second }, 1, 27097, "Live EFL", before, Kick));
+        // a recording from the programme's own start (no start-early padding) never overlapped it either
+        Assert.Equal(GuideMark.None, GuideRecordings.For(new[] { Span(RecStatus.Scheduled, Kick, End) }, 1, 10, "Live EFL", before, Kick));
+    }
+
+    [Fact]
+    public void Record_now_with_no_programme_start_matches_by_overlap_and_ignores_a_brief_one()
+    {
+        var now = new RecordedSpan(1, 10, "Live EFL", null, Kick + 20 * Min, End + 5 * Min, RecStatus.Recording, 0);
+        Assert.Equal(GuideMark.Recording, GuideRecordings.For(new[] { now }, 1, 27097, "Live EFL", Kick, End));
+        Assert.Equal(GuideMark.None, GuideRecordings.For(new[] { now }, 1, 27097, "Live EFL", Kick - 150 * Min, Kick + 21 * Min)); // 1 minute of overlap
+    }
+
+    [Fact]
     public void Scheduled_is_marked_but_ranks_below_a_recording_that_is_running()
     {
         var spans = new[] { Span(RecStatus.Scheduled, Kick, End), Span(RecStatus.Recording, Kick, Kick + 10 * Min) };
