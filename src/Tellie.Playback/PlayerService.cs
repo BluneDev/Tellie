@@ -76,6 +76,9 @@ public sealed class PlayerService : IDisposable
     public event Action? TracksChanged;
     public event Action<long, long>? TimeChanged; // position ms, length ms (0 for live)
 
+    /// <summary>Send Dolby and DTS sound on undecoded (to a receiver or soundbar that decodes it). Read when the engine starts.</summary>
+    public static bool AudioPassthrough { get; set; }
+
     public PlayerService(ILogger? log = null) { _log = log; }
 
     /// <summary>Loads the native library. Returns an error message instead of throwing so the app can show it.</summary>
@@ -88,6 +91,7 @@ public sealed class PlayerService : IDisposable
                 if (!_initialised) { LibVLCSharp.Shared.Core.Initialize(); _initialised = true; }
             }
             var options = new List<string> { "--no-video-title-show", "--no-snapshot-preview", "--quiet" };
+            if (AudioPassthrough) options.Add("--spdif");
             // For automated checks. Muting instead would be remembered by Windows for the next time the app is opened.
             if (Environment.GetEnvironmentVariable("TELLIE_SILENT") == "1") options.Add("--no-audio");
             _vlc = new LibVLC(options.ToArray());

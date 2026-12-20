@@ -157,7 +157,7 @@ public partial class App : Application
         s.AddSingleton<ProviderCache>(); s.AddSingleton<ChannelIndex>(); s.AddSingleton<ParentalService>();
         s.AddSingleton<RecordingService>();
         s.AddSingleton<DownloadService>();
-        s.AddSingleton<PlayerService>(p => new PlayerService(p.GetService<ILogger<PlayerService>>()));
+        s.AddSingleton<PlayerService>(p => { PlayerService.AudioPassthrough = p.GetRequiredService<SettingsStore>().Current.AudioPassthrough; return new PlayerService(p.GetService<ILogger<PlayerService>>()); });
         s.AddSingleton<PlaybackService>();
         s.AddSingleton<VideoStage>();
         s.AddSingleton<PlayerViewModel>();

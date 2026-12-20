@@ -112,6 +112,8 @@ public sealed class AppSettings
     // Playback
     public VideoAspect VideoAspect { get; set; } = VideoAspect.Auto;
     public int AudioDelayMs { get; set; }
+    /// <summary>Dolby and DTS go out undecoded, for a receiver or soundbar that decodes them. Takes effect when Tellie starts.</summary>
+    public bool AudioPassthrough { get; set; }
     public int BufferSeconds { get; set; }
     public bool SubtitlesOn { get; set; }
     public string? SubtitleLanguage { get; set; }

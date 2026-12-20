@@ -330,6 +330,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Last Channel on Start", "Play the last live channel in the guide when the app opens", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
                 Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
                 Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
+                Toggle("Dolby And DTS Passthrough", "Send surround sound on undecoded, for a receiver or soundbar that decodes it. Takes effect the next time Tellie starts", vm.AudioPassthrough, v => vm.AudioPassthrough = v);
                 Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
                 break;
 
