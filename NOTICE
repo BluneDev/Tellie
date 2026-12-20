@@ -9,6 +9,9 @@ It follows that project's feature set, behaviour and interface design and was wr
 with the original source as a reference. It is a derivative work. It has been rewritten
 in C# for Windows (WPF); no Kotlin source is included.
 
+The android/ folder is different: it is a modified copy of that project's Kotlin source (Tellie for Android TV and phones),
+so it carries the original copyright and licence. android/NOTICE lists what was changed.
+
 Third-party components
   Inter typeface        (OFL-1.1)     https://github.com/rsms/inter  (licence in src/Tellie.App/Resources/Fonts)
   Some tab and button icon shapes follow the original IMD TV (GPL-3.0). The Tellie

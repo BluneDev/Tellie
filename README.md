@@ -70,6 +70,11 @@ remove them too.
 SportsHub reads ESPN's public web feed, which ESPN does not document or promise to keep: it can change or stop without
 warning, and it has no fixtures for some smaller leagues.
 
+## Android
+`android/` holds Tellie for Android TV and phones, with the same layout, themes and SportsHub as the Windows app. It is a
+modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own code base and is built separately. It is
+still being tested: releases are tagged `android-vX.Y.Z` and the file is `tellie-tv.apk`. See `android/README.md` to build it.
+
 ## Build
 Requires the .NET 10 SDK on Windows 10/11.
 
