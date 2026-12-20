@@ -61,6 +61,9 @@ public sealed class TrayService : IDisposable
         Application.Current.Shutdown();
     }
 
+    /// <summary>A short notice from the icon, for when the window is out of sight.</summary>
+    public void Notice(string text) => Balloon(text, false);
+
     private void Balloon(string text, bool err)
     {
         if (_icon == null) return;

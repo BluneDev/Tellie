@@ -62,7 +62,10 @@ public sealed class AppSettings
     public bool SportsTab { get; set; } = true;
     public bool StartMinimisedToTray { get; set; }
     public bool StartMaximised { get; set; } = true; // the window, not full screen
-    public bool CloseToTray { get; set; } = true;
+    /// <summary>Closing the window only puts Tellie away (for reminders and recordings). Off for a new install: people expect the X to quit.</summary>
+    public bool CloseToTray { get; set; }
+    /// <summary>The one-time note that Tellie is still running after the window is closed has been shown.</summary>
+    public bool TrayHintShown { get; set; }
     public bool StopPlaybackInTray { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
     /// <summary>The row of recently watched channels over the picture while live TV plays.</summary>

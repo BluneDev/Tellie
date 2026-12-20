@@ -65,6 +65,11 @@ public sealed class AppLifecycle
         if (s.CloseToTray && Tray is { Available: true }) // with no icon there would be no way back to the window
         {
             if (s.StopPlaybackInTray) _playback.Stop();
+            if (!s.TrayHintShown) // once: people often take a window that will not close for a hung program
+            {
+                _settings.Update(x => x.TrayHintShown = true);
+                Tray.Notice("Tellie is still running in the background. To quit it, right-click this icon and choose Exit, or turn off Keep Running When Closed in Settings.");
+            }
             Tray.HideToTray();
             return false;
         }
