@@ -60,6 +60,8 @@ public sealed class AppSettings
     public bool OkFullScreen { get; set; }
     public bool VodTabs { get; set; } = true;
     public bool SportsTab { get; set; } = true;
+    /// <summary>With more than one playlist, a Favourites category for each playlist beside the one for all of them.</summary>
+    public bool FavouritesPerPlaylist { get; set; }
     /// <summary>The number of channels beside each category in the guide's category list.</summary>
     public bool ShowChannelCount { get; set; } = true;
     /// <summary>The line of key hints under the guide ("Hold left for categories...").</summary>

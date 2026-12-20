@@ -188,6 +188,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         Categories.Add(new CategoryItem { Key = "continue", Name = "Continue watching", Icon = "▶" });
         Categories.Add(new CategoryItem { Key = "fav", Name = "Favourites", Icon = "★" });
         if (_settings.Current.ShowRecentlyAdded) Categories.Add(new CategoryItem { Key = "recent", Name = "Recently added", Icon = "✦" });
+        if (_settings.Current.FavouritesPerPlaylist && provs.Count > 1) foreach (var fp in provs) Categories.Add(new CategoryItem { Key = "fav:" + fp.Id, Name = "Favourites · " + fp.Name, Icon = "★" });
         Categories.Add(new CategoryItem { Key = "all", Name = _kind == Kind.Movie ? "All movies" : "All series", Icon = "▦" });
         var multi = provs.Count > 1;
         // A Jellyfin library is named as such only where it sits beside categories that are not Jellyfin's; on its own the name says enough.
@@ -207,7 +208,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     // (the first 5000 of "All series" left out most titles). Favourites and Continue Watching are short and are filtered here.
     partial void OnFilterChanged(string value)
     {
-        if (SelectedCategory is { Key: not ("fav" or "continue" or "recent") } cat) _ = LoadItemsAsync(cat);
+        if (SelectedCategory is { Key: not ("fav" or "continue" or "recent") and not ['f', 'a', 'v', ':', ..] } cat) _ = LoadItemsAsync(cat);
         else Rebuild();
     }
 
@@ -239,6 +240,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                     progress[pr.ItemId] = pr.DurationMs > 0 ? Math.Clamp((double)pr.PositionMs / pr.DurationMs, 0, 1) : 0;
                 }
                 break;
+            case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): { var pid = long.Parse(fk[4..]); list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(pid)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(pid)).Cast<object>()); break; }
             case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
             case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
             case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort)).Cast<object>()); break;
@@ -311,6 +313,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                         if (m != null && !list.Any(x => (x is Movie a ? a.Id : ((Series)x).Id) == pr.ItemId)) list.Add(m);
                     }
                     break;
+                case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): { var pid = long.Parse(fk[4..]); list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(pid)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(pid)).Cast<object>()); break; }
                 case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
                 case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
                 case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort, name: Filter)).Cast<object>()); break;

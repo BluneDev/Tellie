@@ -118,6 +118,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             Categories.Clear();
             if (NoPlaylists) { EmptyText = "No playlists yet."; return; }
             Categories.Add(new CategoryItem { Key = "fav", Name = "Favourites", Icon = "★" });
+            if (_settings.Current.FavouritesPerPlaylist && provs.Count > 1) foreach (var fp in provs) Categories.Add(new CategoryItem { Key = "fav:" + fp.Id, Name = "Favourites · " + fp.Name, Icon = "★" });
             if (_settings.Current.ShowRecent) Categories.Add(new CategoryItem { Key = "recent", Name = "Recently watched", Icon = "🕘" });
             Categories.Add(new CategoryItem { Key = "all", Name = "All channels", Icon = "▦" });
             var multi = provs.Count > 1;
@@ -174,6 +175,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             switch (cat.Key)
             {
                 case "fav": list = await _user.GetFavouriteChannelsAsync(); break;
+                case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): list = await _user.GetFavouriteChannelsAsync(long.Parse(fk[4..])); break;
                 case "recent": list = await _user.GetRecentChannelsAsync(); break;
                 case "all":
                     var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
@@ -189,7 +191,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             MarkPlaying(_play.Current);
             ApplyFilter();
             _play.ZapList = _all.Select(i => i.Channel).ToList();
-            EmptyText = _all.Count == 0 ? cat.Key switch { "fav" => "No favourites yet. Right-click a channel and choose Add to favourites.", "recent" => "Nothing watched yet.", _ => "No channels here." } : "";
+            EmptyText = _all.Count == 0 ? (cat.Key.StartsWith("fav:", StringComparison.Ordinal) ? "fav" : cat.Key) switch { "fav" => "No favourites yet. Right-click a channel and choose Add to favourites.", "recent" => "Nothing watched yet.", _ => "No channels here." } : "";
             _ = LoadNowNextAsync(_all, ticket);
         }
         finally { if (ticket == _loadTicket) Loading = false; }
@@ -280,7 +282,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     {
         if (item == null) return;
         item.IsFavourite = await _user.ToggleFavouriteAsync(item.Channel.ProviderId, Kind.Live, item.Id);
-        if (SelectedCategory?.Key == "fav" && !item.IsFavourite) { _all.Remove(item); ApplyFilter(); }
+        if (SelectedCategory?.Key is { } sk && (sk == "fav" || sk.StartsWith("fav:", StringComparison.Ordinal)) && !item.IsFavourite) { _all.Remove(item); ApplyFilter(); }
     }
 
     [RelayCommand]
