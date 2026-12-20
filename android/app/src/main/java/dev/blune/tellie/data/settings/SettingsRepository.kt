@@ -96,8 +96,6 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val skipSeconds = intPreferencesKey("skip_seconds")
     private val showChannelCount = booleanPreferencesKey("show_channel_count")
     private val showNavHints = booleanPreferencesKey("show_nav_hints")
-    private val favouritesPerPlaylist = booleanPreferencesKey("favourites_per_playlist")
-    private val quickGuideKeys = booleanPreferencesKey("quick_guide_keys")
     private val guideTimeoutMin = intPreferencesKey("guide_timeout_min")
     private val descScrollSec = intPreferencesKey("desc_scroll_sec")
     private val favouritesSortBy = stringPreferencesKey("favourites_sort_by")
@@ -233,7 +231,6 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             reminderSwitchesChannel = this[reminderSwitchesChannel] ?: d.reminderSwitchesChannel, wrapChannelList = this[wrapChannelList] ?: d.wrapChannelList,
             showRecentlyAdded = this[showRecentlyAdded] ?: d.showRecentlyAdded, skipSeconds = (this[skipSeconds] ?: d.skipSeconds).let { if (it in listOf(5, 10, 15, 30, 60)) it else 10 },
             showChannelCount = this[showChannelCount] ?: d.showChannelCount, showNavHints = this[showNavHints] ?: d.showNavHints,
-            favouritesPerPlaylist = this[favouritesPerPlaylist] ?: d.favouritesPerPlaylist, quickGuideKeys = this[quickGuideKeys] ?: d.quickGuideKeys,
             guideTimeoutMin = this[guideTimeoutMin] ?: d.guideTimeoutMin,
             descScrollSec = this[descScrollSec] ?: d.descScrollSec,
             favouritesSortBy = this[favouritesSortBy]?.let { n -> dev.blune.tellie.data.db.SortBy.entries.find { it.name == n } },
@@ -353,7 +350,6 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[holdBackOther] = s.holdBackOther
         this[reminderSwitchesChannel] = s.reminderSwitchesChannel; this[wrapChannelList] = s.wrapChannelList; this[showRecentlyAdded] = s.showRecentlyAdded
         this[skipSeconds] = s.skipSeconds; this[showChannelCount] = s.showChannelCount; this[showNavHints] = s.showNavHints
-        this[favouritesPerPlaylist] = s.favouritesPerPlaylist; this[quickGuideKeys] = s.quickGuideKeys
         this[guideTimeoutMin] = s.guideTimeoutMin
         this[descScrollSec] = s.descScrollSec
         s.favouritesSortBy?.let { this[favouritesSortBy] = it.name } ?: remove(favouritesSortBy)

@@ -344,12 +344,10 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                             vm.update { it.copy(backToFullScreen = v == 2, backToCategories = v == 1) } }
                         SwitchRow(stringResource(R.string.set_b_hold_back), stringResource(R.string.set_b_hold_back_expl), s.holdBackOther) { on -> vm.update { it.copy(holdBackOther = on) } }
                         SwitchRow(stringResource(R.string.v13_wrap), stringResource(R.string.v13_wrap_expl), s.wrapChannelList) { on -> vm.update { it.copy(wrapChannelList = on) } }
-                        SwitchRow(stringResource(R.string.v13_quick_guide), stringResource(R.string.v13_quick_guide_expl), s.quickGuideKeys) { on -> vm.update { it.copy(quickGuideKeys = on) } }
                         SwitchRow(stringResource(R.string.v13_channel_count), stringResource(R.string.v13_channel_count_expl), s.showChannelCount) { on -> vm.update { it.copy(showChannelCount = on) } }
                         SwitchRow(stringResource(R.string.v13_nav_hints), stringResource(R.string.v13_nav_hints_expl), s.showNavHints) { on -> vm.update { it.copy(showNavHints = on) } }
                         SwitchRow(stringResource(R.string.v13_reminder_switch), stringResource(R.string.v13_reminder_switch_expl), s.reminderSwitchesChannel) { on -> vm.update { it.copy(reminderSwitchesChannel = on) } }
                         SwitchRow(stringResource(R.string.v13_recent_added), stringResource(R.string.v13_recent_added_expl), s.showRecentlyAdded) { on -> vm.update { it.copy(showRecentlyAdded = on) } }
-                        SwitchRow(stringResource(R.string.v13_fav_each), stringResource(R.string.v13_fav_each_expl), s.favouritesPerPlaylist) { on -> vm.update { it.copy(favouritesPerPlaylist = on) } }
                         ChoiceRow(stringResource(R.string.v13_skip_step), stringResource(R.string.v13_skip_step_expl), listOf(5, 10, 15, 30, 60), s.skipSeconds,
                             { stringResource(R.string.v13_seconds, it) }, default = 10) { v -> vm.update { it.copy(skipSeconds = v) } }
                         SwitchRow(stringResource(R.string.set_a_rail_open_on_focus), stringResource(R.string.set_a_rail_open_on_focus_expl), s.railOpenOnFocus) { on -> vm.update { it.copy(railOpenOnFocus = on) } }
