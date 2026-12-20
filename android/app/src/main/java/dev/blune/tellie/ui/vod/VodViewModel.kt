@@ -58,8 +58,8 @@ data class VodDetail(
     val durationSecs: Int?, val episodes: List<Episode> = emptyList(), val height: Int? = null,
 )
 
-fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, year, rating, categoryId, streamUrl, providerId)
-fun SeriesEntity.item() = VodItem(id, Kind.SERIES, remoteId, name, poster, year, rating, categoryId, null, providerId)
+fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, titleYear(year, name), rating, categoryId, streamUrl, providerId)
+fun SeriesEntity.item() = VodItem(id, Kind.SERIES, remoteId, name, poster, titleYear(year, name), rating, categoryId, null, providerId)
 
 /** In-category matches: null for a blank query (normal view), else [search] of the scope (kind, category or null = all) after a 300 ms pause. */
 @OptIn(kotlinx.coroutines.FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -431,3 +431,9 @@ private suspend fun List<VodItem>.noAdult(c: dev.blune.tellie.AppContainer): Lis
     val adultCategories = map { it.providerId }.distinct().flatMap { c.db.categoryDao().allKinds(it) }.filter { f.isAdultCategory(it.name) }.map { it.id }.toSet()
     return filterNot { it.categoryId in adultCategories || f.isAdultTitle(it.name) }
 }
+
+private val BRACKET_YEAR = Regex("""\((19|20)\d{2}\)""")
+
+/** The year the playlist gave, or failing that the one in brackets in the name ("Name (2025) (US)"): many playlists leave the year field empty. */
+fun titleYear(year: Int?, name: String): Int? =
+    year?.takeIf { it > 0 } ?: BRACKET_YEAR.find(name)?.value?.substring(1, 5)?.toInt()

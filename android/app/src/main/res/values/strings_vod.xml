@@ -75,6 +75,7 @@
     <string name="vod_category">Category</string>
     <string name="vod_category_pill">◀ %1$s</string>
     <string name="vod_favourites_row">★ Favourites</string>
+    <string name="vod_see_all">See all</string>
     <string name="vod_categories_header">CATEGORIES</string>
     <string name="vod_director">Director: %1$s</string>
     <string name="vod_cast">Cast: %1$s</string>

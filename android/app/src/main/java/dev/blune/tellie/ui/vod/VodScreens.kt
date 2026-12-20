@@ -245,7 +245,8 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                         val rows by vm.progress.collectAsState()
                         PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && i == 0 && favs.isEmpty() }, vm, onOpen, openRail, claim,
                             progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
-                            back = back?.takeIf { it.row == rc.category.id }?.index?.let { it to firstItem }, onOpened = { opened(rc.category.id, it, rows = true) })
+                            back = back?.takeIf { it.row == rc.category.id }?.index?.let { it to firstItem }, onOpened = { opened(rc.category.id, it, rows = true) },
+                            onSeeAll = if (cont) null else { { vm.gridCategory.value = rc.category } })
                     }
                     // All covers every playlist in use: the other playlists' categories follow, "Plex (Home) › Films".
                     others.forEach { o ->
@@ -295,14 +296,16 @@ private fun rowHeight(poster: androidx.compose.ui.unit.Dp, gap: androidx.compose
 private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequester?, vm: VodViewModel, onOpen: (VodItem) -> Unit, openRail: () -> Unit, claim: @Composable () -> Unit,
                       progress: (VodItem) -> Float? = { null }, poster: androidx.compose.ui.unit.Dp = 165.dp, gap: androidx.compose.ui.unit.Dp = 18.dp,
                       sideways: androidx.compose.foundation.gestures.BringIntoViewSpec,
-                      back: Pair<Int, FocusRequester>? = null, onOpened: (Int) -> Unit = {}) {
+                      back: Pair<Int, FocusRequester>? = null, onOpened: (Int) -> Unit = {}, /** The category as a grid: a tile before the first title. */ onSeeAll: (() -> Unit)? = null) {
     val railLeft = rememberRailLeft(openRail)
     // [back]: the poster opened before (#55) takes the screen's first focus, with the row scrolled to it.
     val target = (back?.first ?: 0).let { if (items != null) it.coerceAtMost(items.lastIndex.coerceAtLeast(0)) else it }
     val req = back?.second ?: focus
-    val rowState = androidx.compose.foundation.lazy.rememberLazyListState(target)
+    val seeAll = onSeeAll != null && !items.isNullOrEmpty() // a tile before the first title, so every title sits one place further on
+    val lead = if (seeAll) 1 else 0
+    val rowState = androidx.compose.foundation.lazy.rememberLazyListState(target + lead)
     // A row still loading has only placeholders: scroll to the opened poster once its titles are in.
-    if (back != null) LaunchedEffect(items != null) { if (items != null) rowState.scrollToItem(target) }
+    if (back != null) LaunchedEffect(items != null) { if (items != null) rowState.scrollToItem(target + lead) }
     Column(Modifier.padding(bottom = gap)) {
         // Fixed line height: the column's scroll-to-top offset counts on it ([ROW_TITLE]).
         Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.height(ROW_TITLE))
@@ -314,10 +317,11 @@ private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequeste
             // While loading (null) the row shows focusable placeholders: an empty row has nothing to focus, so a fast
             // Down made the focus search lay out every remaining row in one key event (ANR). Keyed by position so the
             // placeholder that has focus becomes the real poster in the same slot and keeps it.
+            if (seeAll) item(key = "see-all") { SeeAllTile(poster, Modifier.onPreviewKeyEvent { railLeft(it) }, onSeeAll!!) }
             itemsIndexed(items ?: List(PLACEHOLDERS) { null }, key = { i, _ -> i }) { i, item ->
                 if (i == target && req != null) claim()
                 Poster(item, Modifier.then(if (i == target && req != null) Modifier.focusRequester(req) else Modifier)
-                    .onPreviewKeyEvent { i == 0 && railLeft(it) },
+                    .onPreviewKeyEvent { i == 0 && !seeAll && railLeft(it) },
                     progress = item?.let(progress), height = poster, onFocused = { item?.let { vm.focused.value = it } }, onClick = { item?.let { onOpened(i); onOpen(it) } })
             }
         }
@@ -366,14 +370,27 @@ fun Backdrop(url: String?) {
 
 @Composable
 private fun Meta(item: VodItem, d: VodDetail?, extra: String? = null, resolution: String? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 11.dp)) {
-        item.year?.let { Text(it.toString(), fontSize = 12.sp, color = Color(0xFFDDDDDD)) }
-        extra?.let { Text(it, fontSize = 12.sp, color = Color(0xFFDDDDDD)) }
-        resolution?.let { Text(it, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ink,
-            modifier = Modifier.border(1.dp, ink.copy(alpha = 0.70f), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp)) }
-        d?.durationSecs?.takeIf { it > 0 }?.let { Text(duration(it * 1000L), fontSize = 12.sp, color = Color(0xFFDDDDDD)) }
-        item.rating?.takeIf { it > 0 }?.let { Text("★ ${"%.1f".format(it)}", fontSize = 12.sp, color = LocalTheme.current.colors.accent) }
-        d?.genre?.let { Text(it.replace(", ", " · "), fontSize = 12.sp, color = Color(0xFFDDDDDD), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    // Facts separated by a dot with room either side, the rating as a small outlined tag: one cramped straight line read poorly.
+    val facts = buildList {
+        item.year?.let { add("text" to it.toString()) }
+        extra?.let { add("text" to it) }
+        resolution?.let { add("resolution" to it) }
+        d?.durationSecs?.takeIf { it > 0 }?.let { add("text" to duration(it * 1000L)) }
+        item.rating?.takeIf { it > 0 }?.let { add("rating" to "★ ${"%.1f".format(it)}") }
+        d?.genre?.let { add("genre" to it.replace(", ", " · ")) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 11.dp)) {
+        facts.forEachIndexed { i, (kind, text) ->
+            if (i > 0) Text("·", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9A9A9A), modifier = Modifier.padding(horizontal = 9.dp))
+            when (kind) {
+                "resolution" -> Text(text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ink,
+                    modifier = Modifier.border(1.dp, ink.copy(alpha = 0.70f), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
+                "rating" -> Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = LocalTheme.current.colors.accent,
+                    modifier = Modifier.border(1.dp, LocalTheme.current.colors.accent, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
+                "genre" -> Text(text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Color(0xFFDDDDDD), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else -> Text(text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Color(0xFFDDDDDD))
+            }
+        }
     }
 }
 
@@ -614,4 +631,23 @@ private class SourcePick(val title: String, val episode: String, val startMs: Lo
 private fun Chip(text: String, modifier: Modifier) {
     Text(text, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ink,
         modifier = modifier.padding(7.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.5.dp))
+}
+
+/** The tile before a row's first title: opens the whole category as a grid. */
+@Composable
+private fun SeeAllTile(height: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
+    val width = height * 2 / 3
+    FocusBox(onClick = onClick, modifier = modifier) { f -> Column(Modifier.width(width + 6.dp)) {
+        Box(
+            Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
+                .border(2.dp, if (f) ink else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
+                .size(width, height).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("›", fontSize = 30.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = ink)
+                Text(stringResource(R.string.vod_see_all), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    } }
 }
