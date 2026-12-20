@@ -105,6 +105,10 @@ import dev.blune.tellie.ui.theme.LocalGlassBackdrop
 import dev.blune.tellie.ui.theme.LocalTheme
 import dev.blune.tellie.ui.theme.glass
 
+/** The sports in alphabetical order of the names shown (in the language in use). */
+@androidx.compose.runtime.Composable
+fun sportsAtoZ(list: List<Sport>): List<Sport> = list.map { it to sportName(it) }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second }).map { it.first }
+
 @Composable
 fun sportName(s: Sport) = stringResource(when (s) {
     Sport.FOOTBALL -> R.string.sports_sport_football; Sport.AMERICAN_FOOTBALL -> R.string.sports_sport_american_football
@@ -253,7 +257,7 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
             PagePill(R.string.sports_competitions, SportsPage.LEAGUES)
             Spacer(Modifier.weight(1f))
             // The sport: every page is for it (the open page stays, now for the sport picked). All sports is for Games.
-            val sports = Sport.entries.filter { it.key in s.sports }
+            val sports = sportsAtoZ(Sport.entries.filter { it.key in s.sports })
             val allLabel = stringResource(R.string.sports_all)
             val all = s.sportsSport == ALL_SPORTS && page == SportsPage.GAMES
             Text(stringResource(R.string.sports_sport_label), fontSize = 12.sp, color = LocalTheme.current.colors.muted)
@@ -302,7 +306,7 @@ fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) ->
     dev.blune.tellie.ui.settings.ChoiceRow(stringResource(R.string.sb_league), stringResource(R.string.sb_league_expl), listOf("") + LEAGUES.filter { it.sport == Sport.FOOTBALL && !it.optIn }.map { it.id }, s.scoreboardLeague,
         { if (it.isEmpty()) stringResource(R.string.sb_league_watched) else dev.blune.tellie.data.sports.leagueById(it)?.name ?: it }) { v -> update { it.copy(scoreboardLeague = v) } }
     dev.blune.tellie.ui.settings.SettingsHeading(R.string.sports_sports_title)
-    for (sp in Sport.entries) {
+    for (sp in sportsAtoZ(Sport.entries)) {
         val on = sp.key in s.sports
         // The last sport can't be switched off: Change sport needs one.
         SwitchRow(sportName(sp), stringResource(R.string.sports_sport_shown_expl), on, enabled = !on || s.sports.size > 1) { v ->

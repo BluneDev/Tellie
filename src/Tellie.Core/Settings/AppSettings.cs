@@ -44,6 +44,11 @@ public sealed class AppSettings
     public double InterfaceScale => Math.Clamp(InterfaceSizePercent, 80, 115) / 100.0;
     /// <summary>A trial look: side menu, rounded picture and a simpler guide, in place of the original's layout.</summary>
     public bool ModernLayout { get; set; }
+    /// <summary>Where the small pop-out window was left, so it opens there again (null: not moved yet).</summary>
+    public double? PopOutLeft { get; set; }
+    public double? PopOutTop { get; set; }
+    public double? PopOutWidth { get; set; }
+    public double? PopOutHeight { get; set; }
     /// <summary>The Settings button moves from the top (or side) menu into the Live guide's category list, which the logo opens.</summary>
     public bool SettingsInCategoryList { get; set; }
 

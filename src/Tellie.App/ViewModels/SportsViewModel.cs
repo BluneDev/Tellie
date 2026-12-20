@@ -64,7 +64,7 @@ public sealed partial class SportsViewModel : ObservableObject
     private readonly IPlayerHost _host;
 
     public List<DayChoice> Days { get; } = new();
-    public IReadOnlyList<string> Sports { get; } = EspnClient.Leagues.Select(l => l.Sport).Distinct().ToList();
+    public IReadOnlyList<string> Sports { get; } = EspnClient.Leagues.Select(l => l.Sport).Distinct().OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase).ToList(); // A to Z
     [ObservableProperty] private string _sport = "";
     [ObservableProperty] private DayChoice _day;
     [ObservableProperty] private bool _onlyFavourites;

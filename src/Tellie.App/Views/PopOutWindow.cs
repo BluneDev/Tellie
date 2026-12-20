@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -32,6 +33,7 @@ public sealed class PopOutWindow : Window
         Width = 480; Height = 270; MinWidth = 260; MinHeight = 146;
         Left = SystemParameters.WorkArea.Right - Width - 16;
         Top = SystemParameters.WorkArea.Bottom - Height - 16;
+        RestoreBounds();
         AllowsTransparency = true; // the video window behind shows through
         Background = Brushes.Transparent;
         SetResourceReference(FontFamilyProperty, "TvFont");
@@ -60,6 +62,35 @@ public sealed class PopOutWindow : Window
             else DragMove();
         };
         KeyDown += OnKey;
+    }
+
+    // ---- Remembering where it was left ---------------------------------------------------------------------------
+
+    private static Tellie.Core.Settings.SettingsStore Store => App.Services.GetRequiredService<Tellie.Core.Settings.SettingsStore>();
+    private readonly System.Windows.Threading.DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(600) };
+
+    /// <summary>Opens where and as big as it was last left, if that is still on a screen (a monitor may have gone since).</summary>
+    private void RestoreBounds()
+    {
+        var s = Store.Current;
+        if (s.PopOutLeft is double left && s.PopOutTop is double top && s.PopOutWidth is double width && s.PopOutHeight is double height)
+        {
+            width = Math.Max(MinWidth, width); height = Math.Max(MinHeight, height);
+            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            var seen = Rect.Intersect(screen, new Rect(left, top, width, height));
+            if (!seen.IsEmpty && seen.Width >= 80 && seen.Height >= 60) { Left = left; Top = top; Width = width; Height = height; }
+        }
+        // Saved a moment after the last move or resize, and again as it closes.
+        _save.Tick += (_, _) => { _save.Stop(); SaveBounds(); };
+        LocationChanged += (_, _) => { _save.Stop(); _save.Start(); };
+        SizeChanged += (_, _) => { _save.Stop(); _save.Start(); };
+        Closing += (_, _) => { _save.Stop(); SaveBounds(); };
+    }
+
+    private void SaveBounds()
+    {
+        if (WindowState != WindowState.Normal || !IsLoaded) return;
+        Store.Update(s => { s.PopOutLeft = Left; s.PopOutTop = Top; s.PopOutWidth = Width; s.PopOutHeight = Height; });
     }
 
     /// <summary>For screenshot checks: show the buttons without a mouse over the window.</summary>
