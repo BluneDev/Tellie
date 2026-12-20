@@ -309,6 +309,34 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task Favourites_can_be_limited_to_one_playlist()
+    {
+        using var f = new Fixture();
+        var a = await f.AddProvider("A"); var b = await f.AddProvider("B");
+        async Task<long> Id(string table, long pid) { await using var c = await f.Db.OpenAsync(); return await c.ExecuteScalarAsync<long>($"SELECT id FROM {table} WHERE providerId=@pid", new { pid }); }
+        foreach (var pid in new[] { a, b })
+        {
+            var d = new CatalogueData { Kinds = { Kind.Live, Kind.Movie, Kind.Series } };
+            d.Categories.Add(new Category { Kind = Kind.Live, RemoteId = "1", Name = "UK" });
+            d.Categories.Add(new Category { Kind = Kind.Movie, RemoteId = "m", Name = "Films" });
+            d.Categories.Add(new Category { Kind = Kind.Series, RemoteId = "s", Name = "Shows" });
+            d.Channels.Add(new Channel { RemoteId = "c1", Name = "Chan " + pid, Number = 1, CategoryRemoteId = "1", StreamUrl = "http://h/1.ts" });
+            d.Movies.Add(new Movie { RemoteId = "m1", Name = "Film " + pid, CategoryRemoteId = "m", StreamUrl = "u" });
+            d.Series.Add(new Series { RemoteId = "s1", Name = "Show " + pid, CategoryRemoteId = "s" });
+            await f.Cat.SaveCatalogueAsync(pid, d);
+            foreach (var (kind, id) in new[] {
+                (Kind.Live, await Id("channel", pid)),
+                (Kind.Movie, await Id("movie", pid)),
+                (Kind.Series, await Id("series", pid)) })
+                await f.User.ToggleFavouriteAsync(pid, kind, id);
+        }
+        Assert.Equal(2, (await f.User.GetFavouriteChannelsAsync()).Count);
+        Assert.Equal(new[] { "Chan " + a }, (await f.User.GetFavouriteChannelsAsync(a)).Select(x => x.Name));
+        Assert.Equal(new[] { "Film " + b }, (await f.User.GetFavouriteMoviesAsync(b)).Select(x => x.Name));
+        Assert.Equal(new[] { "Show " + a }, (await f.User.GetFavouriteSeriesAsync(a)).Select(x => x.Name));
+    }
+
+    [Fact]
     public async Task A_name_search_reaches_titles_past_the_five_thousand_a_list_shows()
     {
         using var f = new Fixture();

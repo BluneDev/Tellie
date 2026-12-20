@@ -297,7 +297,7 @@ public partial class PlayerView : UserControl
         button.Margin = new Thickness(3, 0, 3, 0);
         button.VerticalAlignment = VerticalAlignment.Center;
         button.Width = button.Height = ButtonSize; // all alike, whatever is on them
-        if (Service<SettingsStore>().Current.ModernLayout) Tv.SetRadius(button, new CornerRadius(ButtonSize / 2)); // the Alternative UI: round buttons
+        Tv.SetRadius(button, new CornerRadius(ButtonSize / 2)); // round, in either look
         button.Padding = new Thickness(0);
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         button.VerticalContentAlignment = VerticalAlignment.Center;

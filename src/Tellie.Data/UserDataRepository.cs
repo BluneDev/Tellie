@@ -46,25 +46,25 @@ public sealed class UserDataRepository
         return (await c.QueryAsync<long>("SELECT itemId FROM favourite WHERE kind=@k", new { k = (int)kind })).ToHashSet();
     }
 
-    public async Task<List<Channel>> GetFavouriteChannelsAsync()
+    public async Task<List<Channel>> GetFavouriteChannelsAsync(long? providerId = null)
     {
         await using var c = await _db.OpenAsync();
         return (await c.QueryAsync<Channel>("""
             SELECT ch.* FROM favourite f JOIN channel ch ON ch.id=f.itemId JOIN provider p ON p.id=ch.providerId
-            WHERE f.kind=0 AND p.enabled=1 AND ch.mergedInto IS NULL ORDER BY f.sortOrder, f.addedAt DESC
-            """)).ToList();
+            WHERE f.kind=0 AND p.enabled=1 AND ch.mergedInto IS NULL AND (@pid IS NULL OR ch.providerId=@pid) ORDER BY f.sortOrder, f.addedAt DESC
+            """, new { pid = providerId })).ToList();
     }
 
-    public async Task<List<Movie>> GetFavouriteMoviesAsync()
+    public async Task<List<Movie>> GetFavouriteMoviesAsync(long? providerId = null)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Movie>("SELECT m.* FROM favourite f JOIN movie m ON m.id=f.itemId WHERE f.kind=1 ORDER BY f.addedAt DESC")).ToList();
+        return (await c.QueryAsync<Movie>("SELECT m.* FROM favourite f JOIN movie m ON m.id=f.itemId WHERE f.kind=1 AND (@pid IS NULL OR m.providerId=@pid) ORDER BY f.addedAt DESC", new { pid = providerId })).ToList();
     }
 
-    public async Task<List<Series>> GetFavouriteSeriesAsync()
+    public async Task<List<Series>> GetFavouriteSeriesAsync(long? providerId = null)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Series>("SELECT s.* FROM favourite f JOIN series s ON s.id=f.itemId WHERE f.kind=2 ORDER BY f.addedAt DESC")).ToList();
+        return (await c.QueryAsync<Series>("SELECT s.* FROM favourite f JOIN series s ON s.id=f.itemId WHERE f.kind=2 AND (@pid IS NULL OR s.providerId=@pid) ORDER BY f.addedAt DESC", new { pid = providerId })).ToList();
     }
 
     // ---------- recents ----------

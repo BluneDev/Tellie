@@ -424,7 +424,7 @@ public partial class SettingsView : UserControl, ITvPage
                     Toggle("Dark Variant", "A dark version of this theme", vm.ThemeDark, v => vm.ThemeDark = v);
                 Heading("Layout");
                 Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 80, 90, 100, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
-                Toggle("Alternative UI", "Side menu, rounded picture, round buttons and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
+                Toggle("Alternative UI", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
                 Toggle("Settings in the Category List", "Move Settings out of the menu bar into the guide's category list (click the logo). Turn off to have it in the menu bar", vm.SettingsInCategoryList, v => vm.SettingsInCategoryList = v);
                 Heading("Clock");
                 Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);
