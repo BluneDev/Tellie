@@ -7,6 +7,15 @@
 **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 or M3U) from a source you are entitled to use. It is a personal-use project.
 
+## Download
+
+Tellie comes as two separate apps, each with its own releases page.
+
+| | Download | Notes |
+|---|---|---|
+| **Windows 10/11** | [Installer (`TellieApp-win-Setup.exe`)](https://github.com/BluneDev/Tellie/releases/latest/download/TellieApp-win-Setup.exe) | [All Windows releases](https://github.com/BluneDev/Tellie/releases/latest). Not code-signed, so Windows asks you to choose *More info*, then *Run anyway*. |
+| **Android TV** (early test build) | [APK (`tellie-tv.apk`)](https://github.com/BluneDev/Tellie/releases/download/android-latest/tellie-tv.apk), or enter the **Downloader** code **2914122** | [All Android releases](https://github.com/BluneDev/Tellie/releases?q=android). Android releases are named `android-v…` and marked pre-release. |
+
 ## Screenshots
 
 **TV guide**
