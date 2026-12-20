@@ -317,7 +317,7 @@ class MainActivity : ComponentActivity() {
                     }
                     screens()
                     // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
-                    (top as? Screen.Player ?: leaving)?.let { p -> androidx.compose.runtime.key(p) { PlayerScreen(app.player, p.title, live.takeIf { p.live }, onGuide = { app.back() }, matchFrameRate = settings.matchFrameRate, showClock = settings.playerClock == dev.blune.tellie.data.settings.PlayerClock.ALL ||
+                    (top as? Screen.Player ?: leaving)?.let { p -> androidx.compose.runtime.key(p) { PlayerScreen(app.player, p.title, live.takeIf { p.live }, onGuide = { app.back() }, matchFrameRate = settings.matchFrameRate, clockCorner = settings.playerClockCorner, showClock = settings.playerClock == dev.blune.tellie.data.settings.PlayerClock.ALL ||
                             settings.playerClock == dev.blune.tellie.data.settings.PlayerClock.LIVE && p.live, aspect = settings.videoAspect,
                             intro = vod.intro.collectAsState().value?.takeIf { !p.live && it.first == app.player.playingUrl.collectAsState().value }?.second,
                             next = app.player.playingUrl.collectAsState().value?.takeIf { !p.live }?.let { url ->

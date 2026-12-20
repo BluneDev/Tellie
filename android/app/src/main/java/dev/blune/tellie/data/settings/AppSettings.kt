@@ -90,6 +90,12 @@ enum class PlayerClock(val label: String, @StringRes val labelRes: Int) {
     OFF("Off", R.string.set_a_clock_off), LIVE("On (Live TV only)", R.string.set_a_clock_live), ALL("On (Universal)", R.string.set_a_clock_all)
 }
 
+/** Which corner of the full-screen player holds the clock. */
+enum class PlayerClockCorner(val label: String, @StringRes val labelRes: Int) {
+    TOP_RIGHT("Top right", R.string.set_a_corner_top_right), TOP_LEFT("Top left", R.string.set_a_corner_top_left),
+    BOTTOM_RIGHT("Bottom right", R.string.set_a_corner_bottom_right), BOTTOM_LEFT("Bottom left", R.string.set_a_corner_bottom_left)
+}
+
 /** Full-screen picture shape: the stream's own, forced 16:9 or 4:3, or zoomed to fill the screen. */
 enum class VideoAspect(val label: String, @StringRes val labelRes: Int) {
     AUTO("Auto", R.string.set_a_aspect_auto), WIDE("16:9", R.string.set_a_aspect_wide), STANDARD("4:3", R.string.set_a_aspect_standard), FILL("Fill", R.string.set_a_aspect_fill)
@@ -291,6 +297,7 @@ data class AppSettings(
     /** 13:05 instead of 1.05pm. */
     val clock24h: Boolean = true,
     val playerClock: PlayerClock = PlayerClock.OFF,
+    val playerClockCorner: PlayerClockCorner = PlayerClockCorner.TOP_RIGHT,
     val liveSubtitlesOn: Boolean = false,
     val videoAspect: VideoAspect = VideoAspect.AUTO,
     /** Settings › Channels › Merge channels, and its Merge options (each playlist also has its own switch). */

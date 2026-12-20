@@ -57,7 +57,7 @@ private val OK = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /** Full-screen playback. Live ([liveVm] set) adds the info overlay (OK opens, Back closes, 5s auto-hide) and Up/Down (or Left/Right) zapping. */
 @Composable
-fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, matchFrameRate: Boolean = false, showClock: Boolean = false,
+fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, matchFrameRate: Boolean = false, showClock: Boolean = false, clockCorner: dev.blune.tellie.data.settings.PlayerClockCorner = dev.blune.tellie.data.settings.PlayerClockCorner.TOP_RIGHT,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {},
                  /** Where the episode's intro is, in ms: Skip intro shows while inside it (#71). */ intro: LongRange? = null,
                  /** The episode playing has one after it (#71): its button shows near the end. */ next: NextUp? = null) {
@@ -246,7 +246,12 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         if (shifting && !overlay) ShiftBadge(player, recent, Modifier.align(Alignment.TopStart).padding(top = 27.dp, start = 48.dp))
         if (player.showStats.collectAsState().value && !overlay) StatsPanel(player, Modifier.align(Alignment.TopStart).padding(top = 64.dp, start = 48.dp))
         // The info overlay has its own clock in the same place.
-        if (showClock && !overlay) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
+        if (showClock && !overlay) PlayerClock(when (clockCorner) {
+            dev.blune.tellie.data.settings.PlayerClockCorner.TOP_RIGHT -> Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp)
+            dev.blune.tellie.data.settings.PlayerClockCorner.TOP_LEFT -> Modifier.align(Alignment.TopStart).padding(top = 27.dp, start = 48.dp)
+            dev.blune.tellie.data.settings.PlayerClockCorner.BOTTOM_RIGHT -> Modifier.align(Alignment.BottomEnd).padding(bottom = 27.dp, end = 48.dp)
+            dev.blune.tellie.data.settings.PlayerClockCorner.BOTTOM_LEFT -> Modifier.align(Alignment.BottomStart).padding(bottom = 27.dp, start = 48.dp)
+        })
         // #117: a zap (also Previous, or a pick in the overlay) shows the channel and what's on for 4 s; keys keep zapping.
         if (liveVm != null) {
             var zapBanner by remember { mutableStateOf(false) }

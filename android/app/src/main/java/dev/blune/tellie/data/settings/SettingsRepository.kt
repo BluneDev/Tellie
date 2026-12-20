@@ -34,6 +34,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val clock24h = booleanPreferencesKey("clock_24h")
     private val oldPlayerClock = booleanPreferencesKey("player_clock") // before Live TV only / Universal: true = Universal
     private val playerClock = stringPreferencesKey("player_clock_mode")
+    private val playerClockCorner = stringPreferencesKey("player_clock_corner")
     private val showDate = booleanPreferencesKey("show_date")
     private val themeLooks = stringPreferencesKey("theme_looks")
     private val guidesOff = androidx.datastore.preferences.core.stringSetPreferencesKey("guides_off")
@@ -189,6 +190,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             clock24h = this[clock24h] ?: d.clock24h,
             playerClock = PlayerClock.entries.find { it.name == this[playerClock] }
                 ?: this[oldPlayerClock]?.let { if (it) PlayerClock.ALL else PlayerClock.OFF } ?: d.playerClock,
+            playerClockCorner = PlayerClockCorner.entries.find { it.name == this[playerClockCorner] } ?: d.playerClockCorner,
             showDate = this[showDate] ?: d.showDate,
             guidesOff = this[guidesOff].orEmpty(),
             seenThemes = this[seenThemes].orEmpty(),
@@ -305,6 +307,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[themeDark] = s.themeDark
         this[clock24h] = s.clock24h
         this[playerClock] = s.playerClock.name
+        this[playerClockCorner] = s.playerClockCorner.name
         this[showDate] = s.showDate
         this[guidesOff] = s.guidesOff
         this[seenThemes] = s.seenThemes

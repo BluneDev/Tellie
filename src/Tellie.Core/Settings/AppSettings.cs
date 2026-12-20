@@ -16,6 +16,8 @@ public enum GuideKind { Playlist, User, OpenSource }
 public enum VodSort { Playlist, Az, Added, Rating, Year }
 public enum MergeBy { Resolution, Latency }
 public enum UnlockFor { App, Hour, Always }
+/// <summary>Where the time sits while a channel plays full screen.</summary>
+public enum PlayerClockCorner { BottomRight, TopRight, TopLeft }
 
 /// <summary>
 /// App-wide settings, a Windows subset of the original's ~150 keys (see docs/feature-spec.md section 6).
@@ -35,6 +37,7 @@ public sealed class AppSettings
     public bool MarkPlaying { get; set; }
     public bool Clock24h { get; set; } = true;
     public bool ShowClock { get; set; } = true;
+    public PlayerClockCorner PlayerClockCorner { get; set; } = PlayerClockCorner.BottomRight;
     /// <summary>How big text and buttons are, as a percentage of the normal size. See <see cref="InterfaceScale"/>.</summary>
     public int InterfaceSizePercent { get; set; } = 100;
     /// <summary>The multiplier for <see cref="InterfaceSizePercent"/>, kept to a range the screens can still lay out in.</summary>

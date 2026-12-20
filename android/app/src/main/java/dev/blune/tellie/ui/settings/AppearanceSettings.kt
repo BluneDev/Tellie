@@ -134,6 +134,9 @@ fun DateTimeRows(vm: SettingsViewModel, first: FocusRequester) {
     ChoiceRow(stringResource(R.string.set_a_player_clock), stringResource(R.string.set_a_player_clock_expl), PlayerClock.entries, s.playerClock, { stringResource(it.labelRes) }, default = AppSettings().playerClock) { c ->
         vm.update { it.copy(playerClock = c) }
     }
+    if (s.playerClock != PlayerClock.OFF) ChoiceRow(stringResource(R.string.set_a_clock_corner), stringResource(R.string.set_a_clock_corner_expl), dev.blune.tellie.data.settings.PlayerClockCorner.entries, s.playerClockCorner, { stringResource(it.labelRes) }, default = AppSettings().playerClockCorner) { c ->
+        vm.update { it.copy(playerClockCorner = c) }
+    }
 }
 
 /** The themes as coloured tiles, three to a row, as on Windows: two accent chips, the name, a tick on the one in use, a white ring on the focused one. */

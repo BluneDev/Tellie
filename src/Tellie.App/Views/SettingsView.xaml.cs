@@ -423,6 +423,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Clock");
                 Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);
                 Toggle("24-Hour Clock", "19:30 rather than 7:30 PM", vm.Clock24h, v => vm.Clock24h = v);
+                Choice("Clock While Playing", "Where the time sits in full screen: with the controls at the bottom right, or in a top corner", new[] { ("Bottom right", PlayerClockCorner.BottomRight), ("Top right", PlayerClockCorner.TopRight), ("Top left", PlayerClockCorner.TopLeft) }, vm.PlayerClockCorner, v => vm.PlayerClockCorner = v);
                 break;
 
             case "remote":

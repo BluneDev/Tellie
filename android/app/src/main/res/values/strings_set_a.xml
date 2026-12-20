@@ -119,7 +119,13 @@
     <string name="set_a_clock_24h">24-Hour Clock</string>
     <string name="set_a_clock_24h_expl">13:05 instead of 1.05pm</string>
     <string name="set_a_player_clock">Clock in Player</string>
-    <string name="set_a_player_clock_expl">Show the time in the top-right corner of full screen</string>
+    <string name="set_a_player_clock_expl">Show the time in a corner of full screen</string>
+    <string name="set_a_clock_corner">Clock Corner</string>
+    <string name="set_a_clock_corner_expl">Which corner of full screen holds the clock</string>
+    <string name="set_a_corner_top_right">Top right</string>
+    <string name="set_a_corner_top_left">Top left</string>
+    <string name="set_a_corner_bottom_right">Bottom right</string>
+    <string name="set_a_corner_bottom_left">Bottom left</string>
     <string name="set_a_not_updated_yet">Not updated yet</string>
     <string name="set_a_updated_at">Updated %1$s</string>
     <string name="set_a_add_playlist">Add Playlist</string>

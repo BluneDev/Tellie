@@ -130,6 +130,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool SettingsInCategoryList { get => S.SettingsInCategoryList; set => Set(s => s.SettingsInCategoryList = value); }
     public int InterfaceSizePercent { get => S.InterfaceSizePercent; set => Set(s => s.InterfaceSizePercent = value); }
     public bool ShowClock { get => S.ShowClock; set => Set(s => s.ShowClock = value); }
+    public PlayerClockCorner PlayerClockCorner { get => S.PlayerClockCorner; set => Set(s => s.PlayerClockCorner = value); }
     public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
     public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
     public bool PlayerRecent { get => S.PlayerRecent; set => Set(s => s.PlayerRecent = value); }

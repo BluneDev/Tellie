@@ -206,7 +206,13 @@ public partial class PlayerView : UserControl
         if (_vm == null) return;
         var ticket = ++_infoTicket;
         var np = _vm.Playback.Current;
-        ClockText.Text = DateTime.Now.ToString(Service<SettingsStore>().Current.Clock24h ? "HH:mm" : "h:mm tt");
+        var settings = Service<SettingsStore>().Current;
+        var time = DateTime.Now.ToString(settings.Clock24h ? "HH:mm" : "h:mm tt");
+        ClockText.Text = settings.PlayerClockCorner == PlayerClockCorner.BottomRight ? time : "";
+        CornerClock.Visibility = settings.PlayerClockCorner == PlayerClockCorner.BottomRight ? Visibility.Collapsed : Visibility.Visible;
+        CornerClock.Text = time;
+        CornerClock.HorizontalAlignment = settings.PlayerClockCorner == PlayerClockCorner.TopRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        CornerClock.Margin = settings.PlayerClockCorner == PlayerClockCorner.TopRight ? new Thickness(0, 30, 48, 0) : new Thickness(48, 70, 0, 0); // top left sits below Back
         var live = np?.Kind == PlaybackKind.Live;
         Heading.Text = live ? Service<LiveTvViewModel>().SelectedCategory?.Name ?? "" : "";
         // The same picture as the guide: the playlist's own logo is often pinched into a square.
