@@ -187,6 +187,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         Categories.Clear();
         Categories.Add(new CategoryItem { Key = "continue", Name = "Continue watching", Icon = "▶" });
         Categories.Add(new CategoryItem { Key = "fav", Name = "Favourites", Icon = "★" });
+        if (_settings.Current.ShowRecentlyAdded) Categories.Add(new CategoryItem { Key = "recent", Name = "Recently added", Icon = "✦" });
         Categories.Add(new CategoryItem { Key = "all", Name = _kind == Kind.Movie ? "All movies" : "All series", Icon = "▦" });
         var multi = provs.Count > 1;
         // A Jellyfin library is named as such only where it sits beside categories that are not Jellyfin's; on its own the name says enough.
@@ -206,7 +207,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     // (the first 5000 of "All series" left out most titles). Favourites and Continue Watching are short and are filtered here.
     partial void OnFilterChanged(string value)
     {
-        if (SelectedCategory is { Key: not ("fav" or "continue") } cat) _ = LoadItemsAsync(cat);
+        if (SelectedCategory is { Key: not ("fav" or "continue" or "recent") } cat) _ = LoadItemsAsync(cat);
         else Rebuild();
     }
 
@@ -238,6 +239,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                     progress[pr.ItemId] = pr.DurationMs > 0 ? Math.Clamp((double)pr.PositionMs / pr.DurationMs, 0, 1) : 0;
                 }
                 break;
+            case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
             case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
             case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort)).Cast<object>()); break;
             default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>()); break;
@@ -309,13 +311,14 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                         if (m != null && !list.Any(x => (x is Movie a ? a.Id : ((Series)x).Id) == pr.ItemId)) list.Add(m);
                     }
                     break;
+                case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
                 case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
                 case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort, name: Filter)).Cast<object>()); break;
                 default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>()); break;
             }
             if (ticket != _ticket) return;
             _all = list.Select(m => new VodItem(m, favs.Contains(m is Movie mm ? mm.Id : ((Series)m).Id))).ToList();
-            EmptyText = _all.Count == 0 ? cat.Key switch { "continue" => "Nothing to continue yet.", "fav" => "No favourites yet.", _ => "Nothing here." } : "";
+            EmptyText = _all.Count == 0 ? cat.Key switch { "continue" => "Nothing to continue yet.", "recent" => "Nothing added yet.", "fav" => "No favourites yet.", _ => "Nothing here." } : "";
             Rebuild();
             if (cat.Key == "continue") _ = FillProgressAsync(_all);
         }

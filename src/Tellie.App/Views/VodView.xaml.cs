@@ -189,7 +189,7 @@ public partial class VodView : UserControl, ITvPage
         _rows.Clear();
         RowStack.Children.Clear();
         _rowTicket++;
-        var special = _vm.Categories.Where(c => c.Key is "fav" or "continue").ToList();
+        var special = _vm.Categories.Where(c => c.Key is "fav" or "continue" or "recent").ToList();
         foreach (var category in special)
         {
             var items = await _vm.QueryAsync(category);
@@ -253,7 +253,7 @@ public partial class VodView : UserControl, ITvPage
     /// <summary>"See all" at the start of the row, opening the category as a grid.</summary>
     private void SeeAllTile(Row row)
     {
-        if (row.Items == null || row.Items.Count == 0 || row.Category.Key == "continue") return; // Continue Watching is short and is not a list to browse
+        if (row.Items == null || row.Items.Count == 0 || row.Category.Key is "continue" or "recent") return; // Continue Watching is short and is not a list to browse
         if (row.SeeAll == null)
         {
             var box = new Grid { Width = _size.Width, Height = _size.Height, Clip = new RectangleGeometry(new Rect(0, 0, _size.Width, _size.Height), 6, 6) };

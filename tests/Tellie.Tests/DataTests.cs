@@ -270,6 +270,21 @@ public class CatalogueRepositoryTests
     }
 
     [Fact]
+    public async Task Recently_added_is_the_newest_first_and_honours_the_limit()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        var d = new CatalogueData { Kinds = { Kind.Movie } };
+        d.Categories.Add(new Category { Kind = Kind.Movie, RemoteId = "m", Name = "Films" });
+        foreach (var (id, added) in new[] { ("1", 100L), ("2", 500L), ("3", 300L), ("4", 400L), ("5", 200L) })
+            d.Movies.Add(new Movie { RemoteId = id, Name = "Film " + id, AddedAt = added, CategoryRemoteId = "m", StreamUrl = "u" });
+        await f.Cat.SaveCatalogueAsync(pid, d);
+
+        var recent = await f.Cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 3);
+        Assert.Equal(new[] { "Film 2", "Film 4", "Film 3" }, recent.Select(m => m.Name));
+    }
+
+    [Fact]
     public async Task A_name_search_reaches_titles_past_the_five_thousand_a_list_shows()
     {
         using var f = new Fixture();

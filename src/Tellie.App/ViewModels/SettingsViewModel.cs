@@ -216,6 +216,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ---- Sports ----
     public bool SpoilerFree { get => S.SpoilerFree; set => Set(s => s.SpoilerFree = value); }
     public bool SportsReminders { get => S.SportsReminders; set => Set(s => s.SportsReminders = value); }
+    public bool ShowRecentlyAdded { get => S.ShowRecentlyAdded; set => Set(s => s.ShowRecentlyAdded = value); }
     public bool WrapChannelList { get => S.WrapChannelList; set => Set(s => s.WrapChannelList = value); }
     public bool ReminderSwitchesChannel { get => S.ReminderSwitchesChannel; set => Set(s => s.ReminderSwitchesChannel = value); }
     public int SportsReminderMinutes { get => S.SportsReminderMinutes; set => Set(s => s.SportsReminderMinutes = value); }
