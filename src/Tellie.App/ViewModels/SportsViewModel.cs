@@ -75,9 +75,9 @@ public sealed partial class SportsViewModel : ObservableObject
     public SportsViewModel(EspnClient espn, ChannelIndex index, CatalogueRepository cat, EpgRepository epg, UserDataRepository user, PlaybackService play, SettingsStore settings, StatusService status, IPlayerHost host)
     {
         _espn = espn; _index = index; _cat = cat; _epg = epg; _user = user; _play = play; _settings = settings; _status = status; _host = host;
-        foreach (var d in new[] { 0, 1, 2, 3, 4, -1 })
+        foreach (var d in new[] { -1, 0, 1, 2, 3, 4, 5 })
             Days.Add(new DayChoice { Offset = d, Label = d == 0 ? "Today" : d == 1 ? "Tomorrow" : d == -1 ? "Yesterday" : DateTime.Today.AddDays(d).ToString("ddd d/M") });
-        _day = Days[0];
+        _day = Days.First(d => d.Offset == 0);
         var first = EspnClient.Leagues.FirstOrDefault(IsFavouriteLeague);
         _sport = first?.Sport ?? EspnClient.Leagues[0].Sport;
         // Only a change to what this page shows redraws it: any other setting (a window moved, a channel remembered) would blank it for nothing.
