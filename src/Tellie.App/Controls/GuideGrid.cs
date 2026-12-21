@@ -597,15 +597,15 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
                 if (recMark == GuideMark.Recording) edge = new Pen(Solid(255, 0xFF, 0x6B, 0x6B), 2);
                 else if (recMark == GuideMark.Part) edge = new Pen(Solid(255, 0xFF, 0x9A, 0x9A), 1.5);
                 dc.DrawRoundedRectangle(fill, edge, rect, round, round);
-                if (!past && start <= now && !onAir && recMark is not (GuideMark.Recording or GuideMark.Part))
+                if (!past && start <= now && (!onAir || recMark == GuideMark.Recording) && recMark != GuideMark.Part)
                 {
                     // How far through the current programme we are.
                     var played = ChannelCol + (now - _windowStart).TotalMinutes * DpPerMin + shiftX - rect.X;
                     if (played > 0)
                     {
                         dc.PushClip(new RectangleGeometry(rect, round, round));
-                        dc.PushOpacity(0.28);
-                        dc.DrawRectangle(Res("TvAccent"), null, new Rect(rect.X, rect.Y, Math.Min(played, rect.Width), rect.Height));
+                        dc.PushOpacity(recMark == GuideMark.Recording ? 0.34 : 0.28);
+                        dc.DrawRectangle(recMark == GuideMark.Recording ? Brushes.White : Res("TvAccent"), null, new Rect(rect.X, rect.Y, Math.Min(played, rect.Width), rect.Height));
                         dc.Pop();
                         dc.Pop();
                     }

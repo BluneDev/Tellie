@@ -54,6 +54,8 @@ public sealed class PlayerService : IDisposable
     /// back through <see cref="Frames"/> instead. Set it before the first Play.
     /// </summary>
     public IntPtr OutputWindow { get; set; }
+    /// <summary>True when the head attached the player to its own video control (Avalonia VideoView): the engine then sets no window handle and keeps no frame buffer.</summary>
+    public bool ExternalOutput { get; set; }
     public VideoFrameBuffer Frames { get; } = new();
     private bool _framesAttached;
     /// <summary>Forced aspect ratio ("16:9", "4:3", "stretch") or null to follow the stream.</summary>
@@ -232,6 +234,7 @@ public sealed class PlayerService : IDisposable
             Player.EnableMouseInput = false; // the app's own window on top handles these
             Player.EnableKeyInput = false;
         }
+        else if (ExternalOutput) { Player.EnableMouseInput = false; Player.EnableKeyInput = false; }
         else if (!_framesAttached) { Frames.Attach(Player); _framesAttached = true; }
         var old = Player.Media;
         Player.Media = media;

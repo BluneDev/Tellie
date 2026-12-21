@@ -22,6 +22,14 @@ public static class DemoSeed
             var id = await repo.SaveAsync(new Provider { Name = "Demo playlist", Type = ProviderType.M3u, Url = m3u, EpgUrls = guide ?? "" });
             await sp.GetRequiredService<PlaylistSyncService>().SyncAsync(id);
             if (guide != null) await sp.GetRequiredService<EpgService>().RefreshAsync(id, force: true);
+            // "--demo-rec": a running recording of what is on the second channel now, so the guide's recording look can be checked.
+            if (args.Contains("--demo-rec"))
+            {
+                var ch = (await sp.GetRequiredService<CatalogueRepository>().GetAllChannelsAsync(id)).Skip(1).FirstOrDefault();
+                if (ch != null && (await sp.GetRequiredService<EpgRepository>().NowNextAsync(ch.Id, DateTimeOffset.UtcNow)).Now is { } now)
+                    await sp.GetRequiredService<RecordingRepository>().SaveAsync(new Recording { ProviderId = id, ChannelId = ch.Id, ChannelName = ch.Name, Title = now.Title, ProgrammeStart = now.Start,
+                        ScheduledStart = now.Start, ScheduledEnd = now.Stop, ActualStart = now.Start, Status = RecStatus.Recording, Bytes = 1_000_000 });
+            }
         }).GetAwaiter().GetResult();
     }
 }
