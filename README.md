@@ -106,3 +106,41 @@ warning, and it has no fixtures for some smaller leagues.
 modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own code base and is built separately. It is
 still being tested: releases are tagged `android-vX.Y.Z` and the file is `tellie-tv.apk`. See `android/README.md` to build it.
 
+## Linux
+A Linux version (`src/Tellie.App.Linux`, Avalonia) is in development. It is not released: there is no download until it looks and works as well as the Windows app.
+
+## Build
+Requires the .NET 10 SDK on Windows 10/11.
+
+    dotnet build
+    dotnet test
+    src/Tellie.App/bin/Debug/net10.0-windows/Tellie.exe
+
+Data lives in `%LOCALAPPDATA%\Tellie` (override with the `TELLIE_DATA` environment variable). Logs are in its `logs` folder.
+If the app ever uses more than 2.5 GB of memory it logs what was playing and closes (change with `TELLIE_MEMORY_LIMIT_MB`).
+Playlist logins are encrypted with Windows DPAPI.
+
+## Release
+Releases are published on GitHub only when a version is ready. Builds you make from source never update or get replaced.
+
+Push a version tag and GitHub Actions (`.github/workflows/release.yml`) tests, packages and publishes it:
+
+    git tag v0.2.0 && git push origin v0.2.0
+
+To build the same files on your own PC (nothing is uploaded):
+
+    powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.2.0
+
+Keep `artifacts\release` between versions so updates can be small.
+
+## Diagnostics
+- `Tellie.exe --vlc-test <media file> <result.txt>` checks that LibVLC loads and plays.
+- `Tellie.exe --shot <png> --page <live|guide|search|sports|recordings|movies|series|settings|playlists> [--delay s]` saves a picture of a page.
+- `Tellie.exe --demo <m3u> <xmltv>` loads a sample playlist and guide into the data folder (for screenshots and testing).
+
+## Support
+Tellie is free and always will be. If it is useful to you, you can leave an optional tip on
+[Ko-fi](https://ko-fi.com/blunedev). It is never required, and nothing is locked behind it.
+
+## Licence
+GPL-3.0, see `LICENSE` and `NOTICE`.
