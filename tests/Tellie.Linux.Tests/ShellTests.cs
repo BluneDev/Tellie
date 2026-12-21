@@ -461,3 +461,110 @@ public class VodScreenTests
         Assert.Equal("Night Tape " + tag, vm.Items[0].Name);
     }
 }
+
+public class SearchScreenTests
+{
+    private static (SearchScreen Screen, SearchViewModel Vm) Open()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<SearchViewModel>();
+        var screen = new SearchScreen(vm);
+        new Window { Content = screen, Width = 1200, Height = 700 }.Show();
+        return (screen, vm);
+    }
+
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    [AvaloniaFact]
+    public void Typing_sets_the_query()
+    {
+        var (screen, vm) = Open();
+        screen.GetVisualDescendantsOf<TextBox>().First().Text = "harbour";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("harbour", vm.Query);
+    }
+
+    [AvaloniaFact]
+    public void Results_are_listed_with_their_group_and_detail()
+    {
+        var (screen, vm) = Open();
+        vm.Results.Add(new SearchResult { Group = "Channels", Title = "Harbour News 24", Detail = "Channel 1", Badge = "LIVE", Target = new Channel() });
+        vm.Results.Add(new SearchResult { Group = "Movies", Title = "Harbour Lights", Detail = "2020", Badge = "MOVIE", Target = new Movie() });
+        Dispatcher.UIThread.RunJobs();
+        var text = AllText(screen);
+        Assert.Contains("Harbour News 24", text);
+        Assert.Contains("Channel 1", text);
+        Assert.Contains("Movies", text);
+    }
+
+    [AvaloniaFact]
+    public void The_four_kinds_can_be_switched_off_and_on()
+    {
+        var (screen, vm) = Open();
+        var boxes = screen.GetVisualDescendantsOf<CheckBox>().ToList();
+        Assert.Equal(4, boxes.Count);
+        boxes[0].IsChecked = false;
+        Assert.False(vm.IncludeChannels);
+    }
+
+    [AvaloniaFact]
+    public void The_summary_shows()
+    {
+        var (screen, vm) = Open();
+        vm.Summary = "3 results";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("3 results", AllText(screen));
+    }
+}
+
+public class RecordingsScreenTests
+{
+    private static (RecordingsScreen Screen, RecordingsViewModel Vm) Open()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<RecordingsViewModel>();
+        var screen = new RecordingsScreen(vm);
+        new Window { Content = screen, Width = 1200, Height = 700 }.Show();
+        return (screen, vm);
+    }
+
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    private static RecordingItem Item(string title, RecStatus status) =>
+        new(new Recording { Title = title, ChannelName = "Coastline One", Status = status, ScheduledStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ScheduledEnd = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() });
+
+    [AvaloniaFact]
+    public void Recordings_are_listed_under_their_group()
+    {
+        var (screen, vm) = Open();
+        vm.Items.Clear();
+        vm.Items.Add(Item("Coast Tonight", RecStatus.Recording));
+        vm.Items.Add(Item("Quiz Night", RecStatus.Scheduled));
+        Dispatcher.UIThread.RunJobs();
+        var text = AllText(screen);
+        Assert.Contains("Coast Tonight", text);
+        Assert.Contains("Quiz Night", text);
+        Assert.Contains("Recording now", text);
+        Assert.Contains("Scheduled", text);
+    }
+
+    [AvaloniaFact]
+    public void With_none_it_says_so()
+    {
+        var (screen, vm) = Open();
+        vm.Items.Clear(); vm.IsEmpty = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("No recordings", AllText(screen));
+    }
+
+    [AvaloniaFact]
+    public void A_running_recording_offers_stop_and_delete_in_its_menu()
+    {
+        var (screen, vm) = Open();
+        vm.Items.Clear();
+        var item = Item("Coast Tonight", RecStatus.Recording);
+        Assert.Equal(new[] { "Stop recording", "Remove" }, RecordingsScreen.MenuFor(item));
+        Assert.Equal(new[] { "Remove" }, RecordingsScreen.MenuFor(Item("Quiz Night", RecStatus.Scheduled)));
+        Assert.Contains("Show in the folder", RecordingsScreen.MenuFor(Item("Old", RecStatus.Done)));
+    }
+}

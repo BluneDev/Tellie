@@ -133,7 +133,8 @@ public sealed partial class RecordingsViewModel : ObservableObject
         var path = i?.R.Location;
         try
         {
-            if (!string.IsNullOrEmpty(path) && File.Exists(path)) Process.Start("explorer.exe", $"/select,\"{path}\"");
+            if (!OperatingSystem.IsWindows()) { Directory.CreateDirectory(Folder); Process.Start(new ProcessStartInfo("xdg-open", "\"" + (!string.IsNullOrEmpty(path) && File.Exists(path) ? Path.GetDirectoryName(path) : Folder) + "\"") { UseShellExecute = false }); }
+            else if (!string.IsNullOrEmpty(path) && File.Exists(path)) Process.Start("explorer.exe", $"/select,\"{path}\"");
             else { Directory.CreateDirectory(Folder); Process.Start("explorer.exe", $"\"{Folder}\""); }
         }
         catch (Exception ex) { _status.Error("Could not open the folder: " + ex.Message); }
