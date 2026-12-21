@@ -26,7 +26,7 @@ public sealed class DownloadItem
     {
         DownloadState.Queued => "Waiting",
         DownloadState.Failed => Error ?? "Failed",
-        _ => Total is > 0 ? $"{Done * 100 / Total.Value}% of {BytesToText.Format(Total.Value)}" : BytesToText.Format(Done),
+        _ => Total is > 0 ? $"{Done * 100 / Total.Value}% of {BytesText.Format(Total.Value)}" : BytesText.Format(Done),
     };
 }
 

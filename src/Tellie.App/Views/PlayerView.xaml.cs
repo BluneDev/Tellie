@@ -144,7 +144,7 @@ public partial class PlayerView : UserControl
             return true;
         }
         if (key == Key.P && mods == ModifierKeys.None && _vm.HasContent) { PopOut(); return true; }
-        if (key == Key.Enter && _vm.HasDigits) return _vm.HandleKey(key, mods);
+        if (key == Key.Enter && _vm.HasDigits) return _vm.HandleKey(KeyMap.ToUi(key), KeyMap.ToUi(mods));
         if (_shown)
         {
             _hide.Stop(); _hide.Start();
@@ -158,7 +158,7 @@ public partial class PlayerView : UserControl
         {
             if (key == Key.Enter || _vm.IsLive && key is Key.Left or Key.Right) { Show(); return true; }
         }
-        return _vm.HandleKey(key, mods);
+        return _vm.HandleKey(KeyMap.ToUi(key), KeyMap.ToUi(mods));
     }
 
     // ---- Content --------------------------------------------------------------------------------------------------

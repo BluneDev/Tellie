@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Tellie.Core\Tellie.Core.csproj" />
     <ProjectReference Include="..\Tellie.Data\Tellie.Data.csproj" />
     <ProjectReference Include="..\Tellie.Playback\Tellie.Playback.csproj" />
+    <ProjectReference Include="..\Tellie.UI.Shared\Tellie.UI.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -100,7 +100,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _store = store; _parental = parental; _epgSvc = epgSvc; _logos = logos; _backup = backup; _sync = sync; _providers = providers; _index = index;
         _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _http = http; _user = user; _log = log;
-        foreach (var t in ThemeService.All)
+        foreach (var t in ThemeCatalogue.All)
         {
             // A colour theme's tile shows what the screen will look like, not the base colours behind it.
             var p = ScreenPalettes.For(t.Id);

@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Windows.Threading;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tellie.App.Infrastructure;
 using Tellie.App.Services;
@@ -30,8 +30,8 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
     private readonly ParentalService _parental;
     private NavItem? _previous;
     private readonly SettingsStore _settings;
-    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
-    private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly UiTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
+    private readonly UiTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public ObservableCollection<NavItem> Pages { get; } = new();
     public PlayerViewModel Player { get; }

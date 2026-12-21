@@ -37,13 +37,7 @@ public sealed class MsToClock : IValueConverter
 public sealed class BytesToText : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c) => Format(value is long l ? l : 0);
-    public static string Format(long b) => b switch
-    {
-        < 1024 => b + " B",
-        < 1024 * 1024 => (b / 1024.0).ToString("0.#", CultureInfo.CurrentCulture) + " KB",
-        < 1024L * 1024 * 1024 => (b / 1048576.0).ToString("0.#", CultureInfo.CurrentCulture) + " MB",
-        _ => (b / 1073741824.0).ToString("0.##", CultureInfo.CurrentCulture) + " GB",
-    };
+    public static string Format(long b) => BytesText.Format(b);
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 

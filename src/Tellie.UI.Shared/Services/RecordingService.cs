@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
-using System.Windows.Threading;
+
 using Tellie.App.Infrastructure;
 using Tellie.Core.Models;
 using Tellie.Core.Recording;
@@ -18,7 +18,7 @@ public sealed class RecordingService : IDisposable
 {
     private readonly RecordingRepository _repo;
     private readonly RecordingRuleRepository _rules;
-    private readonly DispatcherTimer _rulesTimer = new() { Interval = TimeSpan.FromMinutes(30) };
+    private readonly UiTimer _rulesTimer = new() { Interval = TimeSpan.FromMinutes(30) };
     private readonly SemaphoreSlim _rulesGate = new(1, 1);
     private readonly CatalogueRepository _cat;
     private readonly EpgRepository _epg;
@@ -30,7 +30,7 @@ public sealed class RecordingService : IDisposable
     private readonly StreamLinks _links;
     private readonly ILogger<RecordingService>? _log;
     private readonly ConcurrentDictionary<long, CancellationTokenSource> _running = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly UiTimer _timer = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public event Action? Changed;

@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Windows.Threading;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tellie.App.Infrastructure;
@@ -33,10 +33,10 @@ public sealed partial class RecordingItem : ObservableObject
     };
     public string StatusText => R.Status switch
     {
-        RecStatus.Recording => "Recording · " + BytesToText.Format(R.Bytes),
+        RecStatus.Recording => "Recording · " + BytesText.Format(R.Bytes),
         RecStatus.Scheduled => "Scheduled",
-        RecStatus.Done => "Done · " + BytesToText.Format(R.Bytes),
-        RecStatus.Stopped => "Stopped · " + BytesToText.Format(R.Bytes),
+        RecStatus.Done => "Done · " + BytesText.Format(R.Bytes),
+        RecStatus.Stopped => "Stopped · " + BytesText.Format(R.Bytes),
         RecStatus.Failed => "Failed",
         RecStatus.Missed => "Missed",
         RecStatus.Skipped => "Skipped",
@@ -60,7 +60,7 @@ public sealed partial class RecordingsViewModel : ObservableObject
     private readonly IPlayerHost _host;
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly UiTimer _timer = new() { Interval = TimeSpan.FromSeconds(4) };
 
     public ObservableCollection<RecordingItem> Items { get; } = new();
     [ObservableProperty] private string _folder = "";
@@ -84,7 +84,7 @@ public sealed partial class RecordingsViewModel : ObservableObject
         try
         {
             var root = Path.GetPathRoot(Path.GetFullPath(Folder));
-            if (!string.IsNullOrEmpty(root) && new DriveInfo(root) is { IsReady: true } d) FreeSpace = BytesToText.Format(d.AvailableFreeSpace) + " free";
+            if (!string.IsNullOrEmpty(root) && new DriveInfo(root) is { IsReady: true } d) FreeSpace = BytesText.Format(d.AvailableFreeSpace) + " free";
         }
         catch { FreeSpace = ""; }
     }

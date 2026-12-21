@@ -1,5 +1,5 @@
-using System.Windows.Input;
-using System.Windows.Threading;
+
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tellie.App.Infrastructure;
@@ -17,13 +17,13 @@ public sealed partial class PlayerViewModel : ObservableObject
     private readonly SettingsStore _settings;
     private readonly RecordingService _recordings;
     private readonly StatusService _status;
-    private readonly DispatcherTimer _epgTimer = new() { Interval = TimeSpan.FromSeconds(20) };
-    private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private readonly UiTimer _epgTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+    private readonly UiTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private string _digits = "";
-    private readonly DispatcherTimer _digitTimer = new() { Interval = TimeSpan.FromMilliseconds(1600) };
+    private readonly UiTimer _digitTimer = new() { Interval = TimeSpan.FromMilliseconds(1600) };
 
     private readonly Tellie.Core.Playback.SleepTimer _sleep = new(() => DateTimeOffset.Now);
-    private readonly DispatcherTimer _sleepTick = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly UiTimer _sleepTick = new() { Interval = TimeSpan.FromSeconds(15) };
 
     /// <summary>Stops playback after this many minutes; 0 cancels.</summary>
     public void SleepIn(int minutes)
@@ -182,7 +182,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         {
             Directory.CreateDirectory(AppPaths.Snapshots);
             var path = Path.Combine(AppPaths.Snapshots, $"Tellie {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png");
-            if (VideoStage.Current?.Snapshot(path) == true) { Flash("Picture saved"); _status.Info("Picture saved to " + path); }
+            if (VideoSnapshot.Take?.Invoke(path) == true) { Flash("Picture saved"); _status.Info("Picture saved to " + path); }
         }
         catch (Exception ex) { _status.Error("Could not save the picture: " + ex.Message); }
     }
@@ -209,36 +209,36 @@ public sealed partial class PlayerViewModel : ObservableObject
     }
 
     /// <summary>Keyboard handling shared by the main window and the overlay window. Returns true when the key was used.</summary>
-    public bool HandleKey(Key key, ModifierKeys mods)
+    public bool HandleKey(UiKey key, UiModifiers mods)
     {
-        if (key >= Key.D0 && key <= Key.D9 || key >= Key.NumPad0 && key <= Key.NumPad9)
+        if (key >= UiKey.D0 && key <= UiKey.D9 || key >= UiKey.NumPad0 && key <= UiKey.NumPad9)
         {
             if (!HasContent && !_settings.Current.ShowChannelNumbers) return false;
-            var d = key >= Key.NumPad0 ? key - Key.NumPad0 : key - Key.D0;
+            var d = key >= UiKey.NumPad0 ? key - UiKey.NumPad0 : key - UiKey.D0;
             if (_digits.Length < 5) _digits += d.ToString();
             Message = "Channel " + _digits; _messageTimer.Stop();
             _digitTimer.Stop(); _digitTimer.Start();
             return true;
         }
-        if (key == Key.Enter && _digits.Length > 0) { _ = CommitDigitsAsync(); return true; }
+        if (key == UiKey.Enter && _digits.Length > 0) { _ = CommitDigitsAsync(); return true; }
         if (!HasContent) return false;
         switch (key)
         {
-            case Key.Space: case Key.MediaPlayPause: PlayPause(); return true;
-            case Key.Left: if (IsLive) return false; SeekBack(); return true;
-            case Key.Right: if (IsLive) return false; SeekForward(); return true;
-            case Key.Up: if (IsLive) { _ = NextChannel(); } else VolumeUp(); return true;
-            case Key.Down: if (IsLive) { _ = PreviousChannel(); } else VolumeDown(); return true;
-            case Key.PageUp: if (IsLive) { _ = NextChannel(); return true; } return false;
-            case Key.PageDown: if (IsLive) { _ = PreviousChannel(); return true; } return false;
-            case Key.M: ToggleMute(); return true;
-            case Key.F: case Key.F11: ToggleFullscreen(); return true;
-            case Key.Escape: if (IsFullscreen) { ToggleFullscreen(); return true; } return false;
-            case Key.A: CycleAspect(); return true;
-            case Key.S when mods == ModifierKeys.Control: Snapshot(); return true;
-            case Key.OemOpenBrackets: ChangeAudioDelay(-50); return true;
-            case Key.OemCloseBrackets: ChangeAudioDelay(+50); return true;
-            case Key.R when mods == ModifierKeys.Control: _ = RecordNowAsync(); return true;
+            case UiKey.Space: case UiKey.MediaPlayPause: PlayPause(); return true;
+            case UiKey.Left: if (IsLive) return false; SeekBack(); return true;
+            case UiKey.Right: if (IsLive) return false; SeekForward(); return true;
+            case UiKey.Up: if (IsLive) { _ = NextChannel(); } else VolumeUp(); return true;
+            case UiKey.Down: if (IsLive) { _ = PreviousChannel(); } else VolumeDown(); return true;
+            case UiKey.PageUp: if (IsLive) { _ = NextChannel(); return true; } return false;
+            case UiKey.PageDown: if (IsLive) { _ = PreviousChannel(); return true; } return false;
+            case UiKey.M: ToggleMute(); return true;
+            case UiKey.F: case UiKey.F11: ToggleFullscreen(); return true;
+            case UiKey.Escape: if (IsFullscreen) { ToggleFullscreen(); return true; } return false;
+            case UiKey.A: CycleAspect(); return true;
+            case UiKey.S when mods == UiModifiers.Control: Snapshot(); return true;
+            case UiKey.OemOpenBrackets: ChangeAudioDelay(-50); return true;
+            case UiKey.OemCloseBrackets: ChangeAudioDelay(+50); return true;
+            case UiKey.R when mods == UiModifiers.Control: _ = RecordNowAsync(); return true;
         }
         return false;
     }

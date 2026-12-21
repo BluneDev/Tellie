@@ -314,7 +314,7 @@ public sealed class SyncService : IDisposable
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or Core.Xtream.XtreamAuthException or IOException)
             { failed.Add($"{b.Name} ({ex.Message})"); }
         }
-        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => { _cache.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged(); });
+        await Ui.RunAsync(() => { _cache.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged(); });
         return (added, updated, failed);
     }
 

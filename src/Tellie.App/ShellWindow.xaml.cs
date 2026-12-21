@@ -485,12 +485,12 @@ public partial class ShellWindow : Window
             if (key == (side ? Key.Right : Key.Down)) { Page?.FocusDefault(); e.Handled = true; }
             else if (key == (side ? Key.Left : Key.Up)) e.Handled = true;
             else if (key is Key.Escape or Key.Back && _vm.Selected?.Key != "live") { _vm.Navigate("live"); e.Handled = true; }
-            else if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(key, mods)) e.Handled = true;
+            else if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(KeyMap.ToUi(key), KeyMap.ToUi(mods))) e.Handled = true;
             return;
         }
 
         if (Page?.HandleKey(key, mods) == true) { e.Handled = true; return; }
-        if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(key, mods)) { e.Handled = true; return; }
+        if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(KeyMap.ToUi(key), KeyMap.ToUi(mods))) { e.Handled = true; return; }
         if (key is Key.Escape or Key.Back or Key.BrowserBack)
         {
             if (Page?.HandleBack() != true) FocusNav();

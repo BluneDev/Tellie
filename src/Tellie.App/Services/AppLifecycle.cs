@@ -44,7 +44,7 @@ public sealed class AppLifecycle
 
         _ = Task.Run(async () =>
         {
-            try { await Ui.Dispatcher.InvokeAsync(() => _recordings.StartAsync()).Task.Unwrap(); }
+            try { var started = Task.CompletedTask; await Ui.RunAsync(() => started = _recordings.StartAsync()); await started; }
             catch (Exception ex) { _log?.LogError(ex, "Recording scheduler did not start"); }
         });
         _maintenance.Start();

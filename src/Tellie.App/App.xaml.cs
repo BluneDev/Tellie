@@ -50,6 +50,8 @@ public partial class App : Application
             .MinimumLevel.Information()
             .WriteTo.File(Path.Combine(AppPaths.LogDir, "tellie-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 14, shared: true)
             .CreateLogger();
+        var backend = new Tellie.App.Infrastructure.WpfUiBackend();
+        Tellie.App.Infrastructure.Ui.Backend = backend; Tellie.App.Infrastructure.Dialogs.Host = backend;
         DispatcherUnhandledException += OnUiException;
         AppDomain.CurrentDomain.UnhandledException += (_, a) => Log.Fatal(a.ExceptionObject as Exception, "Unhandled exception");
         TaskScheduler.UnobservedTaskException += (_, a) => { Log.Error(a.Exception, "Unobserved task exception"); a.SetObserved(); };
@@ -58,6 +60,8 @@ public partial class App : Application
         try
         {
             Services = Build();
+            Tellie.App.Infrastructure.ChannelLogos.Services = Services;
+            Tellie.App.Infrastructure.VideoSnapshot.Take = p => Tellie.App.Services.VideoStage.Current?.Snapshot(p) == true;
             if (VlcSelfTest.TryParse(e.Args, out var vlcFile, out var vlcResult))
             {
                 _ = Task.Run(async () => { await VlcSelfTest.RunAsync(Services.GetRequiredService<Tellie.Playback.PlayerService>(), vlcFile, vlcResult); Dispatcher.Invoke(Shutdown); });
