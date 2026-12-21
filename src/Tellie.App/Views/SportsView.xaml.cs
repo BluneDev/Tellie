@@ -27,6 +27,7 @@ public partial class SportsView : UserControl, ITvPage
     /// <summary>Brings the home page's scores up to date while it stays open: a live score left alone would only show what it was on arrival.</summary>
     private readonly System.Windows.Threading.DispatcherTimer _liveRefresh = new() { Interval = TimeSpan.FromSeconds(60) };
     private League? _tableLeague, _teamLeague;
+    private bool _later;                 // the Games page is showing the fortnight ahead rather than one day
     private League? _upcomingLeague;    // null for all the followed competitions
     private Grid? _hero;
     private GameItem? _heroGame;
@@ -79,7 +80,7 @@ public partial class SportsView : UserControl, ITvPage
         Picker.Children.Clear();
         Picker.Children.Add(Tv.Muted("Sport", 11).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 6, 0)));
         Picker.Children.Add(sport);
-        foreach (var (key, label) in new[] { ("home", "My Sport"), ("games", "Games"), ("upcoming", "Upcoming"), ("standings", "Standings"), ("settings", "SportsHub settings") })
+        foreach (var (key, label) in new[] { ("home", "My Sport"), ("games", "Games"), ("standings", "Standings"), ("settings", "SportsHub settings") })
         {
             var pill = Tv.Button("TvPill", label, () => Go(key));
             Tv.SetSelected(pill, key == _page);
@@ -170,7 +171,6 @@ public partial class SportsView : UserControl, ITvPage
             case "home": await ShowHomeAsync(ticket); break;
             case "team": await ShowTeamAsync(ticket); break;
             case "games": await ShowGamesAsync(ticket); break;
-            case "upcoming": await ShowUpcomingAsync(ticket); break;
             case "standings": await ShowStandingsAsync(ticket); break;
             case "settings": await ShowSettingsAsync(ticket); break;
         }
@@ -184,19 +184,33 @@ public partial class SportsView : UserControl, ITvPage
     private async Task ShowGamesAsync(int ticket)
     {
         var vm = _vm!;
-        foreach (var h in new[] { new GridLength(38), new GridLength(220), new GridLength(1, GridUnitType.Star) })
-            Body.RowDefinitions.Add(new RowDefinition { Height = h });
+        var rows = _later ? new[] { new GridLength(38), new GridLength(1, GridUnitType.Star) }
+                          : new[] { new GridLength(38), new GridLength(220), new GridLength(1, GridUnitType.Star) };
+        foreach (var h in rows) Body.RowDefinitions.Add(new RowDefinition { Height = h });
 
         var days = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         foreach (var d in vm.Days)
         {
             var day = d;
-            var pill = Tv.Button("TvPill", d.Label, () => { vm.Day = day; _ = ShowAsync(keepFocus: true); });
+            var pill = Tv.Button("TvPill", d.Label, () => { _later = false; vm.Day = day; _ = ShowAsync(keepFocus: true); });
             pill.Tag = "day" + d.Offset;
-            Tv.SetSelected(pill, d.Offset == vm.Day.Offset);
+            Tv.SetSelected(pill, !_later && d.Offset == vm.Day.Offset);
             days.Children.Add(pill);
         }
+        var later = Tv.Button("TvPill", $"Next {UpcomingGames.Days} days", () => { _later = true; _ = ShowAsync(keepFocus: true); });
+        later.Tag = "daylater";
+        Tv.SetSelected(later, _later);
+        days.Children.Add(later);
         Body.Children.Add(days);
+
+        if (_later)
+        {
+            var host = new Grid();
+            Grid.SetRow(host, 1);
+            Body.Children.Add(host);
+            await ShowUpcomingAsync(ticket, host);
+            return;
+        }
 
         _hero = new Grid { ClipToBounds = true };
         var heroPanel = Panel(_hero);
@@ -1008,9 +1022,9 @@ public partial class SportsView : UserControl, ITvPage
         return Search;
     }
 
-    // ---- Upcoming ----------------------------------------------------------------------------------------------------
+    // ---- Next two weeks (a choice on the Games page) ---------------------------------------------------------------
 
-    private async Task ShowUpcomingAsync(int ticket)
+    private async Task ShowUpcomingAsync(int ticket, Grid host)
     {
         var vm = _vm!;
         var followed = vm.FollowedLeagues.Where(l => l.Sport == vm.Sport).ToList();
@@ -1023,12 +1037,12 @@ public partial class SportsView : UserControl, ITvPage
             var ask = Panel(Tv.Column(Tv.Muted($"Favourite a competition in {vm.Sport} to see its fixtures here.", 13).With(margin: new Thickness(0, 0, 0, 10)), choose)
                 .With(margin: new Thickness(16)));
             ask.Margin = new Thickness(0, 6, 0, 0);
-            Body.Children.Add(ask);
+            host.Children.Add(ask);
             return;
         }
         if (_upcomingLeague != null && !followed.Contains(_upcomingLeague)) _upcomingLeague = null;
-        Body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
-        Body.ColumnDefinitions.Add(new ColumnDefinition());
+        host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        host.ColumnDefinitions.Add(new ColumnDefinition());
 
         var side = new StackPanel { Margin = new Thickness(8) };
         var pills = new List<(Button, League?)>();
@@ -1053,13 +1067,13 @@ public partial class SportsView : UserControl, ITvPage
         side.Children.Add(ReorderHint());
         var sidePanel = Panel(Scroll(side));
         sidePanel.Margin = new Thickness(0, 6, 14, 0);
-        Body.Children.Add(sidePanel);
+        host.Children.Add(sidePanel);
 
         var main = new StackPanel { Margin = new Thickness(12, 4, 6, 10) };
         var panel = Panel(Scroll(main));
         panel.Margin = new Thickness(0, 6, 0, 0);
         Grid.SetColumn(panel, 1);
-        Body.Children.Add(panel);
+        host.Children.Add(panel);
         var note = Tv.Muted("Loading fixtures…", 12).With(margin: new Thickness(4, 8, 0, 0));
         main.Children.Add(note);
 

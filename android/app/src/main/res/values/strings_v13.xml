@@ -22,8 +22,6 @@
     <string name="v13_fav_each">Favourites for each playlist</string>
     <string name="v13_fav_each_expl">With several playlists, also list the favourites of each one on its own</string>
     <string name="v13_fav_playlist">Favourites · %1$s</string>
-    <string name="v13_quick_guide">Quick guide while watching</string>
-    <string name="v13_quick_guide_expl">Up from the info bar lists the category\'s channels with now and next</string>
     <string name="v13_move_up">Move up</string>
     <string name="v13_move_down">Move down</string>
     <string name="v13_move_first">%1$s is already first</string>

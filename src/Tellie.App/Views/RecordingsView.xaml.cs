@@ -6,7 +6,10 @@ using Tellie.App.Infrastructure;
 using Tellie.App.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Tellie.App.ViewModels;
+using Tellie.Core.Models;
 using Tellie.Core.Recording;
+using Tellie.Data;
+using Tellie.Data.Services;
 
 namespace Tellie.App.Views;
 
@@ -21,6 +24,7 @@ public partial class RecordingsView : UserControl, ITvPage
             Service<DownloadService>().Changed += DownloadsChanged;
             Service<RecordingService>().Changed += RulesChanged;
             RulesChanged();
+            IsVisibleChanged += OnShown;
             Vm.PropertyChanged += OnVmChanged;
             _savedShape = "\0";
             DownloadsChanged();
@@ -29,6 +33,7 @@ public partial class RecordingsView : UserControl, ITvPage
         {
             Service<DownloadService>().Changed -= DownloadsChanged;
             Service<RecordingService>().Changed -= RulesChanged;
+            IsVisibleChanged -= OnShown;
             Vm.PropertyChanged -= OnVmChanged;
         };
     }
@@ -71,10 +76,23 @@ public partial class RecordingsView : UserControl, ITvPage
     private string _savedShape = "\0";
 
     private List<RecordingRule> _ruleList = new();
+    private List<(Reminder Reminder, string Channel)> _reminders = new();
+
+    // Reminders are set elsewhere (the guide, SportsHub), so they are read again each time this page is shown.
+    private void OnShown(object? s, DependencyPropertyChangedEventArgs e) { if (e.NewValue is true) RulesChanged(); }
 
     private async void RulesChanged()
     {
-        try { _ruleList = await Service<RecordingService>().ListRulesAsync(); } catch { return; }
+        try
+        {
+            _ruleList = await Service<RecordingService>().ListRulesAsync();
+            var index = Service<ChannelIndex>();
+            var list = new List<(Reminder, string)>();
+            foreach (var r in await Service<UserDataRepository>().GetRemindersAsync())
+                list.Add((r, r.ChannelId > 0 ? (await index.ByIdAsync(r.ChannelId))?.DisplayName ?? "" : ""));
+            _reminders = list;
+        }
+        catch { return; }
         Dispatcher.Invoke(DownloadsChanged);
     }
 
@@ -86,10 +104,10 @@ public partial class RecordingsView : UserControl, ITvPage
         var service = Service<DownloadService>();
         var pending = service.Pending.ToList();
         var finished = service.Finished().Where(f => pending.All(p => p.Path != f.FullName)).ToList();
-        Empty.Visibility = Vm.IsEmpty && pending.Count == 0 && finished.Count == 0 && _ruleList.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Visibility = Vm.IsEmpty && pending.Count == 0 && finished.Count == 0 && _ruleList.Count == 0 && _reminders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // Rebuild only when a row appears, goes or changes state; progress is written into the rows that are there.
-        var shape = string.Join("|", pending.Select(p => p.Path + p.State)) + "/" + string.Join("|", finished.Select(f => f.FullName)) + "/" + string.Join("|", _ruleList.Select(r => r.Id + r.Text));
+        var shape = string.Join("|", pending.Select(p => p.Path + p.State)) + "/" + string.Join("|", finished.Select(f => f.FullName)) + "/" + string.Join("|", _ruleList.Select(r => r.Id + r.Text)) + "/" + string.Join("|", _reminders.Select(r => r.Reminder.Id + r.Reminder.Title));
         if (shape == _savedShape)
         {
             foreach (var p in pending) if (_savedStatus.TryGetValue(p.Path, out var text)) text.Text = p.Status;
@@ -107,6 +125,22 @@ public partial class RecordingsView : UserControl, ITvPage
                 var r = rule;
                 void Remove() => TvMenu.Show(DescribeRule(r), new[] { new MenuEntry("Delete rule", () => _ = Service<RecordingService>().DeleteRuleAsync(r.Id)) });
                 Row("rule" + r.Id, DescribeRule(r), r.Kind == RuleKind.Series ? "Series" : "Keyword", Remove, null);
+            }
+        }
+        if (_reminders.Count > 0)
+        {
+            Saved.Children.Add(Tv.Text("Reminders", 15, FontWeights.SemiBold).With(margin: new Thickness(0, 14, 0, 8)));
+            foreach (var (reminder, channel) in _reminders)
+            {
+                var r = reminder;
+                var start = DateTimeOffset.FromUnixTimeMilliseconds(r.ProgrammeStart).LocalDateTime;
+                var when = (start.Date == DateTime.Today ? "Today" : start.Date == DateTime.Today.AddDays(1) ? "Tomorrow" : start.ToString("ddd d MMM")) + " " + start.ToString("HH:mm");
+                void Remove() => TvMenu.Show(r.Title, new[] { new MenuEntry("Remove reminder", async () =>
+                {
+                    await Service<UserDataRepository>().RemoveReminderAsync(r.ChannelId, r.ProgrammeStart);
+                    RulesChanged();
+                }) });
+                Row("reminder" + r.Id, channel.Length > 0 ? $"{r.Title}  ·  {channel}" : r.Title, when, Remove, null);
             }
         }
         if (pending.Count + finished.Count == 0) return;
