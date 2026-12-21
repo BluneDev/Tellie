@@ -15,6 +15,7 @@ public class SettingsPagesTests
             {
                 var p = Props.FirstOrDefault(x => x.Name == row.Property);
                 Assert.True(p != null, $"{group.Title}: no property {row.Property}");
+                if (row.Kind == SettingKind.Action) { Assert.True(typeof(System.Windows.Input.ICommand).IsAssignableFrom(p!.PropertyType), $"{row.Property} must be a command"); continue; }
                 Assert.True(p!.CanRead && p.CanWrite, $"{row.Property} must be read-write");
                 switch (row.Kind)
                 {

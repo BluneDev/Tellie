@@ -28,7 +28,7 @@ public sealed class SettingsScreen : Grid
         ColumnDefinitions = new ColumnDefinitions("280,*");
         Margin = new Thickness(24, 8, 24, 12);
 
-        foreach (var g in SettingsPages.Groups.Append(new SettingGroup("about", "About", Array.Empty<SettingRow>())))
+        foreach (var g in AllGroups)
         {
             var b = new Button { Content = g.Title, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, FontSize = 16 };
             b.Classes.Add("nav");
@@ -56,6 +56,9 @@ public sealed class SettingsScreen : Grid
         AttachedToVisualTree += (_, _) => { if (!TakeRequest()) { Show(_group); Dispatcher.UIThread.Post(() => _buttons[_group].Focus()); } };
         Show(_group);
     }
+
+    /// <summary>The shared groups, with the pages only this head builds (the key list and About) in their places.</summary>
+    private static readonly IReadOnlyList<SettingGroup> AllGroups = SettingsPages.Groups.Concat(new[] { new SettingGroup("keys", "Keys", Array.Empty<SettingRow>()), new SettingGroup("about", "About", Array.Empty<SettingRow>()) }).ToList();
 
     public string Group => _group;
 
@@ -87,15 +90,17 @@ public sealed class SettingsScreen : Grid
         (_playlists?.Parent as Panel)?.Children.Remove(_playlists); // kept between visits, so a half-filled form survives a look at another group
         foreach (var (k, b) in _buttons) b.Classes.Set("selected", k == key);
         var page = new StackPanel { Spacing = 2, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
-        var title = new TextBlock { Text = key == "about" ? "About" : SettingsPages.Groups.First(g => g.Key == key).Title, FontSize = 26, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 10) };
+        var title = new TextBlock { Text = AllGroups.First(g => g.Key == key).Title, FontSize = 26, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 10) };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("TextBrush"));
         page.Children.Add(title);
         if (key == "playlists") page.Children.Add(_playlists ??= new PlaylistsPanel(_lists));
         else if (key == "about") About(page);
+        else if (key == "keys") Keys(page);
         else
         {
             if (key == "appearance") page.Children.Add(ThemeCards());
             foreach (var row in SettingsPages.Groups.First(g => g.Key == key).Rows) page.Children.Add(new SettingRowControl(_vm, row));
+            if (key == "backup") BackupNote(page);
         }
         _scroll.Content = page;
     }
@@ -123,6 +128,42 @@ public sealed class SettingsScreen : Grid
 
     private static IBrush Brush(string hex) => new SolidColorBrush(Color.TryParse(hex.Trim(), out var c) ? c : Colors.Gray);
 
+    private void BackupNote(StackPanel page)
+    {
+        var note = new TextBlock { Text = _vm.BackupStatus, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 0, 0) };
+        note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable("Dim"));
+        System.ComponentModel.PropertyChangedEventHandler h = (_, e) => { if (e.PropertyName == nameof(SettingsViewModel.BackupStatus)) Dispatcher.UIThread.Post(() => note.Text = _vm.BackupStatus); };
+        _vm.PropertyChanged += h;
+        note.DetachedFromVisualTree += (_, _) => _vm.PropertyChanged -= h;
+        page.Children.Add(note);
+    }
+
+    public static readonly (string Heading, (string Keys, string What)[] Lines)[] KeyList =
+    {
+        ("Everywhere", new[] { ("Arrows Â· Enter", "Move the highlight and choose; the mouse does the same"), ("Esc or Backspace", "Back"), ("Right-click Â· Menu key Â· Enter", "Options for a channel, programme or recording") }),
+        ("While watching", new[] { ("Up / Down Â· Page Up / Down", "Change channel (volume for films)"), ("Left / Right", "Skip back and forward in films and recordings"), ("0 â€“ 9", "Go to a channel number"), ("Space", "Pause"), ("M", "Mute"), ("F or F11", "Full screen"), ("A", "Picture shape"), ("[  ]", "Audio delay") }),
+    };
+
+    private void Keys(StackPanel page)
+    {
+        foreach (var (heading, lines) in KeyList)
+        {
+            var h = new TextBlock { Text = heading, FontSize = 14, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 12, 0, 4) };
+            h.Bind(TextBlock.ForegroundProperty, h.GetResourceObservable("Accent"));
+            page.Children.Add(h);
+            foreach (var (keys, what) in lines)
+            {
+                var g = new Grid { ColumnDefinitions = new ColumnDefinitions("260,*"), Margin = new Thickness(8, 3, 0, 3) };
+                var k = new TextBlock { Text = keys, FontSize = 15, FontWeight = FontWeight.SemiBold };
+                k.Bind(TextBlock.ForegroundProperty, k.GetResourceObservable("TextBrush"));
+                var w = new TextBlock { Text = what, FontSize = 15, TextWrapping = TextWrapping.Wrap };
+                w.Bind(TextBlock.ForegroundProperty, w.GetResourceObservable("Dim"));
+                Grid.SetColumn(w, 1); g.Children.Add(k); g.Children.Add(w);
+                page.Children.Add(g);
+            }
+        }
+    }
+
     private void About(StackPanel page)
     {
         void Line(string text, bool dim = false)
@@ -135,5 +176,7 @@ public sealed class SettingsScreen : Grid
         Line("A player for the TV you are allowed to watch. Free, no ads, no accounts.", dim: true);
         Line("Data folder: " + _vm.DataFolder, dim: true);
         Line("Logs: " + _vm.LogFolder, dim: true);
+        page.Children.Add(new SettingRowControl(_vm, new SettingRow(SettingKind.Action, "Open the data folder", nameof(SettingsViewModel.OpenDataCommand))));
+        page.Children.Add(new SettingRowControl(_vm, new SettingRow(SettingKind.Action, "Open the logs folder", nameof(SettingsViewModel.OpenLogsCommand))));
     }
 }

@@ -55,6 +55,7 @@ public sealed class SettingRowControl : Border
         {
             SettingKind.Toggle => (bool)v! ? "On" : "Off",
             SettingKind.Number => "◀  " + v + _row.Unit + "  ▶",
+            SettingKind.Action => "▶",
             _ => "◀  " + Pretty(v?.ToString() ?? "") + "  ▶",
         };
     }
@@ -67,6 +68,7 @@ public sealed class SettingRowControl : Border
         var v = _property.GetValue(_vm);
         switch (_row.Kind)
         {
+            case SettingKind.Action: (v as System.Windows.Input.ICommand)?.Execute(null); return;
             case SettingKind.Toggle: _property.SetValue(_vm, !(bool)v!); break;
             case SettingKind.Number: _property.SetValue(_vm, _row.Next((int)v!, direction)); break;
             default:
@@ -81,8 +83,8 @@ public sealed class SettingRowControl : Border
     {
         switch (e.Key)
         {
-            case Key.Left when _row.Kind != SettingKind.Toggle: Change(-1); e.Handled = true; break;
-            case Key.Right when _row.Kind != SettingKind.Toggle: Change(+1); e.Handled = true; break;
+            case Key.Left when _row.Kind is SettingKind.Choice or SettingKind.Number: Change(-1); e.Handled = true; break;
+            case Key.Right when _row.Kind is SettingKind.Choice or SettingKind.Number: Change(+1); e.Handled = true; break;
             case Key.Enter or Key.Space: Change(+1); e.Handled = true; break;
             default: base.OnKeyDown(e); break;
         }

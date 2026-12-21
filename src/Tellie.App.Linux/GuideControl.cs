@@ -46,6 +46,8 @@ public sealed class GuideControl : Control
 
     public event Action? CursorChanged;
     public event Action<ChannelItem, Programme?>? Activated;
+    /// <summary>The menu key or a right-click: the options for the programme under the cursor.</summary>
+    public event Action<ChannelItem, Programme?>? MenuRequested;
     /// <summary>Left on what is on now: the category list opens.</summary>
     public event Action? LeftEdge;
     public event Action? TopEdge;
@@ -92,6 +94,7 @@ public sealed class GuideControl : Control
             case Key.Left: if (Navigator.MoveTime(-1) == TimeResult.LeftEdge) LeftEdge?.Invoke(); else Changed(); break;
             case Key.Right: Navigator.MoveTime(+1); Changed(); break;
             case Key.Enter: _enterDown = true; break;
+            case Key.Apps: if (Channel is { } mc) MenuRequested?.Invoke(mc, Programme); break;
             default: handled = false; break;
         }
         if (handled) e.Handled = true; else base.OnKeyDown(e);

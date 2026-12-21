@@ -11,6 +11,7 @@ using Tellie.App.Infrastructure;
 using Tellie.App.Services;
 using Tellie.App.ViewModels;
 using Tellie.Core.Models;
+using Tellie.Core.Recording;
 using Tellie.Core.Settings;
 
 namespace Tellie.App.Linux;
@@ -86,6 +87,7 @@ public sealed class LiveScreen : Grid
         _guide.Load = vm.ProgrammesAsync;
         _guide.CursorChanged += UpdateHero;
         _guide.Activated += (c, p) => _ = ActivatedAsync(c, p);
+        _guide.MenuRequested += (c, p) => _ = MenuAsync(c, p);
         _guide.LeftEdge += OpenRail;
         vm.Channels.CollectionChanged += OnChannelsChanged;
         vm.PropertyChanged += OnVmChanged;
@@ -163,11 +165,11 @@ public sealed class LiveScreen : Grid
         });
     }
 
-    /// <summary>Enter on a programme: one that is over plays from catch-up, one to come offers nothing yet (reminders and recording menus come later), what is on now plays.</summary>
+    /// <summary>Enter on a programme: one that is over plays from catch-up, one to come offers nothing yet (Enter opens the reminder and record menu), what is on now plays.</summary>
     private async Task ActivatedAsync(ChannelItem channel, Programme? programme)
     {
         var now = DateTimeOffset.UtcNow;
-        if (programme != null && programme.StartTime > now) return;
+        if (programme != null && programme.StartTime > now) { await MenuAsync(channel, programme); return; }
         if (programme != null && programme.StopTime <= now)
         {
             _vm.SelectedChannel = channel;
@@ -178,6 +180,37 @@ public sealed class LiveScreen : Grid
         var host = _services.GetRequiredService<IPlayerHost>();
         await _vm.PlayCommand.ExecuteAsync(channel);
         host.ShowFull();
+    }
+
+    /// <summary>What can be done with a programme, in the order shown.</summary>
+    public static List<string> MenuFor(Programme p, bool hasReminder, GuideMark mark, DateTimeOffset now)
+    {
+        var list = new List<string>();
+        var past = p.StopTime <= now; var future = p.StartTime > now;
+        list.Add(past ? "Play from catch-up" : future ? "" : "Watch now");
+        if (future) list.Add(hasReminder ? "Remove the reminder" : "Remind me when it starts");
+        if (mark is GuideMark.Recording or GuideMark.Part || mark != GuideMark.None && !past) list.Add("Stop or cancel the recording");
+        else list.Add(past ? "Save from catch-up" : "Record this programme");
+        list.RemoveAll(s => s.Length == 0);
+        return list;
+    }
+
+    private async Task MenuAsync(ChannelItem channel, Programme? p)
+    {
+        if (p == null) { await ActivatedAsync(channel, null); return; }
+        _vm.SelectedChannel = channel;
+        var item = await _vm.ItemForAsync(channel, p);
+        var mark = await _vm.MarkForAsync(channel, p);
+        var options = MenuFor(p, item.HasReminder, mark, DateTimeOffset.UtcNow);
+        var pick = await MenuDialog.ShowAsync(p.Title, options);
+        if (pick is not { } n) return;
+        switch (options[n])
+        {
+            case "Watch now": case "Play from catch-up": await ActivatedAsync(channel, p.StartTime > DateTimeOffset.UtcNow ? null : p); break;
+            case "Remind me when it starts": case "Remove the reminder": await _vm.RemindProgrammeCommand.ExecuteAsync(item); await LoadMarksAsync(); break;
+            case "Record this programme": case "Save from catch-up": await _vm.RecordProgrammeCommand.ExecuteAsync(item); await LoadMarksAsync(); break;
+            case "Stop or cancel the recording": await _vm.StopRecordingAsync(channel, p); await LoadMarksAsync(); break;
+        }
     }
 
     private void OpenRail()

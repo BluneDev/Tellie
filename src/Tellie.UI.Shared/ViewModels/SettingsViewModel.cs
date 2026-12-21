@@ -474,6 +474,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         });
     }
 
-    [RelayCommand] private void OpenLogs() { Directory.CreateDirectory(LogFolder); Process.Start("explorer.exe", $"\"{LogFolder}\""); }
-    [RelayCommand] private void OpenData() { Directory.CreateDirectory(DataFolder); Process.Start("explorer.exe", $"\"{DataFolder}\""); }
+    [RelayCommand] private void OpenLogs() { Directory.CreateDirectory(LogFolder); OpenFolder(LogFolder); }
+    [RelayCommand] private void OpenData() { Directory.CreateDirectory(DataFolder); OpenFolder(DataFolder); }
+
+    private void OpenFolder(string path)
+    {
+        try { Process.Start(OperatingSystem.IsWindows() ? new ProcessStartInfo("explorer.exe", $"\"{path}\"") : new ProcessStartInfo("xdg-open", $"\"{path}\"") { UseShellExecute = false }); }
+        catch (Exception ex) { _status.Error("Could not open the folder: " + ex.Message); }
+    }
 }

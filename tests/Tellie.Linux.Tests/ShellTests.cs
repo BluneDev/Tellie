@@ -589,3 +589,64 @@ public class RecordingsScreenTests
         Assert.Contains("Show in the folder", RecordingsScreen.MenuFor(Item("Old", RecStatus.Done)));
     }
 }
+
+public class SportsScreenTests
+{
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 100 && !done(); i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(done(), "timed out");
+    }
+
+    [AvaloniaFact]
+    public async Task Following_lists_competitions_and_toggling_one_follows_it()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<SportsViewModel>();
+        var screen = new SportsScreen(vm);
+        new Window { Content = screen, Width = 1280, Height = 760 }.Show();
+        var tabs = screen.GetVisualDescendantsOf<Button>().ToList();
+        Assert.Equal(new[] { "Home", "Games", "Fixtures", "Tables", "Following" }, tabs.Take(5).Select(b => (string)b.Content!));
+        tabs.First(b => (string)b.Content! == "Following").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await Until(() => AllText(screen).Contains("Competitions in"));
+        var league = vm.Leagues[0];
+        Assert.Contains(league.Name, AllText(screen));
+        var before = vm.IsFavouriteLeague(league);
+        vm.ToggleFavouriteLeagueCommand.Execute(league);
+        Assert.NotEqual(before, vm.IsFavouriteLeague(league));
+        vm.ToggleFavouriteLeagueCommand.Execute(league);
+    }
+
+    [Fact]
+    public void A_game_with_no_channel_says_so()
+    {
+        var g = new Tellie.Core.Sports.Game("1", "soccer/eng.1", "Premier League", DateTimeOffset.UtcNow.AddDays(-1), Tellie.Core.Sports.GameState.Post, "FT",
+            new("1", "A", "A", "1", null, true), new("2", "B", "B", "0", null, false), Array.Empty<string>(), null);
+        var item = new GameItem(g, false, Array.Empty<Channel>(), false, false);
+        Assert.Equal(new[] { "No channel of yours shows this game" }, SportsScreen.MenuFor(item));
+    }
+}
+
+public class ProgrammeMenuTests
+{
+    private static Tellie.Core.Models.Programme P(int startMin, int stopMin) =>
+        new() { Title = "T", Start = DateTimeOffset.UtcNow.AddMinutes(startMin).ToUnixTimeMilliseconds(), Stop = DateTimeOffset.UtcNow.AddMinutes(stopMin).ToUnixTimeMilliseconds() };
+
+    [Fact]
+    public void A_programme_to_come_offers_a_reminder_and_recording()
+    {
+        var o = LiveScreen.MenuFor(P(30, 60), false, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow);
+        Assert.Equal(new[] { "Remind me when it starts", "Record this programme" }, o);
+    }
+
+    [Fact]
+    public void A_programme_with_a_reminder_offers_to_remove_it_and_one_on_now_can_be_watched()
+    {
+        Assert.Contains("Remove the reminder", LiveScreen.MenuFor(P(30, 60), true, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow));
+        Assert.Equal("Watch now", LiveScreen.MenuFor(P(-10, 20), false, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow)[0]);
+        Assert.Equal(new[] { "Play from catch-up", "Save from catch-up" }, LiveScreen.MenuFor(P(-60, -30), false, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow));
+    }
+}
