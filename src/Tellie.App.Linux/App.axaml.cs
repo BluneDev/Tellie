@@ -27,10 +27,11 @@ public partial class App : Application
             Ui.Backend = backend; Dialogs.Host = backend;
             Services = LinuxServices.Build();
             ChannelLogos.Services = Services;
+            DemoSeed.Run(Services, desktop.Args ?? Array.Empty<string>());
             var settings = Services.GetRequiredService<SettingsStore>();
             ThemeApplier.Apply(this, settings.Current);
             settings.Changed += s => Ui.Post(() => ThemeApplier.Apply(this, s));
-            desktop.MainWindow = new MainWindow(Services.GetRequiredService<ShellViewModel>(), Services.GetRequiredService<Tellie.Playback.PlayerService>());
+            desktop.MainWindow = new MainWindow(Services.GetRequiredService<ShellViewModel>(), Services.GetRequiredService<Tellie.Playback.PlayerService>(), Services);
             desktop.Exit += (_, _) => { try { (Services as IDisposable)?.Dispose(); } catch { } Log.CloseAndFlush(); };
             // Developer aid: "Tellie --play file" opens the picture straight away, to check the video host on a machine.
             var play = desktop.Args is { } a && Array.IndexOf(a, "--play") is var i and >= 0 && i + 1 < a.Length ? a[i + 1] : null;

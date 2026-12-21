@@ -57,7 +57,7 @@ public class ShellWindowTests
     {
         var services = LinuxServices.Build();
         var vm = services.GetRequiredService<ShellViewModel>();
-        var w = new MainWindow(vm, services.GetRequiredService<PlayerService>());
+        var w = new MainWindow(vm, services.GetRequiredService<PlayerService>(), services);
         w.Show();
         return (w, vm, services.GetRequiredService<SettingsStore>());
     }
@@ -144,4 +144,76 @@ internal static class VisualExtensions
 {
     public static IEnumerable<T> GetVisualDescendantsOf<T>(this Avalonia.Visual v) where T : Avalonia.Visual =>
         Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(v).OfType<T>();
+}
+
+public class GuideControlTests
+{
+    private static long Ms(DateTime t) => new DateTimeOffset(t).ToUnixTimeMilliseconds();
+
+    private static GuideControl Make()
+    {
+        var g = new GuideControl();
+        var channels = Enumerable.Range(1, 4).Select(i => new Tellie.App.ViewModels.ChannelItem(new Tellie.Core.Models.Channel { Id = i, Name = "Ch" + i }, false)).ToList();
+        g.SetChannels(channels);
+        var now = DateTime.Now;
+        foreach (var c in channels)
+            g.Navigator.SetProgrammes(c.Id, new List<Tellie.Core.Models.Programme>
+            {
+                new() { Start = Ms(now.AddMinutes(-20)), Stop = Ms(now.AddMinutes(40)), Title = "Now" },
+                new() { Start = Ms(now.AddMinutes(40)), Stop = Ms(now.AddMinutes(100)), Title = "Next" },
+            });
+        var w = new Window { Content = g, Width = 1280, Height = 500 };
+        w.Show();
+        g.Focus();
+        return g;
+    }
+
+    private static void Press(GuideControl g, Key key)
+    {
+        g.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+        g.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key });
+    }
+
+    [AvaloniaFact]
+    public void Arrow_keys_move_the_cursor_through_channels_and_programmes()
+    {
+        var g = Make();
+        Assert.Equal("Now", g.Programme!.Title);
+        Press(g, Key.Down);
+        Assert.Equal(2, g.Channel!.Id);
+        Press(g, Key.Right);
+        Assert.Equal("Next", g.Programme!.Title);
+    }
+
+    [AvaloniaFact]
+    public void Left_on_what_is_on_now_asks_for_the_category_list()
+    {
+        var g = Make();
+        var asked = 0;
+        g.LeftEdge += () => asked++;
+        Press(g, Key.Left);
+        Assert.Equal(1, asked);
+    }
+
+    [AvaloniaFact]
+    public void Enter_activates_the_selected_channel_and_programme()
+    {
+        var g = Make();
+        Tellie.App.ViewModels.ChannelItem? channel = null; Tellie.Core.Models.Programme? programme = null;
+        g.Activated += (c, p) => { channel = c; programme = p; };
+        Press(g, Key.Down);
+        Press(g, Key.Enter);
+        Assert.Equal(2, channel!.Id);
+        Assert.Equal("Now", programme!.Title);
+    }
+
+    [AvaloniaFact]
+    public void Up_on_the_first_row_asks_for_the_navigation_bar()
+    {
+        var g = Make();
+        var asked = 0;
+        g.TopEdge += () => asked++;
+        Press(g, Key.Up);
+        Assert.Equal(1, asked);
+    }
 }

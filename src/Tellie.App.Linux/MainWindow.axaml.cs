@@ -17,16 +17,17 @@ public partial class MainWindow : Window
 {
     private readonly ShellViewModel _vm;
     private readonly PlayerService _engine;
+    private readonly IServiceProvider _services;
     private readonly Dictionary<NavItem, Button> _buttons = new();
     private VideoView? _video;
     private string _videoMessage = "";
 
-    public MainWindow() : this(null!, null!) { }
+    public MainWindow() : this(null!, null!, null!) { }
 
-    public MainWindow(ShellViewModel vm, PlayerService engine)
+    public MainWindow(ShellViewModel vm, PlayerService engine, IServiceProvider services)
     {
         InitializeComponent();
-        _vm = vm; _engine = engine;
+        _vm = vm; _engine = engine; _services = services;
         if (vm == null) return;
         DataContext = vm;
         BuildNav();
@@ -75,11 +76,25 @@ public partial class MainWindow : Window
         VideoHost.IsVisible = true;
         VideoHost.Width = full ? double.NaN : 1; VideoHost.Height = full ? double.NaN : 1;
         VideoHost.HorizontalAlignment = full ? HorizontalAlignment.Stretch : HorizontalAlignment.Left; VideoHost.VerticalAlignment = full ? VerticalAlignment.Stretch : VerticalAlignment.Top;
-        Placeholder.IsVisible = !full && _vm.Selected != null;
+        var screen = full ? null : ScreenFor(_vm.CurrentPage);
+        PageHost.Content = screen; PageHost.IsVisible = !full && screen != null;
+        Placeholder.IsVisible = !full && _vm.Selected != null && screen == null;
         PlaceholderText.Text = _vm.Selected == null ? "" : _vm.Selected.Title + " is coming to Linux in a later build.";
         ToastBox.IsVisible = !string.IsNullOrEmpty(_vm.Toast);
         ToastText.Text = _vm.Toast;
         ToastText.Foreground = _vm.ToastIsError ? Brushes.IndianRed : (this.TryFindResource("TextBrush", ActualThemeVariant, out var tb) && tb is IBrush ib ? ib : Brushes.White);
+    }
+
+    private readonly Dictionary<object, Control> _screens = new();
+
+    /// <summary>The screen for a page, made once and kept. Pages without a screen yet show the placeholder.</summary>
+    private Control? ScreenFor(object? page)
+    {
+        if (page == null) return null;
+        if (_screens.TryGetValue(page, out var s)) return s;
+        Control? made = page switch { LiveTvViewModel live => new LiveScreen(live, _services), _ => null };
+        if (made != null) _screens[page] = made;
+        return made;
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

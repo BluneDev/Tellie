@@ -6,6 +6,7 @@
       <TextBlock x:Name="ClockText" Grid.Column="1" VerticalAlignment="Center" FontSize="16" Foreground="{DynamicResource TextBrush}"/>
     </Grid>
     <Grid Grid.Row="1">
+      <ContentControl x:Name="PageHost" IsVisible="False"/>
       <Border x:Name="Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
         <TextBlock x:Name="PlaceholderText" FontSize="22" Foreground="{DynamicResource Dim}"/>
       </Border>
