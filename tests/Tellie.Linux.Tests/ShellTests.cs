@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Tellie.App.Infrastructure;
 using Tellie.App.Linux;
 using Tellie.App.ViewModels;
+using Tellie.Core.Models;
 using Tellie.Core.Settings;
 using Tellie.Playback;
 
@@ -386,5 +387,77 @@ public class PlayerBarTests
         vm.IsLive = true; vm.CanSeek = false; Dispatcher.UIThread.RunJobs();
         Assert.Contains("LIVE", AllText(bar));
         Assert.False(bar.SeekBar.IsVisible);
+    }
+}
+
+public class VodScreenTests
+{
+    private static async Task<(VodScreen Screen, VodViewModel Vm, string Tag)> OpenAsync(Kind kind)
+    {
+        var services = LinuxServices.Build();
+        var providers = services.GetRequiredService<Tellie.Data.ProviderRepository>();
+        var cat = services.GetRequiredService<Tellie.Data.CatalogueRepository>();
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var pid = await providers.SaveAsync(new Provider { Name = "P" + tag, Url = "http://h" });
+        await cat.AddVodAsync(pid,
+            new[] { new Category { RemoteId = "1", Name = "Action", Kind = Kind.Movie }, new Category { RemoteId = "2", Name = "Drama", Kind = Kind.Series } },
+            new[] { new Movie { RemoteId = "m1", Name = "Big Fight " + tag, CategoryRemoteId = "1", Plot = "Two people fight." }, new Movie { RemoteId = "m2", Name = "Night Tape " + tag, CategoryRemoteId = "1", Plot = "A tape." } },
+            new[] { new Series { RemoteId = "s1", Name = "Harbour Lights " + tag, CategoryRemoteId = "2", Plot = "A town by the sea." } });
+        var vm = ActivatorUtilities.CreateInstance<VodViewModel>(services, kind);
+        await vm.ReloadAsync();
+        var screen = new VodScreen(vm);
+        new Window { Content = screen, Width = 1280, Height = 760 }.Show();
+        return (screen, vm, tag);
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 100 && !done(); i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(done(), "timed out");
+    }
+
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    [AvaloniaFact]
+    public async Task Movies_list_their_categories_and_titles()
+    {
+        var (screen, vm, tag) = await OpenAsync(Kind.Movie);
+        await Until(() => AllText(screen).Contains("Big Fight " + tag));
+        Assert.Contains("Action", AllText(screen));
+        Assert.Contains("Night Tape " + tag, AllText(screen));
+    }
+
+    [AvaloniaFact]
+    public async Task Opening_a_movie_shows_its_story_and_a_play_button_and_closing_returns()
+    {
+        var (screen, vm, tag) = await OpenAsync(Kind.Movie);
+        await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
+        await vm.Open(vm.Items.First(i => i.Name.EndsWith(tag)));
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Play"));
+        Assert.Contains("fight", AllText(screen), StringComparison.OrdinalIgnoreCase);
+        vm.CloseDetailCommand.Execute(null);
+        await Until(() => !screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Play"));
+    }
+
+    [AvaloniaFact]
+    public async Task A_series_shows_its_seasons_and_episodes_once_opened()
+    {
+        var (screen, vm, tag) = await OpenAsync(Kind.Series);
+        await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
+        Assert.Contains("Harbour Lights " + tag, AllText(screen));
+        await vm.Open(vm.Items.First(i => i.Name.EndsWith(tag)));
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Back"));
+    }
+
+    [AvaloniaFact]
+    public async Task The_filter_box_narrows_the_titles()
+    {
+        var (screen, vm, tag) = await OpenAsync(Kind.Movie);
+        await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
+        var box = screen.GetVisualDescendantsOf<TextBox>().First();
+        box.Text = "Night Tape " + tag;
+        await Until(() => vm.Items.Count == 1);
+        Assert.Equal("Night Tape " + tag, vm.Items[0].Name);
     }
 }

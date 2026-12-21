@@ -94,7 +94,7 @@ public partial class MainWindow : Window
     {
         if (page == null) return null;
         if (_screens.TryGetValue(page, out var s)) return s;
-        Control? made = page switch { LiveTvViewModel live => new LiveScreen(live, _services), SettingsViewModel settings => new SettingsScreen(settings, _services), _ => null };
+        Control? made = page switch { LiveTvViewModel live => new LiveScreen(live, _services), SettingsViewModel settings => new SettingsScreen(settings, _services), VodViewModel vod => new VodScreen(vod), _ => null };
         if (made != null) _screens[page] = made;
         return made;
     }

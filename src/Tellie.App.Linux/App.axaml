@@ -53,6 +53,10 @@
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
       <Setter Property="CornerRadius" Value="20"/>
     </Style>
+    <Style Selector="Button.action.chosen">
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+    </Style>
     <Style Selector="Button.action:focus-visible /template/ ContentPresenter">
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
       <Setter Property="BorderThickness" Value="2"/>
