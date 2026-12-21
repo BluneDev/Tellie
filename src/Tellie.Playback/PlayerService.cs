@@ -88,7 +88,7 @@ public sealed class PlayerService : IDisposable
         {
             lock (InitLock)
             {
-                if (!_initialised) { LibVLCSharp.Shared.Core.Initialize(); _initialised = true; }
+                if (!_initialised) { VlcLibraries.Install(); LibVLCSharp.Shared.Core.Initialize(); _initialised = true; }
             }
             var options = new List<string> { "--no-video-title-show", "--no-snapshot-preview", "--quiet" };
             if (AudioPassthrough) options.Add("--spdif");

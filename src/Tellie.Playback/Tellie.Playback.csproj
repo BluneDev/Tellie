@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="LibVLCSharp" Version="3.10.2" />
-    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('win'))" />
   </ItemGroup>
 
   <PropertyGroup>
