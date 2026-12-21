@@ -8,6 +8,7 @@ import org.robolectric.annotation.Config
 
 /** Reddit/#69: the app crashed at start on phones and non-TV boxes. Robolectric's default UI mode is not TV. */
 @RunWith(RobolectricTestRunner::class)
+@Config(application = IptvApp::class)
 class StartPhoneTest {
     // Robolectric doesn't run App Startup's provider, which initialises WorkManager on a device.
     @org.junit.Before fun work() { runCatching { androidx.work.WorkManager.initialize(androidx.test.core.app.ApplicationProvider.getApplicationContext(), androidx.work.Configuration.Builder().build()) } }
