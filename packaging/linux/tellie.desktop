@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tellie
+Comment=Live TV, guide, movies, series and recordings from your own sources
+Exec=Tellie
+Icon=tellie
+Categories=AudioVideo;Video;TV;
+Terminal=false

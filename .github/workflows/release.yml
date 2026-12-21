@@ -31,3 +31,36 @@ jobs:
           # GitHub lists every uploaded file, and the updater needs several that people never open: say which one to take.
           $intro = "**To install, download ``TellieApp-win-Setup.exe``** (or ``TellieApp-win-Portable.zip`` to run without installing).`n`nThe other files (``RELEASES``, ``*.json``, ``*.nupkg``) are only for Tellie's built-in updater; ignore them. The two ``Source code`` entries are added by GitHub.`n"
           gh release create '${{ github.ref_name }}' @files --title 'Tellie ${{ github.ref_name }}' --notes $intro --generate-notes --latest
+
+  linux:
+    # The AppImage for x64 Linux (VLC's libraries inside), added to the release the Windows job made.
+    needs: release
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+
+      - name: Tools for the AppImage
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvlc5 libvlccore9 vlc-plugin-base vlc-plugin-video-output vlc-plugin-access-extra vlc-plugin-notify libfuse2 desktop-file-utils squashfs-tools
+          sudo wget -q -O /usr/local/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          sudo chmod +x /usr/local/bin/appimagetool
+
+      - name: Test
+        run: |
+          dotnet test tests/Tellie.Tests -nologo
+          dotnet test tests/Tellie.Linux.Tests -nologo
+
+      - name: Publish and package
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          dotnet publish src/Tellie.App.Linux -c Release -r linux-x64 --self-contained -p:Version="$VERSION" -o artifacts/linux/publish
+          bash packaging/linux/build-appimage.sh artifacts/linux/publish "artifacts/linux/Tellie-x86_64.AppImage"
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" artifacts/linux/Tellie-x86_64.AppImage --clobber
