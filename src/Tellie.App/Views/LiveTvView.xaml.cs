@@ -42,6 +42,7 @@ public partial class LiveTvView : UserControl, ITvPage
         CategoryPill.Click += (_, _) => OpenRail();
         RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
         AddButton.Click += (_, _) => Service<IPlayerHost>().Navigate("playlists");
+        SkipButton.Click += (_, _) => Service<IPlayerHost>().Navigate("movies");
         Preview.MouseLeftButtonUp += (_, _) => { if (Playback.Current != null) Service<IPlayerHost>().ShowFull(); };
         Preview.Cursor = Cursors.Hand;
         PauseButton.MouseLeftButtonUp += (_, e) => { e.Handled = true; PauseOrStop(); }; // handled: the picture below opens full screen

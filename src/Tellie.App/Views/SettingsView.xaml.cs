@@ -70,6 +70,7 @@ public partial class SettingsView : UserControl, ITvPage
         vm.GuideFiles.CollectionChanged += (_, _) => Queue();
         vm.HiddenChannels.CollectionChanged += (_, _) => Queue();
         _lists.Items.CollectionChanged += (_, _) => { if (!_lists.FormOpen) Queue(); };
+        _lists.FirstMediaServerAdded += () => Ui.Post(() => Service<ShellViewModel>().Navigate("movies"));
         _lists.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(PlaylistsViewModel.FormOpen) or nameof(PlaylistsViewModel.FormError) or nameof(PlaylistsViewModel.SourceType)) Queue(); };
         Show(_group);
     }

@@ -43,6 +43,9 @@ public sealed partial class PlaylistsViewModel : ObservableObject
 
     public ObservableCollection<PlaylistItem> Items { get; } = new();
 
+    /// <summary>The first source added is a Jellyfin or Emby server, which has no live TV: the person is better off on Movies.</summary>
+    public event Action? FirstMediaServerAdded;
+
     // Add / edit form
     [ObservableProperty] private bool _formOpen;
     [ObservableProperty] private long _editingId;
@@ -166,11 +169,13 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         p.UserAgent = string.IsNullOrWhiteSpace(UserAgent) ? null : UserAgent.Trim();
         p.StreamFormat = IsXtream && Hls ? StreamFormat.Hls : StreamFormat.Ts;
         p.EpgUrls = ExtraGuides.Trim(); p.ContentOff = string.Join(",", off); p.CatchUpOffsetMinutes = CatchUpOffset;
+        var firstSource = existing == null && Items.Count == 0;
         var id = await _repo.SaveAsync(p);
         FormOpen = false;
         await ReloadAsync();
         var item = Items.FirstOrDefault(i => i.Provider.Id == id);
         if (item != null) await SyncOne(item);
+        if (firstSource && p.Type is ProviderType.Jellyfin or ProviderType.Emby) FirstMediaServerAdded?.Invoke();
     }
 
     [RelayCommand]

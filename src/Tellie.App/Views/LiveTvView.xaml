@@ -58,10 +58,11 @@
 
         <StackPanel x:Name="Welcome" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Width="380">
             <Image Source="pack://application:,,,/Resources/logo.png" Height="90" Margin="0,0,0,14"/>
-            <TextBlock Text="Add your first playlist" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="Xtream login or M3U address. Tellie supplies no channels of its own." FontSize="13" Margin="0,8,0,16"
+            <TextBlock Text="Add a source" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="An Xtream login, M3U address, Stalker portal, or a Jellyfin or Emby server. Tellie supplies no channels of its own." FontSize="13" Margin="0,8,0,16"
                        Foreground="{DynamicResource TvMuted}" TextWrapping="Wrap" TextAlignment="Center"/>
-            <Button x:Name="AddButton" Content="Add playlist" Style="{StaticResource TvButton}" HorizontalAlignment="Center" Margin="0"/>
+            <Button x:Name="AddButton" Content="Add a source" Style="{StaticResource TvButton}" HorizontalAlignment="Center" Margin="0"/>
+            <Button x:Name="SkipButton" Content="Not now" Style="{StaticResource TvPill}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
         </StackPanel>
 
         <!-- Categories slide over the left edge -->
