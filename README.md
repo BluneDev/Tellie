@@ -2,7 +2,7 @@
 
 <h1 align="center">Tellie</h1>
 
-<p align="center"><strong>Live TV, films, series and sport on Windows and Android TV. One app.</strong><br>
+<p align="center"><strong>Live TV, films, series and sport on Windows, Android TV and Linux. One app.</strong><br>
 Free and open source, with no ads, accounts or tracking.</p>
 
 <p align="center">
@@ -11,6 +11,7 @@ Free and open source, with no ads, accounts or tracking.</p>
   <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/license-GPL--3.0-007ec6"></a>
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2ea44f">
   <img alt="Android TV" src="https://img.shields.io/badge/Android%20TV-7.1%2B-2ea44f">
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-AppImage%20x64-2ea44f">
   <a href="https://ko-fi.com/blunedev"><img alt="Ko-fi" src="https://img.shields.io/badge/buy%20me%20a%20coffee-Ko--fi-ffd000?logo=ko-fi&logoColor=white"></a>
 </p>
 
@@ -30,12 +31,13 @@ or M3U) from a source you are entitled to use. It is a personal-use project.
 
 ## Download
 
-Tellie comes as two separate apps, each with its own releases page.
+Tellie comes as three separate apps, each with its own releases page.
 
 | | Download | Notes |
 |---|---|---|
 | **Windows 10/11** | [Installer (`TellieApp-win-Setup.exe`)](https://github.com/BluneDev/Tellie/releases/latest/download/TellieApp-win-Setup.exe) | [All Windows releases](https://github.com/BluneDev/Tellie/releases/latest). Not code-signed, so Windows asks you to choose *More info*, then *Run anyway*. |
 | **Android TV** (early test build) | [APK (`tellie-tv.apk`)](https://github.com/BluneDev/Tellie/releases/download/android-latest/tellie-tv.apk), or enter the **Downloader** code **2914122** | [All Android releases](https://github.com/BluneDev/Tellie/releases?q=android). Android releases are named `android-v…` and marked pre-release. |
+| **Linux x64** (early test build) | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-latest/Tellie-x86_64.AppImage): `chmod +x` it and run it. VLC is inside. | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Linux releases are named `linux-v…` and marked pre-release. Needs X11 or XWayland. SportsHub and some settings are not there yet. |
 
 ## Screenshots
 
@@ -105,6 +107,11 @@ warning, and it has no fixtures for some smaller leagues.
 `android/` holds Tellie for Android TV and phones, with the same layout, themes and SportsHub as the Windows app. It is a
 modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own code base and is built separately. It is
 still being tested: releases are tagged `android-vX.Y.Z` and the file is `tellie-tv.apk`. See `android/README.md` to build it.
+
+## Linux
+`src/Tellie.App.Linux` is Tellie for Linux (x64), built with Avalonia on the same shared code as the Windows app
+(`Tellie.Core`, `Tellie.Data`, `Tellie.Playback`, `Tellie.UI.Shared`). It is an AppImage with VLC's libraries inside, still being
+tested: releases are tagged `linux-vX.Y.Z` and the file is `Tellie-x86_64.AppImage`. `packaging/linux` builds it.
 
 ## Build
 Requires the .NET 10 SDK on Windows 10/11.

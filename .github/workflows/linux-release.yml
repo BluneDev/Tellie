@@ -40,6 +40,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" artifacts/linux/Tellie-x86_64.AppImage \
-            --title "Tellie for Linux ${{ github.ref_name }}" --prerelease \
-            --notes "**Download \`Tellie-x86_64.AppImage\`**, then \`chmod +x Tellie-x86_64.AppImage\` and run it. VLC is inside; nothing else to install. Needs X11 or XWayland (KDE and GNOME have it). This is a test build: SportsHub and some settings groups are not there yet."
+          intro=$'**Download `Tellie-x86_64.AppImage`**, then `chmod +x Tellie-x86_64.AppImage` and run it. VLC is inside; nothing else to install. Needs X11 or XWayland (KDE and GNOME have it).\n\nThis is the Linux app, a test build: SportsHub and some settings groups are not there yet.'
+          gh release create "${{ github.ref_name }}" artifacts/linux/Tellie-x86_64.AppImage --title "Tellie for Linux ${{ github.ref_name }}" --notes "$intro" --generate-notes --latest=false --prerelease
+
+          # One address that always gives the newest Linux build (releases/latest would give a Windows release):
+          # releases/download/linux-latest/Tellie-x86_64.AppImage. Its file is replaced by every Linux release.
+          if ! gh release view linux-latest >/dev/null 2>&1; then
+            gh release create linux-latest --title 'Tellie for Linux (newest)' --prerelease --latest=false \
+              --notes 'The newest Linux build, under a fixed address.'
+          fi
+          gh release upload linux-latest artifacts/linux/Tellie-x86_64.AppImage --clobber
+          gh release edit linux-latest --notes "The newest Linux build is ${{ github.ref_name }}. Download Tellie-x86_64.AppImage. This release's file is replaced by every Linux release; the numbered releases keep the older ones."
