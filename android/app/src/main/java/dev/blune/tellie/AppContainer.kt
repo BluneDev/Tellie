@@ -101,11 +101,6 @@ class AppContainer(context: Context) {
     }
     /** App-lifetime work that must not hold up the caller (logo matching after a sync). */
     val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
-    init {
-        // Hide Adult Content: the lists and search read it from here; search runs its query again when it changes.
-        background.launch { settings.settings.map { it.hideAdult }.distinctUntilChanged().collect { dev.blune.tellie.data.parental.AdultFilter.hide.value = it; search.version.update { v -> v + 1 } } }
-        background.launch { settings.settings.map { it.skipSeconds }.distinctUntilChanged().collect { dev.blune.tellie.player.SkipStep.ms = it * 1000L } }
-    }
     /** tv-logos list, packs in `<providerId>/` and hand-picked logos in `custom/` share this folder. */
     private val logoDir by lazy { java.io.File(appContext.filesDir, "logos") }
     val logos: LogoRepository by lazy { LogoRepository(db, http, logoDir, tvCountry = { dev.blune.tellie.data.catalogue.tvCountry() }, chosen = { settings.settings.first().logoCountries }) }
@@ -148,6 +143,12 @@ class AppContainer(context: Context) {
     } }
 
     val search: dev.blune.tellie.data.search.SearchRepository by lazy { dev.blune.tellie.data.search.SearchRepository(db) }
+    // After `settings` and `search` above: a property declared below an init block is still null when its coroutines start (a crash at first launch).
+    init {
+        // Hide Adult Content: the lists and search read it from here; search runs its query again when it changes.
+        background.launch { settings.settings.map { it.hideAdult }.distinctUntilChanged().collect { dev.blune.tellie.data.parental.AdultFilter.hide.value = it; search.version.update { v -> v + 1 } } }
+        background.launch { settings.settings.map { it.skipSeconds }.distinctUntilChanged().collect { dev.blune.tellie.player.SkipStep.ms = it * 1000L } }
+    }
 
     private val player = lazy {
         PlayerManager(appContext).also { p ->
