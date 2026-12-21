@@ -12,12 +12,6 @@ namespace Tellie.App.Infrastructure;
 /// </summary>
 public sealed class ThemeService
 {
-    private static readonly Dictionary<ThemeColour, string> Accents
- = new()
-    {
-        [ThemeColour.Purple] = "#8B5CF6", [ThemeColour.Teal] = "#14B8A6", [ThemeColour.Green] = "#22C55E",
-        [ThemeColour.Red] = "#EF4444", [ThemeColour.Graphite] = "#94A3B8",
-    };
 
     public static Color Parse(string hex, Color fallback)
     {
@@ -29,16 +23,8 @@ public sealed class ThemeService
 
     public void Apply(AppSettings s)
     {
-        var spec = Spec(s.Theme);
-        var dark = spec.Dark || s.ThemeDark && ScreenPalettes.For(s.Theme) == null;
-        string bg = spec.Bg, panel = spec.Panel, panel2 = spec.Panel2, text = spec.Text, dim = spec.Dim, line = spec.Line;
-        if (!spec.Dark && s.ThemeDark && ScreenPalettes.For(s.Theme) == null) { bg = "#10141C"; panel = "#1A202C"; panel2 = "#242C3C"; text = "#F1F5F9"; dim = "#9AA5B8"; line = "#2F3A50"; }
-        // Sunburst's dark version stays orange: a deep burnt orange, not the blue-grey the other themes share.
-        if (spec.Id == ThemeId.TvFriend && s.ThemeDark && ScreenPalettes.For(s.Theme) == null) { bg = "#2E1503"; panel = "#43200A"; panel2 = "#5A2D0E"; text = "#FFE8CC"; dim = "#E2B585"; line = "#7A4212"; }
-
-        var accent = spec.Accent;
-        if (s.ThemeColour == ThemeColour.Custom) accent = s.CustomColours.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? accent;
-        else if (Accents.TryGetValue(s.ThemeColour, out var a)) accent = a;
+        var t = ThemeResolver.Resolve(s);
+        var (spec, dark, bg, panel, panel2, text, dim, line, accent) = (t.Spec, t.Dark, t.Bg, t.Panel, t.Panel2, t.Text, t.Dim, t.Line, t.Accent);
         var accentColour = Parse(accent, Colors.CornflowerBlue);
 
         var r = Application.Current.Resources;

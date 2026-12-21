@@ -34,3 +34,30 @@ public static class ThemeCatalogue
 
     public static ThemeSpec Spec(ThemeId id) => All.First(t => t.Id == id);
 }
+
+/// <summary>The colours of a theme once the user's settings are applied (dark version, accent choice), as hex strings.</summary>
+public sealed record ResolvedTheme(ThemeSpec Spec, bool Dark, string Bg, string Panel, string Panel2, string Text, string Dim, string Line, string Accent);
+
+public static class ThemeResolver
+{
+    private static readonly Dictionary<ThemeColour, string> Accents = new()
+    {
+        [ThemeColour.Purple] = "#8B5CF6", [ThemeColour.Teal] = "#14B8A6", [ThemeColour.Green] = "#22C55E",
+        [ThemeColour.Red] = "#EF4444", [ThemeColour.Graphite] = "#94A3B8",
+    };
+
+    public static ResolvedTheme Resolve(AppSettings s)
+    {
+        var spec = ThemeCatalogue.Spec(s.Theme);
+        var coloured = ScreenPalettes.For(s.Theme) != null;
+        var dark = spec.Dark || s.ThemeDark && !coloured;
+        string bg = spec.Bg, panel = spec.Panel, panel2 = spec.Panel2, text = spec.Text, dim = spec.Dim, line = spec.Line;
+        if (!spec.Dark && s.ThemeDark && !coloured) { bg = "#10141C"; panel = "#1A202C"; panel2 = "#242C3C"; text = "#F1F5F9"; dim = "#9AA5B8"; line = "#2F3A50"; }
+        // Sunburst's dark version stays orange: a deep burnt orange, not the blue-grey the other themes share.
+        if (spec.Id == ThemeId.TvFriend && s.ThemeDark && !coloured) { bg = "#2E1503"; panel = "#43200A"; panel2 = "#5A2D0E"; text = "#FFE8CC"; dim = "#E2B585"; line = "#7A4212"; }
+        var accent = spec.Accent;
+        if (s.ThemeColour == ThemeColour.Custom) accent = s.CustomColours.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? accent;
+        else if (Accents.TryGetValue(s.ThemeColour, out var a)) accent = a;
+        return new ResolvedTheme(spec, dark, bg, panel, panel2, text, dim, line, accent);
+    }
+}

@@ -1,0 +1,35 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Tellie.App.Linux.App" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- Defaults (Ocean); the theme applier replaces them at start and whenever the theme changes. -->
+    <SolidColorBrush x:Key="Bg" Color="#08121A"/>
+    <SolidColorBrush x:Key="Panel" Color="#0E1E2B"/>
+    <SolidColorBrush x:Key="Panel2" Color="#142D40"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#E6F7FF"/>
+    <SolidColorBrush x:Key="Dim" Color="#8FB4C9"/>
+    <SolidColorBrush x:Key="Line" Color="#1F4157"/>
+    <SolidColorBrush x:Key="Accent" Color="#22D3EE"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#000000"/>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Button.nav">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="FontSize" Value="16"/>
+    </Style>
+    <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Panel2}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    </Style>
+    <Style Selector="Button.nav:focus-visible /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="Button.nav.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Panel2}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    </Style>
+  </Application.Styles>
+</Application>
