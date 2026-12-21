@@ -71,7 +71,10 @@ public partial class MainWindow : Window
         foreach (var (item, b) in _buttons) b.Classes.Set("selected", item == _vm.Selected);
         ClockText.Text = _vm.ShowClock ? _vm.Clock : "";
         var full = _vm.Mode == PlayerMode.Full;
-        VideoHost.IsVisible = full;
+        // The native video surface must exist before playback starts, so it is never hidden, only shrunk to a point while another screen shows.
+        VideoHost.IsVisible = true;
+        VideoHost.Width = full ? double.NaN : 1; VideoHost.Height = full ? double.NaN : 1;
+        VideoHost.HorizontalAlignment = full ? HorizontalAlignment.Stretch : HorizontalAlignment.Left; VideoHost.VerticalAlignment = full ? VerticalAlignment.Stretch : VerticalAlignment.Top;
         Placeholder.IsVisible = !full && _vm.Selected != null;
         PlaceholderText.Text = _vm.Selected == null ? "" : _vm.Selected.Title + " is coming to Linux in a later build.";
         ToastBox.IsVisible = !string.IsNullOrEmpty(_vm.Toast);

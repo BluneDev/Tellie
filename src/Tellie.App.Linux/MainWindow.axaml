@@ -9,7 +9,7 @@
       <Border x:Name="Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
         <TextBlock x:Name="PlaceholderText" FontSize="22" Foreground="{DynamicResource Dim}"/>
       </Border>
-      <Panel x:Name="VideoHost" IsVisible="False" Background="Black"/>
+      <Panel x:Name="VideoHost" Background="Black"/>
       <Border x:Name="ToastBox" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="18,10" CornerRadius="10" Background="{DynamicResource Panel2}" IsVisible="False">
         <TextBlock x:Name="ToastText" FontSize="16" Foreground="{DynamicResource TextBrush}"/>
       </Border>

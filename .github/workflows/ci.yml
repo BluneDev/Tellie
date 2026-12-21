@@ -25,3 +25,5 @@ jobs:
       # Some tests play a generated sound file through the real engine.
       - run: sudo apt-get update && sudo apt-get install -y libvlc5 vlc-plugin-base
       - run: dotnet test tests/Tellie.Tests -nologo
+      # The Linux window, headless (no display needed).
+      - run: dotnet test tests/Tellie.Linux.Tests -nologo

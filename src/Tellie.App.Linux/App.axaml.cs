@@ -32,6 +32,15 @@ public partial class App : Application
             settings.Changed += s => Ui.Post(() => ThemeApplier.Apply(this, s));
             desktop.MainWindow = new MainWindow(Services.GetRequiredService<ShellViewModel>(), Services.GetRequiredService<Tellie.Playback.PlayerService>());
             desktop.Exit += (_, _) => { try { (Services as IDisposable)?.Dispose(); } catch { } Log.CloseAndFlush(); };
+            // Developer aid: "Tellie --play file" opens the picture straight away, to check the video host on a machine.
+            var play = desktop.Args is { } a && Array.IndexOf(a, "--play") is var i and >= 0 && i + 1 < a.Length ? a[i + 1] : null;
+            if (play != null)
+                desktop.MainWindow.Opened += async (_, _) =>
+                {
+                    await Task.Delay(1500); // the native video surface is made once the window is on screen
+                    Services.GetRequiredService<ShellViewModel>().ShowFull();
+                    Services.GetRequiredService<Tellie.App.Services.PlaybackService>().PlayFile(play, "Test picture");
+                };
         }
         base.OnFrameworkInitializationCompleted();
     }

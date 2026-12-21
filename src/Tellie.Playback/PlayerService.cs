@@ -94,6 +94,8 @@ public sealed class PlayerService : IDisposable
             }
             var options = new List<string> { "--no-video-title-show", "--no-snapshot-preview", "--quiet" };
             if (AudioPassthrough) options.Add("--spdif");
+            // Another toolkit (Avalonia) owns the X connection; VLC must not open its own, which crashes the process (found on Ubuntu).
+            if (!OperatingSystem.IsWindows()) options.Add("--no-xlib");
             // For automated checks. Muting instead would be remembered by Windows for the next time the app is opened.
             if (Environment.GetEnvironmentVariable("TELLIE_SILENT") == "1") options.Add("--no-audio");
             _vlc = new LibVLC(options.ToArray());
