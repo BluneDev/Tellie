@@ -137,7 +137,7 @@ public partial class App : Application
         s.AddLogging(b => b.AddSerilog(Log.Logger, dispose: false));
 
         s.AddSingleton(new SettingsStore(AppPaths.SettingsFile));
-        s.AddSingleton<ICredentialProtector, DpapiProtector>();
+        s.AddSingleton<ICredentialProtector>(_ => CredentialProtectors.CreateDefault(System.IO.Path.Combine(AppPaths.Root, "login.key")));
         s.AddSingleton(new Database(AppPaths.Database));
         s.AddSingleton(_ =>
         {
