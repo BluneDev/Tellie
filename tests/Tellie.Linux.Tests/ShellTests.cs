@@ -89,6 +89,27 @@ public class ShellWindowTests
     }
 
     [AvaloniaFact]
+    public void Full_screen_in_the_player_makes_the_window_full_screen_and_leaving_puts_it_back()
+    {
+        var (w, vm, _) = Open();
+        vm.ShowFull();
+        vm.Player.ToggleFullscreenCommand.Execute(null);
+        Assert.Equal(WindowState.FullScreen, w.WindowState);
+        vm.Player.ToggleFullscreenCommand.Execute(null);
+        Assert.Equal(WindowState.Normal, w.WindowState);
+    }
+
+    [AvaloniaFact]
+    public void Back_from_a_full_screen_picture_leaves_full_screen_too()
+    {
+        var (w, vm, _) = Open();
+        vm.ShowFull();
+        vm.Player.ToggleFullscreenCommand.Execute(null);
+        vm.Player.CloseCommand.Execute(null);
+        Assert.Equal(WindowState.Normal, w.WindowState);
+    }
+
+    [AvaloniaFact]
     public void A_key_the_player_does_not_know_is_left_for_the_focus_system()
     {
         var (w, vm, _) = Open();

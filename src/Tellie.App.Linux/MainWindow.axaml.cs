@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         DataContext = vm;
         BuildNav();
         vm.PropertyChanged += OnVmChanged;
+        vm.Player.FullscreenChanged += on => { WindowState = on ? WindowState.FullScreen : WindowState.Normal; Refresh(); };
         AttachVideo();
         Refresh();
         KeyDown += OnKeyDown;
@@ -73,6 +74,7 @@ public partial class MainWindow : Window
         ClockText.Text = _vm.ShowClock ? _vm.Clock : "";
         var full = _vm.Mode == PlayerMode.Full;
         // The native video surface must exist before playback starts, so it is never hidden, only shrunk to a point while another screen shows.
+        Header.IsVisible = !(full && _vm.Player.IsFullscreen);
         VideoHost.IsVisible = true;
         BarHost.Content = full ? (_bar ??= new PlayerBar(_vm.Player)) : null; BarHost.IsVisible = full;
         VideoHost.Width = full ? double.NaN : 1; VideoHost.Height = full ? double.NaN : 1;
