@@ -1,0 +1,27 @@
+# Builds and tests on every push and pull request, on Windows and on Linux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet build Tellie.sln -nologo
+      - run: dotnet test Tellie.sln -nologo --no-build
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      # Some tests play a generated sound file through the real engine.
+      - run: sudo apt-get update && sudo apt-get install -y libvlc5 vlc-plugin-base
+      - run: dotnet test tests/Tellie.Tests -nologo
