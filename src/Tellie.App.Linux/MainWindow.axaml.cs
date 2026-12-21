@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         var full = _vm.Mode == PlayerMode.Full;
         // The native video surface must exist before playback starts, so it is never hidden, only shrunk to a point while another screen shows.
         VideoHost.IsVisible = true;
+        BarHost.Content = full ? (_bar ??= new PlayerBar(_vm.Player)) : null; BarHost.IsVisible = full;
         VideoHost.Width = full ? double.NaN : 1; VideoHost.Height = full ? double.NaN : 1;
         VideoHost.HorizontalAlignment = full ? HorizontalAlignment.Stretch : HorizontalAlignment.Left; VideoHost.VerticalAlignment = full ? VerticalAlignment.Stretch : VerticalAlignment.Top;
         var screen = full ? null : ScreenFor(_vm.CurrentPage);
@@ -85,6 +86,7 @@ public partial class MainWindow : Window
         ToastText.Foreground = _vm.ToastIsError ? Brushes.IndianRed : (this.TryFindResource("TextBrush", ActualThemeVariant, out var tb) && tb is IBrush ib ? ib : Brushes.White);
     }
 
+    private PlayerBar? _bar;
     private readonly Dictionary<object, Control> _screens = new();
 
     /// <summary>The screen for a page, made once and kept. Pages without a screen yet show the placeholder.</summary>

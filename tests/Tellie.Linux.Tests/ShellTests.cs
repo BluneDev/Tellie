@@ -310,3 +310,81 @@ public class SettingsScreenTests
         Assert.Equal("playlists", screen.Group);
     }
 }
+
+public class PlayerBarTests
+{
+    private static (PlayerBar Bar, PlayerViewModel Vm) Open()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<PlayerViewModel>();
+        var bar = new PlayerBar(vm);
+        new Window { Content = bar, Width = 1200, Height = 200 }.Show();
+        return (bar, vm);
+    }
+
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    [AvaloniaFact]
+    public void The_bar_shows_what_is_playing_and_follows_changes()
+    {
+        var (bar, vm) = Open();
+        vm.Title = "Harbour News 24"; vm.NowLine = "Business Tide";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Harbour News 24", AllText(bar));
+        Assert.Contains("Business Tide", AllText(bar));
+        vm.Title = "Coastline One";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Coastline One", AllText(bar));
+    }
+
+    [AvaloniaFact]
+    public void The_seek_bar_and_times_appear_only_for_something_that_can_be_sought()
+    {
+        var (bar, vm) = Open();
+        vm.CanSeek = false; Dispatcher.UIThread.RunJobs();
+        Assert.False(bar.SeekBar.IsVisible);
+        vm.CanSeek = true; vm.PositionMs = 725_000; vm.LengthMs = 5_400_000;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(bar.SeekBar.IsVisible);
+        Assert.Contains("12:05", AllText(bar));
+        Assert.Contains("1:30:00", AllText(bar));
+    }
+
+    [AvaloniaFact]
+    public void The_play_button_says_what_it_will_do()
+    {
+        var (bar, vm) = Open();
+        vm.IsPaused = false; Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Pause", bar.PlayButton.Content);
+        vm.IsPaused = true; Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Play", bar.PlayButton.Content);
+    }
+
+    [AvaloniaFact]
+    public void A_flashed_message_shows_and_goes_when_empty()
+    {
+        var (bar, vm) = Open();
+        vm.Message = "Muted"; Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Muted", AllText(bar));
+        vm.Message = ""; Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain("Muted", AllText(bar));
+    }
+
+    [AvaloniaFact]
+    public void The_back_button_asks_to_leave()
+    {
+        var (bar, vm) = Open();
+        var left = false; vm.CloseRequested += () => left = true;
+        bar.BackButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(left);
+    }
+
+    [AvaloniaFact]
+    public void Live_television_has_a_live_marker_and_no_seek_bar()
+    {
+        var (bar, vm) = Open();
+        vm.IsLive = true; vm.CanSeek = false; Dispatcher.UIThread.RunJobs();
+        Assert.Contains("LIVE", AllText(bar));
+        Assert.False(bar.SeekBar.IsVisible);
+    }
+}

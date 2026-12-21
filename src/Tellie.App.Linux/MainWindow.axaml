@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Tellie.App.Linux.MainWindow"
         Title="Tellie" Width="1280" Height="760" MinWidth="800" MinHeight="500" Background="{DynamicResource Bg}" XYFocus.NavigationModes="Keyboard">
-  <Grid RowDefinitions="Auto,*">
+  <Grid RowDefinitions="Auto,*,Auto">
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="24,16,24,8">
       <StackPanel x:Name="Nav" Orientation="Horizontal" Spacing="6"/>
       <TextBlock x:Name="ClockText" Grid.Column="1" VerticalAlignment="Center" FontSize="16" Foreground="{DynamicResource TextBrush}"/>
@@ -15,5 +15,6 @@
         <TextBlock x:Name="ToastText" FontSize="16" Foreground="{DynamicResource TextBrush}"/>
       </Border>
     </Grid>
+    <ContentControl x:Name="BarHost" Grid.Row="2" IsVisible="False"/>
   </Grid>
 </Window>
