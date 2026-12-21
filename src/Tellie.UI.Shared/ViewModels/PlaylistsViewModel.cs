@@ -113,6 +113,16 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         FormError = ""; FormOpen = true;
     }
 
+    /// <summary>The name for a source the person did not name: the server's host for an address, the file's name for a file.</summary>
+    public static string DefaultName(string url)
+    {
+        url = (url ?? "").Trim();
+        if (url.Length == 0) return "Playlist";
+        if (url.Contains("://", StringComparison.Ordinal) && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Host.Length > 0) return u.Host;
+        var file = Path.GetFileNameWithoutExtension(url.Replace('\\', '/').TrimEnd('/'));
+        return file.Length > 0 ? file : "Playlist";
+    }
+
     [RelayCommand] private void Cancel() => FormOpen = false;
 
     [RelayCommand]
@@ -137,7 +147,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         var off = new List<string>();
         if (!LoadLive || IsMediaServer) off.Add(nameof(Kind.Live)); if (!LoadMovies) off.Add(nameof(Kind.Movie)); if (!LoadSeries) off.Add(nameof(Kind.Series));
         var p = existing ?? new Provider();
-        p.Name = string.IsNullOrWhiteSpace(Name) ? (Uri.TryCreate(Url, UriKind.Absolute, out var u) ? u.Host : "Playlist") : Name.Trim();
+        p.Name = string.IsNullOrWhiteSpace(Name) ? DefaultName(Url) : Name.Trim();
         p.Type = SourceType;
         p.Url = Url.Trim();
         switch (SourceType)

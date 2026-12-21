@@ -28,6 +28,9 @@ public sealed class LiveScreen : Grid
     private readonly Button _category = new();
     private readonly TextBlock _hint = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _empty = new() { FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 560 };
+    private readonly Button _addSource = new() { Content = "Add a source", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(24, 12), FontSize = 18 };
+    private readonly StackPanel _hero = new(), _line = new();
+    private readonly StackPanel _welcome = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 24, IsVisible = false };
     private readonly Border _rail = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch, Width = 340, IsVisible = false, Padding = new Thickness(8) };
     private readonly ListBox _railList = new();
     private bool _refill;
@@ -40,7 +43,7 @@ public sealed class LiveScreen : Grid
         RowDefinitions = new RowDefinitions("Auto,Auto,*");
         Margin = new Thickness(24, 0, 0, 12);
 
-        var hero = new StackPanel { Spacing = 6, Margin = new Thickness(0, 8, 0, 14), MinHeight = 160 };
+        var hero = _hero; hero.Margin = new Thickness(0, 8, 0, 14); hero.MinHeight = 160; hero.Spacing = 6;
         hero.Children.Add(_title); hero.Children.Add(_info); hero.Children.Add(_desc);
         _progressTrack.Child = _progress; _progressTrack.Margin = new Thickness(0, 6, 0, 0);
         hero.Children.Add(_progressTrack);
@@ -48,12 +51,16 @@ public sealed class LiveScreen : Grid
 
         _category.Classes.Add("nav");
         _category.Click += (_, _) => OpenRail();
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 0, 0, 6) };
+        var line = _line; line.Orientation = Orientation.Horizontal; line.Spacing = 12; line.Margin = new Thickness(0, 0, 0, 6);
         line.Children.Add(_category); line.Children.Add(_hint);
         SetRow(line, 1); Children.Add(line);
 
         SetRow(_guide, 2); Children.Add(_guide);
-        SetRow(_empty, 2); Children.Add(_empty);
+        _welcome.Children.Add(_empty);
+        _addSource.Classes.Add("action");
+        _addSource.Click += (_, _) => _services.GetRequiredService<IPlayerHost>().Navigate("playlists");
+        _welcome.Children.Add(_addSource);
+        SetRow(_welcome, 2); Children.Add(_welcome);
         SetRow(_rail, 1); SetRowSpan(_rail, 2); Children.Add(_rail);
 
         _railList.SelectionMode = SelectionMode.Single;
@@ -85,7 +92,7 @@ public sealed class LiveScreen : Grid
         
         services.GetRequiredService<ChannelIndex>().GuideChanged += () => Ui.Post(() => { _guide.Reload(); _ = LoadMarksAsync(); });
         services.GetRequiredService<RecordingService>().Changed += () => Ui.Post(() => _ = LoadMarksAsync());
-        AttachedToVisualTree += (_, _) => { Apply(); Refill(); _ = LoadMarksAsync(); Dispatcher.UIThread.Post(() => _guide.Focus()); };
+        AttachedToVisualTree += (_, _) => { Apply(); Refill(); _guide.Reload(); _ = LoadMarksAsync(); Dispatcher.UIThread.Post(() => _guide.Focus()); };
         Refill(); UpdateState(); UpdateHero();
     }
 
@@ -121,7 +128,9 @@ public sealed class LiveScreen : Grid
     {
         var none = _vm.NoPlaylists;
         _guide.IsVisible = !none;
-        _empty.Text = none ? "No playlists yet. Adding a source on Linux is coming in a later build; for now add one in the Windows app or restore a backup." : _vm.Channels.Count == 0 && !_vm.Loading ? _vm.EmptyText : "";
+        _addSource.IsVisible = none; _hero.IsVisible = _line.IsVisible = !none;
+        _empty.Text = none ? "Welcome to Tellie. Add a source (Xtream, M3U, Stalker, Jellyfin or Emby) from a provider you are allowed to use." : _vm.Channels.Count == 0 && !_vm.Loading ? _vm.EmptyText : "";
+        _welcome.IsVisible = none || _empty.Text.Length > 0;
         _category.Content = "◀ " + (_vm.SelectedCategory?.Name ?? "Categories");
         var hints = _services.GetRequiredService<SettingsStore>().Current.ShowNavHints;
         _hint.Text = (hints ? "Hold left for categories  |  Hold right to jump to top" : "") + (_vm.Loading ? (hints ? "  |  " : "") + "Loading…" : "");

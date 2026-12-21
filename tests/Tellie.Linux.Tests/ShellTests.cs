@@ -217,3 +217,96 @@ public class GuideControlTests
         Assert.Equal(1, asked);
     }
 }
+
+public class SettingsScreenTests
+{
+    private static (SettingsScreen Screen, SettingsViewModel Vm, PlaylistsViewModel Lists, ShellViewModel Shell) Open()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<SettingsViewModel>();
+        var screen = new SettingsScreen(vm, services);
+        new Window { Content = screen, Width = 1280, Height = 760 }.Show();
+        return (screen, vm, services.GetRequiredService<PlaylistsViewModel>(), services.GetRequiredService<ShellViewModel>());
+    }
+
+    private static void Press(Control c, Key key) =>
+        c.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+
+    [AvaloniaFact]
+    public void A_switch_flips_and_a_number_steps_within_its_limits()
+    {
+        var (_, vm, _, _) = Open();
+        var toggle = new SettingRowControl(vm, new SettingRow(SettingKind.Toggle, "Clock", nameof(SettingsViewModel.ShowClock)));
+        var before = vm.ShowClock;
+        Press(toggle, Key.Enter);
+        Assert.Equal(!before, vm.ShowClock);
+        Press(toggle, Key.Space);
+        Assert.Equal(before, vm.ShowClock);
+
+        var number = new SettingRowControl(vm, new SettingRow(SettingKind.Number, "Skip", nameof(SettingsViewModel.SkipSeconds), Min: 5, Max: 120, Step: 5));
+        vm.SkipSeconds = 10;
+        Press(number, Key.Right); Assert.Equal(15, vm.SkipSeconds);
+        Press(number, Key.Left); Press(number, Key.Left); Press(number, Key.Left); Assert.Equal(5, vm.SkipSeconds);
+    }
+
+    [AvaloniaFact]
+    public void A_choice_goes_to_the_next_value_with_right_and_back_with_left()
+    {
+        var (_, vm, _, _) = Open();
+        var row = new SettingRowControl(vm, new SettingRow(SettingKind.Choice, "Sort", nameof(SettingsViewModel.VodSort)));
+        var start = vm.VodSort;
+        Press(row, Key.Right);
+        Assert.NotEqual(start, vm.VodSort);
+        Press(row, Key.Left);
+        Assert.Equal(start, vm.VodSort);
+    }
+
+    [AvaloniaFact]
+    public void Choosing_a_group_shows_its_rows()
+    {
+        var (screen, _, _, _) = Open();
+        screen.Show("live");
+        var rows = screen.GetVisualDescendantsOf<SettingRowControl>().ToList();
+        Assert.Equal(SettingsPages.Groups.First(g => g.Key == "live").Rows.Count, rows.Count);
+        Assert.Equal("live", screen.Group);
+    }
+
+    [AvaloniaFact]
+    public void Add_a_source_opens_a_form_that_follows_the_kind_of_source()
+    {
+        var (screen, _, lists, _) = Open();
+        screen.Show("playlists");
+        lists.NewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(screen.GetVisualDescendantsOf<TextBox>().Any(b => b.Watermark == "http://server:port"));
+        lists.SourceType = Tellie.Core.Models.ProviderType.Stalker;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(screen.GetVisualDescendantsOf<TextBox>(), b => b.Watermark == "00:1A:79:12:34:56");
+        lists.SourceType = Tellie.Core.Models.ProviderType.M3u;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(screen.GetVisualDescendantsOf<Button>(), b => (b.Content as string) == "Choose a file…");
+    }
+
+    [AvaloniaFact]
+    public async Task Saving_without_an_address_says_what_is_missing()
+    {
+        var (screen, _, lists, _) = Open();
+        lists.NewCommand.Execute(null);
+        await lists.SaveCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Enter the server address.", lists.FormError);
+        Assert.Contains(screen.GetVisualDescendantsOf<TextBlock>(), t => t.Text == "Enter the server address.");
+    }
+
+    [AvaloniaFact]
+    public void A_request_for_the_playlists_opens_the_add_form_when_there_are_none()
+    {
+        var (screen, _, lists, shell) = Open();
+        lists.Items.Clear();
+        shell.SettingsRequest = "playlists";
+        var shown = screen.GetType().GetMethod("TakeRequest", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(screen, null);
+        Assert.Equal(true, shown);
+        Assert.True(lists.FormOpen);
+        Assert.Equal("playlists", screen.Group);
+    }
+}

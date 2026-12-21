@@ -31,5 +31,31 @@
       <Setter Property="Background" Value="{DynamicResource Panel2}"/>
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
     </Style>
+    <Style Selector="Border.setting">
+      <Setter Property="Background" Value="{DynamicResource Panel}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.setting:focus, Border.setting:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Panel2}"/>
+    </Style>
+    <Style Selector="Border.setting:focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Border.tile">
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.tile:focus, Border.tile.chosen">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="Button.action">
+      <Setter Property="Background" Value="{DynamicResource Panel2}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="CornerRadius" Value="20"/>
+    </Style>
+    <Style Selector="Button.action:focus-visible /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
   </Application.Styles>
 </Application>

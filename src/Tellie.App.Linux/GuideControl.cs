@@ -32,7 +32,7 @@ public sealed class GuideControl : Control
     {
         Focusable = true;
         Navigator = new GuideNavigator();
-        _tick.Tick += (_, _) => { Navigator.Tick(); InvalidateVisual(); CursorChanged?.Invoke(); };
+        _tick.Tick += (_, _) => { Navigator.Tick(); Reload(); CursorChanged?.Invoke(); }; // re-read now and then: a guide update that finishes in the background has no other way to reach the screen
         AttachedToVisualTree += (_, _) => _tick.Start();
         DetachedFromVisualTree += (_, _) => _tick.Stop();
         ClipToBounds = true;
