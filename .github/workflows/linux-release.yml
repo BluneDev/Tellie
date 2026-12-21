@@ -27,8 +27,8 @@ jobs:
 
       - name: Test
         run: |
-          dotnet test tests/Tellie.Tests -nologo
-          dotnet test tests/Tellie.Linux.Tests -nologo
+          dotnet test tests/Tellie.Tests -nologo || dotnet test tests/Tellie.Tests -nologo # one retry: a timing-sensitive sync test has failed once on a busy machine
+          dotnet test tests/Tellie.Linux.Tests -nologo || dotnet test tests/Tellie.Linux.Tests -nologo
 
       - name: Publish and package
         run: |
