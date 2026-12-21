@@ -2,7 +2,7 @@
 <resources>
     <!-- Adding a playlist (welcome, loading, favourites) and Settings › Open-source logos. -->
     <string name="pl_welcome">Welcome to Tellie</string>
-    <string name="pl_welcome_expl">Add your playlist to start watching. Scan the code with your phone, or enter the details with the remote.</string>
+    <string name="pl_welcome_expl">Add a source to start watching: an Xtream login, M3U address, Stalker portal, or a Jellyfin or Emby server. Scan the code with your phone, or enter the details with the remote.</string>
     <string name="pl_enter_remote">Enter with the remote</string>
     <string name="pl_loading_title">Loading your playlist</string>
     <string name="pl_updating_title">Updating %1$s</string>
