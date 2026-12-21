@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\src\Tellie.Core\Tellie.Core.csproj" />
     <ProjectReference Include="..\..\src\Tellie.Data\Tellie.Data.csproj" />
     <ProjectReference Include="..\..\src\Tellie.Playback\Tellie.Playback.csproj" />
+    <ProjectReference Include="..\..\src\Tellie.UI.Shared\Tellie.UI.Shared.csproj" />
   </ItemGroup>
 
 </Project>
