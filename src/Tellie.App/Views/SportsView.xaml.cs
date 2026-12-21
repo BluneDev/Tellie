@@ -28,6 +28,7 @@ public partial class SportsView : UserControl, ITvPage
     private readonly System.Windows.Threading.DispatcherTimer _liveRefresh = new() { Interval = TimeSpan.FromSeconds(60) };
     private League? _tableLeague, _teamLeague;
     private bool _later;                 // the Games page is showing the fortnight ahead rather than one day
+    private League? _gamesLeague;        // null for every competition shown on the Games page
     private League? _upcomingLeague;    // null for all the followed competitions
     private Grid? _hero;
     private GameItem? _heroGame;
@@ -201,6 +202,20 @@ public partial class SportsView : UserControl, ITvPage
         later.Tag = "daylater";
         Tv.SetSelected(later, _later);
         days.Children.Add(later);
+        if (!_later)
+        {
+            var shown = vm.GameLeagues;
+            if (_gamesLeague != null && !shown.Contains(_gamesLeague)) _gamesLeague = null;
+            var pick = Tv.Button("TvPill", (_gamesLeague?.Name ?? "All competitions") + " ▾", () =>
+                TvMenu.Show("Competition", shown.Cast<League?>().Prepend(null).Select(l => new MenuEntry(l?.Name ?? "All competitions", () =>
+                {
+                    _gamesLeague = l;
+                    _ = ShowAsync(keepFocus: false);
+                }, Ticked: l == _gamesLeague)).ToList()));
+            pick.Tag = "gamesleague";
+            pick.Margin = new Thickness(16, 0, 0, 0);
+            days.Children.Add(pick);
+        }
         Body.Children.Add(days);
 
         if (_later)
@@ -226,7 +241,7 @@ public partial class SportsView : UserControl, ITvPage
         var loading = Tv.Muted("Loading games…", 13).With(margin: new Thickness(6, 8, 0, 0));
         list.Children.Add(loading);
 
-        var leagues = vm.GameLeagues;
+        var leagues = vm.GameLeagues.Where(l => _gamesLeague == null || l == _gamesLeague).ToList();
         var results = await Task.WhenAll(leagues.Select(vm.GamesForAsync));
         if (ticket != _ticket) return;
         list.Children.Clear();
