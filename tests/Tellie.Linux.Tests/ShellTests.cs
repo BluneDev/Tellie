@@ -650,3 +650,16 @@ public class ProgrammeMenuTests
         Assert.Equal(new[] { "Play from catch-up", "Save from catch-up" }, LiveScreen.MenuFor(P(-60, -30), false, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow));
     }
 }
+
+public class SportsLineTests
+{
+    private static GameItem Item(Tellie.Core.Sports.GameState s) => new(new("1", "soccer/eng.1", "Premier League", DateTimeOffset.UtcNow, s, "",
+        new("1", "Chelsea", "CHE", "2", null, false), new("2", "Villa", "AVL", "1", null, false), Array.Empty<string>(), null), false, Array.Empty<Channel>(), false, false);
+
+    [Fact]
+    public void Scores_show_only_once_a_game_has_started()
+    {
+        Assert.Equal("Chelsea  v  Villa", SportsScreen.Line(Item(Tellie.Core.Sports.GameState.Pre)));
+        Assert.Equal("Chelsea  2  v  1  Villa", SportsScreen.Line(Item(Tellie.Core.Sports.GameState.Post)));
+    }
+}

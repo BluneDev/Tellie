@@ -175,6 +175,13 @@ public sealed class SportsScreen : Grid
         return Row(grid, () => _ = GameMenuAsync(g));
     }
 
+    /// <summary>"Home 2 v 1 Away"; before kick-off there are no scores to show, only "Home v Away".</summary>
+    public static string Line(GameItem g)
+    {
+        var home = (g.HomeFavourite ? "â˜… " : "") + g.Home; var away = g.Away + (g.AwayFavourite ? " â˜…" : "");
+        return g.Game.State == GameState.Pre ? $"{home}  v  {away}" : $"{home}  {g.HomeScore}  v  {g.AwayScore}  {away}";
+    }
+
     /// <summary>The options for a game, in the order shown.</summary>
     public static List<string> MenuFor(GameItem g)
     {
@@ -264,11 +271,20 @@ public sealed class SportsScreen : Grid
         var rows = await _vm.StandingsForAsync(_tableLeague);
         if (rows.Count == 0) { into.Children.Add(Txt("No table available.", 16, "Dim")); return; }
         var f1 = _tableLeague.Key == "racing/f1";
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("56,*,50,50,50,50,60,60"), Margin = new Thickness(16, 0) };
+        var titles = f1 ? new[] { "#", "Driver", "", "", "", "", "", "Pts" } : new[] { "#", "Team", "P", "W", "D", "L", "GD", "Pts" };
+        for (var i = 0; i < titles.Length; i++)
+        {
+            var h = Txt(titles[i], 12, "Dim", true);
+            if (i != 1) h.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(h, i); head.Children.Add(h);
+        }
+        into.Children.Add(head);
         string? group = null;
         foreach (var r in rows)
         {
             if (r.Group != group && r.Group.Length > 0) { group = r.Group; into.Children.Add(Heading(r.Group)); }
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("40,*,50,50,50,50,60,60") };
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("56,*,50,50,50,50,60,60") };
             var followed = _vm.IsFavouriteTeam(r.Team);
             var cells = f1
                 ? new[] { r.Rank.ToString(), (followed ? "★ " : "") + r.Team, "", "", "", "", "", r.Points }
@@ -277,12 +293,13 @@ public sealed class SportsScreen : Grid
             {
                 var t = Txt(cells[i], 15, i == 1 ? "TextBrush" : "Dim", i is 1 or 7);
                 if (i != 1) t.HorizontalAlignment = HorizontalAlignment.Right;
+                if (i == 1) t.Margin = new Thickness(14, 0, 0, 0);
                 Grid.SetColumn(t, i); grid.Children.Add(t);
             }
             var team = r.Team;
             into.Children.Add(Row(grid, () => _vm.ToggleTeamCommand.Execute(team)));
         }
-        into.Children.Add(Txt("Enter on a row follows or drops that team." + (f1 ? "" : "  P W D L GD Pts"), 12, "Dim"));
+        into.Children.Add(Txt("Enter on a row follows or drops that team.", 12, "Dim"));
     }
 
     private static bool EspnTable(League l) => SportsViewModel.HasTable(l);
