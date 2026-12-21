@@ -117,3 +117,29 @@ public sealed class UiSeamTests : IDisposable
         Assert.Equal("/save/a.txt", Dialogs.SaveFile("Save", "*.txt", "a.txt"));
     }
 }
+
+[Collection("Ui")]
+public sealed class UiTimerBusyTests : IDisposable
+{
+    private sealed class HoldingUi : IUiThread
+    {
+        public readonly Queue<Action> Queue = new();
+        public bool CheckAccess() => false;
+        public void Post(Action a) { lock (Queue) Queue.Enqueue(a); }
+        public int Count { get { lock (Queue) return Queue.Count; } }
+    }
+
+    public void Dispose() => Ui.Backend = null;
+
+    [Fact]
+    public async Task A_busy_ui_thread_gets_one_pending_tick_not_a_pile()
+    {
+        var ui = new HoldingUi();
+        Ui.Backend = ui;
+        using var timer = new UiTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        timer.Tick += (_, _) => { };
+        timer.Start();
+        await Task.Delay(300); // the "UI thread" never gets to run anything meanwhile
+        Assert.True(ui.Count <= 1, "ticks piled up: " + ui.Count);
+    }
+}
