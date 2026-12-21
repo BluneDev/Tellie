@@ -90,12 +90,9 @@ enum class ChannelPage(@StringRes val titleRes: Int, @StringRes val explanationR
     MERGE_PLAYLISTS(R.string.set_a_page_merge_playlists, R.string.set_a_page_merge_playlists_expl, "Playlists", "Which playlists merge their channels", parent = MERGE_OPTIONS),
     // Not channel pages, but the same open/Back/refocus plumbing: Playback › Subtitles, Appearance › Date and time.
     SUBTITLES(R.string.set_a_page_subtitles, R.string.set_a_page_subtitles_expl, "Subtitles", "Movies & series and live TV"),
-    APPEARANCE_APP(R.string.set_a_page_app, R.string.set_a_page_app_expl, "App", "Theme, colours, language, date and time"),
-    APPEARANCE_LIVE(R.string.set_b_live_tv, R.string.set_a_page_live_tv_expl, "Live TV", "Guide rows, header and titles"),
-    APPEARANCE_VOD(R.string.set_b_movies_series, R.string.set_a_page_vod_expl, "Movies & Series", "Rows and titles"),
     PARENTAL(R.string.set_b_parental, R.string.set_b_parental_expl, "Parental controls", "A PIN for rated programmes and locked categories"),
     WATCHING(R.string.set_b_watching_full, R.string.set_b_watching_full_expl, "While watching full screen", "What each arrow does on full screen live TV"),
-    DATE_TIME(R.string.set_a_page_date_time, R.string.set_a_page_date_time_expl, "Date and time", "The clock and date at the top of the screen, and in the player", parent = APPEARANCE_APP),
+    DATE_TIME(R.string.set_a_page_date_time, R.string.set_a_page_date_time_expl, "Date and time", "The clock and date at the top of the screen, and in the player"),
 }
 
 @Composable
@@ -192,9 +189,6 @@ fun ChannelPageView(
             ChannelPage.PARENTAL -> { BackHandler(onBack = onClose); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { ParentalRows(vm, first) } } // #141/#142 rows: its own scroll, as #122
             ChannelPage.DATE_TIME -> { BackHandler(onBack = onClose); DateTimeRows(vm, first) }
             ChannelPage.WATCHING -> { BackHandler(onBack = onClose); WatchingRows(vm, first) }
-            ChannelPage.APPEARANCE_APP -> { BackHandler(onBack = onClose); AppearanceAppRows(vm, first, openers, onOpen) }
-            ChannelPage.APPEARANCE_LIVE -> { BackHandler(onBack = onClose); AppearanceLiveRows(vm, first) }
-            ChannelPage.APPEARANCE_VOD -> { BackHandler(onBack = onClose); AppearanceVodRows(vm, first) }
         }
     }
 }

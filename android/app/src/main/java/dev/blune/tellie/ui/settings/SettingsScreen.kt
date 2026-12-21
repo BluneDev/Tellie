@@ -332,7 +332,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         val subs = ChannelPage.SUBTITLES
                         SettingRow(stringResource(subs.titleRes), stringResource(subs.explanationRes), "›", Modifier.focusRequester(openers.getValue(subs))) { park(); page = subs }
                     }
-                    SettingsGroup.APPEARANCE -> PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD), vm, rowsFocus, openers) { park(); page = it }
+                    SettingsGroup.APPEARANCE -> AppearanceRows(vm, rowsFocus, openers) { park(); page = it }
                     SettingsGroup.REMOTE -> {
                         SettingsHeading(R.string.set_h_full_screen, top = false)
                         val watching = ChannelPage.WATCHING

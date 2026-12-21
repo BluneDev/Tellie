@@ -350,7 +350,7 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
             contentAlignment = Alignment.BottomStart,
         ) {
             if (item != null) {
-                Text(item.name, fontSize = 11.sp * dev.blune.tellie.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = ink, maxLines = 3, modifier = Modifier.padding(7.dp))
+                Text(item.name, fontSize = 11.sp * dev.blune.tellie.ui.LocalVodTitleScale.current, lineHeight = 13.sp * dev.blune.tellie.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = ink, maxLines = 3, modifier = Modifier.padding(7.dp))
                 if (item.poster != null) AsyncImage(item.poster, item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(ink.copy(alpha = 0.40f))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(LocalTheme.current.colors.accent))

@@ -40,7 +40,7 @@ private fun AppSettings.glass() = true
 fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map<ChannelPage, FocusRequester>, onOpen: (ChannelPage) -> Unit) {
     val s by vm.settings.collectAsState()
     // Glass themes add two rows and padding: more than fits, so the page scrolls (as Live TV does).
-    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
     // Each theme keeps its own colour, mode, rows, header and fade (withTheme).
     SettingsHeading(R.string.set_h_theme, top = false)
     ThemeGrid(s.theme, first) { t -> vm.update { it.withTheme(t) } }
@@ -77,8 +77,8 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
     val s by vm.settings.collectAsState()
     val f = Modifier.focusRequester(first)
     // More rows than fit on screen since Wide channel names and Overlay buttons: the page scrolls (as the logo page does).
-    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-    SettingsHeading(R.string.set_h_guide_layout, top = false)
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+    SettingsHeading(R.string.set_h_guide_layout)
     if (s.glass()) {
         val rowChoices = guideRowChoices(s.headerSize, false)
         ChoiceRow(stringResource(R.string.set_a_guide_rows), stringResource(R.string.set_a_guide_rows_expl), rowChoices, s.guideRows, { "$it" }, f, default = rowChoices.first()) { n -> vm.update { it.copy(guideRows = n) } }
@@ -107,6 +107,7 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
 /** Appearance › Movies & Series: rows and its own title size. */
 @Composable
 fun AppearanceVodRows(vm: SettingsViewModel, first: FocusRequester) {
+    SettingsHeading(R.string.set_b_movies_series)
     val s by vm.settings.collectAsState()
     ChoiceRow(stringResource(R.string.set_a_vod_rows), stringResource(R.string.set_a_vod_rows_expl), listOf(false, true), s.vodTwoRows, { if (it) stringResource(R.string.set_a_vod_rows_2) else stringResource(R.string.set_a_vod_rows_1) }, Modifier.focusRequester(first), default = AppSettings().vodTwoRows, onPick = { v -> vm.update { it.copy(vodTwoRows = v) } })
     ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_vod_expl), TitleSize.entries, s.vodTitleSize, { stringResource(it.labelRes) }, default = AppSettings().vodTitleSize, onPick = { v -> vm.update { it.copy(vodTitleSize = v) } })
@@ -180,3 +181,14 @@ fun LanguageChoiceRow() {
     }
 }
 
+
+/** Appearance: one page, as on Windows. Theme and menu first, then Live TV, then Movies & Series; the pane scrolls. */
+@Composable
+fun AppearanceRows(vm: SettingsViewModel, first: FocusRequester, openers: Map<ChannelPage, FocusRequester>, onOpen: (ChannelPage) -> Unit) {
+    // The theme grid takes the first focus; the other sections get requesters nobody asks.
+    val live = androidx.compose.runtime.remember { FocusRequester() }
+    val vod = androidx.compose.runtime.remember { FocusRequester() }
+    AppearanceAppRows(vm, first, openers, onOpen)
+    AppearanceLiveRows(vm, live)
+    AppearanceVodRows(vm, vod)
+}
