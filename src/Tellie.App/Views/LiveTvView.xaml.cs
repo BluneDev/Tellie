@@ -154,8 +154,8 @@ public partial class LiveTvView : UserControl, ITvPage
         Picture.Feather = !card;
         Picture.Corner = card ? 12 : 0;
         // Below the window buttons and above the guide, 16:9.
-        var high = card ? PictureCard.Size(Service<SettingsStore>().Current.GuideRows, ActualHeight).Height : 300;
-        Preview.Width = card ? Math.Round(high * 16 / 9) : 530;
+        var (wide, high) = card ? PictureCard.Size(Service<SettingsStore>().Current.GuideRows, ActualHeight) : (PictureCard.LiveFlushWidth, PictureCard.LiveFlushHeight);
+        Preview.Width = wide;
         Preview.Height = high;
         Preview.Margin = card ? new Thickness(0, 38, 14, 0) : new Thickness(0);
         Preview.Clip = card ? new System.Windows.Media.RectangleGeometry(new Rect(0, 0, Preview.Width, high), 12, 12) : null;

@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Shumë PIN të gabuar. Provoni sërish pas %1$d sekondash.</string>
     <string name="set_b_keep_playing">Vazhdo filmat dhe serialet</string>
     <string name="set_b_keep_playing_expl">Pas Kthehu vazhdojnë të luajnë, si TV-ja direkte, me një buton Ndalo</string>
+    <string name="set_b_mark_watched">Butonat “Shëno si të parë”</string>
+    <string name="set_b_mark_watched_expl">Shfaq “Shëno si të parë” te filmat dhe episodet. Ajo që shikon deri në fund shënohet edhe pa të</string>
 </resources>

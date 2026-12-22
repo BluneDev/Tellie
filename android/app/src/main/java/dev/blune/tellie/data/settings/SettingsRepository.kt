@@ -155,6 +155,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val railOpenOnFocus = booleanPreferencesKey("rail_open_on_focus")
     private val autoplayNext = booleanPreferencesKey("autoplay_next_episode")
     private val keepPlayingVod = booleanPreferencesKey("keep_playing_vod")
+    private val markWatchedButtons = booleanPreferencesKey("mark_watched_buttons")
     private val externalPlayer = booleanPreferencesKey("external_player")
     private val guideRows = intPreferencesKey("guide_rows")
     private val multiLineGuide = booleanPreferencesKey("multi_line_guide")
@@ -298,7 +299,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             timeshiftMinutes = this[timeshiftMinutes] ?: d.timeshiftMinutes,
             markPlaying = this[markPlaying] ?: d.markPlaying,
             playlistInPlayer = this[playlistInPlayer] ?: d.playlistInPlayer, playlistInGuide = this[playlistInGuide] ?: d.playlistInGuide, railDocked = this[railDocked] ?: d.railDocked, autoHideMenu = this[autoHideMenu] ?: d.autoHideMenu, railOpenOnFocus = this[railOpenOnFocus] ?: d.railOpenOnFocus,
-            autoplayNext = this[autoplayNext] ?: d.autoplayNext, keepPlayingVod = this[keepPlayingVod] ?: d.keepPlayingVod, externalPlayer = this[externalPlayer] ?: d.externalPlayer,
+            autoplayNext = this[autoplayNext] ?: d.autoplayNext, keepPlayingVod = this[keepPlayingVod] ?: d.keepPlayingVod, markWatchedButtons = this[markWatchedButtons] ?: d.markWatchedButtons, externalPlayer = this[externalPlayer] ?: d.externalPlayer,
             guideRows = this[guideRows] ?: d.guideRows,
             multiLineGuide = this[multiLineGuide] ?: d.multiLineGuide,
             subtitlesOn = this[subtitlesOn] ?: d.subtitlesOn,
@@ -424,7 +425,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[playlistInPlayer] = s.playlistInPlayer; this[playlistInGuide] = s.playlistInGuide; this[railDocked] = s.railDocked; this[autoHideMenu] = s.autoHideMenu; this[railOpenOnFocus] = s.railOpenOnFocus
         this[timeshiftMinutes] = s.timeshiftMinutes
         this[multiPip] = s.multiPip
-        this[autoplayNext] = s.autoplayNext; this[keepPlayingVod] = s.keepPlayingVod; this[externalPlayer] = s.externalPlayer
+        this[autoplayNext] = s.autoplayNext; this[keepPlayingVod] = s.keepPlayingVod; this[markWatchedButtons] = s.markWatchedButtons; this[externalPlayer] = s.externalPlayer
         this[subtitlesOn] = s.subtitlesOn
         this[guideRows] = s.guideRows
         this[multiLineGuide] = s.multiLineGuide

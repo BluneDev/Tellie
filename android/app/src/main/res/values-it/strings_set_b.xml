@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Troppi PIN errati. Riprova tra %1$d secondi.</string>
     <string name="set_b_keep_playing">Continua film e serie</string>
     <string name="set_b_keep_playing_expl">Indietro li lascia in riproduzione, come la TV in diretta, con un tasto Stop</string>
+    <string name="set_b_mark_watched">Pulsanti «Segna come visto»</string>
+    <string name="set_b_mark_watched_expl">Mostra «Segna come visto» su film ed episodi. Ciò che guardi fino alla fine viene segnato comunque</string>
 </resources>

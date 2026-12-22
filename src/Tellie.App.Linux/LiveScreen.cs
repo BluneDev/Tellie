@@ -227,10 +227,12 @@ public sealed class LiveScreen : Panel, ITvPage
         if (_categoryLine.Margin.Top != y) _categoryLine.Margin = new Thickness(24, y, 0, 0);
     }
 
+    internal Control PreviewBox => _preview;
+
     private void ArrangePicture(bool card, double guideTop)
     {
-        var high = card ? Math.Max(150, guideTop - 48) : 300;
-        _preview.Width = card ? Math.Round(high * 16 / 9) : 530;
+        var (wide, high) = card ? PictureCard.Size(Service<SettingsStore>().Current.GuideRows, Bounds.Height) : (PictureCard.LiveFlushWidth, PictureCard.LiveFlushHeight);
+        _preview.Width = wide;
         _preview.Height = high;
         _preview.Margin = card ? new Thickness(0, 38, 14, 0) : new Thickness(0);
         _preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, _preview.Width, high), 12, 12) : null;

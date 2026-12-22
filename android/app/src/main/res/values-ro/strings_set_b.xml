@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Prea multe PIN-uri greșite. Încearcă din nou în %1$d secunde.</string>
     <string name="set_b_keep_playing">Redă în continuare filmele și serialele</string>
     <string name="set_b_keep_playing_expl">După Înapoi rulează mai departe, ca televiziunea în direct, cu un buton Oprire</string>
+    <string name="set_b_mark_watched">Butoane „Marchează ca vizionat”</string>
+    <string name="set_b_mark_watched_expl">Afișează „Marchează ca vizionat” la filme și episoade. Ce urmărești până la sfârșit se marchează și fără</string>
 </resources>

@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Zu viele falsche PINs. Erneut versuchen in %1$d Sekunden.</string>
     <string name="set_b_keep_playing">Filme und Serien weiterlaufen lassen</string>
     <string name="set_b_keep_playing_expl">Nach Zurück laufen sie wie das Live-TV weiter, mit einer Stopp-Taste</string>
+    <string name="set_b_mark_watched">Schaltflächen „Als gesehen markieren“</string>
+    <string name="set_b_mark_watched_expl">„Als gesehen markieren“ bei Filmen und Folgen anzeigen. Was du zu Ende schaust, wird auch ohne markiert</string>
 </resources>

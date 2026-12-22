@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Çok fazla yanlış PIN. %1$d saniye sonra yeniden deneyin.</string>
     <string name="set_b_keep_playing">Filmler ve diziler oynamaya devam etsin</string>
     <string name="set_b_keep_playing_expl">Geri dönünce canlı TV gibi oynamaya devam eder, Durdur düğmesiyle</string>
+    <string name="set_b_mark_watched">“İzlendi olarak işaretle” düğmeleri</string>
+    <string name="set_b_mark_watched_expl">Filmlerde ve bölümlerde “İzlendi olarak işaretle” gösterilsin. Sonuna kadar izledikleriniz zaten işaretlenir</string>
 </resources>

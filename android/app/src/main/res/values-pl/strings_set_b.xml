@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Zbyt wiele błędnych PIN-ów. Spróbuj ponownie za %1$d s.</string>
     <string name="set_b_keep_playing">Odtwarzaj dalej filmy i seriale</string>
     <string name="set_b_keep_playing_expl">Po cofnięciu grają dalej, jak telewizja na żywo, z przyciskiem Stop</string>
+    <string name="set_b_mark_watched">Przyciski „Oznacz jako obejrzane”</string>
+    <string name="set_b_mark_watched_expl">Pokazuj „Oznacz jako obejrzane” przy filmach i odcinkach. To, co obejrzysz do końca, oznaczy się i bez tego</string>
 </resources>

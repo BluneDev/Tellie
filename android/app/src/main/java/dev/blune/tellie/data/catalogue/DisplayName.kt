@@ -55,6 +55,9 @@ fun displayName(name: String, customName: String?, strip: List<String>): String 
     return s.ifBlank { name }
 }
 
+/** A film, series or episode title without the playlist's words to remove; with none in it, exactly as sent. */
+fun cleanTitle(title: String, strip: List<String>): String = if (strip.isEmpty()) title else displayName(title, null, strip)
+
 /** Whole words only: "UK" mustn't eat the start of "UKTV". */
 private fun boundary(entryEdge: Char, neighbour: Char) = !entryEdge.isLetterOrDigit() || !neighbour.isLetterOrDigit()
 

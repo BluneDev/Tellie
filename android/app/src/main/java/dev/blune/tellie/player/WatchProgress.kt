@@ -53,6 +53,17 @@ fun episodeAfter(episodes: List<Episode>, remoteId: String): Episode? =
         eps.indexOfFirst { it.remoteId == remoteId }.takeIf { it >= 0 }?.let { eps.getOrNull(it + 1) }
     }
 
+/** Titles marked watched by hand while they play on: their place is no longer kept, or the next save would take the mark off again. */
+class HandMarks {
+    private val marked = HashSet<List<Any>>()
+    fun set(providerId: Long, kind: Kind, itemId: Long, episode: String, watched: Boolean) {
+        val key = listOf<Any>(providerId, kind, itemId, episode)
+        if (watched) marked += key else marked -= key
+    }
+    fun blocks(row: ProgressEntity) = !row.completed && listOf<Any>(row.providerId, row.kind, row.itemId, row.episode) in marked
+    fun clear() = marked.clear()
+}
+
 /**
  * Remembers where the movie or episode playing now is: whenever the player stops (Back, Home, a tab change) and every
  * 30 s, so a crash or power cut loses little. Writes run on [scope] (the app's), so they finish after the screen is gone.
@@ -62,12 +73,14 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
     private data class Watching(val providerId: Long, val kind: Kind, val itemId: Long, val episode: String, val url: String)
     private var watching: Watching? = null
     private var ticker: Job? = null
+    val marks = HandMarks()
 
     init { player.beforeStop = ::save }
 
     /** Call right after starting [url] (main thread). [episode]: the episode's remoteId, "" for a movie. */
     fun start(providerId: Long, kind: Kind, itemId: Long, episode: String, url: String) {
         watching = Watching(providerId, kind, itemId, episode, url)
+        marks.clear() // played again, its place is kept again
         ticker?.cancel()
         ticker = scope.launch(Dispatchers.Main) { while (true) { delay(30_000); save() } }
     }
@@ -83,6 +96,7 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
         val done = p.playbackState == Player.STATE_ENDED || isWatched(pos, dur)
         if (!done && pos < MIN_PROGRESS_MS) return
         val row = ProgressEntity(w.providerId, w.kind, w.itemId, if (done) 0 else pos, dur, System.currentTimeMillis(), done, w.episode)
+        if (marks.blocks(row)) return
         scope.launch { dao.upsert(row); report(row) }
     }
 }

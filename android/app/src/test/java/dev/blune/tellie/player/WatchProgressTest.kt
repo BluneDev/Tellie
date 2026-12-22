@@ -80,4 +80,19 @@ class WatchProgressTest {
         assertNull(dev.blune.tellie.ui.vod.progressFraction(item, listOf(row("s1e2", done = true, at = 5))))
         assertNull(dev.blune.tellie.ui.vod.progressFraction(item, emptyList()))
     }
+    @Test fun aTitleMarkedByHandKeepsTheMarkWhileItPlaysOn() {
+        val marks = HandMarks()
+        marks.set(1, Kind.SERIES, 7, "e1", watched = true)
+        assertTrue(marks.blocks(row("e1")))
+        assertFalse(marks.blocks(row("e1", done = true))) // played to the end: saved as usual
+        assertFalse(marks.blocks(row("e2")))
+        marks.set(1, Kind.SERIES, 7, "e1", watched = false) // taken back: the place is kept again
+        assertFalse(marks.blocks(row("e1")))
+    }
+
+    @Test fun genresAreOnAndMarkWatchedIsOffUnlessChosen() {
+        assertTrue(dev.blune.tellie.data.settings.AppSettings().genreGroups)
+        assertFalse(dev.blune.tellie.data.settings.AppSettings().markWatchedButtons)
+    }
+
 }

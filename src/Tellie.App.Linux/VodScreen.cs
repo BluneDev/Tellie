@@ -44,7 +44,7 @@ public sealed class VodScreen : Panel, ITvPage
     private string? _backdropShown;
     private readonly Panel _browse = new(), _detail = new() { IsVisible = false }, _rail = new() { IsVisible = false };
     // A film or an episode that was backed out of plays on top right, as live TV does in the guide.
-    private readonly Panel _preview = new() { Width = 464, Height = 261, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), IsVisible = false };
+    private readonly Panel _preview = new() { Width = 320, Height = 180, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), IsVisible = false };
     private readonly TextBlock _previewKind = new() { FontSize = 10, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
     private PlaybackService? _playback;
     private readonly Button _sizePill, _sortPill, _categoryPill, _resumePill, _backPill, _detailBack;
@@ -201,6 +201,7 @@ public sealed class VodScreen : Panel, ITvPage
         _sortShown = vm.SortOrder;
         _sortPill.Content = SortName(vm.SortOrder);
         _sizePill.Content = _sizeShown.ToString();
+        vm.ContinueChanged += () => _ = RefreshContinueRowAsync();
         vm.Categories.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(RebuildRowsOnce, DispatcherPriority.Background);
         vm.Items.CollectionChanged += OnItemsChanged;
         vm.PropertyChanged += (_, e) => Ui.Post(() => OnVmChanged(e));
@@ -387,9 +388,10 @@ public sealed class VodScreen : Panel, ITvPage
         var settings = Service<SettingsStore>()?.Current;
         var playing = _playback?.IsOnDemand == true;
         var card = settings?.ModernLayout == true;
-        var (width, height) = card ? PictureCard.Size(settings!.GuideRows, Bounds.Height) : (464, 261);
+        var (width, height) = card ? PictureCard.Size(settings!.GuideRows, Bounds.Height) : (PictureCard.FlushWidth, PictureCard.FlushHeight);
         _preview.Width = width;
         _preview.Height = height;
+        if (_pictureShade != null) _pictureShade.Height = PictureCard.ShadeHeight(height);
         _preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : default;
         _preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, width, height), PictureCard.Corner, PictureCard.Corner) : null;
         if (_pictureSide != null)
@@ -403,12 +405,16 @@ public sealed class VodScreen : Panel, ITvPage
         // The box is solid, so what stood over the faded picture moves below it.
         var boxed = playing && card;
         var under = PictureCard.Top + height;
-        _pills.Margin = boxed ? new Thickness(0, under + 6, PictureCard.Right, 0) : new Thickness(0, 66, 50, 0);
+        // Over the faded picture they were in its way: while it plays they sit on the left, between the text and the first row.
+        var beside = playing && !card;
+        _pills.HorizontalAlignment = beside ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        _pills.Margin = boxed ? new Thickness(0, under + PictureCard.PillsGap, PictureCard.Right, 0)
+            : beside ? new Thickness(50, PictureCard.PillsBesideTop, 0, 0) : new Thickness(0, 66, 50, 0);
         _hero.Width = boxed && Bounds.Width > 0 ? Math.Clamp(Bounds.Width - width - PictureCard.Right - 24 - 16, 360, 410) : 410;
         _buttonRoom = boxed && Bounds.Width > 0 ? Bounds.Width - width - PictureCard.Right : double.PositiveInfinity;
         FitDetailButtons();
         // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
-        _listArea.Margin = new Thickness(42, !playing ? 188 : boxed ? Math.Max(188, under + (_gridScroll.IsVisible ? 34 : 6)) : 240, 0, 0);
+        _listArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : 240, 0, 0);
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------
@@ -436,6 +442,26 @@ public sealed class VodScreen : Panel, ITvPage
             FillVisibleRows();
             if (IsVisible && this.IsAttachedToVisualTree() && (Tv.HasFocusWithin(this) || Focus_ == null)) FocusDefault();
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>Continue watching again, after a title was marked: the rest of the page stays as it was.</summary>
+    private async Task RefreshContinueRowAsync()
+    {
+        var ticket = _rowTicket;
+        var category = _vm.Categories.FirstOrDefault(c => c.Key == "continue");
+        if (category == null) return;
+        var items = await _vm.QueryAsync(category);
+        if (ticket != _rowTicket) return; // the rows are being built afresh, with this in them
+        var at = _rows.FindIndex(r => r.Category.Key == "continue");
+        if (at >= 0) { _rowStack.Children.Remove(_rows[at].Host); _rows.RemoveAt(at); }
+        if (items.Count > 0)
+        {
+            AddRow(category, items);
+            var row = _rows[^1];
+            _rows.RemoveAt(_rows.Count - 1); _rows.Insert(0, row); // it leads the page
+            _rowStack.Children.Remove(row.Host); _rowStack.Children.Insert(0, row.Host);
+        }
+        PadRows();
     }
 
     private void AddRow(CategoryItem category, List<VodItem>? items)
@@ -751,7 +777,8 @@ public sealed class VodScreen : Panel, ITvPage
         _detailHead.Children.Clear(); _detailBottom.Children.Clear(); _download = null;
         Window?.ShowNav(true);
         if (_focused != null) { var f = _focused; _focused = null; Focused(f); }
-        Tv.FocusLater(_lastPoster);
+        if (_lastPoster != null && TopLevel.GetTopLevel(_lastPoster) == null) { _lastPoster = null; FocusDefault(); } // its row was redrawn
+        else Tv.FocusLater(_lastPoster);
     }
 
     private void QueueDetail()
@@ -809,7 +836,8 @@ public sealed class VodScreen : Panel, ITvPage
             if (resume) Add("From start", () => _ = _vm.PlayMovieFromStartCommand.ExecuteAsync(null));
             if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "⤓  Download");
             Add(favourite, () => _ = _vm.ToggleFavouriteCommand.ExecuteAsync(null));
-            Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
+            var marking = Service<SettingsStore>()?.Current.MarkWatchedButtons == true;
+            if (marking) Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
             _detailHead.Children.Add(buttons);
 
             if (block != null && !kept) _detailBottom.Children.Add(block);
@@ -822,7 +850,7 @@ public sealed class VodScreen : Panel, ITvPage
             var next = _vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = _vm.ContinueSeriesCommand.ExecuteAsync(null));
             Add(favourite, () => _ = _vm.ToggleFavouriteCommand.ExecuteAsync(null));
-            if (next != null) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
+            if (next != null && Service<SettingsStore>()?.Current.MarkWatchedButtons == true) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
             if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"⤓  Download E{next.Episode.Number}");
             _detailHead.Children.Add(buttons);
 
@@ -937,12 +965,13 @@ public sealed class VodScreen : Panel, ITvPage
         {
             if (args.InitialPressMouseButton != MouseButton.Right) return;
             args.Handled = true;
-            TvMenu.Show($"Season {e.Episode.Season} · Episode {e.Episode.Number}", new[]
+            var entries = new List<MenuEntry>
             {
                 new MenuEntry("Play", () => _ = _vm.PlayEpisodeCommand.ExecuteAsync(e)),
-                new MenuEntry(e.Watched ? "Mark unwatched" : "Mark watched", () => _ = MarkEpisodeAsync(e)),
                 new MenuEntry("Download", () => { if (_vm.Series is { } series && Service<DownloadService>() is { } d) _ = d.AddAsync(series.ProviderId, DownloadTitle(series, e.Episode), e.Episode.StreamUrl); }),
-            });
+            };
+            if (Service<SettingsStore>()?.Current.MarkWatchedButtons == true) entries.Insert(1, new MenuEntry(e.Watched ? "Mark unwatched" : "Mark watched", () => _ = MarkEpisodeAsync(e)));
+            TvMenu.Show($"Season {e.Episode.Season} · Episode {e.Episode.Number}", entries.ToArray());
         };
         var title = Tv.Text(e.Title, 12, FontWeight.SemiBold).With(margin: new Thickness(5, 6, 0, 2), width: 210);
         var plot = new TextBlock { Text = e.Plot ?? "", FontSize = 9.5, LineHeight = 13, MaxLines = 2, Width = 210, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.62, Margin = new Thickness(5, 0, 0, 0) };

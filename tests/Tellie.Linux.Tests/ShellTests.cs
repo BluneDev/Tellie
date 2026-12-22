@@ -510,6 +510,56 @@ public class VodScreenTests
     }
 
     [AvaloniaFact]
+    public async Task Mark_watched_is_off_until_switched_on_and_takes_the_title_out_of_Continue_watching()
+    {
+        var services = LinuxServices.Build();
+        var store = services.GetRequiredService<Tellie.Core.Settings.SettingsStore>();
+        var providers = services.GetRequiredService<Tellie.Data.ProviderRepository>();
+        var cat = services.GetRequiredService<Tellie.Data.CatalogueRepository>();
+        var user = services.GetRequiredService<Tellie.Data.UserDataRepository>();
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var pid = await providers.SaveAsync(new Provider { Name = "P" + tag, Url = "http://h" });
+        await cat.AddVodAsync(pid,
+            new[] { new Category { RemoteId = "1", Name = "Halves", Kind = Kind.Movie } },
+            new[] { new Movie { RemoteId = "m1", Name = "Half Seen " + tag, CategoryRemoteId = "1" } },
+            Array.Empty<Series>());
+        var film = (await cat.GetMoviesAsync(null, pid, Tellie.Data.CatalogueRepository.VodSortKey.Added)).Single();
+        await user.SaveProgressAsync(new Progress { ProviderId = pid, Kind = Kind.Movie, ItemId = film.Id, PositionMs = 60_000, DurationMs = 600_000 });
+        var vm = ActivatorUtilities.CreateInstance<VodViewModel>(services, Kind.Movie);
+        await vm.ReloadAsync();
+        var screen = new VodScreen(vm, services); // it reads the settings through these
+        var window = new Window { Content = screen, Width = 1280, Height = 760 };
+        window.Show();
+        try
+        {
+            bool Continuing() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Tag as VodItem)?.Id == film.Id
+                && Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(b).OfType<Panel>().Any(p => p.Children.OfType<TextBlock>().Any(x => x.Text == "Continue watching")));
+            Button? Mark() => screen.GetVisualDescendantsOf<Button>().FirstOrDefault(b => (b.Content as string) == "Mark watched");
+            bool OnPage() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "★  Favourite" || (b.Content as string) == "☆  Favourite");
+            await Until(Continuing);
+
+            await vm.Open(new VodItem(film, false));
+            await Until(OnPage);
+            Assert.Null(Mark()); // off unless asked for
+
+            vm.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            store.Update(s => s.MarkWatchedButtons = true);
+            await vm.Open(new VodItem(film, false));
+            await Until(() => Mark() != null);
+            Mark()!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "✓  Watched"));
+            vm.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            await Until(() => !Continuing());
+        }
+        finally
+        {
+            store.Update(s => s.MarkWatchedButtons = false);
+            window.Close();
+            await providers.DeleteAsync(pid);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Opening_a_movie_shows_its_story_and_a_play_button_and_closing_returns()
     {
         var (screen, vm, tag) = await OpenAsync(Kind.Movie);
@@ -944,10 +994,31 @@ public class KeepPlayingTests
     }
 
     [AvaloniaFact]
-    public async Task In_the_alternative_view_a_film_plays_on_in_the_same_box_as_live_TV()
+    public async Task The_player_has_no_stop_button_beside_back_for_a_film_only_for_live_TV()
     {
-        var store = LinuxServices.Build().GetRequiredService<SettingsStore>();
-        store.Update(s => (s.ModernLayout, s.GuideRows) = (true, 4)); // four guide rows make the box its widest
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        try
+        {
+            for (var i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            var player = window.GetVisualDescendantsOf<PlayerScreen>().Single();
+            bool Has(string tip) => player.GetVisualDescendantsOf<Button>().Any(b => (ToolTip.GetTip(b) as string)?.StartsWith(tip) == true);
+            Assert.True(Has("Back "));
+            Assert.False(Has("Stop"), "a film's controls have a stop button");
+
+            await playback.PlayChannelAsync(new Channel { Id = 1, ProviderId = playback.Current!.ProviderId, Name = "News", StreamUrl = server.Url });
+            for (var i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            Assert.True(Has("Stop")); // live TV keeps its own
+        }
+        finally
+        {
+            playback.Stop(); window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task In_the_normal_view_the_size_and_sort_buttons_stay_off_the_picture_of_what_is_playing()
+    {
         using var server = new Silent();
         var (window, vm, playback) = await WatchingAFilm(server, keep: true);
         try
@@ -956,11 +1027,68 @@ public class KeepPlayingTests
             vm.ShowFull(); Dispatcher.UIThread.RunJobs();
             vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
             var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+            for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
             Assert.True(movies.PreviewShown);
+            Assert.Equal((320.0, 180.0), (movies.PreviewBox.Width, movies.PreviewBox.Height));
+            Avalonia.Rect On(Control c) => new(Avalonia.VisualExtensions.TranslatePoint(c, default, window)!.Value, c.Bounds.Size);
+            var picture = On(movies.PreviewBox);
+            var pills = movies.Pills.GetVisualDescendantsOf<Button>().ToList();
+            Assert.Equal(3, pills.Count);
+            foreach (var pill in pills)
+            {
+                Assert.False(On(pill).Intersects(picture), $"{pill.Content} is over the picture");
+                var hit = Avalonia.Input.InputExtensions.InputHitTest(window, On(pill).Center) as Avalonia.Visual;
+                Assert.True(hit == pill || (hit != null && Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(hit).Contains(pill)), $"a click on {pill.Content} lands on {hit?.GetType().Name} instead");
+            }
+            playback.Stop(); Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new Avalonia.Thickness(0, 66, 50, 0), movies.Pills.Margin); // and go back up once nothing plays
+            Assert.Equal(Avalonia.Layout.HorizontalAlignment.Right, movies.Pills.HorizontalAlignment);
+            vm.Selected = vm.Pages.First(p => p.Key == "live");
+            for (var i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            var live = Assert.IsType<LiveScreen>(window.CurrentPage);
+            Assert.Equal((530.0, 300.0), (live.PreviewBox.Width, live.PreviewBox.Height)); // Live TV keeps its bigger picture
+        }
+        finally
+        {
+            playback.Stop(); window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task In_the_alternative_view_a_film_plays_on_in_the_same_box_as_live_TV()
+    {
+        var store = LinuxServices.Build().GetRequiredService<SettingsStore>();
+        store.Update(s => (s.ModernLayout, s.GuideRows) = (true, 4)); // four guide rows make the box its widest
+        using var server = new Silent();
+        // Posters on the page, as anyone with a playlist has: the rows are what lay over the buttons.
+        var services = LinuxServices.Build();
+        var providers = services.GetRequiredService<Tellie.Data.ProviderRepository>();
+        var shelf = await providers.SaveAsync(new Provider { Name = "Shelf " + Guid.NewGuid().ToString("N")[..6], Url = "http://h" });
+        await services.GetRequiredService<Tellie.Data.CatalogueRepository>().AddVodAsync(shelf,
+            new[] { new Category { RemoteId = "1", Name = "Shelf", Kind = Kind.Movie } },
+            Enumerable.Range(0, 12).Select(i => new Movie { RemoteId = "s" + i, Name = $"Shelved {i}", CategoryRemoteId = "1" }).ToArray(),
+            Array.Empty<Series>());
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        try
+        {
+            vm.Selected = vm.Pages.First(p => p.Key == "movies");
+            vm.ShowFull(); Dispatcher.UIThread.RunJobs();
+            vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+            Assert.True(movies.PreviewShown);
+            for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
             var (width, height) = Tellie.Core.Settings.PictureCard.Size(store.Current.GuideRows, movies.Bounds.Height);
             Assert.Equal((width, height), (movies.PreviewBox.Width, movies.PreviewBox.Height));
             Assert.Equal(new Avalonia.Thickness(0, 38, 14, 0), movies.PreviewBox.Margin);
             Assert.True(movies.Pills.Margin.Top >= 38 + height, "Size, Sort and Category are under the picture, not behind it");
+            var pills = movies.Pills.GetVisualDescendantsOf<Button>().ToList();
+            Assert.Equal(3, pills.Count);
+            foreach (var pill in pills)
+            {
+                var middle = Avalonia.VisualExtensions.TranslatePoint(pill, new Avalonia.Point(pill.Bounds.Width / 2, pill.Bounds.Height / 2), window)!.Value;
+                var hit = Avalonia.Input.InputExtensions.InputHitTest(window, middle) as Avalonia.Visual;
+                Assert.True(hit == pill || (hit != null && Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(hit).Contains(pill)), $"a click on {pill.Content} lands on {hit?.GetType().Name} instead");
+            }
 
             // A title's own page: its buttons must not end up behind the box either.
             var vod = Assert.IsType<VodViewModel>(movies.ViewModel);
@@ -971,11 +1099,18 @@ public class KeepPlayingTests
             var boxLeft = Avalonia.VisualExtensions.TranslatePoint(movies.PreviewBox, default, movies)!.Value.X;
             foreach (var b in buttons)
                 Assert.True(Avalonia.VisualExtensions.TranslatePoint(b, new Avalonia.Point(b.Bounds.Width, 0), movies)!.Value.X <= boxLeft, $"{b.Content} is behind the picture");
+
+            // Live TV's is the same box, so the picture stays where it is from page to page.
+            vm.Selected = vm.Pages.First(p => p.Key == "live");
+            for (var i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            var live = Assert.IsType<LiveScreen>(window.CurrentPage);
+            Assert.Equal((width, height), (live.PreviewBox.Width, live.PreviewBox.Height));
         }
         finally
         {
             store.Update(s => (s.ModernLayout, s.GuideRows) = (false, 7));
             playback.Stop(); window.Close();
+            await providers.DeleteAsync(shelf); // the tests share the database
         }
     }
 

@@ -25,9 +25,9 @@ public sealed class SettingsScreen : Panel, ITvPage
 {
     private static readonly (string Key, string Title)[] GroupList =
     {
-        ("playlists", "Playlists"), ("channels", "Channels & Categories"), ("live", "Live TV"), ("guide", "TV Guide"),
+        ("appearance", "Appearance"), ("playlists", "Playlists"), ("channels", "Channels & Categories"), ("live", "Live TV"), ("guide", "TV Guide"),
         ("vod", "Movies & Series"), ("sports", "SportsHub"), ("recording", "Recording"), ("picture", "Picture & Sound"),
-        ("appearance", "Appearance"), ("remote", "Keyboard & Mouse"), ("parental", "Parental Controls"), ("app", "App"),
+        ("remote", "Keyboard & Mouse"), ("parental", "Parental Controls"), ("app", "App"),
         ("backup", "Backup"), ("sync", "Sync"), ("about", "About"),
     };
 
@@ -40,7 +40,7 @@ public sealed class SettingsScreen : Panel, ITvPage
     private readonly StackPanel _rows = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly ScrollViewer _pane;
     private readonly TextBlock _groupTitle = new() { FontSize = 20, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 20, 0, 0) };
-    private string _group = "playlists";
+    private string _group = "appearance";
     private string? _sub;                  // a page inside the group: "playlist", "guides", "hidden", "themes", "leagues"
     private long _playlistId;
     private bool _queued;
@@ -345,7 +345,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Go("Movie Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("moviecategories"), "moviecategories");
                 Go("Series Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("seriescategories"), "seriescategories");
                 Toggle("Recently Watched", "Add a Live TV category of the channels you watched last", vm.ShowRecent, v => vm.ShowRecent = v);
-                Toggle("Genres", "Adds All sports, All news, All kids and more to Live TV, each gathering the playlist's categories with that in the name", vm.AutoGuideCategories, v => vm.AutoGuideCategories = v);
+                Toggle("Genres", "Adds All Sports, All News, All Kids and more to Live TV, each gathering the playlist's categories with that in the name", vm.AutoGuideCategories, v => vm.AutoGuideCategories = v);
                 Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
                 Toggle("Favourites For Each Playlist", "With several playlists, also list the favourites of each one on its own", vm.FavouritesPerPlaylist, v => vm.FavouritesPerPlaylist = v);
                 Heading("Scores and Genres from TMDB");
@@ -416,6 +416,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Heading("Watching");
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
                 Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);
+                Toggle("Mark Watched Buttons", "Show Mark watched on films and episodes. What you watch to the end is marked without it", vm.MarkWatchedButtons, v => vm.MarkWatchedButtons = v);
                 Note("To show, hide or rename categories, go to Channels & Categories.");
                 break;
 
@@ -483,6 +484,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Heading("Theme");
                 Go("Theme", vm.SelectedTheme?.Name, () => Open("themes"), "themes");
                 Choice("Accent Colour", "Highlights and switches", All<ThemeColour>(), vm.ThemeColour, v => vm.ThemeColour = v);
+                Choice("Animation Speed", "How long pages, panels and pictures take to fade and slide", new[] { ("Short", AnimationSpeed.Short), ("Medium", AnimationSpeed.Medium), ("Long", AnimationSpeed.Long), ("Very long", AnimationSpeed.VeryLong) }, vm.AnimationSpeed, v => vm.AnimationSpeed = v);
                 // Offered only where they change something.
                 if (vm.ThemeColour == ThemeColour.Custom) Ask("Custom Accent", "A colour code, for example #FF66AA", vm.CustomColours, v => vm.CustomColours = v);
                 if (vm.SelectedTheme is { } chosen && ScreenPalettes.For(chosen.Id) == null && !ThemeCatalogue.Spec(chosen.Id).Dark)
@@ -642,7 +644,7 @@ public sealed class SettingsScreen : Panel, ITvPage
         foreach (var item in _lists.Items)
         {
             Note(_lists.Items.Count > 1 ? $"Words to remove from names in {item.Name}:" : "Words to remove from names:");
-            Label("From channel names, comma separated (for example VIP:, UK:)");
+            Label("From channel, movie and series names, comma separated (for example VIP:, UK:)");
             Field(item.NameStrip, "strip" + item.Provider.Id, v => item.NameStrip = v);
             Label("From category names, comma separated");
             Field(item.CategoryStrip, "category-strip" + item.Provider.Id, v => item.CategoryStrip = v);

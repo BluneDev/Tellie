@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Tellie.App.Controls;
 using Tellie.App.Infrastructure;
+using Tellie.Core.Video;
 using Tellie.Playback;
 
 namespace Tellie.App.Services;
@@ -158,7 +159,8 @@ public sealed class VideoStage
         var to = surface.PointToScreen(hole.BottomRight);
         var window = Window.GetWindow(surface)!;
         var above = new WindowInteropHelper(window).Handle;
-        var place = (above, (int)Math.Round(from.X), (int)Math.Round(from.Y), Math.Max(2, (int)Math.Round(to.X - from.X)), Math.Max(2, (int)Math.Round(to.Y - from.Y)));
+        var pixels = PixelCover.Around(from.X, from.Y, to.X, to.Y);
+        var place = (above, pixels.X, pixels.Y, pixels.Width, pixels.Height);
         if (!_shown || place != _placed)
         {
             if (!_shown) _shownAt = Environment.TickCount64;

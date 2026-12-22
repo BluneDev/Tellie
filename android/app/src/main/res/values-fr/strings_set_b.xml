@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Trop de codes PIN incorrects. Réessayez dans %1$d secondes.</string>
     <string name="set_b_keep_playing">Laisser les films et séries continuer</string>
     <string name="set_b_keep_playing_expl">Retour les laisse jouer, comme la TV en direct, avec un bouton Arrêter</string>
+    <string name="set_b_mark_watched">Boutons « Marquer comme vu »</string>
+    <string name="set_b_mark_watched_expl">Affiche « Marquer comme vu » sur les films et les épisodes. Ce que vous regardez jusqu’au bout est marqué sans cela</string>
 </resources>

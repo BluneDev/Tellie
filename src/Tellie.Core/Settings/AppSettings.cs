@@ -100,7 +100,7 @@ public sealed class AppSettings
     public bool TabShown(string key) => key switch { "live" or "settings" => true, "home" => HomePage, _ => !HiddenTabs.Contains(key) };
     public string TabName(string key, string usual) => TabNames.TryGetValue(key, out var own) && own.Length > 0 ? own : usual;
     /// <summary>All sports, All news and so on in the guide, picked from category names.</summary>
-    public bool AutoGuideCategories { get; set; }
+    public bool AutoGuideCategories { get; set; } = true;
     /// <summary>Movies and Series show a row of what was added to the playlists last.</summary>
     public bool ShowRecentlyAdded { get; set; } = true;
     /// <summary>The user's own TMDB key, protected as logins are; never written to backups.</summary>
@@ -152,6 +152,10 @@ public sealed class AppSettings
     public bool AutoplayNext { get; set; } = true;
     /// <summary>Leaving the player keeps a film or episode playing, as it does live TV.</summary>
     public bool KeepPlayingVod { get; set; } = true;
+    /// <summary>"Mark watched" on films and episodes. What is watched to the end is marked without it.</summary>
+    public bool MarkWatchedButtons { get; set; }
+    /// <summary>How long pages, panels and pictures take to fade and slide.</summary>
+    public AnimationSpeed AnimationSpeed { get; set; } = AnimationSpeed.Long;
 
     // Recording
     public bool RecordingOn { get; set; } = true;
@@ -233,6 +237,16 @@ public sealed class AppSettings
     };
 
     public AppSettings Clone() => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this, Json), Json)!;
+}
+
+public enum AnimationSpeed { Short, Medium, Long, VeryLong }
+
+public static class AnimationTimes
+{
+    public static int Of(AnimationSpeed speed) => speed switch
+    {
+        AnimationSpeed.Short => 320, AnimationSpeed.Medium => 420, AnimationSpeed.VeryLong => 800, _ => 560,
+    };
 }
 
 /// <summary>Reads and writes settings.json atomically.</summary>

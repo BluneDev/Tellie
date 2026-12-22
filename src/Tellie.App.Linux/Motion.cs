@@ -12,12 +12,16 @@ public static class Motion
     /// <summary>Off for tests and screenshots, which look at the screen at once.</summary>
     public static bool Enabled { get; set; } = true;
 
-    public const int Standard = 420;
+    /// <summary>Set from Settings > Appearance > Animation Speed.</summary>
+    public static int Standard { get; set; } = 560;
 
     private static readonly ConditionalWeakTable<Control, object> Leaving = new();
 
-    internal static void Prepare(Control c) =>
-        c.Transitions ??= new Transitions { new DoubleTransition { Property = Control.OpacityProperty, Duration = TimeSpan.FromMilliseconds(Standard), Easing = new SineEaseInOut() } };
+    internal static void Prepare(Control c)
+    {
+        c.Transitions ??= new Transitions { new DoubleTransition { Property = Control.OpacityProperty, Easing = new SineEaseInOut() } };
+        foreach (var fade in c.Transitions.OfType<DoubleTransition>()) fade.Duration = TimeSpan.FromMilliseconds(Standard); // the setting may have changed
+    }
 
     /// <summary>Shows an element, faded in from wherever it is. Already showing, it stays.</summary>
     public static void Reveal(Control c)

@@ -224,7 +224,7 @@ data class AppSettings(
     /** #129: the hold jump is on Left/Right instead of Up/Down (only with [railHoldJump]). */
     val railHoldSides: Boolean = false,
     /** #124: the rail also shows genres (Sports, News, Kids…) gathering the playlist categories named for them. */
-    val genreGroups: Boolean = false,
+    val genreGroups: Boolean = true,
     /** #133: OnlineSubs name: where movies and series look for subtitles online. */
     val onlineSubs: String = "OFF",
     /** #132: your categories from every playlist in use show in every playlist's guide (they can hold channels from several playlists). */
@@ -261,6 +261,8 @@ data class AppSettings(
     val autoplayNext: Boolean = true,
     /** Back leaves a film or an episode playing, as live TV does, with a Stop button. */
     val keepPlayingVod: Boolean = true,
+    /** "Mark watched" on films and episodes. What is watched to the end is marked without it. */
+    val markWatchedButtons: Boolean = false,
     /** Live pause (#79): minutes of the channel watched kept on disk; 0 = off. */
     val timeshiftMinutes: Int = 0,
     /** #131: where live pause keeps the channel: this box, the Recording USB drive or the Recording network share. */

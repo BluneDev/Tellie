@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Te veel onjuiste pincodes. Probeer het over %1$d seconden opnieuw.</string>
     <string name="set_b_keep_playing">Films en series laten doorspelen</string>
     <string name="set_b_keep_playing_expl">Na Terug spelen ze door, zoals live-tv, met een stopknop</string>
+    <string name="set_b_mark_watched">Knoppen ‘Markeren als gezien’</string>
+    <string name="set_b_mark_watched_expl">Toon ‘Markeren als gezien’ bij films en afleveringen. Wat je uitkijkt, wordt ook zonder gemarkeerd</string>
 </resources>

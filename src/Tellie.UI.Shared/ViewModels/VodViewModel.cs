@@ -241,7 +241,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         Categories.Add(new CategoryItem { Key = "fav", Name = "Favourites", Icon = "★" });
         if (_settings.Current.ShowRecentlyAdded) Categories.Add(new CategoryItem { Key = "recent", Name = "Recently added", Icon = "✦" });
         if (_settings.Current.FavouritesPerPlaylist && provs.Count > 1) foreach (var fp in provs) Categories.Add(new CategoryItem { Key = "fav:" + fp.Id, Name = "Favourites · " + fp.Name, Icon = "★" });
-        Categories.Add(new CategoryItem { Key = "all", Name = _kind == Kind.Movie ? "All movies" : "All series", Icon = "▦" });
+        Categories.Add(new CategoryItem { Key = "all", Name = _kind == Kind.Movie ? "All Movies" : "All Series", Icon = "▦" });
         var multi = provs.Count > 1;
         // A Jellyfin library is named as such only where it sits beside categories that are not Jellyfin's; on its own the name says enough.
         var kinds = provs.Select(p => p.Type).ToList();
@@ -315,7 +315,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
 
     partial void OnSelectedCategoryChanged(CategoryItem? value) { if (value != null) _ = LoadItemsAsync(value); }
     // A category lists at most 5000 titles, so a search asks the database for matches instead of filtering what is already loaded
-    // (the first 5000 of "All series" left out most titles). Favourites and Continue Watching are short and are filtered here.
+    // (the first 5000 of "All Series" left out most titles). Favourites and Continue Watching are short and are filtered here.
     partial void OnFilterChanged(string value)
     {
         if (SelectedCategory is { Key: not ("fav" or "continue" or "recent" or "trending") and not ['f', 'a', 'v', ':', ..] and not ['g', 'e', 'n', 'r', 'e', ':', ..] } cat) _ = LoadItemsAsync(cat);
@@ -391,9 +391,21 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
 
     public async Task SetMovieWatchedAsync(bool watched)
     {
-        if (Movie == null) return;
-        await _user.SaveProgressAsync(new Progress { ProviderId = Movie.ProviderId, Kind = Kind.Movie, ItemId = Movie.Id, Completed = watched, UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+        if (Movie is not { } film) return;
+        _play.MarkedByHand(film.ProviderId, Kind.Movie, film.Id, "", watched);
+        await _user.SaveProgressAsync(new Progress { ProviderId = film.ProviderId, Kind = Kind.Movie, ItemId = film.Id, Completed = watched, UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
         ResumeText = "";
+        await MarkedAsync();
+    }
+
+    /// <summary>A title was marked on its page: Continue watching is out of date.</summary>
+    public event Action? ContinueChanged;
+
+    private async Task MarkedAsync()
+    {
+        await RefreshProgressAsync();
+        if (SelectedCategory is { Key: "continue" } open) await LoadItemsAsync(open); // the grid of it
+        ContinueChanged?.Invoke();
     }
 
     public async Task<bool> ToggleFavouriteItemAsync(VodItem item) => item.IsFavourite = await _user.ToggleFavouriteAsync(item.ProviderId, _kind, item.Id);
@@ -590,7 +602,9 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         if (e == null || Series == null) return;
         var p = new Progress { ProviderId = Series.ProviderId, Kind = Kind.Series, ItemId = Series.Id, Episode = e.Episode.RemoteId, UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
         if (e.Watched) { p.Completed = false; p.PositionMs = 0; } else { p.Completed = true; }
+        _play.MarkedByHand(p.ProviderId, Kind.Series, p.ItemId, p.Episode, p.Completed);
         await _user.SaveProgressAsync(p);
         e.Watched = p.Completed; e.Progress = 0;
+        await MarkedAsync();
     }
 }

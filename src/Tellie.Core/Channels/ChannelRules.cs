@@ -53,6 +53,19 @@ public static class ChannelRules
     public static string StripNames(string name, string stripList, bool removeSymbols = false) =>
         Clean(name, stripList, removeSymbols, keepTags: false);
 
+    /// <summary>A film, series or episode title without the playlist's words to remove. With none in it, it stays exactly as sent.</summary>
+    public static string CleanTitle(string title, string stripList)
+    {
+        if (!Words(stripList).Any(w => w.IsMatch(title))) return title;
+        var clean = Clean(title, stripList, removeSymbols: false, keepTags: false);
+        return clean.Length == 0 ? title : clean;
+    }
+
+    // Each entry as a whole word: "EN -" mustn't cut into "Citizen - Kane".
+    private static IEnumerable<Regex> Words(string stripList) =>
+        stripList.Split(new[] { ',', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(e => new Regex(
+            (char.IsLetterOrDigit(e[0]) ? @"(?<![\p{L}\p{N}])" : "") + Regex.Escape(e) + (char.IsLetterOrDigit(e[^1]) ? @"(?![\p{L}\p{N}])" : ""), RegexOptions.IgnoreCase));
+
     /// <summary>
     /// Cleans category names together: where dropping the raised tags would leave two with the same name
     /// (the HD and HEVC versions of one group, say), those keep their tags as ordinary text.
@@ -69,8 +82,8 @@ public static class ChannelRules
     private static string Clean(string name, string stripList, bool removeSymbols, bool keepTags)
     {
         // The user's own entries first, so that "UK|" still matches before the bar is tidied away.
-        foreach (var raw in stripList.Split(new[] { ',', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            name = Regex.Replace(name, Regex.Escape(raw), "", RegexOptions.IgnoreCase);
+        foreach (var word in Words(stripList))
+            name = word.Replace(name, "");
         if (removeSymbols) name = Undecorate(name, keepTags);
         return Regex.Replace(name, @"\s{2,}", " ").Trim(' ', '-', ':', '|', '/');
     }

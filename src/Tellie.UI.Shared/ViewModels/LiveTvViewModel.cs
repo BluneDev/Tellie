@@ -122,7 +122,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             Categories.Add(new CategoryItem { Key = "fav", Name = "Favourites", Icon = "★" });
             if (_settings.Current.FavouritesPerPlaylist && provs.Count > 1) foreach (var fp in provs) Categories.Add(new CategoryItem { Key = "fav:" + fp.Id, Name = "Favourites · " + fp.Name, Icon = "★" });
             if (_settings.Current.ShowRecent) Categories.Add(new CategoryItem { Key = "recent", Name = "Recently watched", Icon = "🕘" });
-            Categories.Add(new CategoryItem { Key = "all", Name = "All channels", Icon = "▦" });
+            Categories.Add(new CategoryItem { Key = "all", Name = "All Channels", Icon = "▦" });
             if (_settings.Current.AutoGuideCategories)
             {
                 var every = await AllShownAsync();
@@ -163,7 +163,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         var ch = await _index.ByIdAsync(id);
         if (ch == null || _play.Available == false) return;
         // Up and down zap through the category shown, and the player's heading names it: open on this channel's own category,
-        // not on "All channels", which is just where the guide starts.
+        // not on "All Channels", which is just where the guide starts.
         if (ch.CategoryId is long cid && Categories.FirstOrDefault(c => c.Category?.Id == cid) is { } own) SelectedCategory = own;
         // Show it selected; start playing it, as the original app does on launch.
         SelectedChannel = _all.FirstOrDefault(c => c.Id == id) ?? new ChannelItem(ch, _favs.Contains(id));
@@ -191,7 +191,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         await _cat.UpdateCategoryAsync(category.Id, hidden: true);
         Categories.Remove(item);
         if (SelectedCategory == item) SelectedCategory = Categories.FirstOrDefault(c => c.Key == "all");
-        else if (SelectedCategory is { Key: "all" } all) await LoadChannelsAsync(all); // its channels leave "All channels" too
+        else if (SelectedCategory is { Key: "all" } all) await LoadChannelsAsync(all); // its channels leave "All Channels" too
         _status.Info($"Hidden: {item.Name}. Settings → Channels & Categories brings it back.");
     }
 

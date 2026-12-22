@@ -537,6 +537,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
     fun episodeTitle(ep: Episode) = context.getString(R.string.vod_episode_title, item.name, ep.season, ep.number)
     val play = remember { FocusRequester() }
     val playlist = vm.playlistNames.collectAsState().value[item.providerId]
+    val marking = vm.markWatched.collectAsState().value
     LaunchedEffect(item.id) { vm.lookUpScore(item) }
     LaunchedEffect(item.id) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
     // #41 Stremio: Choose source lists every link the add-ons give (Play keeps taking the first); (title, episode, start, links).
@@ -569,7 +570,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                         onFromStart = if (at > 0) ({ item.streamUrl?.let { onPlay(it, item.name, "", 0) } }) else null) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
-                    Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
+                    if (marking) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                 }
             }
             item.categoryId?.let { catId ->
@@ -605,7 +606,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                         if (ne != null) onPlay(ne.streamUrl, ntitle!!, ne.remoteId, if (next.resume) next.startMs else 0)
                     }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
-                    if (ne != null) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
+                    if (ne != null && marking) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
                 }
             }
             Column(Modifier.padding(start = 50.dp, top = 300.dp)) {
@@ -659,9 +660,12 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                 val items = listOfNotNull<Pair<String, () -> Unit>>(
                     if (r != null && !r.completed && r.positionMs > 0) stringResource(R.string.vod_menu_play_from_start) to { menuFor = null; onPlay(ep.streamUrl, episodeTitle(ep), ep.remoteId, 0) } else null,
                     if (stremio) stringResource(R.string.vod_btn_choose_source) to { menuFor = null; chooseSource(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) } else null,
-                    if (r?.completed == true) stringResource(R.string.vod_menu_mark_unwatched) to { menuFor = null; vm.setWatched(item, false, ep.remoteId) }
+                    if (!marking) null
+                    else if (r?.completed == true) stringResource(R.string.vod_menu_mark_unwatched) to { menuFor = null; vm.setWatched(item, false, ep.remoteId) }
                     else stringResource(R.string.vod_btn_mark_watched) to { menuFor = null; vm.setWatched(item, true, ep.remoteId) },
-                )
+                ).ifEmpty { // never an empty menu
+                    listOf(stringResource(R.string.vod_btn_play) to { menuFor = null; onPlay(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) })
+                }
                 ContextMenu(stringResource(R.string.vod_season_episode, ep.season, ep.number), items) { menuFor = null }
             }
         }

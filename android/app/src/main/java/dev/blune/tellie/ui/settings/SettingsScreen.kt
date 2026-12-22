@@ -66,10 +66,11 @@ import dev.blune.tellie.ui.FocusBox
 
 /** The left list, in the order a new user meets them (layout agreed 15 Dec, private/SETTINGS-LAYOUT-PROPOSAL.md). */
 enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
+    APPEARANCE("Appearance", R.string.set_b_group_appearance),
     PLAYLISTS("Playlists & servers", R.string.set_b_group_playlists_servers), LIVE("Live TV", R.string.set_b_live_tv), EPG("TV guide (EPG)", R.string.set_b_group_epg),
     CHANNELS("Channels & categories", R.string.set_b_group_channels), VOD("Movies & Series", R.string.set_b_group_vod),
     RECORDING("Recording & live pause", R.string.set_b_group_recording), PICTURE("Picture & sound", R.string.set_b_group_picture),
-    APPEARANCE("Appearance", R.string.set_b_group_appearance), REMOTE("Remote control", R.string.set_b_group_remote),
+    REMOTE("Remote control", R.string.set_b_group_remote),
     PARENTAL("Parental controls", R.string.set_b_parental), SPORTS("SportsHub", R.string.live_tab_sports), SYSTEM("App", R.string.set_b_group_system),
     // User, 15 Dec: Backup & sync and About back in groups of their own.
     BACKUP("Backup & sync", R.string.set_b_group_backup), ABOUT("About", R.string.set_b_group_about),
@@ -79,7 +80,7 @@ enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
 /** Left: groups. Right: the focused group's rows. Back in the rows returns to the groups; Back there pops the screen. */
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlaylist: (Long) -> Unit, onDeletePlaylist: (Long) -> Unit, onUsePlaylist: (Long) -> Unit,
-                   initialGroup: SettingsGroup = SettingsGroup.PLAYLISTS) {
+                   initialGroup: SettingsGroup = SettingsGroup.APPEARANCE) {
     val s by vm.settings.collectAsState()
     // Back from Edit playlist (Settings left composition meanwhile): reopen that playlist's page.
     val editedPlaylist = remember { vm.playlistToReopen.also { vm.playlistToReopen = null } }
@@ -190,7 +191,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         reopenPlaylist = null
     }
     // Opened on a group (Gamestation XMB): focus its rows; otherwise the group list.
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { if (initialGroup != SettingsGroup.PLAYLISTS || editedPlaylist != null) rowsFocus.requestFocus() else groupFocus.requestFocus() } }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { if (initialGroup != SettingsGroup.APPEARANCE || editedPlaylist != null) rowsFocus.requestFocus() else groupFocus.requestFocus() } }
     BackHandler(enabled = inRows) { runCatching { groupFocus.requestFocus() } }
 
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {

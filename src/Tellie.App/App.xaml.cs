@@ -70,9 +70,11 @@ public partial class App : Application
             var settings = Services.GetRequiredService<SettingsStore>();
             var themes = Services.GetRequiredService<ThemeService>();
             themes.Apply(settings.Current);
+            Tellie.App.Controls.Motion.Standard = AnimationTimes.Of(settings.Current.AnimationSpeed);
             var last = settings.Current;
             settings.Changed += s =>
             {
+                Tellie.App.Controls.Motion.Standard = AnimationTimes.Of(s.AnimationSpeed);
                 if (s.Theme != last.Theme || s.ThemeColour != last.ThemeColour || s.ThemeDark != last.ThemeDark || s.CustomColours != last.CustomColours)
                     Ui.Post(() => themes.Apply(s));
                 last = s;

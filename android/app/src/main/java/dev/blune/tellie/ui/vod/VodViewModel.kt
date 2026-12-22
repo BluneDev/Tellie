@@ -338,7 +338,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (item.kind == Kind.MOVIE) source(p).movieDetail(item.remoteId).let {
                     VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
                 } else source(p).seriesDetail(item.remoteId).let {
-                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes)
+                    val strip = dev.blune.tellie.data.catalogue.parseStripList(p.nameStrip)
+                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes.map { e -> e.copy(title = dev.blune.tellie.data.catalogue.cleanTitle(e.title, strip)) })
                 }
             }.onSuccess { d -> details.value = details.value + (item.detailKey to d) }
                 .onFailure { Log.w("IptvVod", "Detail failed for ${item.name}", it) }
@@ -362,6 +363,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Mark watched (Play then starts over) or unwatched (forgets the position too). */
     fun setWatched(item: VodItem, watched: Boolean, episode: String = "") {
+        c.watchProgress.marks.set(item.providerId, item.kind, item.id, episode, watched)
         viewModelScope.launch {
             val row = ProgressEntity(item.providerId, item.kind, item.id, 0, progressOf(item, episode)?.durationMs ?: 0,
                 System.currentTimeMillis(), completed = watched, episode = episode)
@@ -409,6 +411,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private var stayedOn: String? = null
 
     val autoplayNext = c.settings.settings.map { it.autoplayNext }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val markWatched = c.settings.settings.map { it.markWatchedButtons }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /**
      * Plays [url] from [startMs]; for [item] (the movie, or the series [episode] belongs to: its remoteId) remembers

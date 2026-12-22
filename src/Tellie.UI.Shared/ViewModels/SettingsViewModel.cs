@@ -184,6 +184,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool OkFullScreen { get => S.OkFullScreen; set => Set(s => s.OkFullScreen = value); }
     public bool AutoplayNext { get => S.AutoplayNext; set => Set(s => s.AutoplayNext = value); }
     public bool KeepPlayingVod { get => S.KeepPlayingVod; set => Set(s => s.KeepPlayingVod = value); }
+    public bool MarkWatchedButtons { get => S.MarkWatchedButtons; set => Set(s => s.MarkWatchedButtons = value); }
 
     // ---- Channels and playlists ----
     public bool MergeChannels { get => S.MergeChannels; set { Set(s => s.MergeChannels = value); _ = ReapplyMergesAsync(); } }
@@ -195,6 +196,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public VodSort VodSort { get => S.VodSort; set => Set(s => s.VodSort = value); }
     public ChannelNameWidth NameWidth { get => S.NameWidth; set => Set(s => s.NameWidth = value); }
     public PosterSize PosterSize { get => S.PosterSize; set => Set(s => s.PosterSize = value); }
+    public AnimationSpeed AnimationSpeed { get => S.AnimationSpeed; set => Set(s => s.AnimationSpeed = value); }
     public int PlaylistUpdateHours { get => S.PlaylistUpdateHours; set => Set(s => s.PlaylistUpdateHours = value); }
 
     // ---- Guide ----

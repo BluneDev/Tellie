@@ -377,4 +377,15 @@ class CatalogueSyncTest {
         assertNull(db.providerDao().get(id))
         assertNull(repo.activeProviderId.first())
     }
+    @Test fun channelWordsComeOutOfFilmAndSeriesTitlesToo() = kotlinx.coroutines.test.runTest {
+        val p = db.insertTestProvider()
+        db.providerDao().setNameStrip(p, "UK:, EN -")
+        val film = { id: String, name: String -> dev.blune.tellie.data.model.Movie(id, null, name, null, null, null, "http://h/$id") }
+        val src = FakeSource(movieList = listOf(film("1", "EN - Paddington"), film("2", "Citizen - Kane")),
+            seriesList = listOf(dev.blune.tellie.data.model.Series("3", null, "EN - Only Fools and Horses", null, null, null)))
+        sync.sync(p, src)
+        assertEquals(listOf("Citizen - Kane", "Paddington"), db.movieDao().byProvider(p).map { it.name }.sorted())
+        assertEquals("Only Fools and Horses", db.seriesDao().byProvider(p).single().name)
+    }
+
 }

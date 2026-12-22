@@ -16,8 +16,10 @@ public static class Motion
     public static bool Enabled => SystemParameters.ClientAreaAnimation;
 
     // Every movement takes the same time, so the app moves as one thing. (The focus highlight appearing is shorter, so keys feel instant.)
-    public const int Standard = 420;
-    public const int Quick = Standard, Entrance = Standard; // kept as names for what each is for
+    /// <summary>Set from Settings > Appearance > Animation Speed.</summary>
+    public static int Standard { get; set; } = 560;
+    public static int Quick => Standard; // kept as names for what each is for
+    public static int Entrance => Standard;
 
     public static IEasingFunction Ease { get; } = new CubicEase { EasingMode = EasingMode.EaseOut };
 
@@ -102,7 +104,7 @@ public static class Motion
     }
 
     /// <summary>Shows an element the way [Hide] leaves it: faded in, from where it is if it was part way out. Already showing, it stays.</summary>
-    public static void Reveal(UIElement element, int ms = Entrance)
+    public static void Reveal(UIElement element, int? milliseconds = null)
     {
         // Already showing: leave it. This is called on every mouse move, and Show would cancel a fade-in that is still under way.
         if (element.Visibility == Visibility.Visible && !Leaving.TryGetValue(element, out _)) return;
@@ -114,7 +116,7 @@ public static class Motion
         element.Opacity = from;
         var ticket = new object();
         Entering.AddOrUpdate(element, ticket);
-        var fade = Fade(from, 1, ms);
+        var fade = Fade(from, 1, (milliseconds ?? Entrance));
         fade.Completed += (_, _) =>
         {
             if (!Entering.TryGetValue(element, out var current) || current != ticket) return;

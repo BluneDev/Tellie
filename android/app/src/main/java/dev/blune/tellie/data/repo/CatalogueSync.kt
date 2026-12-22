@@ -5,6 +5,8 @@ import dev.blune.tellie.data.db.ChannelFromProvider
 import dev.blune.tellie.data.db.MovieFromProvider
 import dev.blune.tellie.data.db.SeriesFromProvider
 import dev.blune.tellie.data.catalogue.detectCountry
+import dev.blune.tellie.data.catalogue.cleanTitle
+import dev.blune.tellie.data.catalogue.parseStripList
 import dev.blune.tellie.data.catalogue.matchesLanguage
 import dev.blune.tellie.data.db.AppDatabase
 import dev.blune.tellie.data.db.CategoryEntity
@@ -93,13 +95,13 @@ class CatalogueSync(
         onProgress("Downloading movies…" + if (liveSaved.isEmpty()) "" else " · $liveSaved saved")
         val vod = kind(Kind.MOVIE, source::vodCategories) { cats ->
             val lib = byLibrary(cats, { db.movieDao().byCategory(providerId) }, since, { it.remoteId }, { d, t -> step(Kind.MOVIE, "Downloading movies", d, t, liveSaved) }) { c, s, f -> source.moviesIn(c, s, f) }
-            syncMovies(providerId, cats, lib?.items ?: source.movies(), keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.MOVIE, "Saving movies", d, t, liveSaved) }
+            syncMovies(providerId, cats, (lib?.items ?: source.movies()).map { it.copy(name = cleanTitle(it.name, titleStrip(providerId))) }, keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.MOVIE, "Saving movies", d, t, liveSaved) }
         }
         val vodSaved = listOf(liveSaved, if (vod.items > 0) "${n(vod.items)} movies" else "").filter { it.isNotEmpty() }.joinToString(", ")
         onProgress("Downloading series…" + if (vodSaved.isEmpty()) "" else " · $vodSaved saved")
         val ser = kind(Kind.SERIES, source::seriesCategories) { cats ->
             val lib = byLibrary(cats, { db.seriesDao().byCategory(providerId) }, since, { it.remoteId }, { d, t -> step(Kind.SERIES, "Downloading series", d, t, vodSaved) }) { c, s, f -> source.seriesIn(c, s, f) }
-            syncSeries(providerId, cats, lib?.items ?: source.series(), keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.SERIES, "Saving series", d, t, vodSaved) }
+            syncSeries(providerId, cats, (lib?.items ?: source.series()).map { it.copy(name = cleanTitle(it.name, titleStrip(providerId))) }, keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.SERIES, "Saving series", d, t, vodSaved) }
         }
         Kind.entries.forEach { if (!loads(it)) clear(providerId, it) } // switched off mid-sync; cheap when already empty
         return SyncResult(
@@ -123,7 +125,8 @@ class CatalogueSync(
         if (titles.movies.isNotEmpty()) {
             val catIds = db.categoryDao().byRemoteIds(providerId, Kind.MOVIE).associate { it.remoteId to it.id }
             val dao = db.movieDao()
-            val unique = titles.movies.distinctBy { it.remoteId }
+            val strip = titleStrip(providerId)
+            val unique = titles.movies.distinctBy { it.remoteId }.map { it.copy(name = cleanTitle(it.name, strip)) }
             val have = unique.chunked(SQL_DELETE_CHUNK).flatMap { dao.idsFor(providerId, it.map { m -> m.remoteId }) }.associate { it.remoteId to it.id }
             val fresh = ArrayList<MovieEntity>(); val changed = ArrayList<MovieFromProvider>()
             unique.forEach { m ->
@@ -142,7 +145,8 @@ class CatalogueSync(
             if (missing.isNotEmpty()) db.withTransaction { syncCategories(providerId, Kind.SERIES, stored.map { Category(it.remoteId, it.name, Kind.SERIES) } + missing) }
             val catIds = db.categoryDao().byRemoteIds(providerId, Kind.SERIES).associate { it.remoteId to it.id }
             val dao = db.seriesDao()
-            val unique = titles.series.distinctBy { it.remoteId }
+            val strip = titleStrip(providerId)
+            val unique = titles.series.distinctBy { it.remoteId }.map { it.copy(name = cleanTitle(it.name, strip)) }
             val have = unique.chunked(SQL_DELETE_CHUNK).flatMap { dao.idsFor(providerId, it.map { s -> s.remoteId }) }.associate { it.remoteId to it.id }
             val fresh = ArrayList<SeriesEntity>(); val changed = ArrayList<SeriesFromProvider>()
             unique.forEach { s ->
@@ -156,6 +160,9 @@ class CatalogueSync(
             changed.chunked(WRITE_CHUNK).forEach { dao.updateFromProvider(it) }
         }
     }
+
+    /** The playlist's words to remove from channel names come out of film and series titles too. */
+    private suspend fun titleStrip(providerId: Long) = parseStripList(db.providerDao().get(providerId)?.nameStrip.orEmpty())
 
     /** Removes one kind of [providerId]'s catalogue (with its favourites/progress) without fetching anything. */
     suspend fun clear(providerId: Long, kind: Kind) {

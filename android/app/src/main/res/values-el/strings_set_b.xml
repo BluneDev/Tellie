@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Πάρα πολλά λανθασμένα PIN. Δοκιμάστε ξανά σε %1$d δευτερόλεπτα.</string>
     <string name="set_b_keep_playing">Συνέχιση ταινιών και σειρών</string>
     <string name="set_b_keep_playing_expl">Με το Πίσω συνεχίζουν να παίζουν, όπως η ζωντανή TV, με κουμπί Διακοπής</string>
+    <string name="set_b_mark_watched">Κουμπιά «Σήμανση ως προβεβλημένο»</string>
+    <string name="set_b_mark_watched_expl">Εμφάνιση της «Σήμανσης ως προβεβλημένο» σε ταινίες και επεισόδια. Ό,τι δείτε ως το τέλος σημειώνεται και χωρίς αυτήν</string>
 </resources>

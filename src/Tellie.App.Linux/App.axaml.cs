@@ -41,7 +41,8 @@ public partial class App : Application
             DemoSeed.Run(Services, desktop.Args ?? Array.Empty<string>());
             var settings = Services.GetRequiredService<SettingsStore>();
             ThemeApplier.Apply(this, settings.Current);
-            settings.Changed += s => Ui.Post(() => ThemeApplier.Apply(this, s));
+            Motion.Standard = AnimationTimes.Of(settings.Current.AnimationSpeed);
+            settings.Changed += s => Ui.Post(() => { ThemeApplier.Apply(this, s); Motion.Standard = AnimationTimes.Of(s.AnimationSpeed); });
             var window = new MainWindow(Services.GetRequiredService<ShellViewModel>(), Services.GetRequiredService<Tellie.Playback.PlayerService>(), Services);
             desktop.MainWindow = window;
             var lifecycle = new LinuxLifecycle(Services);

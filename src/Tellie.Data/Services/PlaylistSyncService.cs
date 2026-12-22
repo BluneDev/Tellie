@@ -58,6 +58,7 @@ public sealed class PlaylistSyncService
                 series = (await catalogue.CompleteVodCategoryAsync(new Category { Kind = Kind.Movie, RemoteId = category.RemoteId[4..], Name = category.Name }, ct)).Series;
             else series = await catalogue.CompleteSeriesCategoryAsync(category, ct);
             if (movies.Count + series.Count == 0) return false;
+            CleanTitles(p.NameStrip, movies, series);
             await _cat.AddVodAsync(p.Id, cats, movies, series, ct);
             return true;
         }
@@ -228,6 +229,7 @@ public sealed class PlaylistSyncService
             c.Name = ChannelRules.StripNames(c.Name, p.NameStrip, s.RemoveNameSymbols);
             if (c.Name.Length == 0) c.Name = c.RemoteId;
         }
+        CleanTitles(p.NameStrip, data.Movies, data.Series);
         foreach (var group in data.Categories.GroupBy(c => c.Kind))
         {
             var list = group.ToList();
@@ -270,11 +272,20 @@ public sealed class PlaylistSyncService
         return m;
     }
 
+    /// <summary>The playlist's words to remove from channel names come out of film and series titles too.</summary>
+    private static void CleanTitles(string strip, IEnumerable<Movie> movies, IEnumerable<Series> series)
+    {
+        foreach (var m in movies) m.Name = ChannelRules.CleanTitle(m.Name, strip);
+        foreach (var s in series) s.Name = ChannelRules.CleanTitle(s.Name, strip);
+    }
+
     /// <summary>Fetches a series' seasons and episodes on demand and caches them.</summary>
     public async Task<List<Episode>> LoadEpisodesAsync(Series s, CancellationToken ct = default)
     {
+        var strip = (await _providers.GetAsync(s.ProviderId, ct))?.NameStrip ?? "";
+        List<Episode> Titled(List<Episode> list) { foreach (var e in list) e.Title = ChannelRules.CleanTitle(e.Title, strip); return list; }
         var cached = await _cat.GetEpisodesAsync(s.Id);
-        if (cached.Count > 0) return cached;
+        if (cached.Count > 0) return Titled(cached);
         var p = await _providers.GetAsync(s.ProviderId, ct);
         if (p == null) return cached;
         (Series, List<Episode>) info;
@@ -293,6 +304,6 @@ public sealed class PlaylistSyncService
         }
         var (series, eps) = info;
         await _cat.SaveSeriesDetailAsync(series, eps);
-        return await _cat.GetEpisodesAsync(s.Id);
+        return Titled(await _cat.GetEpisodesAsync(s.Id));
     }
 }

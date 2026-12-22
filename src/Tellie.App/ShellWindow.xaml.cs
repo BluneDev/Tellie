@@ -275,6 +275,8 @@ public partial class ShellWindow : Window
         if (_pageView != null && _pageView != view) _pageView.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent, _pageView));
         foreach (FrameworkElement other in _pages.Children) if (other != view) other.Visibility = Visibility.Collapsed;
         _pageView = view;
+        // With something playing, the page only fades: the picture is a window of its own behind this one, and followed the slide in jumps.
+        Motion.SetFromY(view, _vm.Player.Playback.Current == null ? 12 : 0);
         view.Visibility = Visibility.Visible;
         // Coming back to a page that stayed in the window: its Loaded code (re-reading what was watched, the sort order...) is run again.
         if (revisit)

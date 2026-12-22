@@ -98,6 +98,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private void SetCurrent(NowPlaying? np)
     {
         SaveProgress(); // of what is being left
+        _marked.Clear(); // played again, its place is kept again
         _seenAt = _seenLength = 0;
         _tracksApplied = false; Current = np; NowPlayingChanged?.Invoke(np); OnPropertyChanged(nameof(Current));
     }
@@ -513,12 +514,26 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         _ = SaveProgressAsync(np, pos, len, completed: len > 0 && pos >= len * 0.95);
     }
 
-    private Task SaveProgressAsync(NowPlaying np, long pos, long len, bool completed) =>
-        _user.SaveProgressAsync(new Progress
+    /// <summary>A title was marked watched or unwatched on its page.</summary>
+    public void MarkedByHand(long providerId, Kind kind, long itemId, string episode, bool watched)
+    {
+        if (watched) _marked.Add((providerId, kind, itemId, episode));
+        else _marked.Remove((providerId, kind, itemId, episode));
+    }
+
+    // Marked watched while it plays on: its place is no longer kept, or the next save would take the mark off again.
+    private readonly HashSet<(long, Kind, long, string)> _marked = new();
+
+    internal Task SaveProgressAsync(NowPlaying np, long pos, long len, bool completed)
+    {
+        var kind = np.Kind == PlaybackKind.Movie ? Kind.Movie : Kind.Series;
+        if (!completed && _marked.Contains((np.ProviderId, kind, np.ItemId, np.Episode))) return Task.CompletedTask;
+        return _user.SaveProgressAsync(new Progress
         {
-            ProviderId = np.ProviderId, Kind = np.Kind == PlaybackKind.Movie ? Kind.Movie : Kind.Series, ItemId = np.ItemId, Episode = np.Episode,
+            ProviderId = np.ProviderId, Kind = kind, ItemId = np.ItemId, Episode = np.Episode,
             PositionMs = completed ? 0 : pos, DurationMs = len, UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Completed = completed,
         });
+    }
 
     public void Stop()
     {

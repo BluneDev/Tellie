@@ -481,4 +481,6 @@
     <string name="set_b_lock_wait">Demasiados PIN errados. Tente novamente dentro de %1$d segundos.</string>
     <string name="set_b_keep_playing">Continuar a reproduzir filmes e séries</string>
     <string name="set_b_keep_playing_expl">Ao voltar, continuam a tocar, como a TV em direto, com um botão Parar</string>
+    <string name="set_b_mark_watched">Botões «Marcar como visto»</string>
+    <string name="set_b_mark_watched_expl">Mostra «Marcar como visto» em filmes e episódios. O que vir até ao fim fica marcado mesmo sem isto</string>
 </resources>

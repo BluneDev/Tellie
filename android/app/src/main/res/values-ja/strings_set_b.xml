@@ -485,4 +485,6 @@
     <string name="set_b_lock_wait">PIN の間違いが多すぎます。%1$d 秒後にもう一度お試しください。</string>
     <string name="set_b_keep_playing">映画とシリーズの再生を続ける</string>
     <string name="set_b_keep_playing_expl">戻るを押してもライブ TV と同じように再生を続け、停止ボタンを表示します</string>
+    <string name="set_b_mark_watched">「視聴済みにする」ボタン</string>
+    <string name="set_b_mark_watched_expl">映画やエピソードに「視聴済みにする」を表示します。最後まで見たものは自動で視聴済みになります</string>
 </resources>

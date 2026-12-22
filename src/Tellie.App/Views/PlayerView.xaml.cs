@@ -336,8 +336,10 @@ public partial class PlayerView : UserControl
         _recordButton = live && Service<SettingsStore>().Current is { RecordingOn: true, RecordButtons: true } ? Control(LeftRow, RecordDot(false), "Record this channel", () => vm.RecordNowCommand.Execute(null)) : null;
         ScoreboardButton(LeftRow, live);
 
+        // No Stop for a film or an episode: it is stopped from the pages it plays on behind.
+        var film = vm.Playback.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode;
         // Pause sits in the middle of the window: what follows Forward is as wide as Stop.
-        Control(CentreRow, Tv.Icon(Icons.Stop, 11), "Stop", () => vm.StopCommand.Execute(null));
+        if (!film) Control(CentreRow, Tv.Icon(Icons.Stop, 11), "Stop", () => vm.StopCommand.Execute(null));
         Control(CentreRow, Tv.Icon(Icons.Back10, 12), $"Back {vm.Skip} seconds", () => vm.SeekBackCommand.Execute(null));
         _playButton = Control(CentreRow, Tv.Icon(Icons.Pause, 12), "Pause or play (Space)", () => vm.PlayPauseCommand.Execute(null));
         Control(CentreRow, Tv.Icon(Icons.Forward, 12), $"Forward {vm.Skip} seconds", () => vm.SeekForwardCommand.Execute(null));
@@ -346,7 +348,7 @@ public partial class PlayerView : UserControl
         _liveButton = live
             ? Control(CentreRow, new TextBlock { Text = "LIVE", FontSize = 9, FontWeight = FontWeights.Bold }, "Back to live", () => _ = ReturnToLive())
             : null;
-        if (_liveButton == null) CentreRow.Children.Add(new Border { Width = ButtonSize + 6 });
+        if (_liveButton == null && !film) CentreRow.Children.Add(new Border { Width = ButtonSize + 6 });
 
         Control(RightRow, Tv.Icon(Icons.PopOut, 11), "Pop-out window (P)", PopOut);
         _muteButton = Control(RightRow, Tv.Icon(Icons.Volume, 11), "Volume (M mutes)", ToggleVolume);

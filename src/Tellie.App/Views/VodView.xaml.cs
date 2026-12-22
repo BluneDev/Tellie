@@ -122,6 +122,7 @@ public partial class VodView : UserControl, ITvPage
         _sortShown = vm.SortOrder;
         SortPill.Content = SortName(vm.SortOrder);
         ApplySize();
+        vm.ContinueChanged += () => _ = RefreshContinueRowAsync();
         vm.Categories.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(RebuildRowsOnce, DispatcherPriority.DataBind);
         vm.Items.CollectionChanged += OnItemsChanged;
         vm.PropertyChanged += OnVmChanged;
@@ -219,11 +220,12 @@ public partial class VodView : UserControl, ITvPage
         var settings = Service<SettingsStore>().Current;
         var playing = Playback.IsOnDemand;
         var card = settings.ModernLayout;
-        var (width, height) = card ? PictureCard.Size(settings.GuideRows, ActualHeight) : (464, 261);
+        var (width, height) = card ? PictureCard.Size(settings.GuideRows, ActualHeight) : (PictureCard.FlushWidth, PictureCard.FlushHeight);
         Picture.Feather = !card;
         Picture.Corner = card ? PictureCard.Corner : 0;
         Preview.Width = width;
         Preview.Height = height;
+        PreviewShade.Height = PictureCard.ShadeHeight(height);
         Preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : new Thickness(0);
         Preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, width, height), PictureCard.Corner, PictureCard.Corner) : null;
         PreviewShade.Visibility = card ? Visibility.Collapsed : Visibility.Visible;
@@ -232,13 +234,16 @@ public partial class VodView : UserControl, ITvPage
         // The box is solid, so what stood over the faded picture moves below it.
         var boxed = playing && card;
         var under = PictureCard.Top + height;
-        Pills.Margin = boxed ? new Thickness(0, under + 6, PictureCard.Right, 0) : new Thickness(0, 66, 50, 0);
+        // Over the faded picture they were in its way: while it plays they sit on the left, between the text and the first row.
+        var beside = playing && !card;
+        Pills.HorizontalAlignment = beside ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        Pills.Margin = boxed ? new Thickness(0, under + PictureCard.PillsGap, PictureCard.Right, 0)
+            : beside ? new Thickness(50, PictureCard.PillsBesideTop, 0, 0) : new Thickness(0, 66, 50, 0);
         Hero.Width = boxed && ActualWidth > 0 ? Math.Clamp(ActualWidth - width - PictureCard.Right - 24 - 16, 360, 410) : 410;
         // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
         _buttonRoom = boxed && ActualWidth > 0 ? ActualWidth - width - PictureCard.Right : double.PositiveInfinity;
         FitDetailButtons();
-        var grid = GridScroll.Visibility == Visibility.Visible;
-        ListArea.Margin = new Thickness(42, !playing ? 188 : boxed ? Math.Max(188, under + (grid ? 34 : 6)) : 240, 0, 0);
+        ListArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : 240, 0, 0);
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------
@@ -266,6 +271,26 @@ public partial class VodView : UserControl, ITvPage
         PadRows();
         ShowList();
         _ = Dispatcher.BeginInvoke(() => { FillVisibleRows(); if (IsKeyboardFocusWithin || Keyboard.FocusedElement is Window) FocusDefault(); }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Continue watching again, after a title was marked: the rest of the page stays as it was.</summary>
+    private async Task RefreshContinueRowAsync()
+    {
+        var ticket = _rowTicket;
+        var category = _vm!.Categories.FirstOrDefault(c => c.Key == "continue");
+        if (category == null) return;
+        var items = await _vm!.QueryAsync(category);
+        if (ticket != _rowTicket) return; // the rows are being built afresh, with this in them
+        var at = _rows.FindIndex(r => r.Category.Key == "continue");
+        if (at >= 0) { RowStack.Children.Remove(_rows[at].Host); _rows.RemoveAt(at); }
+        if (items.Count > 0)
+        {
+            AddRow(category, items);
+            var row = _rows[^1];
+            _rows.RemoveAt(_rows.Count - 1); _rows.Insert(0, row); // it leads the page
+            RowStack.Children.Remove(row.Host); RowStack.Children.Insert(0, row.Host);
+        }
+        PadRows();
     }
 
     private void AddRow(CategoryItem category, List<VodItem>? items)
@@ -613,7 +638,8 @@ public partial class VodView : UserControl, ITvPage
         Browse.Visibility = Visibility.Visible;
         (Window.GetWindow(this) as ShellWindow)?.ShowNav(true);
         if (_focused != null) { var f = _focused; _focused = null; Focused(f); }
-        Tv.FocusLater(_lastPoster);
+        if (_lastPoster != null && PresentationSource.FromVisual(_lastPoster) == null) { _lastPoster = null; FocusDefault(); } // its row was redrawn
+        else Tv.FocusLater(_lastPoster);
     }
 
     private void QueueDetail()
@@ -676,7 +702,8 @@ public partial class VodView : UserControl, ITvPage
             if (resume) Add("From start", () => _ = vm.PlayMovieFromStartCommand.ExecuteAsync(null));
             if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "⤓  Download");
             Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
-            Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
+            var marking = Service<SettingsStore>().Current.MarkWatchedButtons;
+            if (marking) Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
             DetailHead.Children.Add(buttons);
 
             if (block != null && !kept) DetailBottom.Children.Add(block);
@@ -689,7 +716,7 @@ public partial class VodView : UserControl, ITvPage
             var next = vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = vm.ContinueSeriesCommand.ExecuteAsync(null));
             Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
-            if (next != null) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
+            if (next != null && Service<SettingsStore>().Current.MarkWatchedButtons) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
             if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"⤓  Download E{next.Episode.Number}");
             DetailHead.Children.Add(buttons);
 
@@ -825,12 +852,13 @@ public partial class VodView : UserControl, ITvPage
         button.MouseRightButtonUp += (_, args) =>
         {
             args.Handled = true;
-            TvMenu.Show($"Season {e.Episode.Season} · Episode {e.Episode.Number}", new[]
+            var entries = new List<MenuEntry>
             {
                 new MenuEntry("Play", () => _ = _vm!.PlayEpisodeCommand.ExecuteAsync(e)),
-                new MenuEntry(e.Watched ? "Mark unwatched" : "Mark watched", () => _ = MarkEpisodeAsync(e)),
                 new MenuEntry("Download", () => { if (_vm!.Series is { } series) _ = Service<DownloadService>().AddAsync(series.ProviderId, DownloadTitle(series, e.Episode), e.Episode.StreamUrl); }),
-            });
+            };
+            if (Service<SettingsStore>().Current.MarkWatchedButtons) entries.Insert(1, new MenuEntry(e.Watched ? "Mark unwatched" : "Mark watched", () => _ = MarkEpisodeAsync(e)));
+            TvMenu.Show($"Season {e.Episode.Season} · Episode {e.Episode.Number}", entries.ToArray());
         };
         var title = Tv.Text(e.Title, 12, FontWeights.SemiBold).With(margin: new Thickness(5, 6, 0, 2), width: 210);
         var plot = new TextBlock { Text = e.Plot ?? "", FontSize = 9.5, LineHeight = 13, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, MaxHeight = 26, Width = 210, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.62, Margin = new Thickness(5, 0, 0, 0) };

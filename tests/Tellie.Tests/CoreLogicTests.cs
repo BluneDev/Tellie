@@ -140,6 +140,15 @@ public class ChannelRulesTests
     }
 
     [Fact]
+    public void A_word_to_remove_does_not_cut_into_the_middle_of_another_word()
+    {
+        Assert.Equal("Citizen - Kane", ChannelRules.StripNames("Citizen - Kane", "EN -"));
+        Assert.Equal("Only Fools and Horses", ChannelRules.StripNames("EN - Only Fools and Horses", "EN -"));
+        Assert.Equal("Vipers", ChannelRules.StripNames("Vipers", "VIP"));
+        Assert.Equal("Sky Sports", ChannelRules.StripNames("UK:Sky Sports", "UK:"));
+    }
+
+    [Fact]
     public void Strips_names_and_survives_bad_regex()
     {
         Assert.Equal("BBC One", ChannelRules.StripNames("UK| BBC One", "UK|"));

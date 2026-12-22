@@ -42,7 +42,7 @@ sealed interface Screen {
     data object Home : Screen
     /** Add a playlist, or edit [editId]. */
     data class Setup(val editId: Long? = null) : Screen
-    data class Settings(val group: dev.blune.tellie.ui.settings.SettingsGroup = dev.blune.tellie.ui.settings.SettingsGroup.PLAYLISTS) : Screen
+    data class Settings(val group: dev.blune.tellie.ui.settings.SettingsGroup = dev.blune.tellie.ui.settings.SettingsGroup.APPEARANCE) : Screen
     data object Live : Screen
     data object Vod : Screen
     data object Search : Screen

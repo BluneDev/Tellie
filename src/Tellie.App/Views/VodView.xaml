@@ -25,7 +25,7 @@
         </Grid>
 
         <!-- A film or an episode that was backed out of plays on here, as live TV does in the guide. -->
-        <Grid x:Name="Preview" Width="464" Height="261" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" Background="Transparent" Cursor="Hand">
+        <Grid x:Name="Preview" Width="320" Height="180" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" Background="Transparent" Cursor="Hand">
             <c:VideoSurface x:Name="Picture"/>
             <Rectangle x:Name="PreviewShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False">
                 <Rectangle.OpacityMask>

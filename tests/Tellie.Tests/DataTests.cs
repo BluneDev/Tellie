@@ -688,6 +688,37 @@ public class SyncAndBackupTests
     }
 
     [Fact]
+    public async Task The_channel_words_are_taken_out_of_film_series_and_episode_titles_too()
+    {
+        var route = new Route
+        {
+            Handler = u => u.Query switch
+            {
+                var q when q.Contains("get_series_info") => "{\"episodes\":{\"1\":[{\"id\":\"9\",\"episode_num\":1,\"season\":1,\"title\":\"EN - Big Brother\",\"container_extension\":\"mp4\"}]}}",
+                var q when q.Contains("get_vod_categories") || q.Contains("get_series_categories") => "[{\"category_id\":\"1\",\"category_name\":\"All\"}]",
+                var q when q.Contains("get_vod_streams") => "[{\"stream_id\":2,\"name\":\"EN - Paddington\",\"category_id\":\"1\"},{\"stream_id\":4,\"name\":\"Citizen - Kane\",\"category_id\":\"1\"}]",
+                var q when q.Contains("get_series") => "[{\"series_id\":3,\"name\":\"EN - Only Fools and Horses\",\"category_id\":\"1\"}]",
+                var q when q.Contains("get_live_categories") || q.Contains("get_live_streams") => "[]",
+                _ => "{\"user_info\":{\"auth\":1,\"status\":\"Active\",\"max_connections\":\"1\"}}",
+            },
+        };
+        var (sync, f) = Make(route);
+        using var _ = f;
+        var pid = await f.AddProvider("X");
+        var p = (await f.Providers.GetAsync(pid))!;
+        p.NameStrip = "UK:, EN -";
+        await f.Providers.SaveAsync(p);
+        await sync.SyncAsync(pid);
+
+        var films = await f.Cat.GetMoviesAsync(null, pid, CatalogueRepository.VodSortKey.Added);
+        Assert.Equal(new[] { "Citizen - Kane", "Paddington" }, films.Select(m => m.Name).OrderBy(n => n));
+        var show = (await f.Cat.GetSeriesAsync(null, pid, CatalogueRepository.VodSortKey.Added)).Single();
+        Assert.Equal("Only Fools and Horses", show.Name);
+        Assert.Equal("Big Brother", (await sync.LoadEpisodesAsync(show)).Single().Title);
+        Assert.Equal("Big Brother", (await sync.LoadEpisodesAsync(show)).Single().Title); // and from what was kept
+    }
+
+    [Fact]
     public async Task Xtream_sync_registers_the_guide_with_tokens_not_the_login()
     {
         var route = new Route

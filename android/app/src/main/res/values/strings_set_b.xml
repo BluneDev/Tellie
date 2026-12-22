@@ -489,4 +489,6 @@
     <string name="set_b_add_by_address">Add by address</string>
     <string name="set_b_add_by_address_expl">If the other box is not listed, type the address it shows, like 192.168.1.20:47810</string>
     <string name="set_b_bad_address">Type the address as the other box shows it, like 192.168.1.20:47810</string>
+    <string name="set_b_mark_watched">Mark Watched Buttons</string>
+    <string name="set_b_mark_watched_expl">Show Mark watched on films and episodes. What you watch to the end is marked without it</string>
 </resources>

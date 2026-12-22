@@ -40,6 +40,25 @@ public class PinLockTests
     }
 
     [Fact]
+    public async Task A_film_marked_watched_while_it_plays_on_stays_watched()
+    {
+        using var f = new Fixture();
+        using var play = Playback(f, new ParentalService(f.Settings, f.Cat));
+        var channel = await AChannel(f);
+        await play.PlayMovieAsync(new Movie { Id = 7, ProviderId = channel.ProviderId, Name = "Film", StreamUrl = "http://127.0.0.1:9/film.mp4" });
+        var playing = play.Current!;
+
+        play.MarkedByHand(channel.ProviderId, Kind.Movie, 7, "", watched: true);
+        await f.User.SaveProgressAsync(new Progress { ProviderId = channel.ProviderId, Kind = Kind.Movie, ItemId = 7, Completed = true });
+        await play.SaveProgressAsync(playing, 60_000, 600_000, completed: false); // as it does every ten seconds, and on Stop
+        Assert.True((await f.User.GetProgressAsync(channel.ProviderId, Kind.Movie, 7))!.Completed);
+
+        play.MarkedByHand(channel.ProviderId, Kind.Movie, 7, "", watched: false); // taken back: the place is kept again
+        await play.SaveProgressAsync(playing, 90_000, 600_000, completed: false);
+        Assert.Equal(90_000, (await f.User.GetProgressAsync(channel.ProviderId, Kind.Movie, 7))!.PositionMs);
+    }
+
+    [Fact]
     public void The_app_starts_locked_and_only_the_pin_opens_it()
     {
         using var f = new Fixture();
