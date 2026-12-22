@@ -635,11 +635,11 @@ public sealed partial class PlayerScreen : Panel
     {
         var current = _vm.Engine.CurrentSubtitleTrack;
         var entries = _vm.Engine.SubtitleTracks
-            .Select(t => new MenuEntry(t.Id < 0 ? "Off" : t.Name, () => _vm.Engine.SetSubtitleTrack(t.Id), Ticked: t.Id == current, Current: t.Id == current)).ToList();
+            .Select(t => new MenuEntry(t.Id < 0 ? "Off" : t.Name, () => _vm.Playback.ChooseSubtitle(t), Ticked: t.Id == current, Current: t.Id == current)).ToList();
         entries.Add(new MenuEntry("Load subtitle file…", () =>
         {
             var path = Dialogs.OpenFile("Subtitle file", "Subtitles (*.srt;*.ass;*.ssa;*.sub;*.vtt)|*.srt;*.ass;*.ssa;*.sub;*.vtt");
-            if (path != null) _vm.Engine.AddSubtitleFile(path);
+            if (path != null) _vm.Playback.LoadSubtitleFile(path);
         }));
         return entries;
     }

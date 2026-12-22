@@ -78,7 +78,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
             engine.Volume = settings.Current.Volume;
             engine.StateChanged += s => Ui.Post(() => OnState(s));
             engine.TimeChanged += (p, l) => Ui.Post(() => OnTime(p, l));
-            engine.TracksChanged += () => Ui.Post(() => { TracksChanged?.Invoke(); });
+            engine.TracksChanged += () => Ui.Post(() => { KeepSubtitles(); TracksChanged?.Invoke(); });
         }
     }
 
@@ -100,7 +100,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         SaveProgress(); // of what is being left
         _marked.Clear(); // played again, its place is kept again
         _seenAt = _seenLength = 0;
-        _tracksApplied = false; Current = np; NowPlayingChanged?.Invoke(np); OnPropertyChanged(nameof(Current));
+        _tracksApplied = false; _subtitleChoice = null; Current = np; NowPlayingChanged?.Invoke(np); OnPropertyChanged(nameof(Current));
     }
 
     // ---- Live ---------------------------------------------------------------------------------------------
@@ -432,6 +432,29 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         if (np.Kind == PlaybackKind.Live && s is PlayerState.Ended or PlayerState.Error) _ = RecoverLiveAsync(np, _epoch);
         else if (s == PlayerState.Ended && np.Kind is PlaybackKind.Movie or PlaybackKind.Episode) _ = FinishedAsync(np);
         else if (s is PlayerState.Idle or PlayerState.Error) SaveProgress();
+    }
+
+    private string? _subtitleChoice; // picked in the player for what is playing now: a track's name, or "" for Off
+
+    /// <summary>A track, or Off, picked in the player.</summary>
+    public void ChooseSubtitle(TrackInfo track)
+    {
+        _subtitleChoice = track.Id < 0 ? "" : track.Name;
+        Engine.SetSubtitleTrack(track.Id);
+    }
+
+    public void LoadSubtitleFile(string path)
+    {
+        _subtitleChoice = ""; // the file is the choice: no track of the stream's takes over from it
+        Engine.AddSubtitleFile(path);
+    }
+
+    private void KeepSubtitles()
+    {
+        if (!_tracksApplied || Current == null) return; // playing has not started: OnState chooses
+        var s = _settings.Current;
+        if (SubtitleChoice.ToSelect(_subtitleChoice, s.SubtitlesOn, s.SubtitleLanguage, Engine.SubtitleTracks, Engine.CurrentSubtitleTrack) is { } id)
+            Engine.SetSubtitleTrack(id);
     }
 
     private bool _tracksApplied;
