@@ -87,7 +87,7 @@ public partial class PlayerView : UserControl
         if (!_volumeOpen) ToggleVolume();
     }
 
-    private void Show()
+    internal void Show()
     {
         if (_vm == null) return;
         var was = _shown;

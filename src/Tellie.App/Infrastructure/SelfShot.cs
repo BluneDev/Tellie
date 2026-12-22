@@ -74,6 +74,7 @@ public static class SelfShot
                 File.AppendAllText(path + ".state.txt", $"{engine.State} at {engine.PositionMs} ms, playing {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Playback.Current?.Kind} {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Playback.Current?.Title}, message '{((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.Message}', window {(!w.IsVisible ? "hidden" : w.WindowState == WindowState.Minimized ? "minimised" : "open")}, picture {(Services.VideoStage.Current?.Showing == true ? "on screen" : "off")}, behind live {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.IsBehindLive}, player {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Mode}, full screen {((Tellie.App.ViewModels.ShellViewModel)w.DataContext).Player.IsFullscreen}, controls {(((FrameworkElement)((ShellWindow)w).PlayerHost.FindName("Chrome")) is { IsVisible: true, IsHitTestVisible: true } ? "up" : "away")}, curtain {(Application.Current.Windows.OfType<Tellie.App.Controls.ScreenCurtain>().Any() ? "up" : "gone")}{(((ShellWindow)w).PlayerHost.VolumeOpen ? ", volume out" : "")}, window background {((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(w)).CompositionTarget.BackgroundColor}{Environment.NewLine}");
             }
             else if (step == "osd") ((ShellWindow)w).PlayerHost.Peek();
+            else if (step == "bar") ((ShellWindow)w).PlayerHost.Show(); // the controls alone; "osd" opens the volume too
             else if (step == "scoreboard") ((ShellWindow)w).PlayerHost.PeekScoreboard();
             // Changing the theme must leave the window see-through, or the video behind it is hidden. Writes what the window looks like.
             else if (step == "themecheck" || step == "themereport")
@@ -88,6 +89,9 @@ public static class SelfShot
             else if (step == "more") ((ShellWindow)w).PlayerHost.ShowMoreMenu();
             else if (step.StartsWith("clicktag=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Tag as string == step[9..]) is { } tagged)
                 tagged.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            // A button by what it says, for those with no tag (the Settings tabs); "_" stands for a space.
+            else if (step.StartsWith("clicktext=") && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Content as string == step[10..].Replace('_', ' ')) is { } named)
+                named.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             else if (step == "pickrename" && Tellie.App.Controls.Tv.Descendant<System.Windows.Controls.Button>((DependencyObject)w.Content, b => b.Tag is Tellie.App.Controls.MenuEntry { Label: "Rename category" }) is { } entry)
                 w.Dispatcher.BeginInvoke(() => entry.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))); // the prompt waits, so not from inside this tick
             else if (step.StartsWith("type=") && Application.Current.Windows.OfType<Tellie.App.Views.InputDialog>().FirstOrDefault() is { } asking)
