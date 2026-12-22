@@ -42,6 +42,8 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private bool _checkingRating;
 
     private List<Channel> _alternates = new();
+    private List<(Channel Source, string Label)> _sources = new(); // a merged channel's, in the order they are offered
+    private (long Channel, long Source)? _chosen;               // the source picked by hand, kept until the channel changes
     private int _altIndex;
     private int _retries;
     private long _lastSaved;
@@ -113,7 +115,28 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         _alternates = new() { ch };
         if (ch.MergeHead) _alternates.AddRange(await _cat.GetMergeSourcesAsync(ch.Id));
         _altIndex = 0; _retries = 0;
+        var sources = new List<(Channel, string)>();
+        if (_alternates.Count > 1)
+            foreach (var source in _alternates) sources.Add((source, $"{source.DisplayName} · {(await _providers.GetAsync(source.ProviderId))?.Name}"));
+        _sources = sources;
+        if (_chosen is { } pick && pick.Channel == ch.Id) _alternates = _alternates.OrderBy(x => x.Id == pick.Source ? 0 : 1).ToList();
+        else _chosen = null;
         return await StartLiveAsync(_alternates[0], ch);
+    }
+
+    /// <summary>The playlists' versions of the merged channel on now, for the player's Source menu; empty for any other channel.</summary>
+    public IReadOnlyList<(long Id, string Label, bool Current)> Sources =>
+        Current is { Kind: PlaybackKind.Live } && _altIndex < _alternates.Count
+            ? _sources.Select(x => (x.Source.Id, x.Label, x.Source.Id == _alternates[_altIndex].Id)).ToList()
+            : Array.Empty<(long, string, bool)>();
+
+    /// <summary>Plays one source of the merged channel, until the channel is changed. The others stay behind it in case it fails.</summary>
+    public async Task<bool> PlaySourceAsync(long sourceId)
+    {
+        if (Current is not { Kind: PlaybackKind.Live, Channel: { } shown } || _sources.All(x => x.Source.Id != sourceId)) return false;
+        _alternates = _sources.Select(x => x.Source).OrderBy(x => x.Id == sourceId ? 0 : 1).ToList();
+        _altIndex = 0; _retries = 0; _chosen = (shown.Id, sourceId);
+        return await StartLiveAsync(_alternates[0], shown);
     }
 
     private async Task<bool> StartLiveAsync(Channel source, Channel shown)

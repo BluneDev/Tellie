@@ -452,9 +452,22 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** A channel parental controls kept from playing (PIN cancelled, or autoplay): full screen says so, OK asks again. */
     val lockedChannel = MutableStateFlow<ChannelEntity?>(null)
 
+    /** A merged channel's source picked by hand (head id to source id), kept until the channel changes. */
+    private var chosenSource: Pair<Long, Long>? = null
+
+    /** The playlists' versions of a merged channel, each with its playlist's name, for the player's Source menu. */
+    suspend fun sourcesOf(head: ChannelEntity): List<Pair<ChannelEntity, String>> =
+        dev.blune.tellie.data.repo.ChannelMerge.sources(c.db.channelDao(), head).map { it to c.db.providerDao().get(it.providerId)?.name.orEmpty() }
+
+    fun playSource(head: ChannelEntity, source: ChannelEntity) {
+        chosenSource = head.id to source.id
+        preview(head)
+    }
+
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
     fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch)) {
         previewed.value = ch
+        if (chosenSource?.first != ch.id) chosenSource = null
         previewJob?.cancel() // a latency check for the channel scrolled past stops here
         previewJob = viewModelScope.launch {
             c.parental.awaitOpen() // the last channel at start waits behind the lock screen
@@ -477,9 +490,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             val p = if (ch.providerId == c.providerRepository.activeProviderId.first()) provider.first { it?.id == ch.providerId }!!
                 else c.db.providerDao().get(ch.providerId) ?: return@launch
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
-            val src = if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch,
+            val src = chosenSource?.let { c.db.channelDao().get(it.second) } ?: if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login(), beforeProbe = player::stop) else ch
-            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
+            val from = if (src.providerId == p.id) p else c.db.providerDao().get(src.providerId) ?: p // a source from another playlist has its own login
+            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.play(src.streamUrl, from.userAgent, from.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
             saveLast(ch, key)
         }
     }

@@ -179,4 +179,5 @@
     <string name="tt_fastext_watch">OK İzle</string>
     <string name="tt_fastext_options">OK basılı tut Seçenekler</string>
     <string name="tt_fastext_menu">Geri Menü</string>
+    <string name="live_menu_source">Kaynak</string>
 </resources>

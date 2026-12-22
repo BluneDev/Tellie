@@ -483,6 +483,7 @@ public partial class PlayerView : UserControl
             new("Picture shape", Sub: AspectEntries),
             new(_vm.SleepLabel is { } left ? $"Sleep timer ({left})" : "Sleep timer", Sub: SleepEntries),
         };
+        if (_vm.Playback.Sources.Count > 1) entries.Insert(0, new MenuEntry("Source", Sub: SourceEntries));
         if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
             entries.Add(new MenuEntry(RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent));
         TvMenu.Show("More", entries);
@@ -498,6 +499,12 @@ public partial class PlayerView : UserControl
         _bufferWait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _bufferWait.Tick += (_, _) => { _bufferWait?.Stop(); if (_vm?.IsBuffering == true) Buffering.Visibility = Visibility.Visible; };
         _bufferWait.Start();
+    }
+
+    private List<MenuEntry> SourceEntries()
+    {
+        var play = _vm!.Playback;
+        return play.Sources.Select(s => new MenuEntry(s.Label, () => _ = play.PlaySourceAsync(s.Id), Ticked: s.Current, Current: s.Current)).ToList();
     }
 
     private List<MenuEntry> SleepEntries()

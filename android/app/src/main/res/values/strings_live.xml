@@ -176,4 +176,5 @@
     <string name="tt_fastext_watch">OK Watch</string>
     <string name="tt_fastext_options">Hold OK Options</string>
     <string name="tt_fastext_menu">Back Menu</string>
+    <string name="live_menu_source">Source</string>
 </resources>

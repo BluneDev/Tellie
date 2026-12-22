@@ -31,6 +31,8 @@ import dev.blune.tellie.ui.TextPrompt
 
 internal sealed interface GuideMenu {
     data class Channel(val ch: ChannelEntity) : GuideMenu
+    /** Player menu › Source: which playlist's version of a merged channel plays. */
+    data class Source(val ch: ChannelEntity) : GuideMenu
     /** Player menu › Sleep timer. */
     data class Sleep(val ch: ChannelEntity) : GuideMenu
     data class AddTo(val ch: ChannelEntity) : GuideMenu
@@ -143,6 +145,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 // Stays open: the label shows the new state.
                 val stats = vm.player.showStats.collectAsState().value
                 add(stringResource(if (stats) R.string.live_menu_stats_on else R.string.live_menu_stats_off) to { vm.player.showStats.value = !stats }) // #139
+                if (m.ch.mergeHead) add(stringResource(R.string.live_menu_source) to { state.menu = GuideMenu.Source(m.ch) })
                 add((if (subtitles) stringResource(R.string.live_menu_subtitles_on) else stringResource(R.string.live_menu_subtitles_off)) to { vm.setLiveSubtitles(!subtitles) })
                 // Steps Auto → 16:9 → 4:3 → Fill; global and remembered.
                 val aspect = vm.settings.collectAsState().value.videoAspect
@@ -162,6 +165,13 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 add((if (fav) stringResource(R.string.live_menu_fav_remove) else stringResource(R.string.live_menu_fav_add)) to { vm.toggleFavourite(m.ch); state.menu = null })
                 add(stringResource(R.string.live_menu_add_to_category) to { state.menu = GuideMenu.AddTo(m.ch) })
             }) { state.menu = null }
+        }
+        is GuideMenu.Source -> {
+            val sources by androidx.compose.runtime.produceState(emptyList<Pair<ChannelEntity, String>>(), m.ch.id) { value = vm.sourcesOf(m.ch) }
+            val playing = vm.player.playingUrl.collectAsState().value
+            if (sources.isNotEmpty()) ContextMenu(stringResource(R.string.live_menu_source), sources.map { (src, playlist) ->
+                (if (src.streamUrl == playing) "✓  " else "") + "${src.displayName(strip)} · $playlist" to { vm.playSource(m.ch, src); state.menu = null }
+            }) { state.menu = GuideMenu.Player(m.ch) }
         }
         is GuideMenu.Sleep -> ContextMenu(stringResource(R.string.v13_sleep_timer), buildList {
             for (min in listOf(15, 30, 45, 60, 90, 120)) add(stringResource(R.string.v13_sleep_set, min) to { vm.player.sleepIn(min); state.menu = null })

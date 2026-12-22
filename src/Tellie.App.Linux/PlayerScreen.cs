@@ -545,6 +545,7 @@ public sealed partial class PlayerScreen : Panel
             new("Picture shape", Sub: AspectEntries),
             new(_vm.SleepLabel is { } left ? $"Sleep timer ({left})" : "Sleep timer", Sub: SleepEntries),
         };
+        if (_vm.Playback.Sources.Count > 1) entries.Insert(0, new MenuEntry("Source", Sub: SourceEntries));
         if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
             entries.Add(new MenuEntry(RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent));
         TvMenu.Show("More", entries);
@@ -558,6 +559,12 @@ public sealed partial class PlayerScreen : Panel
         _bufferWait = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _bufferWait.Tick += (_, _) => { _bufferWait?.Stop(); if (_vm.IsBuffering) _buffering.IsVisible = true; };
         _bufferWait.Start();
+    }
+
+    private IReadOnlyList<MenuEntry> SourceEntries()
+    {
+        var play = _vm.Playback;
+        return play.Sources.Select(s => new MenuEntry(s.Label, () => _ = play.PlaySourceAsync(s.Id), Ticked: s.Current, Current: s.Current)).ToList();
     }
 
     private IReadOnlyList<MenuEntry> SleepEntries()

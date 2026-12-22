@@ -179,4 +179,5 @@
     <string name="tt_fastext_watch">OK Titta</string>
     <string name="tt_fastext_options">Håll OK Alternativ</string>
     <string name="tt_fastext_menu">Tillbaka Meny</string>
+    <string name="live_menu_source">Källa</string>
 </resources>

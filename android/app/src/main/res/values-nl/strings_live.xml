@@ -179,4 +179,5 @@
     <string name="tt_fastext_watch">OK Kijken</string>
     <string name="tt_fastext_options">OK lang Opties</string>
     <string name="tt_fastext_menu">Terug Menu</string>
+    <string name="live_menu_source">Bron</string>
 </resources>
