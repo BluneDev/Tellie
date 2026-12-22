@@ -40,7 +40,7 @@ public partial class App : Application
             if (play != null)
                 desktop.MainWindow.Opened += async (_, _) =>
                 {
-                    await Task.Delay(1500); // the native video surface is made once the window is on screen
+                    await Task.Delay(500);
                     Services.GetRequiredService<ShellViewModel>().ShowFull();
                     Services.GetRequiredService<Tellie.App.Services.PlaybackService>().PlayFile(play, "Test picture");
                 };

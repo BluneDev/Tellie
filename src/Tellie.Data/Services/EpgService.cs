@@ -55,7 +55,7 @@ public sealed class EpgService
             foreach (var f in s.OpenSourceGuideFiles) wanted.Add((EpgShareBase + f, "EPGSHARE", PriorityFor(GuideKind.OpenSource, n++), f));
         if (await NeedsPlutoGuideAsync(p.Id)) wanted.Add((PlutoGuideUrl, PlutoOrigin, PlutoPriority(), PlutoName));
 
-        foreach (var w in wanted)
+        foreach (var w in wanted.DistinctBy(w => w.Url).ToList()) // one address, one source
         {
             var row = existing.FirstOrDefault(e => e.Url == w.Url);
             if (row == null) await _epg.SaveSourceAsync(new EpgSource { ProviderId = p.Id, Url = w.Url, Origin = w.Origin, Priority = w.Priority, Name = w.Name });
@@ -95,6 +95,16 @@ public sealed class EpgService
 
     /// <summary>Refreshes every enabled source that is due (or all when <paramref name="force"/>), then relinks the playlist. True when new guide data came in.</summary>
     public async Task<bool> RefreshAsync(long? providerId = null, bool force = false, CancellationToken ct = default)
+    {
+        // One at a time: upkeep and a sync can both ask, and two imports of one source would fight over the database.
+        await _refreshing.WaitAsync(ct);
+        try { return await RefreshOneAtATimeAsync(providerId, force, ct); }
+        finally { _refreshing.Release(); }
+    }
+
+    private readonly SemaphoreSlim _refreshing = new(1, 1);
+
+    private async Task<bool> RefreshOneAtATimeAsync(long? providerId, bool force, CancellationToken ct)
     {
         var s = _settings.Current;
         var providers = (await _providers.ListAsync(ct)).Where(p => p.Enabled && (providerId == null || p.Id == providerId)).ToList();

@@ -17,18 +17,18 @@ public sealed class RecordingRepository
         var args = new
         {
             r.Id, r.ProviderId, r.ChannelId, r.ChannelName, r.ChannelLogo, r.Title, r.Description, r.ScheduledStart, r.ScheduledEnd,
-            r.ProgrammeStart, r.ActualStart, r.ActualEnd, Status = (int)r.Status, r.StatusReason, r.Location, r.Bytes, r.PositionMs, r.StreamUrl,
+            r.ProgrammeStart, r.ActualStart, r.ActualEnd, Status = (int)r.Status, r.StatusReason, r.Location, r.Bytes, r.PositionMs, r.StreamUrl, r.AgeRating,
         };
         if (r.Id == 0)
             r.Id = await c.ExecuteScalarAsync<long>("""
-                INSERT INTO recording(providerId,channelId,channelName,channelLogo,title,description,scheduledStart,scheduledEnd,programmeStart,actualStart,actualEnd,status,statusReason,location,bytes,positionMs,streamUrl)
-                VALUES(@ProviderId,@ChannelId,@ChannelName,@ChannelLogo,@Title,@Description,@ScheduledStart,@ScheduledEnd,@ProgrammeStart,@ActualStart,@ActualEnd,@Status,@StatusReason,@Location,@Bytes,@PositionMs,@StreamUrl);
+                INSERT INTO recording(providerId,channelId,channelName,channelLogo,title,description,scheduledStart,scheduledEnd,programmeStart,actualStart,actualEnd,status,statusReason,location,bytes,positionMs,streamUrl,ageRating)
+                VALUES(@ProviderId,@ChannelId,@ChannelName,@ChannelLogo,@Title,@Description,@ScheduledStart,@ScheduledEnd,@ProgrammeStart,@ActualStart,@ActualEnd,@Status,@StatusReason,@Location,@Bytes,@PositionMs,@StreamUrl,@AgeRating);
                 SELECT last_insert_rowid();
                 """, args);
         else
             await c.ExecuteAsync("""
                 UPDATE recording SET channelName=@ChannelName,channelLogo=@ChannelLogo,title=@Title,description=@Description,scheduledStart=@ScheduledStart,scheduledEnd=@ScheduledEnd,
-                  programmeStart=@ProgrammeStart,actualStart=@ActualStart,actualEnd=@ActualEnd,status=@Status,statusReason=@StatusReason,location=@Location,bytes=@Bytes,positionMs=@PositionMs,streamUrl=@StreamUrl
+                  programmeStart=@ProgrammeStart,actualStart=@ActualStart,actualEnd=@ActualEnd,status=@Status,statusReason=@StatusReason,location=@Location,bytes=@Bytes,positionMs=@PositionMs,streamUrl=@StreamUrl,ageRating=@AgeRating
                 WHERE id=@Id
                 """, args);
         return r.Id;

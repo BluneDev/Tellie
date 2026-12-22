@@ -1,56 +1,165 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Tellie.App.Infrastructure;
+using Tellie.App.Services;
 using Tellie.App.ViewModels;
+using Tellie.Core.Models;
+using Tellie.Core.Recording;
+using Tellie.Data;
+using Tellie.Data.Services;
 
 namespace Tellie.App.Linux;
 
-/// <summary>Recordings: running, scheduled, finished and problem ones, grouped. Enter opens a menu for the one you are on.</summary>
-public sealed class RecordingsScreen : Grid
+/// <summary>Recordings, newest work first: press one to play it; right-click (or the menu key) for the rest. As <c>RecordingsView</c> on Windows.</summary>
+public sealed class RecordingsScreen : Panel, ITvPage
 {
     private readonly RecordingsViewModel _vm;
-    private readonly StackPanel _rows = new() { Spacing = 3 };
-    private readonly TextBlock _empty = new() { Text = "No recordings yet. Record a programme from the guide, or a live channel from the player's More menu.", FontSize = 17, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _info = new() { FontSize = 13 };
+    private readonly IServiceProvider? _services;
+    private readonly DockPanel _body = new() { Margin = new Thickness(50, 70, 50, 20) };
+    private readonly StackPanel _list = new();
+    private readonly StackPanel _saved = new();
+    private readonly TextBlock _empty = Tv.Muted("Nothing recorded or scheduled yet. Use the Record button while watching a channel, or choose a programme in the TV guide.", 15);
+    private readonly TextBlock _folder = Tv.Muted("", 11);
+    private readonly Button _openFolder;
+    private readonly List<(RecordingItem Item, PropertyChangedEventHandler Handler)> _watched = new();
+    private readonly Dictionary<string, TextBlock> _savedStatus = new();
+    private string _savedShape = "\0";
+    private List<RecordingRule> _ruleList = new();
+    private List<(Reminder Reminder, string Channel)> _reminders = new();
     private bool _queued;
 
-    public RecordingsScreen(RecordingsViewModel vm)
+    public RecordingsScreen(RecordingsViewModel vm, IServiceProvider? services = null)
     {
-        _vm = vm;
-        RowDefinitions = new RowDefinitions("Auto,*");
-        Margin = new Thickness(24, 8, 24, 12);
-        _info.Bind(TextBlock.ForegroundProperty, _info.GetResourceObservable("Dim"));
-        _empty.Bind(TextBlock.ForegroundProperty, _empty.GetResourceObservable("Dim"));
+        _vm = vm; _services = services;
+        this.Brush(BackgroundProperty, "TvPage");
+        Children.Add(_body);
 
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 0, 0, 10) };
-        var folder = new Button { Content = "Change folder…", Padding = new Thickness(16, 8) };
-        folder.Classes.Add("action");
-        folder.Click += (_, _) => _vm.ChooseFolderCommand.Execute(null);
-        top.Children.Add(folder);
-        top.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Center, Child = _info });
-        Children.Add(top);
-        var scroll = new ScrollViewer { Content = _rows };
-        SetRow(scroll, 1); Children.Add(scroll);
-        SetRow(_empty, 1); Children.Add(_empty);
+        var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        _openFolder = Tv.Button("pill", "Open folder", () => _vm.ShowInFolderCommand.Execute(null), new Thickness(12, 0, 0, 0));
+        DockPanel.SetDock(_openFolder, Dock.Right);
+        bottom.Children.Add(_openFolder);
+        _folder.VerticalAlignment = VerticalAlignment.Center;
+        bottom.Children.Add(_folder);
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        _body.Children.Add(bottom);
 
-        vm.Items.CollectionChanged += (_, _) => Queue();
-        vm.PropertyChanged += (_, _) => Queue();
-        AttachedToVisualTree += (_, _) => { _ = _vm.ReloadAsync(); Dispatcher.UIThread.Post(FocusFirst); };
-        Update();
+        _empty.TextWrapping = TextWrapping.Wrap;
+        _empty.IsVisible = false;
+        var scroll = new ScrollViewer { Content = Tv.Column(_list, _saved), Focusable = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden };
+        _body.Children.Add(new Panel { Children = { _empty, scroll } });
+
+        AttachedToVisualTree += (_, _) => Attach();
+        DetachedFromVisualTree += (_, _) => Detach();
     }
 
-    private void Queue()
+    private T? Service<T>() where T : class => _services?.GetService<T>();
+
+    private void Attach()
+    {
+        _vm.Items.CollectionChanged += ItemsChanged;
+        _vm.PropertyChanged += VmChanged;
+        if (Service<DownloadService>() is { } downloads) downloads.Changed += DownloadsChanged;
+        if (Service<RecordingService>() is { } recording) recording.Changed += RulesChanged;
+        _savedShape = "\0";
+        BuildList();
+        ShowFolder();
+        DownloadsChanged();
+        // Reminders are set elsewhere (the guide, SportsHub), so they are read again each time this page is shown.
+        RulesChanged();
+        _ = _vm.ReloadAsync();
+    }
+
+    private void Detach()
+    {
+        _vm.Items.CollectionChanged -= ItemsChanged;
+        _vm.PropertyChanged -= VmChanged;
+        if (Service<DownloadService>() is { } downloads) downloads.Changed -= DownloadsChanged;
+        if (Service<RecordingService>() is { } recording) recording.Changed -= RulesChanged;
+    }
+
+    private void ItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (_queued) return;
         _queued = true;
-        Dispatcher.UIThread.Post(() => { _queued = false; Update(); }, DispatcherPriority.DataBind);
+        Dispatcher.UIThread.Post(() => { _queued = false; BuildList(); DownloadsChanged(); });
     }
 
-    private void FocusFirst() => _rows.Children.OfType<Border>().FirstOrDefault(b => b.Focusable)?.Focus();
+    private void VmChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.UIThread.Post(() => { ShowFolder(); Empty(); });
+
+    private void ShowFolder() => _folder.Text = _vm.Folder + "   " + _vm.FreeSpace;
+
+    private void Empty()
+    {
+        var service = Service<DownloadService>();
+        _empty.IsVisible = _vm.IsEmpty && (service == null || service.Pending.Count == 0 && service.Finished().Count == 0) && _ruleList.Count == 0 && _reminders.Count == 0;
+    }
+
+    // ---- Recordings ------------------------------------------------------------------------------------------------
+
+    private void BuildList()
+    {
+        var focused = Tv.HasFocusWithin(_list) ? Focused?.Tag as string : null;
+        foreach (var (item, handler) in _watched) item.PropertyChanged -= handler;
+        _watched.Clear();
+        _list.Children.Clear();
+        foreach (var item in _vm.Items) _list.Children.Add(Row(item));
+        Empty();
+        if (focused != null) Tv.FocusLater(_list.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == focused) ?? _list.Children.OfType<Button>().FirstOrDefault());
+    }
+
+    private Control? Focused => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+
+    private Button Row(RecordingItem item)
+    {
+        var logo = new Panel { Width = 64, Height = 34, Margin = new Thickness(0, 0, 16, 0) };
+        logo.Children.Add(LogoImage.For(item.Logo, 128));
+        var state = Tv.Text("", 13).With(v: VerticalAlignment.Center, margin: new Thickness(16, 0, 0, 0));
+        var title = Tv.Text("", 16, FontWeight.Medium);
+        var line = Tv.Text("", 12, opacity: 0.75);
+        var panel = new DockPanel();
+        DockPanel.SetDock(logo, Dock.Left);
+        DockPanel.SetDock(state, Dock.Right);
+        panel.Children.Add(logo);
+        panel.Children.Add(state);
+        panel.Children.Add(Tv.Column(title, line).With(v: VerticalAlignment.Center));
+
+        void Fill()
+        {
+            title.Text = item.Title;
+            line.Text = item.Line;
+            state.Text = item.State;
+            if (item.IsActive) state.Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0x39, 0x35));
+            else state.ClearValue(TextBlock.ForegroundProperty);
+        }
+        Fill();
+        PropertyChangedEventHandler handler = (_, _) => Dispatcher.UIThread.Post(Fill);
+        item.PropertyChanged += handler;
+        _watched.Add((item, handler));
+
+        var button = Tv.Button("row", panel, () => { if (item.IsPlayable) _vm.PlayRecordingCommand.Execute(item); else Menu(item); });
+        button.Classes.Add("cell");
+        button.Height = 60;
+        button.Padding = new Thickness(16, 0, 17, 0);
+        button.DataContext = item;
+        button.Tag = "rec" + item.R.Id;
+        OnRightClick(button, () => Menu(item));
+        return button;
+    }
+
+    private static void OnRightClick(Button button, Action menu) => button.PointerReleased += (_, e) =>
+    {
+        if (e.InitialPressMouseButton != MouseButton.Right) return;
+        e.Handled = true;
+        menu();
+    };
 
     /// <summary>What can be done with a recording, in the order shown.</summary>
     public static IReadOnlyList<string> MenuFor(RecordingItem i)
@@ -58,60 +167,161 @@ public sealed class RecordingsScreen : Grid
         var list = new List<string>();
         if (i.IsPlayable) list.Add("Play");
         if (i.IsActive) list.Add("Stop recording");
-        if (i.R.Status is Tellie.Core.Models.RecStatus.Done or Tellie.Core.Models.RecStatus.Stopped) list.Add("Show in the folder");
-        list.Add("Remove");
+        if (i.IsPlayable) list.Add("Show in folder");
+        list.Add(i.IsScheduled ? "Cancel recording" : "Delete");
         return list;
     }
 
-    private async Task MenuAsync(RecordingItem item)
+    private void Menu(RecordingItem item) => TvMenu.Show(item.Title, MenuFor(item).Select(label => new MenuEntry(label, label switch
     {
-        var options = MenuFor(item);
-        var pick = await MenuDialog.ShowAsync(item.Title, options);
-        if (pick is not { } n) return;
-        switch (options[n])
+        "Play" => () => _vm.PlayRecordingCommand.Execute(item),
+        "Stop recording" => () => _vm.StopRecordingCommand.Execute(item),
+        "Show in folder" => () => _vm.ShowInFolderCommand.Execute(item),
+        _ => () => _ = _vm.DeleteCommand.ExecuteAsync(item),
+    })).ToList());
+
+    // ---- Rules, reminders and downloads ------------------------------------------------------------------------------
+
+    private async void RulesChanged()
+    {
+        if (Service<RecordingService>() is not { } recording) return;
+        try
         {
-            case "Play": _vm.PlayRecordingCommand.Execute(item); break;
-            case "Stop recording": _vm.StopRecordingCommand.Execute(item); break;
-            case "Show in the folder": _vm.ShowInFolderCommand.Execute(item); break;
-            case "Remove": await _vm.DeleteCommand.ExecuteAsync(item); break;
+            var rules = await recording.ListRulesAsync();
+            var index = Service<ChannelIndex>()!;
+            var list = new List<(Reminder, string)>();
+            foreach (var r in await Service<UserDataRepository>()!.GetRemindersAsync())
+                list.Add((r, r.ChannelId > 0 ? (await index.ByIdAsync(r.ChannelId))?.DisplayName ?? "" : ""));
+            Dispatcher.UIThread.Post(() => { _ruleList = rules; _reminders = list; DownloadsChanged(); });
         }
+        catch (Exception ex) { Service<StatusService>()?.Error("Could not read the recording rules: " + ex.Message); }
     }
 
-    private void Update()
+    private static string DescribeRule(RecordingRule r) =>
+        (r.Kind == RuleKind.Series ? "Every showing of " : "Anything with ") + $"“{r.Text}”" + (r.StartMinuteOfDay is { } m ? $" at {m / 60:00}:{m % 60:00}" : "");
+
+    private void DownloadsChanged()
     {
-        _rows.Children.Clear();
-        _empty.IsVisible = _vm.Items.Count == 0;
-        _info.Text = (_vm.Folder.Length > 0 ? "Saved in " + _vm.Folder : "") + (_vm.FreeSpace.Length > 0 ? "  ·  " + _vm.FreeSpace + " free" : "");
-        string? group = null;
-        foreach (var item in _vm.Items)
+        if (!Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(DownloadsChanged); return; }
+        var service = Service<DownloadService>();
+        var pending = service?.Pending.ToList() ?? new List<DownloadItem>();
+        var finished = service?.Finished().Where(f => pending.All(p => p.Path != f.FullName)).ToList() ?? new List<FileInfo>();
+        Empty();
+
+        // Rebuild only when a row appears, goes or changes state; progress is written into the rows that are there.
+        var shape = string.Join("|", pending.Select(p => p.Path + p.State)) + "/" + string.Join("|", finished.Select(f => f.FullName)) + "/" + string.Join("|", _ruleList.Select(r => r.Id + r.Text)) + "/" + string.Join("|", _reminders.Select(r => r.Reminder.Id + r.Reminder.Title));
+        if (shape == _savedShape)
         {
-            if (item.Group != group)
+            foreach (var p in pending) if (_savedStatus.TryGetValue(p.Path, out var text)) text.Text = p.Status;
+            return;
+        }
+        _savedShape = shape;
+        var focused = Tv.HasFocusWithin(_saved) ? Focused?.Tag as string : null;
+        _saved.Children.Clear();
+        _savedStatus.Clear();
+        void Heading(string text) => _saved.Children.Add(Tv.Text(text, 15, FontWeight.SemiBold).With(margin: new Thickness(0, 14, 0, 8)));
+        if (_ruleList.Count > 0)
+        {
+            Heading("Recording rules");
+            foreach (var rule in _ruleList)
             {
-                group = item.Group;
-                var h = new TextBlock { Text = group, FontSize = 14, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 12, 0, 4) };
-                h.Bind(TextBlock.ForegroundProperty, h.GetResourceObservable("Accent"));
-                _rows.Children.Add(h);
+                var r = rule;
+                void Remove() => TvMenu.Show(DescribeRule(r), new[] { new MenuEntry("Delete rule", () => _ = Service<RecordingService>()!.DeleteRuleAsync(r.Id)) });
+                SavedRow("rule" + r.Id, DescribeRule(r), r.Kind == RuleKind.Series ? "Series" : "Keyword", Remove, null);
             }
-            _rows.Children.Add(Row(item));
         }
+        if (_reminders.Count > 0)
+        {
+            Heading("Reminders");
+            foreach (var (reminder, channel) in _reminders)
+            {
+                var r = reminder;
+                var start = DateTimeOffset.FromUnixTimeMilliseconds(r.ProgrammeStart).LocalDateTime;
+                var when = (start.Date == DateTime.Today ? "Today" : start.Date == DateTime.Today.AddDays(1) ? "Tomorrow" : start.ToString("ddd d MMM")) + " " + start.ToString("HH:mm");
+                void Remove() => TvMenu.Show(r.Title, new[] { new MenuEntry("Remove reminder", async () =>
+                {
+                    await Service<UserDataRepository>()!.RemoveReminderAsync(r.ChannelId, r.ProgrammeStart);
+                    RulesChanged();
+                }) });
+                SavedRow("reminder" + r.Id, channel.Length > 0 ? $"{r.Title}  ·  {channel}" : r.Title, when, Remove, null);
+            }
+        }
+        if (service != null && pending.Count + finished.Count > 0)
+        {
+            Heading("Downloads");
+            foreach (var p in pending)
+            {
+                var item = p;
+                _savedStatus[p.Path] = SavedRow(p.Path, p.Title, p.Status, () => TvMenu.Show(item.Title, new[]
+                {
+                    new MenuEntry(item.State == DownloadState.Failed ? "Remove" : "Cancel download", () => service.Cancel(item)),
+                }), null);
+            }
+            foreach (var f in finished)
+            {
+                var file = f;
+                var title = Path.GetFileNameWithoutExtension(f.Name);
+                async void Play()
+                {
+                    // A download keeps no category or rating: "lock unrated" is what covers it here.
+                    if (!await Service<PlaybackService>()!.AllowVodAsync(null, "d:" + file.FullName, title)) return;
+                    Service<PlaybackService>()!.PlayFile(file.FullName, title); Service<IPlayerHost>()!.ShowFull();
+                }
+                void Menu() => TvMenu.Show(title, new[]
+                {
+                    new MenuEntry("Play", Play),
+                    new MenuEntry("Show in folder", () => OpenFolderOf(file)),
+                    new MenuEntry("Delete", () => DeleteDownload(file, title)),
+                });
+                SavedRow(f.FullName, title, BytesText.Format(f.Length), Play, Menu);
+            }
+        }
+        if (focused != null) Tv.FocusLater(_saved.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == focused) ?? _saved.Children.OfType<Button>().FirstOrDefault());
     }
 
-    private Border Row(RecordingItem item)
+    private TextBlock SavedRow(string key, string title, string status, Action press, Action? menu)
     {
-        var title = new TextBlock { Text = item.Title, FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable(item.IsProblem ? "Dim" : "TextBrush"));
-        var line = new TextBlock { Text = item.Line, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
-        line.Bind(TextBlock.ForegroundProperty, line.GetResourceObservable("Dim"));
-        var state = new TextBlock { Text = item.State + (item.Reason.Length > 0 ? " · " + item.Reason : ""), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-        state.Bind(TextBlock.ForegroundProperty, state.GetResourceObservable(item.IsActive ? "Accent" : "Dim"));
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        grid.Children.Add(new StackPanel { Children = { title, line } });
-        Grid.SetColumn(state, 1); grid.Children.Add(state);
-        var row = new Border { Focusable = true, Padding = new Thickness(16, 10), CornerRadius = new CornerRadius(8), Child = grid };
-        row.Classes.Add("setting");
-        row.KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { _ = MenuAsync(item); e.Handled = true; } };
-        row.PointerPressed += (_, e) => { row.Focus(); _ = MenuAsync(item); e.Handled = true; };
-        row.DoubleTapped += (_, _) => { if (item.IsPlayable) _vm.PlayRecordingCommand.Execute(item); };
-        return row;
+        var right = Tv.Text(status, 13).With(v: VerticalAlignment.Center, margin: new Thickness(16, 0, 0, 0));
+        var name = Tv.Text(title, 15, FontWeight.Medium).With(v: VerticalAlignment.Center);
+        DockPanel.SetDock(right, Dock.Right);
+        var panel = new DockPanel();
+        panel.Children.Add(right);
+        panel.Children.Add(name);
+        var button = Tv.Button("row", panel, press);
+        button.Classes.Add("cell");
+        button.Tag = key;
+        button.Height = 48;
+        button.Padding = new Thickness(16, 0, 17, 0);
+        OnRightClick(button, menu ?? press);
+        button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; (menu ?? press)(); } };
+        _saved.Children.Add(button);
+        return right;
     }
+
+    private void OpenFolderOf(FileInfo file)
+    {
+        try { Process.Start(new ProcessStartInfo(OperatingSystem.IsWindows() ? "explorer.exe" : "xdg-open", "\"" + file.DirectoryName + "\"") { UseShellExecute = false }); }
+        catch (Exception ex) { Service<StatusService>()?.Error("Could not open the folder: " + ex.Message); }
+    }
+
+    private void DeleteDownload(FileInfo file, string title)
+    {
+        if (!Dialogs.Confirm("Delete download", $"Delete \"{title}\" from disk?", "Delete", "Keep")) return;
+        try { file.Delete(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Service<StatusService>()?.Error("Could not delete it: " + ex.Message); }
+        DownloadsChanged();
+    }
+
+    // ---- Keys ----------------------------------------------------------------------------------------------------------
+
+    public bool HandleKey(Key key, KeyModifiers mods)
+    {
+        if (Focused is not Button { DataContext: RecordingItem item } || !Tv.HasFocusWithin(_list)) return false;
+        if (key == Key.Apps || (key == Key.F10 && mods == KeyModifiers.Shift)) { Menu(item); return true; }
+        if (key == Key.Delete) { _ = _vm.DeleteCommand.ExecuteAsync(item); return true; }
+        return false;
+    }
+
+    public void FocusDefault() =>
+        (_list.Children.OfType<Button>().FirstOrDefault() ?? _saved.Children.OfType<Button>().FirstOrDefault() ?? _openFolder).Focus(NavigationMethod.Directional);
 }

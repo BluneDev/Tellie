@@ -1,18 +1,17 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Tellie.App.Infrastructure;
 
 namespace Tellie.App.Linux;
 
-/// <summary>The Avalonia head's answer to the seams: the UI thread, and dialogs as small windows over the main window.</summary>
+/// <summary>The Avalonia head's answer to the seams: the UI thread, and dialogs drawn inside the main window (file pickers are the system's own, as on Windows).</summary>
 public sealed class AvaloniaUiBackend : IUiThread, IDialogHost
 {
-    /// <summary>Raised when a dialog window opens (tests answer it from here).</summary>
-    public event Action<Window>? DialogOpened;
+    /// <summary>Raised when a question opens (tests answer it from here).</summary>
+    public event Action<Control>? DialogOpened;
 
     public bool CheckAccess() => Dispatcher.UIThread.CheckAccess();
     public void Post(Action a) => Dispatcher.UIThread.Post(a);
@@ -30,35 +29,38 @@ public sealed class AvaloniaUiBackend : IUiThread, IDialogHost
         return task.GetAwaiter().GetResult();
     }
 
-    private Task<object?> Show(string title, string message, IEnumerable<(string Text, object? Value)> buttons, Control? extra = null, Func<object?>? read = null)
+    private Task<object?> Show(string title, string message, IEnumerable<(string Text, object? Value)> buttons, TextBox? box = null)
     {
         var done = new TaskCompletionSource<object?>();
-        var text = new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 480 };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        var body = new StackPanel { Spacing = 14, Margin = new Thickness(20) };
-        body.Children.Add(text);
-        if (extra != null) body.Children.Add(extra);
-        body.Children.Add(row);
-        var w = new Window
-        {
-            Title = title, Content = body, SizeToContent = SizeToContent.WidthAndHeight, CanResize = false,
-            WindowStartupLocation = Owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
-        };
-        w.Classes.Add("dialog");
+        var body = new StackPanel();
+        var heading = new TextBlock { Text = title, FontSize = 15, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+        heading.Classes.Add("ink-dim");
+        body.Children.Add(heading);
+        if (message.Length > 0) body.Children.Add(new TextBlock { Text = message, FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        if (box != null) body.Children.Add(box);
+        var frame = new Border { Width = 420, Padding = new Thickness(20), CornerRadius = new CornerRadius(12), Child = body };
+        frame.Bind(Border.BackgroundProperty, frame.GetResourceObservable("Menu"));
+
+        object? answer = null;
+        Overlay.Layer? layer = null;
+        Button? first = null;
         foreach (var (label, value) in buttons)
         {
-            var b = new Button { Content = label, MinWidth = 90 };
-            b.Click += (_, _) => { w.Tag = value is Func<object?> f ? f() : value; w.Close(); };
-            row.Children.Add(b);
+            var b = new Button { Content = label, Padding = new Thickness(14, 7), Margin = new Thickness(0, first == null ? 12 : 2, 0, 0), CornerRadius = new CornerRadius(8) };
+            b.Classes.Add("tv"); b.Classes.Add("item");
+            b.Click += (_, _) => { answer = value is Func<object?> f ? f() : value; layer?.Close(); };
+            body.Children.Add(b);
+            first ??= b;
         }
-        w.Closed += (_, _) => done.TrySetResult(w.Tag);
-        w.Opened += (_, _) => { if (extra != null) extra.Focus(); else (row.Children.FirstOrDefault() as Control)?.Focus(); };
-        DialogOpened?.Invoke(w);
-        if (Owner != null) _ = w.ShowDialog(Owner); else w.Show();
+        layer = Overlay.Show(frame, closeOnOutsideClick: false);
+        if (layer == null) return Task.FromResult<object?>(null);
+        layer.Closed += () => done.TrySetResult(answer);
+        if (box != null)
+            box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { answer = box.Text ?? ""; e.Handled = true; layer.Close(); } };
+        Overlay.FocusLater((Control?)box ?? first);
+        DialogOpened?.Invoke(frame);
         return done.Task;
     }
-
-
 
     public bool Confirm(string title, string message, string yes, string no) =>
         Run(() => Show(title, message, new (string, object?)[] { (yes, true), (no, false) })) is true;
@@ -68,7 +70,7 @@ public sealed class AvaloniaUiBackend : IUiThread, IDialogHost
 
     public string? Prompt(string title, string message, string initial, bool secret, string ok)
     {
-        var box = new TextBox { Text = initial, MinWidth = 320, PasswordChar = secret ? '•' : '\0' };
+        var box = new TextBox { Text = initial, FontSize = 14, PasswordChar = secret ? '•' : '\0' };
         return Run(() => Show(title, message, new (string, object?)[] { (ok, (Func<object?>)(() => box.Text ?? "")), ("Cancel", null) }, box)) as string;
     }
 

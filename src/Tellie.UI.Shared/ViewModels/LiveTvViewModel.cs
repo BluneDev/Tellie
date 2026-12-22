@@ -136,8 +136,16 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         finally { Loading = false; }
     }
 
+    private void RestoreOnceOpened()
+    {
+        if (_parental.AppLocked) return;
+        _parental.AppLockChanged -= RestoreOnceOpened;
+        Ui.Post(() => _ = RestoreLastAsync());
+    }
+
     private async Task RestoreLastAsync()
     {
+        if (_parental.AppLocked) { _parental.AppLockChanged += RestoreOnceOpened; return; } // waits for the door to open
         var s = _settings.Current;
         if (!s.LastChannelOnStart || s.LastLiveChannelId is not long id) return;
         var ch = await _index.ByIdAsync(id);
@@ -147,13 +155,24 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         if (ch.CategoryId is long cid && Categories.FirstOrDefault(c => c.Category?.Id == cid) is { } own) SelectedCategory = own;
         // Show it selected; start playing it, as the original app does on launch.
         SelectedChannel = _all.FirstOrDefault(c => c.Id == id) ?? new ChannelItem(ch, _favs.Contains(id));
-        if (!await _parental.NeedsPinAsync(ch)) await Play(SelectedChannel);
+        // Starting up asks for nothing: a locked or over-age channel waits to be chosen.
+        if (!await _parental.NeedsPinAsync(ch) && !await _play.RatedNowAsync(ch)) await Play(SelectedChannel);
     }
 
     partial void OnSelectedCategoryChanged(CategoryItem? value) { if (value != null) _ = LoadChannelsAsync(value); }
     partial void OnFilterChanged(string value) => ApplyFilter();
 
     /// <summary>Right-click on a category: takes it off the list. Settings → Categories brings it back.</summary>
+    /// <summary>Right-click on a category: its channels want the PIN, or no longer do.</summary>
+    public async Task ToggleCategoryLockAsync(CategoryItem item)
+    {
+        if (item.Category is not { } category) return;
+        if (!_parental.Enabled) { _status.Info("Set a PIN in Settings first."); return; }
+        if (!_parental.AllowChanges()) return;
+        await _parental.SetCategoryLockAsync(category.Id, !category.ParentalLock);
+        await LoadCategoriesAsync(first: false);
+    }
+
     public async Task HideCategoryAsync(CategoryItem item)
     {
         if (item.Category is not { } category) return;
@@ -273,7 +292,6 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     private async Task PlayProgramme(ProgrammeItem? p)
     {
         if (p == null || SelectedChannel == null) return;
-        if (_parental.NeedsPin(p.P) && !_parental.RequestUnlock("This programme is rated for older viewers.")) return;
         if (await _play.PlayProgrammeAsync(SelectedChannel.Channel, p.P)) _host.Dock();
     }
 
@@ -321,7 +339,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     {
         if (item == null) return;
         if (!_parental.Enabled) { _status.Info("Turn on parental controls in Settings first."); return; }
-        if (!_parental.IsUnlocked && !_parental.RequestUnlock("Enter your PIN to change locks.")) return;
+        if (!_parental.AllowChanges()) return;
         item.Channel.ParentalLock = !item.Channel.ParentalLock;
         await _cat.UpdateChannelAsync(item.Channel); _index.Invalidate();
         await ReloadSameAsync();

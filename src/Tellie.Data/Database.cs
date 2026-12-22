@@ -49,7 +49,7 @@ public sealed class Database
         }
     }
 
-    public const int SchemaVersion = 6;
+    public const int SchemaVersion = 7;
 
     /// <summary>Append new migrations; never edit a released one.</summary>
     private static readonly string[] Migrations =
@@ -179,5 +179,7 @@ public sealed class Database
           id INTEGER PRIMARY KEY AUTOINCREMENT, kind INTEGER NOT NULL, text TEXT NOT NULL,
           channelId INTEGER, startMinute INTEGER, enabled INTEGER NOT NULL DEFAULT 1);
         """,
+        // 7: the age rating of what was recorded, so playing it can ask for the PIN
+        "ALTER TABLE recording ADD COLUMN ageRating INTEGER;",
     };
 }

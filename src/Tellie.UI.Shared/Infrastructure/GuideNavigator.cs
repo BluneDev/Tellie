@@ -65,6 +65,19 @@ public sealed class GuideNavigator
         if (keep != null) SelectChannel(keep.Value);
     }
 
+    /// <summary>Puts the view somewhere else, as dragging or the wheel does: the cursor keeps its place on screen.</summary>
+    public void Show(int top, DateTime start)
+    {
+        top = Math.Clamp(top, 0, Math.Max(0, _channels.Count - Math.Max(1, VisibleRows)));
+        if (start < _now().AddDays(-7) || start > _now().AddDays(7)) start = WindowStart;
+        if (start != WindowStart) CursorTime = start > _now() ? start.AddMinutes(1) : _now();
+        Row = Math.Clamp(Row + (top - Top), 0, Math.Max(0, _channels.Count - 1));
+        (Top, WindowStart) = (top, start);
+    }
+
+    /// <summary>The same channels in a new order, while one is being carried by hand.</summary>
+    public void Reorder(IReadOnlyList<ChannelItem> channels, int row) { _channels = channels; Row = row; }
+
     public void SelectChannel(long id)
     {
         for (var i = 0; i < _channels.Count; i++) if (_channels[i].Id == id) { Row = i; break; }

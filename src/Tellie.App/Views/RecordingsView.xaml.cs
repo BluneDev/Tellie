@@ -160,7 +160,12 @@ public partial class RecordingsView : UserControl, ITvPage
         {
             var file = f;
             var title = System.IO.Path.GetFileNameWithoutExtension(f.Name);
-            void Play() { Service<PlaybackService>().PlayFile(file.FullName, title); Service<IPlayerHost>().ShowFull(); }
+            async void Play()
+            {
+                // A download keeps no category or rating: "lock unrated" is what covers it here.
+                if (!await Service<PlaybackService>().AllowVodAsync(null, "d:" + file.FullName, title)) return;
+                Service<PlaybackService>().PlayFile(file.FullName, title); Service<IPlayerHost>().ShowFull();
+            }
             void Menu() => TvMenu.Show(title, new[]
             {
                 new MenuEntry("Play", Play),

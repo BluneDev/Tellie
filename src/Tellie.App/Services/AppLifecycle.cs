@@ -70,6 +70,7 @@ public sealed class AppLifecycle
                 _settings.Update(x => x.TrayHintShown = true);
                 Tray.Notice("Tellie is still running in the background. To quit it, right-click this icon and choose Exit, or turn off Keep Running When Closed in Settings.");
             }
+            _parental.LockTheApp(); // the next person to open it needs the PIN
             Tray.HideToTray();
             return false;
         }

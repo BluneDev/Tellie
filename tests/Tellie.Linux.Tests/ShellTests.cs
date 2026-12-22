@@ -31,9 +31,13 @@ public class BackendTests
     public async Task Confirm_from_another_thread_returns_the_answer_without_blocking_the_ui()
     {
         var backend = new AvaloniaUiBackend();
+        var host = new Panel();
+        var window = new Window { Content = host };
+        Overlay.Attach(host);
+        window.Show();
         backend.DialogOpened += w => Dispatcher.UIThread.Post(() =>
         {
-            var buttons = ((w.Content as StackPanel)!.Children.OfType<StackPanel>().Last()).Children.OfType<Button>().ToList();
+            var buttons = ((StackPanel)((Border)w).Child!).Children.OfType<Button>().ToList();
             Assert.Equal(new[] { "Yes", "No" }, buttons.Select(b => (string)b.Content!));
             buttons[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         });
@@ -61,6 +65,33 @@ public class ShellWindowTests
         var w = new MainWindow(vm, services.GetRequiredService<PlayerService>(), services);
         w.Show();
         return (w, vm, services.GetRequiredService<SettingsStore>());
+    }
+
+    [AvaloniaFact]
+    public void A_locked_app_shows_only_the_number_pad_until_the_pin_is_typed()
+    {
+        var services = LinuxServices.Build();
+        var settings = services.GetRequiredService<SettingsStore>();
+        settings.Update(s => { s.PinHash = Tellie.Core.Security.Pin.Hash("1234"); s.ParentalOn = true; s.LockApp = true; });
+        try
+        {
+            var vm = services.GetRequiredService<ShellViewModel>();
+            var w = new MainWindow(vm, services.GetRequiredService<PlayerService>(), services);
+            w.Show();
+            Dispatcher.UIThread.RunJobs();
+            var cover = w.GetVisualDescendantsOf<LockCover>().Single();
+            Assert.True(cover.IsEffectivelyVisible);
+            void Press(Key key) { w.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key }); Dispatcher.UIThread.RunJobs(); }
+            foreach (var key in new[] { Key.D1, Key.D2, Key.D3, Key.D4 }) Press(key);
+            Assert.True(vm.Lock.Locked);
+            Assert.Equal("●●●●", vm.Lock.Dots);
+            vm.Lock.Submit();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(vm.Lock.Locked);
+            Assert.False(cover.IsEffectivelyVisible);
+            w.Close();
+        }
+        finally { settings.Update(s => { s.PinHash = null; s.ParentalOn = false; s.LockApp = false; }); }
     }
 
     [AvaloniaFact]
@@ -240,174 +271,133 @@ public class GuideControlTests
     }
 }
 
-public class SettingsScreenTests
+public class PlayerScreenTests
 {
-    private static (SettingsScreen Screen, SettingsViewModel Vm, PlaylistsViewModel Lists, ShellViewModel Shell) Open()
-    {
-        var services = LinuxServices.Build();
-        var vm = services.GetRequiredService<SettingsViewModel>();
-        var screen = new SettingsScreen(vm, services);
-        new Window { Content = screen, Width = 1280, Height = 760 }.Show();
-        return (screen, vm, services.GetRequiredService<PlaylistsViewModel>(), services.GetRequiredService<ShellViewModel>());
-    }
-
-    private static void Press(Control c, Key key) =>
-        c.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
-
-    [AvaloniaFact]
-    public void A_switch_flips_and_a_number_steps_within_its_limits()
-    {
-        var (_, vm, _, _) = Open();
-        var toggle = new SettingRowControl(vm, new SettingRow(SettingKind.Toggle, "Clock", nameof(SettingsViewModel.ShowClock)));
-        var before = vm.ShowClock;
-        Press(toggle, Key.Enter);
-        Assert.Equal(!before, vm.ShowClock);
-        Press(toggle, Key.Space);
-        Assert.Equal(before, vm.ShowClock);
-
-        var number = new SettingRowControl(vm, new SettingRow(SettingKind.Number, "Skip", nameof(SettingsViewModel.SkipSeconds), Min: 5, Max: 120, Step: 5));
-        vm.SkipSeconds = 10;
-        Press(number, Key.Right); Assert.Equal(15, vm.SkipSeconds);
-        Press(number, Key.Left); Press(number, Key.Left); Press(number, Key.Left); Assert.Equal(5, vm.SkipSeconds);
-    }
-
-    [AvaloniaFact]
-    public void A_choice_goes_to_the_next_value_with_right_and_back_with_left()
-    {
-        var (_, vm, _, _) = Open();
-        var row = new SettingRowControl(vm, new SettingRow(SettingKind.Choice, "Sort", nameof(SettingsViewModel.VodSort)));
-        var start = vm.VodSort;
-        Press(row, Key.Right);
-        Assert.NotEqual(start, vm.VodSort);
-        Press(row, Key.Left);
-        Assert.Equal(start, vm.VodSort);
-    }
-
-    [AvaloniaFact]
-    public void Choosing_a_group_shows_its_rows()
-    {
-        var (screen, _, _, _) = Open();
-        screen.Show("live");
-        var rows = screen.GetVisualDescendantsOf<SettingRowControl>().ToList();
-        Assert.Equal(SettingsPages.Groups.First(g => g.Key == "live").Rows.Count, rows.Count);
-        Assert.Equal("live", screen.Group);
-    }
-
-    [AvaloniaFact]
-    public void Add_a_source_opens_a_form_that_follows_the_kind_of_source()
-    {
-        var (screen, _, lists, _) = Open();
-        screen.Show("playlists");
-        lists.NewCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(screen.GetVisualDescendantsOf<TextBox>().Any(b => b.Watermark == "http://server:port"));
-        lists.SourceType = Tellie.Core.Models.ProviderType.Stalker;
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains(screen.GetVisualDescendantsOf<TextBox>(), b => b.Watermark == "00:1A:79:12:34:56");
-        lists.SourceType = Tellie.Core.Models.ProviderType.M3u;
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains(screen.GetVisualDescendantsOf<Button>(), b => (b.Content as string) == "Choose a file…");
-    }
-
-    [AvaloniaFact]
-    public async Task Saving_without_an_address_says_what_is_missing()
-    {
-        var (screen, _, lists, _) = Open();
-        lists.NewCommand.Execute(null);
-        await lists.SaveCommand.ExecuteAsync(null);
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal("Enter the server address.", lists.FormError);
-        Assert.Contains(screen.GetVisualDescendantsOf<TextBlock>(), t => t.Text == "Enter the server address.");
-    }
-
-    [AvaloniaFact]
-    public void A_request_for_the_playlists_opens_the_add_form_when_there_are_none()
-    {
-        var (screen, _, lists, shell) = Open();
-        lists.Items.Clear();
-        shell.SettingsRequest = "playlists";
-        var shown = screen.GetType().GetMethod("TakeRequest", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(screen, null);
-        Assert.Equal(true, shown);
-        Assert.True(lists.FormOpen);
-        Assert.Equal("playlists", screen.Group);
-    }
-}
-
-public class PlayerBarTests
-{
-    private static (PlayerBar Bar, PlayerViewModel Vm) Open()
+    private static (PlayerScreen Player, PlayerViewModel Vm) Open()
     {
         var services = LinuxServices.Build();
         var vm = services.GetRequiredService<PlayerViewModel>();
-        var bar = new PlayerBar(vm);
-        new Window { Content = bar, Width = 1200, Height = 200 }.Show();
-        return (bar, vm);
+        var player = new PlayerScreen(vm, services);
+        new Window { Content = player, Width = 960, Height = 540 }.Show();
+        player.Activate();
+        Dispatcher.UIThread.RunJobs();
+        return (player, vm);
     }
 
-    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+    private static object? Lit(Control c) => TopLevel.GetTopLevel(c)!.FocusManager!.GetFocusedElement();
 
-    [AvaloniaFact]
-    public void The_bar_shows_what_is_playing_and_follows_changes()
+    private static bool Press(PlayerScreen player, Key key)
     {
-        var (bar, vm) = Open();
-        vm.Title = "Harbour News 24"; vm.NowLine = "Business Tide";
+        var used = player.HandleKey(key, KeyModifiers.None);
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains("Harbour News 24", AllText(bar));
-        Assert.Contains("Business Tide", AllText(bar));
-        vm.Title = "Coastline One";
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains("Coastline One", AllText(bar));
+        return used;
     }
 
     [AvaloniaFact]
-    public void The_seek_bar_and_times_appear_only_for_something_that_can_be_sought()
+    public void The_controls_come_up_with_the_highlight_on_pause()
     {
-        var (bar, vm) = Open();
-        vm.CanSeek = false; Dispatcher.UIThread.RunJobs();
-        Assert.False(bar.SeekBar.IsVisible);
-        vm.CanSeek = true; vm.PositionMs = 725_000; vm.LengthMs = 5_400_000;
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(bar.SeekBar.IsVisible);
-        Assert.Contains("12:05", AllText(bar));
-        Assert.Contains("1:30:00", AllText(bar));
+        var (player, _) = Open();
+        Assert.True(player.ControlsShown);
+        Assert.Same(player.PlayButton, Lit(player));
+        Assert.Contains("Nothing is playing", AllText(player));
     }
 
     [AvaloniaFact]
-    public void The_play_button_says_what_it_will_do()
+    public void Arrows_move_between_the_buttons()
     {
-        var (bar, vm) = Open();
-        vm.IsPaused = false; Dispatcher.UIThread.RunJobs();
-        Assert.Equal("Pause", bar.PlayButton.Content);
-        vm.IsPaused = true; Dispatcher.UIThread.RunJobs();
-        Assert.Equal("Play", bar.PlayButton.Content);
+        var (player, _) = Open();
+        Assert.True(Press(player, Key.Right));
+        Assert.NotSame(player.PlayButton, Lit(player));
+        Assert.True(Press(player, Key.Left));
+        Assert.Same(player.PlayButton, Lit(player));
+    }
+
+    [AvaloniaFact]
+    public void Back_puts_the_controls_away_and_a_second_back_leaves()
+    {
+        var (player, vm) = Open();
+        vm.HasContent = true;
+        var left = false; vm.CloseRequested += () => left = true;
+        Press(player, Key.Escape);
+        Assert.False(player.ControlsShown);
+        Assert.False(left);
+        Press(player, Key.Escape);
+        Assert.True(left);
+    }
+
+    [AvaloniaFact]
+    public void Enter_brings_the_controls_back()
+    {
+        var (player, vm) = Open();
+        vm.HasContent = true;
+        Press(player, Key.Escape);
+        Assert.True(Press(player, Key.Enter));
+        Assert.True(player.ControlsShown);
     }
 
     [AvaloniaFact]
     public void A_flashed_message_shows_and_goes_when_empty()
     {
-        var (bar, vm) = Open();
+        var (player, vm) = Open();
         vm.Message = "Muted"; Dispatcher.UIThread.RunJobs();
-        Assert.Contains("Muted", AllText(bar));
+        Assert.Contains("Muted", AllText(player));
         vm.Message = ""; Dispatcher.UIThread.RunJobs();
-        Assert.DoesNotContain("Muted", AllText(bar));
+        Assert.DoesNotContain("Muted", AllText(player));
+    }
+
+    [AvaloniaFact]
+    public void Back_closes_the_volume_slider_before_anything_else()
+    {
+        var (player, vm) = Open();
+        vm.HasContent = true;
+        player.Peek(); Dispatcher.UIThread.RunJobs();
+        Assert.True(player.VolumeOpen);
+        Press(player, Key.Escape);
+        Assert.False(player.VolumeOpen);
+        Assert.True(player.ControlsShown);
+    }
+
+    [AvaloniaFact]
+    public void P_asks_for_the_pop_out_window()
+    {
+        var (player, vm) = Open();
+        vm.HasContent = true;
+        var asked = false; player.PopOutRequested = () => asked = true;
+        Assert.True(Press(player, Key.P));
+        Assert.True(asked);
     }
 
     [AvaloniaFact]
     public void The_back_button_asks_to_leave()
     {
-        var (bar, vm) = Open();
+        var (player, vm) = Open();
         var left = false; vm.CloseRequested += () => left = true;
-        bar.BackButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        player.BackButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.True(left);
     }
 
     [AvaloniaFact]
-    public void Live_television_has_a_live_marker_and_no_seek_bar()
+    public void The_more_menu_has_the_same_choices_as_on_Windows()
     {
-        var (bar, vm) = Open();
-        vm.IsLive = true; vm.CanSeek = false; Dispatcher.UIThread.RunJobs();
-        Assert.Contains("LIVE", AllText(bar));
-        Assert.False(bar.SeekBar.IsVisible);
+        var (player, _) = Open();
+        var host = new Panel();
+        var window = new Window { Content = host, Width = 960, Height = 540 };
+        Overlay.Attach(host);
+        window.Show();
+        player.ShowMoreMenu();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new[] { "Subtitles", "Audio", "Picture shape", "Sleep timer" }, TvMenu.Rows.Select(r => ((MenuEntry)r.Tag!).Label));
+        TvMenu.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_scoreboard_lists_scores_and_a_table_over_the_picture()
+    {
+        var (player, _) = Open();
+        player.PeekScoreboard(); Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Northgate Rovers", AllText(player.ScorePanel));
+        Assert.Contains("Pts", AllText(player.ScorePanel));
     }
 }
 
@@ -455,10 +445,10 @@ public class VodScreenTests
         var (screen, vm, tag) = await OpenAsync(Kind.Movie);
         await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
         await vm.Open(vm.Items.First(i => i.Name.EndsWith(tag)));
-        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Play"));
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "▶  Play"));
         Assert.Contains("fight", AllText(screen), StringComparison.OrdinalIgnoreCase);
         vm.CloseDetailCommand.Execute(null);
-        await Until(() => !screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Play"));
+        await Until(() => !screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "▶  Play"));
     }
 
     [AvaloniaFact]
@@ -468,7 +458,7 @@ public class VodScreenTests
         await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
         Assert.Contains("Harbour Lights " + tag, AllText(screen));
         await vm.Open(vm.Items.First(i => i.Name.EndsWith(tag)));
-        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Back"));
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "◀ Back"));
     }
 
     [AvaloniaFact]
@@ -480,113 +470,6 @@ public class VodScreenTests
         box.Text = "Night Tape " + tag;
         await Until(() => vm.Items.Count == 1);
         Assert.Equal("Night Tape " + tag, vm.Items[0].Name);
-    }
-}
-
-public class SearchScreenTests
-{
-    private static (SearchScreen Screen, SearchViewModel Vm) Open()
-    {
-        var services = LinuxServices.Build();
-        var vm = services.GetRequiredService<SearchViewModel>();
-        var screen = new SearchScreen(vm);
-        new Window { Content = screen, Width = 1200, Height = 700 }.Show();
-        return (screen, vm);
-    }
-
-    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
-
-    [AvaloniaFact]
-    public void Typing_sets_the_query()
-    {
-        var (screen, vm) = Open();
-        screen.GetVisualDescendantsOf<TextBox>().First().Text = "harbour";
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal("harbour", vm.Query);
-    }
-
-    [AvaloniaFact]
-    public void Results_are_listed_with_their_group_and_detail()
-    {
-        var (screen, vm) = Open();
-        vm.Results.Add(new SearchResult { Group = "Channels", Title = "Harbour News 24", Detail = "Channel 1", Badge = "LIVE", Target = new Channel() });
-        vm.Results.Add(new SearchResult { Group = "Movies", Title = "Harbour Lights", Detail = "2020", Badge = "MOVIE", Target = new Movie() });
-        Dispatcher.UIThread.RunJobs();
-        var text = AllText(screen);
-        Assert.Contains("Harbour News 24", text);
-        Assert.Contains("Channel 1", text);
-        Assert.Contains("Movies", text);
-    }
-
-    [AvaloniaFact]
-    public void The_four_kinds_can_be_switched_off_and_on()
-    {
-        var (screen, vm) = Open();
-        var boxes = screen.GetVisualDescendantsOf<CheckBox>().ToList();
-        Assert.Equal(4, boxes.Count);
-        boxes[0].IsChecked = false;
-        Assert.False(vm.IncludeChannels);
-    }
-
-    [AvaloniaFact]
-    public void The_summary_shows()
-    {
-        var (screen, vm) = Open();
-        vm.Summary = "3 results";
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains("3 results", AllText(screen));
-    }
-}
-
-public class RecordingsScreenTests
-{
-    private static (RecordingsScreen Screen, RecordingsViewModel Vm) Open()
-    {
-        var services = LinuxServices.Build();
-        var vm = services.GetRequiredService<RecordingsViewModel>();
-        var screen = new RecordingsScreen(vm);
-        new Window { Content = screen, Width = 1200, Height = 700 }.Show();
-        return (screen, vm);
-    }
-
-    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
-
-    private static RecordingItem Item(string title, RecStatus status) =>
-        new(new Recording { Title = title, ChannelName = "Coastline One", Status = status, ScheduledStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ScheduledEnd = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() });
-
-    [AvaloniaFact]
-    public void Recordings_are_listed_under_their_group()
-    {
-        var (screen, vm) = Open();
-        vm.Items.Clear();
-        vm.Items.Add(Item("Coast Tonight", RecStatus.Recording));
-        vm.Items.Add(Item("Quiz Night", RecStatus.Scheduled));
-        Dispatcher.UIThread.RunJobs();
-        var text = AllText(screen);
-        Assert.Contains("Coast Tonight", text);
-        Assert.Contains("Quiz Night", text);
-        Assert.Contains("Recording now", text);
-        Assert.Contains("Scheduled", text);
-    }
-
-    [AvaloniaFact]
-    public void With_none_it_says_so()
-    {
-        var (screen, vm) = Open();
-        vm.Items.Clear(); vm.IsEmpty = true;
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains("No recordings", AllText(screen));
-    }
-
-    [AvaloniaFact]
-    public void A_running_recording_offers_stop_and_delete_in_its_menu()
-    {
-        var (screen, vm) = Open();
-        vm.Items.Clear();
-        var item = Item("Coast Tonight", RecStatus.Recording);
-        Assert.Equal(new[] { "Stop recording", "Remove" }, RecordingsScreen.MenuFor(item));
-        Assert.Equal(new[] { "Remove" }, RecordingsScreen.MenuFor(Item("Quiz Night", RecStatus.Scheduled)));
-        Assert.Contains("Show in the folder", RecordingsScreen.MenuFor(Item("Old", RecStatus.Done)));
     }
 }
 
@@ -602,52 +485,21 @@ public class SportsScreenTests
     }
 
     [AvaloniaFact]
-    public async Task Following_lists_competitions_and_toggling_one_follows_it()
+    public async Task The_settings_page_lists_competitions_to_follow()
     {
         var services = LinuxServices.Build();
         var vm = services.GetRequiredService<SportsViewModel>();
         var screen = new SportsScreen(vm);
-        new Window { Content = screen, Width = 1280, Height = 760 }.Show();
-        var tabs = screen.GetVisualDescendantsOf<Button>().ToList();
-        Assert.Equal(new[] { "Home", "Games", "Fixtures", "Tables", "Following" }, tabs.Take(5).Select(b => (string)b.Content!));
-        tabs.First(b => (string)b.Content! == "Following").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await Until(() => AllText(screen).Contains("Competitions in"));
-        var league = vm.Leagues[0];
-        Assert.Contains(league.Name, AllText(screen));
-        var before = vm.IsFavouriteLeague(league);
-        vm.ToggleFavouriteLeagueCommand.Execute(league);
-        Assert.NotEqual(before, vm.IsFavouriteLeague(league));
-        vm.ToggleFavouriteLeagueCommand.Execute(league);
-    }
-
-    [Fact]
-    public void A_game_with_no_channel_says_so()
-    {
-        var g = new Tellie.Core.Sports.Game("1", "soccer/eng.1", "Premier League", DateTimeOffset.UtcNow.AddDays(-1), Tellie.Core.Sports.GameState.Post, "FT",
-            new("1", "A", "A", "1", null, true), new("2", "B", "B", "0", null, false), Array.Empty<string>(), null);
-        var item = new GameItem(g, false, Array.Empty<Channel>(), false, false);
-        Assert.Equal(new[] { "No channel of yours shows this game" }, SportsScreen.MenuFor(item));
-    }
-}
-
-public class ProgrammeMenuTests
-{
-    private static Tellie.Core.Models.Programme P(int startMin, int stopMin) =>
-        new() { Title = "T", Start = DateTimeOffset.UtcNow.AddMinutes(startMin).ToUnixTimeMilliseconds(), Stop = DateTimeOffset.UtcNow.AddMinutes(stopMin).ToUnixTimeMilliseconds() };
-
-    [Fact]
-    public void A_programme_to_come_offers_a_reminder_and_recording()
-    {
-        var o = LiveScreen.MenuFor(P(30, 60), false, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow);
-        Assert.Equal(new[] { "Remind me when it starts", "Record this programme" }, o);
-    }
-
-    [Fact]
-    public void A_programme_with_a_reminder_offers_to_remove_it_and_one_on_now_can_be_watched()
-    {
-        Assert.Contains("Remove the reminder", LiveScreen.MenuFor(P(30, 60), true, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow));
-        Assert.Equal("Watch now", LiveScreen.MenuFor(P(-10, 20), false, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow)[0]);
-        Assert.Equal(new[] { "Play from catch-up", "Save from catch-up" }, LiveScreen.MenuFor(P(-60, -30), false, Tellie.Core.Recording.GuideMark.None, DateTimeOffset.UtcNow));
+        new Window { Content = screen, Width = 960, Height = 540 }.Show();
+        Button Named(string label) => screen.GetVisualDescendantsOf<Button>().First(b => (b.Content as string) == label);
+        void Click(string label) => Named(label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "SportsHub settings"));
+        foreach (var tab in new[] { "My Sport", "Games", "Standings" }) Assert.NotNull(Named(tab));
+        Click("SportsHub settings");
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "My competitions"));
+        Click("My competitions");
+        await Until(() => AllText(screen).Contains(vm.Leagues[0].Name));
+        Assert.True(screen.HandleBack()); // back to the home page
     }
 }
 
@@ -659,7 +511,282 @@ public class SportsLineTests
     [Fact]
     public void Scores_show_only_once_a_game_has_started()
     {
-        Assert.Equal("Chelsea  v  Villa", SportsScreen.Line(Item(Tellie.Core.Sports.GameState.Pre)));
-        Assert.Equal("Chelsea  2  v  1  Villa", SportsScreen.Line(Item(Tellie.Core.Sports.GameState.Post)));
+        Assert.Equal("v", SportsScreen.Score(Item(Tellie.Core.Sports.GameState.Pre)));
+        Assert.Equal("2 – 1", SportsScreen.Score(Item(Tellie.Core.Sports.GameState.Post)));
+    }
+}
+
+public class SearchScreenTests
+{
+    private static (SearchScreen Screen, SearchViewModel Vm) Open()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<SearchViewModel>();
+        var screen = new SearchScreen(vm);
+        new Window { Content = screen, Width = 960, Height = 540 }.Show();
+        return (screen, vm);
+    }
+
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    [AvaloniaFact]
+    public void Typing_sets_the_query_and_back_clears_it()
+    {
+        var (screen, vm) = Open();
+        var box = screen.GetVisualDescendantsOf<TextBox>().First();
+        box.Text = "harbour";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("harbour", vm.Query);
+        Assert.True(screen.HandleBack());
+        Dispatcher.UIThread.RunJobs(); // the box reports its change afterwards
+        Assert.Equal("", vm.Query);
+        Assert.False(screen.HandleBack());
+    }
+
+    [AvaloniaFact]
+    public void Results_are_shown_as_tiles_under_their_kind()
+    {
+        var (screen, vm) = Open();
+        screen.GetVisualDescendantsOf<TextBox>().First().Text = "harbour";
+        vm.Results.Add(new SearchResult { Group = "Channels", Title = "Harbour News 24", Detail = "Channel 1", Badge = "LIVE", Target = new Channel() });
+        vm.Results.Add(new SearchResult { Group = "Movies", Title = "Harbour Lights", Detail = "2020", Badge = "MOVIE", Target = new Movie() });
+        Dispatcher.UIThread.RunJobs();
+        var text = AllText(screen);
+        Assert.Contains("Harbour News 24", text);
+        Assert.Contains("Channel 1", text);
+        Assert.Contains("Harbour Lights", text);
+        Assert.Contains("No series found", text);
+    }
+
+    [AvaloniaFact]
+    public void The_filter_offers_the_four_kinds()
+    {
+        var (screen, vm) = Open();
+        var host = new Panel();
+        new Window { Content = host, Width = 960, Height = 540 }.Show();
+        Overlay.Attach(host);
+        screen.GetVisualDescendantsOf<Button>().First(b => b.Content as string == "Filter ▾").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(4, TvMenu.Rows.Count);
+        TvMenu.Rows[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.False(vm.IncludeChannels);
+    }
+}
+
+public class RecordingsScreenTests
+{
+    private static (RecordingsScreen Screen, RecordingsViewModel Vm) Open()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<RecordingsViewModel>();
+        var screen = new RecordingsScreen(vm);
+        new Window { Content = screen, Width = 960, Height = 540 }.Show();
+        return (screen, vm);
+    }
+
+    private static string AllText(Control c) => string.Join("|", c.GetVisualDescendantsOf<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text));
+
+    private static RecordingItem Item(string title, RecStatus status) =>
+        new(new Recording { Title = title, ChannelName = "Coastline One", Status = status, ScheduledStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ScheduledEnd = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds() });
+
+    [AvaloniaFact]
+    public void Recordings_are_listed_with_their_state()
+    {
+        var (screen, vm) = Open();
+        vm.Items.Clear();
+        vm.Items.Add(Item("Coast Tonight", RecStatus.Recording));
+        vm.Items.Add(Item("Quiz Night", RecStatus.Scheduled));
+        Dispatcher.UIThread.RunJobs();
+        var text = AllText(screen);
+        Assert.Contains("Coast Tonight", text);
+        Assert.Contains("Quiz Night", text);
+        Assert.Contains("Recording · ends", text);
+        Assert.Contains("Scheduled", text);
+    }
+
+    [AvaloniaFact]
+    public void With_none_it_says_so()
+    {
+        var (screen, vm) = Open();
+        vm.Items.Clear(); vm.IsEmpty = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Nothing recorded or scheduled yet", AllText(screen));
+    }
+
+    [AvaloniaFact]
+    public void The_menu_depends_on_the_state()
+    {
+        Assert.Equal(new[] { "Stop recording", "Delete" }, RecordingsScreen.MenuFor(Item("Coast Tonight", RecStatus.Recording)));
+        Assert.Equal(new[] { "Cancel recording" }, RecordingsScreen.MenuFor(Item("Quiz Night", RecStatus.Scheduled)));
+        Assert.Equal(new[] { "Delete" }, RecordingsScreen.MenuFor(Item("Old", RecStatus.Failed)));
+    }
+}
+
+public class SettingsScreenTests
+{
+    private static (SettingsScreen Screen, SettingsViewModel Vm, PlaylistsViewModel Lists, ShellViewModel Shell) Open()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<SettingsViewModel>();
+        var screen = new SettingsScreen(vm, services);
+        new Window { Content = screen, Width = 960, Height = 540 }.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (screen, vm, services.GetRequiredService<PlaylistsViewModel>(), services.GetRequiredService<ShellViewModel>());
+    }
+
+    private static Button Row(SettingsScreen screen, string tag) => screen.GetVisualDescendantsOf<Button>().First(b => b.Tag as string == tag);
+
+    private static void Click(Button b)
+    {
+        b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static bool Shows(SettingsScreen screen, string text) => screen.GetVisualDescendantsOf<TextBlock>().Any(t => t.Text == text);
+
+    [AvaloniaFact]
+    public void A_switch_row_flips_the_setting()
+    {
+        var (screen, vm, _, _) = Open();
+        screen.Show("appearance");
+        var before = vm.Clock24h;
+        Click(Row(screen, "24-Hour Clock"));
+        Assert.Equal(!before, vm.Clock24h);
+        Click(Row(screen, "24-Hour Clock")); // redrawn with the new value
+        Assert.Equal(before, vm.Clock24h);
+    }
+
+    [AvaloniaFact]
+    public void A_choice_row_offers_its_values_in_a_menu()
+    {
+        var (screen, vm, _, _) = Open();
+        var host = new Panel();
+        new Window { Content = host, Width = 960, Height = 540 }.Show();
+        Overlay.Attach(host);
+        screen.Show("parental");
+        Click(Row(screen, "Age Limit"));
+        Assert.Contains(TvMenu.Rows, r => ((MenuEntry)r.Tag!).Label == "15");
+        Click(TvMenu.Rows.First(r => ((MenuEntry)r.Tag!).Label == "15"));
+        Assert.Equal(15, vm.AgeLimit);
+        vm.AgeLimit = 18;
+    }
+
+    [AvaloniaFact]
+    public void Every_group_has_rows_and_back_leaves_a_page_inside_one()
+    {
+        var (screen, _, _, _) = Open();
+        foreach (var key in new[] { "playlists", "channels", "live", "guide", "vod", "sports", "recording", "picture", "appearance", "remote", "parental", "app", "backup", "sync", "about" })
+        {
+            screen.Show(key);
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEmpty(screen.GetVisualDescendantsOf<Button>().Where(b => b.Classes.Contains("row")));
+        }
+        screen.Show("appearance");
+        Click(Row(screen, "themes"));
+        Assert.True(Shows(screen, "Theme"));
+        Assert.True(screen.HandleBack());
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Row(screen, "themes"));
+    }
+
+    [AvaloniaFact]
+    public void Add_playlist_opens_a_form_that_follows_the_kind_of_source()
+    {
+        var (screen, _, lists, _) = Open();
+        screen.Show("playlists");
+        Click(Row(screen, "Add Playlist"));
+        Assert.True(Shows(screen, "Server address"));
+        lists.SourceType = Tellie.Core.Models.ProviderType.Stalker;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Shows(screen, "MAC address of your box, like 00:1A:79:12:34:56"));
+        lists.SourceType = Tellie.Core.Models.ProviderType.M3u;
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Row(screen, "file"));
+    }
+
+    [AvaloniaFact]
+    public async Task Saving_without_an_address_says_what_is_missing()
+    {
+        var (screen, _, lists, _) = Open();
+        lists.NewCommand.Execute(null);
+        await lists.SaveCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Enter the server address.", lists.FormError);
+        Assert.True(Shows(screen, "Enter the server address."));
+    }
+
+    [AvaloniaFact]
+    public void A_request_for_the_playlists_opens_the_add_form_when_there_are_none()
+    {
+        var (screen, _, lists, shell) = Open();
+        lists.Items.Clear();
+        shell.SettingsRequest = "playlists";
+        var shown = screen.GetType().GetMethod("TakeRequest", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(screen, null);
+        Assert.Equal(true, shown);
+        Assert.True(lists.FormOpen);
+        Assert.Equal("playlists", screen.Group);
+    }
+}
+
+public class KeepPlayingTests
+{
+    /// <summary>A server that takes the call and never answers, so a film stays "opening" for as long as the test wants.</summary>
+    private sealed class Silent : IDisposable
+    {
+        private readonly System.Net.Sockets.TcpListener _listener = new(System.Net.IPAddress.Loopback, 0);
+        public Silent() => _listener.Start();
+        public string Url => $"http://127.0.0.1:{((System.Net.IPEndPoint)_listener.LocalEndpoint).Port}/film.mp4";
+        public void Dispose() => _listener.Stop();
+    }
+
+    private static async Task<(MainWindow Window, ShellViewModel Vm, Tellie.App.Services.PlaybackService Playback)> WatchingAFilm(Silent server, bool keep)
+    {
+        var services = LinuxServices.Build();
+        services.GetRequiredService<SettingsStore>().Update(s => s.KeepPlayingVod = keep);
+        var providers = services.GetRequiredService<Tellie.Data.ProviderRepository>();
+        var id = await providers.SaveAsync(new Provider { Name = "Films " + Guid.NewGuid().ToString("N")[..6], Url = "http://h" });
+        var vm = services.GetRequiredService<ShellViewModel>();
+        var window = new MainWindow(vm, services.GetRequiredService<PlayerService>(), services) { Width = 960, Height = 540 };
+        window.Show();
+        var playback = services.GetRequiredService<Tellie.App.Services.PlaybackService>();
+        Assert.True(await playback.PlayMovieAsync(new Movie { Id = 1, ProviderId = id, RemoteId = "m1", Name = "The Long Film", StreamUrl = server.Url }, resume: false));
+        vm.ShowFull();
+        Dispatcher.UIThread.RunJobs();
+        return (window, vm, playback);
+    }
+
+    [AvaloniaFact]
+    public async Task Leaving_a_film_keeps_it_playing_with_a_stop_button()
+    {
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        vm.Selected = vm.Pages.First(p => p.Key == "movies");
+        vm.ShowFull(); Dispatcher.UIThread.RunJobs();
+        vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        Assert.Equal("The Long Film", playback.Current?.Title);
+        Assert.NotNull(window.StopButton);
+        Assert.True(window.StopButton!.IsVisible);
+        window.StopButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(playback.Current);
+        Assert.False(window.StopButton.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task With_the_setting_off_leaving_a_film_stops_it()
+    {
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: false);
+        try
+        {
+            vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            Assert.Null(playback.Current);
+        }
+        finally
+        {
+            LinuxServices.Build().GetRequiredService<SettingsStore>().Update(s => s.KeepPlayingVod = true);
+            playback.Stop(); window.Close();
+        }
     }
 }

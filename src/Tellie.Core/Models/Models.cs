@@ -252,6 +252,8 @@ public sealed class Recording
     public long Bytes { get; set; }
     public long PositionMs { get; set; }
     public string? StreamUrl { get; set; }
+    /// <summary>From the guide, kept here because the guide is thrown away long before the recording is.</summary>
+    public int? AgeRating { get; set; }
 }
 
 public sealed class Reminder

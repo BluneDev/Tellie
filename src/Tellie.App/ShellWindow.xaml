@@ -39,6 +39,9 @@
                     CornerRadius="10" Background="{DynamicResource TvMenu}" MaxWidth="560" IsHitTestVisible="False">
                 <TextBlock x:Name="ToastText" TextWrapping="Wrap" FontSize="13"/>
             </Border>
+
+            <!-- Over everything while the app is locked behind the PIN. -->
+            <Grid x:Name="LockHost" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True"/>
         </Grid>
 
         <StackPanel x:Name="CaptionButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"

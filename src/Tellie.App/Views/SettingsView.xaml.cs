@@ -269,6 +269,7 @@ public partial class SettingsView : UserControl, ITvPage
             case "playlist": BuildPlaylist(); return;
             case "guides": BuildGuideFiles(); return;
             case "hidden": BuildHidden(); return;
+            case "locks": BuildLocks(); return;
             case "categories": BuildCategories("Live TV Categories", vm => vm.Categories, "channel"); return;
             case "moviecategories": BuildCategories("Movie Categories", vm => vm.MovieCategories, "film"); return;
             case "seriescategories": BuildCategories("Series Categories", vm => vm.SeriesCategories, "series"); return;
@@ -358,6 +359,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Choice("Poster Size", "Smaller posters show more at once", All<PosterSize>().Select(o => (o.Item1, o.Item2)), vm.PosterSize, v => vm.PosterSize = v);
                 Heading("Watching");
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
+                Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);
                 Note("To show, hide or rename categories, go to Channels & Categories.");
                 break;
 
@@ -461,19 +463,22 @@ public partial class SettingsView : UserControl, ITvPage
 
             case "parental":
                 Heading("PIN");
-                Note("A PIN locks adult categories, channels you mark as locked and programmes rated above the age limit. It is stored as a salted hash on this PC and is never put in a backup.");
+                Note("The PIN can lock the whole of Tellie, or only what you choose below. A backup word opens it too if the PIN is forgotten. Both are stored as salted hashes on this PC and are never put in a backup.");
                 Row(vm.HasPin ? "Change PIN" : "Set a PIN", vm.HasPin ? "Parental controls are on" : "Parental controls are off", null, () => { vm.SetPinCommand.Execute(null); Queue(); }, "pin");
                 if (vm.HasPin)
                 {
                     Row("Turn Off", "Remove the PIN", null, () => { vm.RemovePinCommand.Execute(null); Queue(); });
                     Row("Lock Now", "Ask for the PIN again straight away", null, () => vm.LockNowCommand.Execute(null));
                 }
-                // "Always" lasts no longer than "App", so only the two that differ are offered.
-                Choice("Stay Unlocked", "After entering the PIN", new[] { ("Until you exit Tellie", UnlockFor.App), ("For one hour", UnlockFor.Hour) },
-                    vm.UnlockFor == UnlockFor.Always ? UnlockFor.App : vm.UnlockFor, v => vm.UnlockFor = v);
+                Toggle("Lock the Whole App", "Ask for the PIN to open Tellie at all, and again after it has been closed to the background", vm.LockApp, v => vm.LockApp = v);
                 Heading("What is Locked");
-                Numbers("Age Limit", "Programmes rated at or above this need the PIN", new[] { 0, 7, 12, 15, 16, 18, 21 }, a => a == 0 ? "Off" : $"{a}+", vm.AgeLimit, v => vm.AgeLimit = v);
-                Toggle("Lock Unrated Programmes", "Treat programmes with no rating as locked", vm.LockUnrated, v => vm.LockUnrated = v);
+                Note("To lock a single channel, right-click it in the guide.");
+                if (vm.HasPin) Go("Locked Categories", "Live TV, film and series categories that need the PIN", () => _ = OpenLocksAsync(), "locks");
+                // "Always" lasts no longer than "App", so only the two that differ are offered.
+                Choice("Stay Unlocked", "After the PIN for something locked. A title over the age limit or unrated asks each time", new[] { ("Until you exit Tellie", UnlockFor.App), ("For one hour", UnlockFor.Hour) },
+                    vm.UnlockFor == UnlockFor.Always ? UnlockFor.App : vm.UnlockFor, v => vm.UnlockFor = v);
+                Numbers("Age Limit", "Programmes rated above this need the PIN", new[] { 0, 7, 12, 15, 16, 18 }, a => a == 0 ? "Off" : a.ToString(), vm.AgeLimit, v => vm.AgeLimit = v);
+                Toggle("Lock Unrated", "Anything with no age rating needs the PIN. Most films and series carry none, so they would all ask", vm.LockUnrated, v => vm.LockUnrated = v);
                 Toggle("Lock Settings", "Ask for the PIN to open this screen", vm.LockSettings, v => vm.LockSettings = v);
                 Heading("Adult Content");
                 Toggle("Hide Adult Content", "Leaves XXX and adult categories and titles out of Movies, Series, the category lists and search. It goes by names, so a few may slip through. Turning it off asks for the PIN when there is one", vm.HideAdult, v => vm.HideAdult = v);
@@ -733,6 +738,55 @@ public partial class SettingsView : UserControl, ITvPage
         });
         row.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
         row.KeyDown += (_, e) => { if (e.Key == Key.Apps) { e.Handled = true; Menu(); } };
+        return row;
+    }
+
+    private async Task OpenLocksAsync()
+    {
+        _categoryFilter = "";
+        if (await _vm!.OpenLocksAsync()) Open("locks");
+    }
+
+    private void BuildLocks()
+    {
+        var vm = _vm!;
+        var rows = new List<(CategoryChoice Category, Button Row, TextBlock Heading)>();
+        bool Matches(CategoryChoice c) => _categoryFilter.Length == 0 || c.Name.Contains(_categoryFilter, StringComparison.OrdinalIgnoreCase);
+        void Filter()
+        {
+            foreach (var (category, row, _) in rows) row.Visibility = Matches(category) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var group in rows.GroupBy(r => r.Heading)) group.Key.Visibility = group.Any(r => Matches(r.Category)) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        Title("Locked Categories");
+        if (vm.Categories.Count + vm.MovieCategories.Count + vm.SeriesCategories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }
+        Note("Switched on, what is in the category needs the PIN, wherever it is opened from.");
+        Label("Search categories");
+        var search = Field(_categoryFilter, "locksearch", text => { _categoryFilter = text.Trim(); Filter(); });
+        foreach (var (title, list) in new[] { ("Live TV", vm.Categories), ("Movies", vm.MovieCategories), ("Series", vm.SeriesCategories) })
+        {
+            if (list.Count == 0) continue;
+            Heading(title);
+            var heading = (TextBlock)Rows.Children[^1];
+            foreach (var c in list) rows.Add((c, LockRow(c), heading));
+        }
+        Filter();
+        if (_categoryFilter.Length > 0) search.CaretIndex = search.Text.Length;
+    }
+
+    private Button LockRow(CategoryChoice category)
+    {
+        Button? row = null;
+        row = Row(category.Name, null, Tv.Switch(category.Locked), async () =>
+        {
+            await _vm!.LockCategoryAsync(category, !category.Locked);
+            var content = (DockPanel)row!.Content;
+            var old = (FrameworkElement)content.Children[0];
+            var now = Tv.Switch(category.Locked);
+            DockPanel.SetDock(now, Dock.Right);
+            now.Margin = old.Margin;
+            content.Children.RemoveAt(0);
+            content.Children.Insert(0, now);
+        }, "lock" + category.Id);
         return row;
     }
 

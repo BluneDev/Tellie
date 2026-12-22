@@ -180,6 +180,25 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
     public Task ReorderCategoriesAsync(
 IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order, _cat);
 
+    /// <summary>Plays the downloaded file of the film or series on show, under the same locks as streaming it.</summary>
+    public async Task PlayDownloadAsync(string path, string title)
+    {
+        var key = Movie != null ? $"m:{Movie.Id}" : $"s:{Series?.Id}";
+        if (!await _play.AllowVodAsync(Movie?.CategoryId ?? Series?.CategoryId, key, Movie?.Name ?? Series?.Name ?? title)) return;
+        _play.PlayFile(path, title);
+        _host.ShowFull();
+    }
+
+    public async Task ToggleCategoryLockAsync(CategoryItem item)
+    {
+        if (item.Category is not { } category) return;
+        if (!_parental.Enabled) { _status.Info("Set a PIN in Settings first."); return; }
+        if (!_parental.AllowChanges()) return;
+        await _parental.SetCategoryLockAsync(category.Id, !category.ParentalLock);
+        if (SelectedCategory?.Key == item.Key && !category.ParentalLock) SelectedCategory = Categories.FirstOrDefault(c => c.Key == "all"); // or it would ask straight back
+        await LoadCategoriesAsync();
+    }
+
     public async Task HideCategoryAsync(CategoryItem item)
     {
         if (item.Category is not { } category) return;

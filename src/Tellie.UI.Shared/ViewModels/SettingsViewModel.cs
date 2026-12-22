@@ -50,6 +50,8 @@ public sealed class CategoryChoice
     public string Name { get; set; } = "";
     public int Count { get; init; }
     public bool Shown { get; set; }
+    /// <summary>The PIN is wanted to watch what is in it.</summary>
+    public bool Locked { get; set; }
 }
 
 /// <summary>Every setting reads from and writes to the settings file straight away, so there is no Save button to forget.</summary>
@@ -164,6 +166,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool CatchUpOn { get => S.CatchUpOn; set => Set(s => s.CatchUpOn = value); }
     public bool OkFullScreen { get => S.OkFullScreen; set => Set(s => s.OkFullScreen = value); }
     public bool AutoplayNext { get => S.AutoplayNext; set => Set(s => s.AutoplayNext = value); }
+    public bool KeepPlayingVod { get => S.KeepPlayingVod; set => Set(s => s.KeepPlayingVod = value); }
 
     // ---- Channels and playlists ----
     public bool MergeChannels { get => S.MergeChannels; set { Set(s => s.MergeChannels = value); _ = ReapplyMergesAsync(); } }
@@ -196,21 +199,41 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool KeepAwake { get => S.KeepAwake; set => Set(s => s.KeepAwake = value); }
 
     // ---- Parental ----
-    public int AgeLimit { get => S.AgeLimit; set => Set(s => s.AgeLimit = value); }
-    public bool LockUnrated { get => S.LockUnrated; set => Set(s => s.LockUnrated = value); }
+    public int AgeLimit { get => S.AgeLimit; set => Locks(s => s.AgeLimit = value, value == S.AgeLimit); }
+    public bool LockUnrated { get => S.LockUnrated; set => Locks(s => s.LockUnrated = value, value == S.LockUnrated); }
+    /// <summary>The PIN to open Tellie at all. Turning it on without a PIN asks for one first.</summary>
+    public bool LockApp
+    {
+        get => S.LockApp;
+        set
+        {
+            if (value == S.LockApp) return;
+            if (value && !HasPin) SetPin();
+            if ((value && !HasPin) || !_parental.AllowChanges() || (value && !_parental.HasWord && !AskBackupWord())) { OnPropertyChanged(); return; }
+            Set(s => s.LockApp = value);
+        }
+    }
+
+    /// <summary>A change to what is locked, after the PIN.</summary>
+    private void Locks(Action<AppSettings> change, bool same, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
+    {
+        if (same) return;
+        if (!_parental.AllowChanges()) { OnPropertyChanged(name); return; }
+        Set(change, name);
+    }
     /// <summary>Turning it off asks for the PIN when there is one, so a child cannot undo it.</summary>
     public bool HideAdult
     {
         get => S.HideAdult;
         set
         {
-            if (!value && S.HideAdult && !_parental.RequestUnlock("Enter your PIN to show adult content again.")) { OnPropertyChanged(); return; }
+            if (!value && S.HideAdult && !_parental.AllowChanges()) { OnPropertyChanged(); return; }
             Set(s => s.HideAdult = value);
             _providers.Invalidate(); _index.Invalidate(); _index.NotifyCatalogueChanged();
         }
     }
-    public bool LockSettings { get => S.LockSettings; set => Set(s => s.LockSettings = value); }
-    public UnlockFor UnlockFor { get => S.UnlockFor; set => Set(s => s.UnlockFor = value); }
+    public bool LockSettings { get => S.LockSettings; set => Locks(s => s.LockSettings = value, value == S.LockSettings); }
+    public UnlockFor UnlockFor { get => S.UnlockFor; set => Locks(s => s.UnlockFor = value, value == S.UnlockFor); }
     public bool HasPin => !string.IsNullOrEmpty(S.PinHash);
 
     // ---- Sports ----
@@ -315,7 +338,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task<List<CategoryChoice>> ChoicesAsync(Kind kind) =>
         (await _cat.GetCategoriesAsync(null, kind, includeHidden: true))
             .Where(c => c.Count > 0).OrderBy(c => c.ProviderId).ThenBy(c => c.SortOrder)
-            .Select(c => new CategoryChoice { Id = c.Id, Name = c.DisplayName, Count = c.Count, Shown = !c.Hidden }).ToList();
+            .Select(c => new CategoryChoice { Id = c.Id, Name = c.DisplayName, Count = c.Count, Shown = !c.Hidden, Locked = c.ParentalLock }).ToList();
 
     public async Task RenameCategoryAsync(CategoryChoice category)
     {
@@ -356,26 +379,52 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SetPin()
     {
-        if (HasPin && !_parental.RequestUnlock("Enter your current PIN to change it.")) return;
+        if (HasPin && !_parental.AllowChanges()) return;
         var a = Dialogs.Prompt("New PIN", "Choose a PIN of 4 to 8 digits.", "", secret: true);
         if (a == null) return;
         if (a.Length is < 4 or > 8 || !a.All(char.IsDigit)) { Dialogs.Message("PIN", "The PIN must be 4 to 8 digits."); return; }
         var b = Dialogs.Prompt("Confirm PIN", "Enter the PIN again.", "", secret: true);
         if (b != a) { Dialogs.Message("PIN", "The two PINs did not match. Nothing was changed."); return; }
         _parental.SetPin(a); ParentalEnabled = true; OnPropertyChanged(nameof(HasPin));
+        AskBackupWord();
         _status.Info("Parental controls are on");
+    }
+
+    /// <summary>The way back in when the PIN is forgotten, as on Android. False when none was given.</summary>
+    private bool AskBackupWord()
+    {
+        var word = Dialogs.Prompt("Backup word", "Choose a word that opens Tellie if you forget the PIN.", "");
+        if (string.IsNullOrWhiteSpace(word)) return _parental.HasWord;
+        _parental.SetWord(word);
+        return true;
     }
 
     [RelayCommand]
     private void RemovePin()
     {
         if (!HasPin) return;
-        if (!_parental.RequestUnlock("Enter your PIN to turn parental controls off.")) return;
+        if (!_parental.AllowChanges()) return;
         _parental.ClearPin(); ParentalEnabled = false; OnPropertyChanged(nameof(HasPin));
         _status.Info("Parental controls are off");
     }
 
-    [RelayCommand] private void LockNow() { _parental.Lock(); _status.Info("Locked"); }
+    [RelayCommand] private void LockNow() { _parental.Lock(); _status.Info("Locked"); _parental.LockTheApp(); }
+
+    /// <summary>The categories with their locks, once the PIN has been given; false when it was not.</summary>
+    public async Task<bool> OpenLocksAsync()
+    {
+        if (!_parental.AllowChanges()) return false;
+        await LoadCategoryChoicesAsync();
+        return true;
+    }
+
+    public async Task LockCategoryAsync(CategoryChoice category, bool locked)
+    {
+        if (!_parental.AllowChanges()) return;
+        await _parental.SetCategoryLockAsync(category.Id, locked);
+        category.Locked = locked;
+        _categoriesChanged = true;
+    }
 
     // ---- Backup ----
     [RelayCommand]
@@ -408,6 +457,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task Import()
     {
+        if (!_parental.AllowChanges()) return; // a backup could bring back looser settings
         var path = Dialogs.OpenFile("Choose a backup", "Tellie backup (*.json)|*.json|All files|*.*");
         if (path == null) return;
         BackupFile file;

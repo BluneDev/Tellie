@@ -154,9 +154,10 @@ public partial class LiveTvView : UserControl, ITvPage
         Hero.Width = card && ActualWidth > 0 ? Math.Clamp(ActualWidth - Preview.Width - 14 - 24 - 16, 360, 575) : 575;
     }
 
-    /// <summary>The badge's button: pause, or play when paused; a channel that cannot be paused gets Stop instead.</summary>
+    /// <summary>The badge's button: pause, or play when paused; a channel that cannot be paused gets Stop instead, and so does a film or an episode.</summary>
     private void PauseOrStop()
     {
+        if (Playback.IsOnDemand) { Playback.Stop(); return; }
         if (Playback.Current is not { Kind: PlaybackKind.Live }) return;
         if (Playback.State == PlayerState.Paused || Playback.Engine.CanPause) Playback.Engine.TogglePause();
         else Playback.Stop();
@@ -165,8 +166,8 @@ public partial class LiveTvView : UserControl, ITvPage
 
     private void UpdatePauseButton()
     {
-        var paused = Playback.State == PlayerState.Paused;
-        var canPause = Playback.Engine.CanPause;
+        var paused = !Playback.IsOnDemand && Playback.State == PlayerState.Paused;
+        var canPause = !Playback.IsOnDemand && Playback.Engine.CanPause;
         PauseIcon.Data = System.Windows.Media.Geometry.Parse(paused ? Icons.Play : canPause ? Icons.Pause : Icons.Stop);
         PauseButton.ToolTip = paused ? "Play" : canPause ? "Pause" : "Stop";
     }
@@ -182,7 +183,10 @@ public partial class LiveTvView : UserControl, ITvPage
         var hints = Service<SettingsStore>().Current.ShowNavHints;
         Hint.Text = (hints ? "Hold left for categories  |  Hold right to jump to top" : "") + (_vm.Loading ? (hints ? "  |  " : "") + "Loading…" : "");
         Empty.Text = none || _vm.Loading || _vm.Channels.Count > 0 ? "" : _vm.EmptyText;
-        LiveBadge.Visibility = Playback.Current?.Kind == PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed;
+        var kind = Playback.Current?.Kind;
+        LiveBadge.Visibility = kind == PlaybackKind.Live || Playback.IsOnDemand ? Visibility.Visible : Visibility.Collapsed;
+        BadgeText.Text = kind switch { PlaybackKind.Movie => "MOVIE", PlaybackKind.Episode => "SERIES", _ => "LIVE" };
+        BadgeDot.Visibility = kind == PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed;
         Preview.Visibility = Playback.Current != null ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -411,6 +415,12 @@ public partial class LiveTvView : UserControl, ITvPage
                 DockPanel.SetDock(count, Dock.Right);
                 row.Children.Add(count);
             }
+            if (category?.Category?.ParentalLock == true)
+            {
+                var padlock = Tv.Text("🔒", 11).With(v: VerticalAlignment.Center, margin: new Thickness(8, 0, 0, 0));
+                DockPanel.SetDock(padlock, Dock.Right);
+                row.Children.Add(padlock);
+            }
             var label = Tv.Text(category.Name, 14);
             row.Children.Add(label);
             var picked = category;
@@ -419,11 +429,16 @@ public partial class LiveTvView : UserControl, ITvPage
             if (picked.Key == _vm.SelectedCategory?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
             if (picked.Category != null)
             {
-                void Menu() => TvMenu.Show(picked.Name, new[]
+                void Menu()
                 {
-                    new MenuEntry("Rename category", () => _ = RenameAsync(picked, label)),
-                    new MenuEntry("Hide category", () => _ = HideAsync(picked, button)),
-                });
+                    var entries = new List<MenuEntry>
+                    {
+                        new("Rename category", () => _ = RenameAsync(picked, label)),
+                        new("Hide category", () => _ = HideAsync(picked, button)),
+                    };
+                    if (Service<ParentalService>().Enabled) entries.Add(new(picked.Category.ParentalLock ? "Unlock category" : "Lock category", () => _ = LockAsync(picked)));
+                    TvMenu.Show(picked.Name, entries);
+                }
                 button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
                 button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
             }
@@ -444,6 +459,12 @@ public partial class LiveTvView : UserControl, ITvPage
 
     private void SaveRailOrder() =>
         _ = _vm!.ReorderCategoriesAsync(RailItems.Children.OfType<Button>().Select(b => b.Tag).OfType<CategoryItem>().Where(c => c.Category != null).ToList());
+
+    private async Task LockAsync(CategoryItem category)
+    {
+        await _vm!.ToggleCategoryLockAsync(category);
+        OpenRail(); // shows the padlock
+    }
 
     private async Task RenameAsync(CategoryItem category, TextBlock label)
     {

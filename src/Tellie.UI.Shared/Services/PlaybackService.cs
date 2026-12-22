@@ -36,7 +36,10 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
     private readonly StreamLinks _links;
+    private readonly EpgRepository _epg;
     private readonly ILogger<PlaybackService>? _log;
+    private long? _refused;           // the channel last turned down, so that zapping can step past it
+    private bool _checkingRating;
 
     private List<Channel> _alternates = new();
     private int _altIndex;
@@ -57,10 +60,10 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     public event Action? TracksChanged;
 
     public PlaybackService(PlayerService engine, ProviderCache providers, ChannelIndex channels, CatalogueRepository cat, UserDataRepository user,
-        ParentalService parental, RecordingService recordings, SettingsStore settings, StatusService status, StreamLinks links, ILogger<PlaybackService>? log = null)
+        ParentalService parental, RecordingService recordings, SettingsStore settings, StatusService status, StreamLinks links, EpgRepository epg, ILogger<PlaybackService>? log = null)
     {
         Engine = engine; _providers = providers; _channels = channels; _cat = cat; _user = user; _parental = parental;
-        _recordings = recordings; _settings = settings; _status = status; _links = links; _log = log;
+        _recordings = recordings; _settings = settings; _status = status; _links = links; _epg = epg; _log = log;
         EngineError = engine.Initialise();
         if (EngineError == null)
         {
@@ -72,6 +75,16 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     }
 
     public bool Available => EngineError == null;
+    /// <summary>A film or an episode is what is playing.</summary>
+    public bool IsOnDemand => Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode;
+    /// <summary>A film or episode came to its end (or its stream gave up) and nothing follows it.</summary>
+    public event Action? Finished;
+    /// <summary>Saves the place in a film or episode now, rather than at the next tick.</summary>
+    public void KeepPlace() => SaveProgress();
+
+    private bool IsUnderWay(PlaybackKind kind, long itemId, string? episode) =>
+        Current is { } np && np.Kind == kind && np.ItemId == itemId && (episode == null || np.Episode == episode)
+        && State is PlayerState.Opening or PlayerState.Buffering or PlayerState.Playing or PlayerState.Paused;
     public PlayerState State => Engine.State;
 
     private void SetCurrent(NowPlaying? np)
@@ -85,9 +98,17 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     public async Task<bool> PlayChannelAsync(Channel ch)
     {
+        if (_parental.AppLocked) return false;
         if (!Available) { _status.Error(EngineError!); return false; }
         if (ch.IsDrm) { _status.Error($"\"{ch.DisplayName}\" is copy-protected (DRM). This player cannot play it."); return false; }
-        if (await _parental.NeedsPinAsync(ch) && !_parental.RequestUnlock($"\"{ch.DisplayName}\" is locked.")) return false;
+        var onNow = _parental.Enabled ? await OnNowAsync(ch) : null;
+        if (await _parental.NeedsPinAsync(ch))
+        {
+            if (!_parental.RequestUnlock($"\"{ch.DisplayName}\" is locked.")) return false;
+            _parental.Allow(onNow != null ? ParentalService.ProgrammeKey(ch.Id, onNow) : ParentalService.NoGuideKey(ch.Id)); // one PIN is enough
+        }
+        else if (!AllowNow(ch, onNow)) return false;
+        _refused = null;
 
         _alternates = new() { ch };
         if (ch.MergeHead) _alternates.AddRange(await _cat.GetMergeSourcesAsync(ch.Id));
@@ -132,16 +153,72 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     private static int NetworkCaching(AppSettings s) => s.BufferSeconds > 0 ? s.BufferSeconds * 1000 : 1500;
 
+    private async Task<Programme?> OnNowAsync(Channel ch) => (await _epg.NowNextAsync(ch.Id, DateTimeOffset.UtcNow)).Now;
+
+    private bool AllowProgramme(Channel ch, Programme p) => _parental.AllowRated(ParentalService.ProgrammeKey(ch.Id, p), p.AgeRating, $"\"{p.Title}\"");
+
+    private bool AllowNow(Channel ch, Programme? p) =>
+        p != null ? AllowProgramme(ch, p) : _parental.AllowRated(ParentalService.NoGuideKey(ch.Id), null, $"\"{ch.DisplayName}\"");
+
+    /// <summary>A film or a series: its category may be locked, and it has no rating, so "lock unrated" covers it.</summary>
+    public async Task<bool> AllowVodAsync(long? categoryId, string key, string title)
+    {
+        if (_parental.AppLocked) return false;
+        if (await _parental.NeedsPinForCategoryAsync(categoryId))
+        {
+            if (!_parental.RequestUnlock($"\"{title}\" is in a locked category.")) return false;
+            _parental.Allow(key);
+        }
+        return _parental.AllowRated(key, null, $"\"{title}\"");
+    }
+
+    /// <summary>True when what this channel is showing now would ask for the PIN.</summary>
+    public async Task<bool> RatedNowAsync(Channel ch) => _parental.Enabled && _parental.NeedsPin(await OnNowAsync(ch), ch.Id);
+
+    /// <summary>A recording keeps the rating of the programme it was made from.</summary>
+    public async Task<bool> AllowRecordingAsync(Recording r)
+    {
+        if (r.ChannelId is long id && await _channels.ByIdAsync(id) is { } ch && await _parental.NeedsPinAsync(ch))
+        {
+            if (!_parental.RequestUnlock($"\"{ch.DisplayName}\" is locked.")) return false;
+            _parental.Allow($"r:{r.Id}");
+        }
+        return _parental.AllowRated($"r:{r.Id}", r.AgeRating, $"\"{r.Title}\"");
+    }
+
+    /// <summary>Raised when the picture was stopped for an age rating and the PIN was not given.</summary>
+    public event Action? Blocked;
+
+    /// <summary>
+    /// A programme over the age limit that starts on the channel being watched stops the picture until the PIN is given.
+    /// </summary>
+    public async Task CheckRatingAsync()
+    {
+        if (_checkingRating || !_parental.Enabled || Current is not { Kind: PlaybackKind.Live, Channel: { } ch }) return;
+        _checkingRating = true;
+        try
+        {
+            var now = await OnNowAsync(ch);
+            if (Current?.Channel?.Id != ch.Id || !_parental.NeedsPin(now, ch.Id)) return;
+            Stop();
+            if (!await PlayChannelAsync(ch)) Blocked?.Invoke(); // it asks
+        }
+        finally { _checkingRating = false; }
+    }
+
     public async Task<bool> ZapAsync(int direction)
     {
         var list = ZapList;
         if (list.Count == 0 || Current?.Channel is not Channel cur) return false;
-        var i = list.ToList().FindIndex(c => c.Id == cur.Id);
+        var from = _refused ?? cur.Id;
+        var i = list.ToList().FindIndex(c => c.Id == from);
         for (var step = 1; step <= list.Count; step++)
         {
             var next = list[((i < 0 ? (direction > 0 ? -1 : 0) : i) + direction * step % list.Count + list.Count) % list.Count];
             if (next.IsDrm) continue;
-            return await PlayChannelAsync(next);
+            if (await PlayChannelAsync(next)) return true;
+            _refused = next.Id;
+            return false;
         }
         return false;
     }
@@ -156,11 +233,16 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     /// <summary>Plays a guide programme: live if it is on now, otherwise from the archive when the channel has one.</summary>
     public async Task<bool> PlayProgrammeAsync(Channel ch, Programme p)
     {
+        if (_parental.AppLocked) return false;
         var now = DateTimeOffset.UtcNow;
         if (p.IsOn(now) || p.StartTime > now) return await PlayChannelAsync(ch);
         if (!_settings.Current.CatchUpOn || !ch.HasCatchUp) { _status.Error($"\"{ch.DisplayName}\" has no catch-up for this programme."); return false; }
         if (ch.ArchiveDays is int days && p.StartTime < now.AddDays(-days)) { _status.Error($"That programme is older than the {days}-day archive."); return false; }
-        if (_parental.NeedsPin(p) && !_parental.RequestUnlock($"\"{p.Title}\" is rated for older viewers.")) return false;
+        if (await _parental.NeedsPinAsync(ch))
+        {
+            if (!_parental.RequestUnlock($"\"{ch.DisplayName}\" is locked.")) return false;
+        }
+        else if (!AllowProgramme(ch, p)) return false;
         var provider = await _providers.GetAsync(ch.ProviderId);
         if (provider == null) return false;
         var template = CatchUp.Build(provider, ch, p.StartTime, p.StopTime, now);
@@ -187,9 +269,11 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     public async Task<bool> PlayMovieAsync(Movie m, bool resume = true)
     {
         if (!Available) { _status.Error(EngineError!); return false; }
+        if (resume && IsUnderWay(PlaybackKind.Movie, m.Id, null)) return true; // carried on in the background: show it, do not start again
         if (string.IsNullOrEmpty(m.StreamUrl)) { _status.Error("This movie has no stream address."); return false; }
         var provider = await _providers.GetAsync(m.ProviderId);
         if (provider == null) return false;
+        if (!await AllowVodAsync(m.CategoryId, $"m:{m.Id}", m.Name)) return false;
         var prog = resume ? await _user.GetProgressAsync(m.ProviderId, Kind.Movie, m.Id) : null;
         var start = prog is { Completed: false, PositionMs: > 10_000 } ? prog.PositionMs : 0;
         var s = _settings.Current;
@@ -206,8 +290,10 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     public async Task<bool> PlayEpisodeAsync(Series series, IReadOnlyList<Episode> all, Episode ep, bool resume = true)
     {
         if (!Available) { _status.Error(EngineError!); return false; }
+        if (resume && IsUnderWay(PlaybackKind.Episode, series.Id, ep.RemoteId)) return true;
         var provider = await _providers.GetAsync(series.ProviderId);
         if (provider == null) return false;
+        if (!await AllowVodAsync(series.CategoryId, $"s:{series.Id}", series.Name)) return false; // one PIN covers the series
         var prog = resume ? await _user.GetProgressAsync(series.ProviderId, Kind.Series, series.Id, ep.RemoteId) : null;
         var start = prog is { Completed: false, PositionMs: > 10_000 } ? prog.PositionMs : 0;
         var s = _settings.Current;
@@ -225,6 +311,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     public void PlayFile(string path, string title)
     {
+        if (_parental.AppLocked) return;
         if (!Available) { _status.Error(EngineError!); return; }
         ++_epoch; _alternates = new();
         SetCurrent(new NowPlaying(PlaybackKind.Recording, title));
@@ -295,6 +382,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         {
             await SaveProgressAsync(np, _seenAt, len, completed: false);
             _status.Error("The stream stopped early. Play it again to carry on from where it got to.");
+            Finished?.Invoke();
             return;
         }
         await SaveProgressAsync(np, len, len, completed: true);
@@ -306,8 +394,10 @@ public sealed class PlaybackService : ObservableObject, IDisposable
             {
                 _status.Info($"Next: {list[i + 1].Title}");
                 await PlayEpisodeAsync(np.Series, np.Episodes, list[i + 1], resume: false);
+                return;
             }
         }
+        Finished?.Invoke();
     }
 
     private void OnTime(long pos, long len)

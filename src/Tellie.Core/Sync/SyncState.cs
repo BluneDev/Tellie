@@ -16,6 +16,8 @@ public sealed class PairedMaster
     /// <summary>"host:port" typed by hand when the master is not found on the network by name.</summary>
     public string? Address { get; set; }
     public long LastSyncUtc { get; set; }
+    /// <summary>Which way of applying the lists this box last used.</summary>
+    public int Rev { get; set; }
 }
 
 /// <summary>

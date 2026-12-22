@@ -15,6 +15,7 @@ public static class ChannelLogos
     public static string? For(Channel channel)
     {
         if (!string.IsNullOrEmpty(channel.CustomLogo)) return channel.CustomLogo;
+        if (Services == null) return channel.Logo ?? channel.EpgLogo;
         var order = Services!.GetRequiredService<SettingsStore>().Current.LogoOrder;
         if (order.Contains(LogoKind.OpenSource) && Services!.GetRequiredService<LogoService>().Match(channel.DisplayName) is { } sharp) return sharp;
         return (order.Contains(LogoKind.Playlist) ? channel.Logo : null) ?? channel.EpgLogo;

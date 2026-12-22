@@ -11,6 +11,10 @@
     <PackageReference Include="Makaretu.Dns.Multicast" Version="0.27.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tellie.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <AssemblyName>Tellie.UI.Shared</AssemblyName>
     <TargetFramework>net10.0</TargetFramework>

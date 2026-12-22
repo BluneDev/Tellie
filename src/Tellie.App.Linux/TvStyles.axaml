@@ -1,0 +1,171 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The Windows styles TvBase, TvTab, TvPill, TvButton, TvRow, TvItem and TvResume, with the same sizes. -->
+  <Style Selector="Button.tv">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Background="{TemplateBinding Background}"
+                          CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Foreground="{TemplateBinding Foreground}"/>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="FocusAdorner" Value="{x:Null}"/>
+  </Style>
+  <Style Selector="Button.tv:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
+
+  <Style Selector="Button.tv.tab">
+    <Setter Property="Padding" Value="13,5"/>
+    <Setter Property="Margin" Value="0,0,4,0"/>
+    <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
+    <Setter Property="CornerRadius" Value="15"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
+  <Style Selector="Button.tv.pill">
+    <Setter Property="Padding" Value="14,6"/>
+    <Setter Property="Margin" Value="0,0,8,0"/>
+    <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
+    <Setter Property="Background" Value="{DynamicResource TvWashFaint}"/>
+    <Setter Property="CornerRadius" Value="15"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
+  <Style Selector="Button.tv.btn">
+    <Setter Property="Padding" Value="16,8"/>
+    <Setter Property="Margin" Value="0,0,8,0"/>
+    <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Button.tv.row">
+    <Setter Property="Padding" Value="14,9"/>
+    <Setter Property="Margin" Value="0,0,0,6"/>
+    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Button.tv.item">
+    <Setter Property="Padding" Value="11,8"/>
+    <Setter Property="Margin" Value="0,0,0,3"/>
+    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Button.tv.group">
+    <Setter Property="Padding" Value="14,9"/>
+    <Setter Property="Margin" Value="0,0,0,2"/>
+    <Setter Property="Foreground" Value="{DynamicResource TvMuted}"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Button.tv.resume">
+    <Setter Property="Padding" Value="11,8"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Background" Value="#1E8E5A"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="FontSize" Value="14"/>
+  </Style>
+
+  <Style Selector="Button.tv.tab:pointerover"><Setter Property="Background" Value="{DynamicResource TvWashFaint}"/></Style>
+  <Style Selector="Button.tv.group:pointerover"><Setter Property="Background" Value="{DynamicResource TvWashFaint}"/></Style>
+  <Style Selector="Button.tv.pill:pointerover"><Setter Property="Background" Value="{DynamicResource TvWash}"/></Style>
+  <Style Selector="Button.tv.selected">
+    <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+  </Style>
+  <!-- Backgrounds given by class, not set on the button: a value set on the button would beat the white highlight. -->
+  <Style Selector="Button.tv.cell"><Setter Property="Background" Value="{DynamicResource TvCell}"/></Style>
+  <Style Selector="Button.tv.celldim"><Setter Property="Background" Value="{DynamicResource TvCellDim}"/></Style>
+  <Style Selector="Button.tv.wash"><Setter Property="Background" Value="{DynamicResource TvWash}"/></Style>
+  <Style Selector="Button.tv.washfaint"><Setter Property="Background" Value="{DynamicResource TvWashFaint}"/></Style>
+  <Style Selector="Button.tv.track"><Setter Property="Background" Value="{DynamicResource TvTrack}"/></Style>
+  <!-- Last, so the dark text also wins on the current item while it has the white highlight. -->
+  <Style Selector="Button.tv:focus">
+    <Setter Property="Background" Value="{DynamicResource TvFocus}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/>
+  </Style>
+
+  <Style Selector="Button.tv TextBlock.accent"><Setter Property="Foreground" Value="{DynamicResource TvAccent}"/></Style>
+  <Style Selector="Button.tv:focus TextBlock.accent"><Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/></Style>
+
+  <!-- A poster, tile or card that grows a white frame instead of turning white. -->
+  <Style Selector="Button.tv.frame">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Bd" BorderThickness="2" Padding="3" CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="ClipToBounds" Value="False"/>
+  </Style>
+  <Style Selector="Button.tv.frame /template/ Border#Bd"><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Background" Value="Transparent"/></Style>
+  <Style Selector="Button.tv.frame:focus"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource TvText}"/><Setter Property="ZIndex" Value="1"/></Style>
+  <Style Selector="Button.tv.frame:focus /template/ Border#Bd">
+    <Setter Property="BorderBrush" Value="{DynamicResource TvFocus}"/>
+    <Setter Property="RenderTransform" Value="scale(1.06)"/>
+  </Style>
+
+  <!-- The player's volume slider: a thin upright track with a round white knob, purple while dragged. -->
+  <Style Selector="Slider.volume">
+    <Setter Property="FocusAdorner" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Width="22" Background="Transparent">
+          <Track Name="PART_Track" Orientation="Vertical" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value, Mode=TwoWay}">
+            <Track.DecreaseButton>
+              <RepeatButton Name="PART_DecreaseButton" Focusable="False" Background="White">
+                <RepeatButton.Template><ControlTemplate><Panel Background="Transparent"><Border Width="6" CornerRadius="3" Background="{TemplateBinding Background}" HorizontalAlignment="Center"/></Panel></ControlTemplate></RepeatButton.Template>
+              </RepeatButton>
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton Name="PART_IncreaseButton" Focusable="False" Background="#55FFFFFF">
+                <RepeatButton.Template><ControlTemplate><Panel Background="Transparent"><Border Width="6" CornerRadius="3" Background="{TemplateBinding Background}" HorizontalAlignment="Center"/></Panel></ControlTemplate></RepeatButton.Template>
+              </RepeatButton>
+            </Track.IncreaseButton>
+            <Thumb Width="16" Height="16">
+              <Thumb.Template><ControlTemplate><Ellipse Name="Knob" Fill="White" StrokeThickness="3" Stroke="White"/></ControlTemplate></Thumb.Template>
+            </Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Slider.volume /template/ Thumb:pressed /template/ Ellipse#Knob"><Setter Property="Stroke" Value="#9B6BF0"/></Style>
+
+  <Style Selector="TextBox.tvfield">
+    <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource TvText}"/>
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="Padding" Value="10,8"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Bd" Background="{DynamicResource TvWash}" BorderThickness="2" BorderBrush="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
+          <Panel VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+            <TextBlock Text="{TemplateBinding Watermark}" Opacity="0.55" IsVisible="{Binding $parent[TextBox].Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+            <ScrollViewer>
+              <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}" CaretIndex="{TemplateBinding CaretIndex}"
+                             SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                             PasswordChar="{TemplateBinding PasswordChar}" CaretBrush="{TemplateBinding CaretBrush}"/>
+            </ScrollViewer>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBox.tvfield.search /template/ Border#Bd"><Setter Property="CornerRadius" Value="21"/></Style>
+  <Style Selector="TextBox.tvfield:focus /template/ Border#Bd"><Setter Property="BorderBrush" Value="{DynamicResource TvFocus}"/></Style>
+</Styles>

@@ -13,6 +13,7 @@ public static class RecordingPlanner
         ChannelLogo = ch.DisplayLogo,
         Title = p.Title,
         Description = p.Desc,
+        AgeRating = p.AgeRating,
         ProgrammeStart = p.Start,
         ScheduledStart = p.Start - startEarlyMin * 60_000L,
         ScheduledEnd = p.Stop + endLateMin * 60_000L,
@@ -28,6 +29,7 @@ public static class RecordingPlanner
         ChannelLogo = ch.DisplayLogo,
         Title = current?.Title ?? $"{ch.DisplayName} {now.LocalDateTime:g}",
         Description = current?.Desc,
+        AgeRating = current?.AgeRating,
         ProgrammeStart = current?.Start,   // ties the recording to the programme that is on, so the guide marks that cell
         ScheduledStart = now.ToUnixTimeMilliseconds(),
         ScheduledEnd = (current?.Stop ?? now.AddMinutes(fallbackMinutes).ToUnixTimeMilliseconds()) + endLateMin * 60_000L,

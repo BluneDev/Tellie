@@ -28,6 +28,8 @@ public sealed class SyncService : IDisposable
     private readonly ProviderRepository _repo;
     private readonly BackupService _backup;
     private readonly PlaylistSyncService _playlistSync;
+    private readonly EpgService _epg;
+    private readonly EpgRepository _guides;
     private readonly ProviderCache _cache;
     private readonly ChannelIndex _index;
     private readonly ParentalService _parental;
@@ -42,8 +44,9 @@ public sealed class SyncService : IDisposable
     private Timer? _timer;
 
     public SyncService(SyncStateFile file, ProviderRepository repo, BackupService backup, PlaylistSyncService playlistSync, ProviderCache cache, ChannelIndex index,
-                       ParentalService parental, StatusService status, HttpClient http)
+                       ParentalService parental, StatusService status, HttpClient http, EpgService epg, EpgRepository guides)
     {
+        _epg = epg; _guides = guides;
         _file = file; _repo = repo; _backup = backup; _playlistSync = playlistSync; _cache = cache; _index = index; _parental = parental; _status = status;
         _client = new SyncClient(http);
     }
@@ -122,7 +125,10 @@ public sealed class SyncService : IDisposable
     {
         var list = await _repo.ListAsync(ct);
         var file = await _backup.BuildAsync(list, ct);
-        return SyncConverter.ToAndroid(file, list.Select(Login).ToList()).Encode();
+        var left = new List<string>();
+        var json = SyncConverter.ToAndroid(file, list.Select(Login).ToList(), left).Encode();
+        if (left.Count > 0) Say($"Lists sent. Not shared: {string.Join(", ", left)} (Jellyfin and Emby stay on this PC).");
+        return json;
     }
 
     /// <summary>The login a follower needs for this playlist: Xtream and portal fields, or the ones inside an M3U address.</summary>
@@ -267,13 +273,15 @@ public sealed class SyncService : IDisposable
             else { FoundMaster? f; lock (_gate) _found.TryGetValue(serviceName, out f); if (f != null && await ReachableAsync(f, ct) is { } b) at = new Uri(b); }
             if (at == null) { if (!quiet) Say($"{m.Name} is not on the network right now."); return; }
 
-            var (snap, hash) = await _client.PullAsync(at, m.FollowerId, SyncProtocol.FromHex(m.Key), m.Hash, ct);
+            // Asked for by hand, or first run of a version that applies lists differently: take everything again.
+            var repair = m.Rev < ApplyRevision;
+            var (snap, hash) = await _client.PullAsync(at, m.FollowerId, SyncProtocol.FromHex(m.Key), repair || !quiet ? null : m.Hash, ct);
             if (snap == null) { _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == serviceName); if (x != null) x.LastSyncUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); }); if (!quiet) Say($"{m.Name} has nothing new."); else Changed?.Invoke(); return; }
 
             Say($"Taking lists from {m.Name}…");
             var got = SyncConverter.FromAndroid(snap);
-            var (added, updated, failed) = await ApplyAsync(got, ct);
-            _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == serviceName); if (x != null) { x.Hash = failed.Count == 0 ? hash : null; x.LastSyncUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); } });
+            var (added, updated, failed) = await ApplyAsync(got, ct, reload: repair);
+            _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == serviceName); if (x != null) { x.Hash = failed.Count == 0 ? hash : null; x.Rev = ApplyRevision; x.LastSyncUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); } });
             var text = $"From {m.Name}: {added} added, {updated} updated.";
             if (got.Skipped.Count > 0) text += $" Not used here: {string.Join(", ", got.Skipped)}.";
             if (failed.Count > 0) text += $" Could not load: {string.Join(", ", failed)}.";
@@ -284,10 +292,17 @@ public sealed class SyncService : IDisposable
         finally { _pulling.Release(); }
     }
 
-    /// <summary>Adds the playlists that are new here and brings the others in line. Nothing is removed.</summary>
-    internal async Task<(int Added, int Updated, List<string> Failed)> ApplyAsync(ReceivedSnapshot got, CancellationToken ct)
+    /// <summary>Goes up when a follower has to take everything again, to put right what an older version did with it.</summary>
+    private const int ApplyRevision = 1;
+
+    /// <summary>
+    /// Adds the playlists that are new here, brings the others in line and fetches their TV guides. Nothing is removed.
+    /// <paramref name="reload"/> downloads the lists of the ones already here again too.
+    /// </summary>
+    internal async Task<(int Added, int Updated, List<string> Failed)> ApplyAsync(ReceivedSnapshot got, CancellationToken ct, bool reload = false)
     {
-        var added = 0; var updated = 0; var failed = new List<string>();
+        var added = 0; var updated = 0; var failed = new List<string>(); var taken = new List<long>();
+        var mine = Match(await _repo.ListAsync(ct), got.Playlists);
         foreach (var r in got.Playlists)
         {
             ct.ThrowIfCancellationRequested();
@@ -295,12 +310,15 @@ public sealed class SyncService : IDisposable
             try
             {
                 if (!Enum.TryParse<ProviderType>(b.Type, out var type)) continue;
-                var existing = Match(await _repo.ListAsync(ct), type, b, r.Username);
-                if (existing != null)
+                if (mine.TryGetValue(r, out var existing))
                 {
+                    var (url, user, pass, guides) = (existing.Url, existing.Username, existing.Password, existing.EpgUrls);
                     Update(existing, b, r);
                     await _repo.SaveAsync(existing, ct);
+                    if (reload || url != existing.Url || user != existing.Username || pass != existing.Password) await _playlistSync.SyncAsync(existing.Id, null, ct);
+                    else if (guides != existing.EpgUrls) await AddGuidesAsync(existing);
                     await _backup.ApplyUserDataAsync(existing.Id, b, ct);
+                    taken.Add(existing.Id);
                     updated++;
                 }
                 else
@@ -308,28 +326,60 @@ public sealed class SyncService : IDisposable
                     var id = await _backup.CreateProviderAsync(b, r.Username, r.Password, ct);
                     await _playlistSync.SyncAsync(id, null, ct);
                     await _backup.ApplyUserDataAsync(id, b, ct);
+                    taken.Add(id);
                     added++;
                 }
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or Core.Xtream.XtreamAuthException or IOException)
+            catch (Exception ex) when (!ct.IsCancellationRequested) // one playlist must not stop the rest
             { failed.Add($"{b.Name} ({ex.Message})"); }
         }
         await Ui.RunAsync(() => { _cache.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged(); });
+
+        // The lists are up; now their guides, which would otherwise wait for the next round of upkeep.
+        var guidesCame = false;
+        foreach (var id in taken)
+        {
+            Say("Getting the TV guide…");
+            try { guidesCame |= await _epg.RefreshAsync(id, force: false, ct); }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { failed.Add($"a TV guide ({ex.Message})"); }
+        }
+        if (guidesCame) await Ui.RunAsync(() => { _index.Invalidate(); _index.NotifyGuideChanged(); });
         return (added, updated, failed);
     }
 
-    private static Provider? Match(List<Provider> all, ProviderType type, BPlaylist b, string? user)
+    private async Task AddGuidesAsync(Provider p)
     {
-        string Key(Provider p) => p.Type switch
+        var fromPlaylist = (await _guides.GetSourcesAsync(p.Id)).Where(s => s.Origin == "PLAYLIST").Select(s => s.Url).ToList();
+        await _epg.EnsureSourcesAsync(p, fromPlaylist);
+    }
+
+    /// <summary>
+    /// Which playlist here each of the master's is, each one claimed once. Two on one server with different logins are two playlists
+    /// unless their names agree (a login that was changed).
+    /// </summary>
+    private static Dictionary<ReceivedPlaylist, Provider> Match(List<Provider> all, List<ReceivedPlaylist> got)
+    {
+        static string Address(ProviderType type, string url) => type switch
         {
-            ProviderType.Xtream => Core.Xtream.XtreamClient.NormaliseBase(p.Url).TrimEnd('/').ToLowerInvariant(),
-            ProviderType.M3u => UrlLogin.Strip(p.Url),
-            _ => p.Url.TrimEnd('/').ToLowerInvariant(),
+            ProviderType.Xtream => Core.Xtream.XtreamClient.NormaliseBase(url).TrimEnd('/').ToLowerInvariant(),
+            ProviderType.M3u => UrlLogin.Strip(url),
+            _ => url.TrimEnd('/').ToLowerInvariant(),
         };
-        var want = type == ProviderType.Xtream ? Core.Xtream.XtreamClient.NormaliseBase(b.Url).TrimEnd('/').ToLowerInvariant() : type == ProviderType.M3u ? b.Url : b.Url.TrimEnd('/').ToLowerInvariant();
-        var same = all.Where(p => p.Type == type && Key(p) == want).ToList();
-        if (user != null) { var byLogin = same.Where(p => string.Equals(Login(p).User, user, StringComparison.Ordinal)).ToList(); if (byLogin.Count > 0) same = byLogin; }
-        return same.FirstOrDefault(p => string.Equals(p.Name, b.Name, StringComparison.OrdinalIgnoreCase)) ?? same.FirstOrDefault();
+        bool SameAddress(Provider p, BPlaylist b) => p.Type.ToString() == b.Type && Address(p.Type, p.Url) == Address(p.Type, b.Url);
+        static bool SameLogin(Provider p, ReceivedPlaylist r) => r.Username == null || string.Equals(Login(p).User, r.Username, StringComparison.Ordinal);
+        static bool SameName(Provider p, BPlaylist b) => string.Equals(p.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+
+        var found = new Dictionary<ReceivedPlaylist, Provider>(ReferenceEqualityComparer.Instance);
+        var free = all.ToList();
+        void Claim(Func<Provider, ReceivedPlaylist, bool> fits)
+        {
+            foreach (var r in got)
+                if (!found.ContainsKey(r) && free.FirstOrDefault(p => SameAddress(p, r.Playlist) && fits(p, r)) is { } p) { found[r] = p; free.Remove(p); }
+        }
+        Claim((p, r) => SameLogin(p, r) && SameName(p, r.Playlist));
+        Claim(SameLogin);
+        Claim((p, r) => SameName(p, r.Playlist));
+        return found;
     }
 
     private static void Update(Provider p, BPlaylist b, ReceivedPlaylist r)
@@ -337,6 +387,10 @@ public sealed class SyncService : IDisposable
         p.Name = b.Name; p.UserAgent = b.UserAgent;
         p.StreamFormat = Enum.TryParse<StreamFormat>(b.StreamFormat, out var f) ? f : p.StreamFormat;
         p.NameStrip = b.NameStrip; p.CategoryStrip = b.CategoryStrip; p.ContentOff = b.ContentOff; p.Enabled = b.Enabled; p.MergeOn = b.MergeOn; p.CatchUpOffsetMinutes = b.CatchUpOffsetMinutes;
+        // Guides added on the master join this box's own.
+        var guides = p.ExtraEpgUrls.ToList();
+        guides.AddRange(b.EpgSources.Select(e => UrlLogin.Fill(e.Url, r.Username ?? "", r.Password ?? "")).Where(u => u != EpgService.PlutoGuideUrl && !guides.Contains(u)).Distinct());
+        p.EpgUrls = string.Join('\n', guides);
         if (r.Username != null)
         {
             if (p.Type == ProviderType.M3u && UrlLogin.HasTokens(b.Url)) p.Url = UrlLogin.Fill(b.Url, r.Username, r.Password ?? "");

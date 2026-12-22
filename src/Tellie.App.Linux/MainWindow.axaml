@@ -1,20 +1,35 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Tellie.App.Linux.MainWindow"
-        Title="Tellie" Width="1280" Height="760" MinWidth="800" MinHeight="500" Background="{DynamicResource Bg}" XYFocus.NavigationModes="Keyboard">
-  <Grid RowDefinitions="Auto,*,Auto">
-    <Grid x:Name="Header" Grid.Row="0" ColumnDefinitions="*,Auto" Margin="24,16,24,8">
-      <StackPanel x:Name="Nav" Orientation="Horizontal" Spacing="6"/>
-      <TextBlock x:Name="ClockText" Grid.Column="1" VerticalAlignment="Center" FontSize="16" Foreground="{DynamicResource TextBrush}"/>
-    </Grid>
-    <Grid Grid.Row="1">
-      <ContentControl x:Name="PageHost" IsVisible="False"/>
-      <Border x:Name="Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <TextBlock x:Name="PlaceholderText" FontSize="22" Foreground="{DynamicResource Dim}"/>
-      </Border>
-      <Panel x:Name="VideoHost" Background="Black"/>
-      <Border x:Name="ToastBox" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="18,10" CornerRadius="10" Background="{DynamicResource Panel2}" IsVisible="False">
-        <TextBlock x:Name="ToastText" FontSize="16" Foreground="{DynamicResource TextBrush}"/>
-      </Border>
-    </Grid>
-    <ContentControl x:Name="BarHost" Grid.Row="2" IsVisible="False"/>
-  </Grid>
+        Title="Tellie" Icon="avares://Tellie/Assets/logo.png" Width="1280" Height="720" MinWidth="720" MinHeight="405"
+        SystemDecorations="None" Background="Black" FontFamily="{DynamicResource UiFont}" Foreground="{DynamicResource TvText}" FontSize="12">
+  <Panel>
+    <!-- Everything is laid out in the original's dp on a canvas of at least 960x540 and scaled to the window, as on Windows. -->
+    <LayoutTransformControl x:Name="Stage" ClipToBounds="True">
+      <Panel>
+        <Panel x:Name="Pages">
+          <Rectangle Fill="{DynamicResource TvBg}"/>
+          <Rectangle Fill="{DynamicResource TvGlow}" IsHitTestVisible="False"/>
+          <ContentControl x:Name="PageHost"/>
+          <Rectangle x:Name="NavShade" Width="76" HorizontalAlignment="Left" Fill="{DynamicResource TvWashFaint}" IsHitTestVisible="False" IsVisible="False"/>
+          <StackPanel x:Name="Nav" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,22,0,0"/>
+          <Border x:Name="ClockBox" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,10" Padding="10,4"
+                  CornerRadius="8" Background="{DynamicResource TvMenu}" IsHitTestVisible="False">
+            <TextBlock x:Name="ClockText" FontSize="12"/>
+          </Border>
+        </Panel>
+        <Panel x:Name="PlayerStage" IsVisible="False">
+          <Panel x:Name="VideoHost" Background="Black"/>
+          <ContentControl x:Name="PlayerHost"/>
+        </Panel>
+        <Border x:Name="ToastBox" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,24" Padding="16,9"
+                CornerRadius="10" Background="{DynamicResource TvMenu}" MaxWidth="560" IsHitTestVisible="False" IsVisible="False">
+          <TextBlock x:Name="ToastText" TextWrapping="Wrap" FontSize="13"/>
+        </Border>
+        <!-- Over everything while the app is locked behind the PIN. -->
+        <Panel x:Name="LockHost" IsVisible="False"/>
+      </Panel>
+    </LayoutTransformControl>
+    <StackPanel x:Name="CaptionButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,4,0" Opacity="0.35"/>
+    <!-- Menus and questions, over everything, the picture included. -->
+    <Panel x:Name="OverlayHost" IsVisible="False"/>
+  </Panel>
 </Window>

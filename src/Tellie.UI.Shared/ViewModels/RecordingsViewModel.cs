@@ -103,10 +103,11 @@ public sealed partial class RecordingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void PlayRecording(RecordingItem? i)
+    private async Task PlayRecording(RecordingItem? i)
     {
         if (i == null) return;
         if (!i.IsPlayable) { _status.Error("The recording file is missing."); return; }
+        if (!await _play.AllowRecordingAsync(i.R)) return;
         _play.PlayFile(i.R.Location!, i.R.Title);
         _host.ShowFull();
     }

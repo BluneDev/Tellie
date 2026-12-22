@@ -80,6 +80,30 @@ public partial class VodView : UserControl, ITvPage
         Loaded += (_, _) => Tint();
         Loaded += (_, _) => Service<DownloadService>().Changed += DownloadsChanged;
         Unloaded += (_, _) => Service<DownloadService>().Changed -= DownloadsChanged;
+
+        Picture.Feather = true;
+        PreviewStopIcon.Data = Geometry.Parse(Icons.Stop);
+        Preview.MouseLeftButtonUp += (_, _) => Service<IPlayerHost>().ShowFull();
+        PreviewStop.MouseLeftButtonUp += (_, e) => { e.Handled = true; Playback.Stop(); }; // handled: the picture below opens full screen
+        Loaded += (_, _) => { Playback.NowPlayingChanged += OnNowPlaying; ShowPlaying(); };
+        Unloaded += (_, _) => Playback.NowPlayingChanged -= OnNowPlaying;
+    }
+
+    private PlaybackService Playback => Service<PlaybackService>();
+
+    private void OnNowPlaying(NowPlaying? now) => Dispatcher.BeginInvoke(ShowPlaying);
+
+    /// <summary>A film or an episode still playing shows top right, and the rows start below it.</summary>
+    private void ShowPlaying()
+    {
+        var playing = Playback.IsOnDemand;
+        Preview.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
+        Backdrop.Visibility = playing ? Visibility.Collapsed : Visibility.Visible;
+        PreviewKind.Text = Playback.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES";
+        ListArea.Margin = new Thickness(42, playing ? 300 : 188, 0, 0); // below a picture the size of the Live TV one
+        ShowResume();
+        PadRows();
+        FillVisibleRows();
     }
 
     private void Tint()
@@ -173,7 +197,8 @@ public partial class VodView : UserControl, ITvPage
         var label = _vm?.ResumeLabel ?? "";
         ResumePill.Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
         ResumePill.ToolTip = label;
-        ResumePill.Visibility = label.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // It would lie over the picture of what is playing.
+        ResumePill.Visibility = label.Length > 0 && !Playback.IsOnDemand ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------
@@ -656,8 +681,7 @@ public partial class VodView : UserControl, ITvPage
             switch (service.StateOf(path))
             {
                 case DownloadState.Done:
-                    Service<PlaybackService>().PlayFile(path, title);
-                    Service<IPlayerHost>().ShowFull();
+                    _ = _vm!.PlayDownloadAsync(path, title);
                     break;
                 case DownloadState.Queued or DownloadState.Active when service.Find(path) is { } running:
                     TvMenu.Show(title, new[] { new MenuEntry("Cancel download", () => service.Cancel(running)) });
@@ -739,6 +763,12 @@ public partial class VodView : UserControl, ITvPage
                 DockPanel.SetDock(n, Dock.Right);
                 row.Children.Add(n);
             }
+            if (category?.Category?.ParentalLock == true)
+            {
+                var padlock = Tv.Text("🔒", 11).With(v: VerticalAlignment.Center, margin: new Thickness(8, 0, 0, 0));
+                DockPanel.SetDock(padlock, Dock.Right);
+                row.Children.Add(padlock);
+            }
             var text = Tv.Text(label, 14);
             row.Children.Add(text);
             var button = Tv.Button("TvItem", row, () => { Pick(category); CloseRail(); });
@@ -746,11 +776,16 @@ public partial class VodView : UserControl, ITvPage
             if (category?.Key == _picked?.Key) { current = button; button.SetResourceReference(BackgroundProperty, "TvWash"); }
             if (category?.Category != null)
             {
-                void Menu() => TvMenu.Show(category.Name, new[]
+                void Menu()
                 {
-                    new MenuEntry("Rename category", () => _ = RenameAsync(category, text)),
-                    new MenuEntry("Hide category", () => _ = HideAsync(category, button)),
-                });
+                    var entries = new List<MenuEntry>
+                    {
+                        new("Rename category", () => _ = RenameAsync(category, text)),
+                        new("Hide category", () => _ = HideAsync(category, button)),
+                    };
+                    if (Service<ParentalService>().Enabled) entries.Add(new(category.Category.ParentalLock ? "Unlock category" : "Lock category", () => _ = LockAsync(category)));
+                    TvMenu.Show(category.Name, entries);
+                }
                 button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(); };
                 button.KeyDown += (_, e) => { if (e.Key is Key.Apps or Key.Delete) { e.Handled = true; Menu(); } };
             }
@@ -772,6 +807,12 @@ public partial class VodView : UserControl, ITvPage
         PosterGrid.Children.Clear();
         _vm.SelectedCategory = category ?? _vm.Categories.FirstOrDefault(c => c.Key == "all");
         ShowList();
+    }
+
+    private async Task LockAsync(CategoryItem category)
+    {
+        await _vm!.ToggleCategoryLockAsync(category);
+        OpenRail(); // shows the padlock
     }
 
     private async Task RenameAsync(CategoryItem category, TextBlock label)

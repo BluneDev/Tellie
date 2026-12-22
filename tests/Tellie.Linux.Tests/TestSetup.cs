@@ -9,7 +9,9 @@ namespace Tellie.Linux.Tests;
 
 public static class TestAppBuilder
 {
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<global::Tellie.App.Linux.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<global::Tellie.App.Linux.App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        // As the app does: view models on other threads must hand their changes to the UI thread.
+        .AfterSetup(_ => { Tellie.App.Infrastructure.Ui.Backend = new AvaloniaUiBackend(); Motion.Enabled = false; }); // nothing half faded when a test looks
 }
 
 /// <summary>Every test run gets its own data folder, so nothing touches a real Tellie's settings or database.</summary>

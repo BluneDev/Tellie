@@ -27,7 +27,10 @@ public partial class ShellWindow : Window
     private readonly TextBlock _clock = Tv.Text("", 12);     // bottom right, on every page but Live
     private readonly TextBlock _navClock = Tv.Text("", 12);  // next to the tabs, on the Live guide
     private Button? _home;      // the logo
-    private Button? _watching;  // "LIVE", while a channel plays behind the other pages
+    private Button? _watching;  // "LIVE" (or "MOVIE", "SERIES"), while something plays behind the other pages
+    private Button? _stopWatching;  // beside it for a film or an episode
+    private TextBlock? _watchingText;
+    private System.Windows.Shapes.Ellipse? _watchingDot;
     private WindowState _beforeFullscreen;
     private (double Width, double Height) _smallest;
     private System.Windows.Shell.WindowChrome? _chrome;
@@ -41,6 +44,8 @@ public partial class ShellWindow : Window
         DataContext = vm;
         InitializeComponent();
         TvMenu.Attach(Overlay);
+        _lock = new LockCover(vm.Lock, Close);
+        LockHost.Children.Add(_lock);
         BuildNav();
         DragScroll.Install(this);
         BuildCaptionButtons();
@@ -54,9 +59,25 @@ public partial class ShellWindow : Window
         StateChanged += (_, _) => Rescale();
         // Coming back from the taskbar while full screen has to cover the whole screen again.
         StateChanged += (_, _) => Dispatcher.BeginInvoke(CoverScreen);
-        Loaded += (_, _) => { Rescale(); Page?.FocusDefault(); };
+        Loaded += (_, _) => { Rescale(); if (vm.Lock.Locked) _lock.FocusPad(); else Page?.FocusDefault(); };
+        Activated += (_, _) => { if (vm.Lock.Locked && !_lock.IsKeyboardFocusWithin) _lock.FocusPad(); };
+        vm.Lock.Changed += ShowLock;
         Closed += (_, _) => ClosePopOut();
         vm.Selected = vm.Pages.FirstOrDefault(p => p.Key == "live") ?? vm.Pages.FirstOrDefault();
+        ShowLock();
+    }
+
+    private readonly LockCover _lock;
+
+    /// <summary>Puts the lock screen over everything, or takes it away.</summary>
+    private void ShowLock()
+    {
+        var locked = _vm.Lock.Locked;
+        if (locked) { TvMenu.Close(); ClosePopOut(); }
+        LockHost.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        Pages.Visibility = locked ? Visibility.Hidden : Visibility.Visible;
+        if (locked) _lock.FocusPad();
+        else if (IsLoaded) Page?.FocusDefault();
     }
 
     // Every page stays in this grid once made, and is hidden rather than taken out: putting a big page (hundreds of poster rows) back into the
@@ -130,26 +151,47 @@ public partial class ShellWindow : Window
         (_navClock.Parent as Panel)?.Children.Remove(_navClock);
         Nav.Children.Add(_navClock);
         SetClock();
-        _watching = Tv.Button("TvTab", Tv.Row(
-            new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x39, 0x35)), VerticalAlignment = VerticalAlignment.Center },
-            Tv.Text("LIVE", side ? 9 : 11, FontWeights.Bold).With(margin: new Thickness(6, 0, 0, 0))), BackToLive);
-        _watching.ToolTip = "Back to live TV";
+        _watchingDot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x39, 0x35)), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        _watchingText = Tv.Text("LIVE", side ? 9 : 11, FontWeights.Bold);
+        _watching = Tv.Button("TvTab", Tv.Row(_watchingDot, _watchingText), BackToPlaying);
         Tv.SetRadius(_watching, new CornerRadius(10));
         _watching.Padding = new Thickness(10, 5, 10, 5);
         _watching.Margin = side ? new Thickness(7, 10, 7, 0) : new Thickness(12, 0, 0, 0);
         _watching.VerticalAlignment = VerticalAlignment.Center;
         _watching.SetResourceReference(Control.BackgroundProperty, "TvWashFaint");
         Nav.Children.Add(_watching);
+        _stopWatching = Tv.Button("TvTab", Tv.Icon(Icons.Stop, side ? 9 : 10), StopWatching);
+        _stopWatching.ToolTip = "Stop";
+        Tv.SetRadius(_stopWatching, new CornerRadius(10));
+        _stopWatching.Padding = new Thickness(8, 6, 8, 6);
+        _stopWatching.Margin = side ? new Thickness(7, 4, 7, 0) : new Thickness(4, 0, 0, 0);
+        _stopWatching.VerticalAlignment = VerticalAlignment.Center;
+        _stopWatching.SetResourceReference(Control.BackgroundProperty, "TvWashFaint");
+        Nav.Children.Add(_stopWatching);
         ShowWatching();
         if (wasFocused != null && _tabs.TryGetValue(wasFocused, out var again)) Tv.FocusLater(again);
     }
 
-    private bool LiveIsPlaying => _vm.Player.Playback.Current?.Kind == PlaybackKind.Live;
+    /// <summary>Live TV, a film or an episode: the things that carry on behind the pages.</summary>
+    private PlaybackKind? CarryingOn => _vm.Player.Playback.Current?.Kind is { } k && k is PlaybackKind.Live or PlaybackKind.Movie or PlaybackKind.Episode ? k : null;
 
-    /// <summary>The way back to the channel still playing; the guide shows it anyway, so not there.</summary>
+    /// <summary>The way back to what is still playing; the guide shows it anyway, so not there.</summary>
     private void ShowWatching()
     {
-        if (_watching != null) _watching.Visibility = LiveIsPlaying && _vm.Selected?.Key != "live" ? Visibility.Visible : Visibility.Collapsed;
+        if (_watching == null || _stopWatching == null) return;
+        var kind = CarryingOn;
+        var show = kind != null && _vm.Selected?.Key != "live";
+        _watching.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _watchingText!.Text = kind switch { PlaybackKind.Movie => "MOVIE", PlaybackKind.Episode => "SERIES", _ => "LIVE" };
+        _watchingDot!.Visibility = kind == PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed;
+        _watching.ToolTip = kind == PlaybackKind.Live ? "Back to live TV" : "Back to what is playing";
+        _stopWatching.Visibility = show && kind != PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void StopWatching()
+    {
+        _vm.Player.Playback.Stop();
+        FocusNav(); // the button has gone; the highlight must not go with it
     }
 
     /// <summary>The logo: the guide's category list, going to the guide first when another page is open.</summary>
@@ -159,10 +201,10 @@ public partial class ShellWindow : Window
         Dispatcher.BeginInvoke(() => (Page as Views.LiveTvView)?.ShowCategories(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
-    /// <summary>LIVE: back to the channel that is playing, or to the guide when none is.</summary>
-    private void BackToLive()
+    /// <summary>LIVE, MOVIE or SERIES: back to what is playing, or to the guide when nothing is.</summary>
+    private void BackToPlaying()
     {
-        if (LiveIsPlaying) _vm.ShowFull(); else _vm.Navigate("live");
+        if (CarryingOn != null) _vm.ShowFull(); else _vm.Navigate("live");
     }
 
     private void SetClock()
@@ -461,6 +503,8 @@ public partial class ShellWindow : Window
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
+        // Locked: the number pad has the keys, and nothing behind it hears them.
+        if (_vm.Lock.Locked) { if (_lock.HandleKey(key)) e.Handled = true; return; }
         if (TvMenu.IsOpen) { if (TvMenu.HandleKey(key)) e.Handled = true; return; }
         if (mods.HasFlag(ModifierKeys.Alt)) return;
 

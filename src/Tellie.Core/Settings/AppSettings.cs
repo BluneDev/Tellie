@@ -119,6 +119,8 @@ public sealed class AppSettings
     public bool CatchUpOn { get; set; } = true;
     public int Volume { get; set; } = 100;
     public bool AutoplayNext { get; set; } = true;
+    /// <summary>Leaving the player keeps a film or episode playing, as it does live TV.</summary>
+    public bool KeepPlayingVod { get; set; } = true;
 
     // Recording
     public bool RecordingOn { get; set; } = true;
@@ -169,6 +171,8 @@ public sealed class AppSettings
     /// <summary>Leave adult (XXX) categories and titles out of Movies, Series, the category lists and search.</summary>
     public bool HideAdult { get; set; }
     public bool LockSettings { get; set; }
+    /// <summary>Ask for the PIN to open the app at all. Off: only what has been chosen is locked.</summary>
+    public bool LockApp { get; set; }
     public UnlockFor UnlockFor { get; set; } = UnlockFor.App;
 
     /// <summary>Clamps values to the ranges the UI offers, so a hand-edited file cannot break the app.</summary>

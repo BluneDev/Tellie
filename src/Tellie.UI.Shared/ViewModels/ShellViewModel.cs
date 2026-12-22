@@ -35,6 +35,8 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
 
     public ObservableCollection<NavItem> Pages { get; } = new();
     public PlayerViewModel Player { get; }
+    /// <summary>What is shown instead of the app while it is locked.</summary>
+    public LockViewModel Lock { get; }
 
     [ObservableProperty] private NavItem? _selected;
     [ObservableProperty] private object? _currentPage;
@@ -51,12 +53,21 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
     public ShellViewModel(IEnumerable<NavItem> pages, PlayerViewModel player, StatusService status, SettingsStore settings, ChannelIndex index, ParentalService parental)
     {
         _status = status; _settings = settings; Player = player; _parental = parental;
+        Lock = new LockViewModel(parental);
         index.CatalogueChanged += () => Ui.Post(async () =>
         {
             foreach (var p in Pages.ToList()) if (p.Instance is IReloadable r) { try { await r.ReloadAsync(); } catch (Exception ex) { _status.Error("Could not refresh " + p.Title + ": " + ex.Message); } }
         });
         foreach (var p in pages) Pages.Add(p);
+        parental.AppLockChanged += () => Ui.Post(() =>
+        {
+            if (!parental.AppLocked) return;
+            Player.Playback.Stop(); // nothing carries on behind the lock screen
+            Mode = PlayerMode.Hidden;
+        });
         Player.CloseRequested += () => Mode = PlayerMode.Hidden;
+        // One that ends while playing behind the pages is put away; on the full screen it stays where it ended.
+        Player.Playback.Finished += () => Ui.Post(() => { if (Mode != PlayerMode.Full) Player.Playback.Stop(); });
         status.Posted += (t, err) => Ui.Post(() => ShowToast(t, err));
         status.Reminded += t => Ui.Post(() => ShowToast(t, false, 14));
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast = ""; };
@@ -81,7 +92,8 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
     partial void OnSelectedChanged(NavItem? value)
     {
         if (value == null) return;
-        if (value.Key == "settings" && _settings.Current.LockSettings && !_parental.RequestUnlock("Enter your PIN to open Settings."))
+        _parental.EndChanges(); // the PIN for changing locks lasts one visit
+        if (value.Key == "settings" && _settings.Current.LockSettings && !_parental.AllowChanges())
         {
             if (_previous != null && _previous != value) Selected = _previous;
             return;

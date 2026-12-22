@@ -24,6 +24,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private readonly Tellie.Core.Playback.SleepTimer _sleep = new(() => DateTimeOffset.Now);
     private readonly UiTimer _sleepTick = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly UiTimer _ratingTick = new() { Interval = TimeSpan.FromSeconds(5) }; // for a programme over the age limit starting
 
     /// <summary>Stops playback after this many minutes; 0 cancels.</summary>
     public void SleepIn(int minutes)
@@ -74,6 +75,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         _play.StateChanged += OnState;
         _play.Time += (p, l) => { PositionMs = p; LengthMs = l; CanSeek = !IsLive && Engine.CanSeek; };
         _epgTimer.Tick += async (_, _) => await RefreshEpgAsync();
+        _ratingTick.Tick += async (_, _) => await _play.CheckRatingAsync();
+        _play.Blocked += () => CloseRequested?.Invoke();
         _messageTimer.Tick += (_, _) => { _messageTimer.Stop(); Message = ""; };
         _digitTimer.Tick += async (_, _) => await CommitDigitsAsync();
         _recordings.Changed += () => _ = RefreshRecordingAsync();
@@ -86,8 +89,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         Title = np?.Title ?? ""; Subtitle = np?.Subtitle ?? ""; Logo = np?.Logo;
         NowLine = ""; NextLine = ""; PositionMs = 0; LengthMs = 0; CanSeek = false;
         _ = RefreshRecordingAsync();
-        if (np?.Channel != null && np.Kind == PlaybackKind.Live) { _ = RefreshEpgAsync(); _epgTimer.Start(); }
-        else _epgTimer.Stop();
+        if (np?.Channel != null && np.Kind == PlaybackKind.Live) { _ = RefreshEpgAsync(); _epgTimer.Start(); _ratingTick.Start(); }
+        else { _epgTimer.Stop(); _ratingTick.Stop(); }
         if (np != null) Flash(np.Title);
     }
 
@@ -133,8 +136,12 @@ public sealed partial class PlayerViewModel : ObservableObject
     private void Close()
     {
         if (IsFullscreen) ToggleFullscreen(); // Back goes back: out of full screen and on to where you were
-        // Leaving a film or an episode stops it and keeps the place; live TV carries on behind the guide.
-        if (_play.Current?.Kind is PlaybackKind.Movie or PlaybackKind.Episode) _play.Stop();
+        // Live TV carries on behind the guide, and so does a film or an episode unless that is switched off. Either way the place is kept.
+        if (_play.IsOnDemand)
+        {
+            if (_settings.Current.KeepPlayingVod && _play.State is not (PlayerState.Ended or PlayerState.Error or PlayerState.Idle)) _play.KeepPlace();
+            else _play.Stop();
+        }
         CloseRequested?.Invoke();
     }
     [RelayCommand] private void Stop() { _sleep.Cancel(); _sleepTick.Stop(); _play.Stop(); CloseRequested?.Invoke(); }
