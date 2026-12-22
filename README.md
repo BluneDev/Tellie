@@ -44,9 +44,7 @@ Pick the download for your system.
 
 ## Screenshots
 
-Each one is in a different theme.
-
-**TV guide** (Sunburst)
+**TV guide** (Blue)
 
 <img src="screenshots/guide.jpg" alt="TV guide with a live channel playing above it" width="100%">
 
@@ -62,7 +60,7 @@ Each one is in a different theme.
 
 <img src="screenshots/movies.jpg" alt="Film posters, with the film being watched playing on at the top right" width="100%">
 
-**Themes** (White)
+**Themes** (Purple)
 
 <img src="screenshots/themes.jpg" alt="Theme picker" width="100%">
 
