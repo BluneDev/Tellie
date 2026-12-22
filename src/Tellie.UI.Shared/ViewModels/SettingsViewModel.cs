@@ -250,6 +250,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public int SkipSecondsLive { get => Tellie.Core.Models.SkipSteps.For(S.SkipSecondsLive, S.SkipSeconds); set => Set(s => s.SkipSecondsLive = value); }
     public bool ShowRecentlyAdded { get => S.ShowRecentlyAdded; set => Set(s => s.ShowRecentlyAdded = value); }
     public bool WrapChannelList { get => S.WrapChannelList; set => Set(s => s.WrapChannelList = value); }
+    public bool HoldBackFullScreen { get => S.HoldBackFullScreen; set => Set(s => s.HoldBackFullScreen = value); }
     public bool ReminderSwitchesChannel { get => S.ReminderSwitchesChannel; set => Set(s => s.ReminderSwitchesChannel = value); }
     public int SportsReminderMinutes { get => S.SportsReminderMinutes; set => Set(s => s.SportsReminderMinutes = value); }
     private void OnLeagueToggled(SelectableItem i) => _store.Update(s => { s.SportsLeagues.Remove(i.Key); if (i.IsOn) s.SportsLeagues.Add(i.Key); });

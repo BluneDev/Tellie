@@ -75,6 +75,8 @@ public sealed class AppSettings
     public int SkipSecondsLive { get; set; }
     /// <summary>Down on the last channel of the guide goes to the first (and the reverse when Up is held).</summary>
     public bool WrapChannelList { get; set; } = true;
+    /// <summary>Holding Back in the guide opens the channel that is playing full screen.</summary>
+    public bool HoldBackFullScreen { get; set; }
     /// <summary>A programme reminder also changes to its channel when the programme starts.</summary>
     public bool ReminderSwitchesChannel { get; set; }
     public bool StartMinimisedToTray { get; set; }

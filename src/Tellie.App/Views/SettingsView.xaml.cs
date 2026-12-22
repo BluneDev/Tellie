@@ -391,6 +391,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Reminders");
                 Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
                 Toggle("Wrap Around Channel List", "Down on the last channel goes to the first", vm.WrapChannelList, v => vm.WrapChannelList = v);
+                Toggle("Hold Back for What's Playing", "Holding Back in the TV guide opens the channel playing in full screen", vm.HoldBackFullScreen, v => vm.HoldBackFullScreen = v);
                 Toggle("Channel Count In Categories", "Show how many channels each category has", vm.ShowChannelCount, v => vm.ShowChannelCount = v);
                 Toggle("Navigation Hints", "The line of key hints under the guide", vm.ShowNavHints, v => vm.ShowNavHints = v);
                 Numbers("Skip Step: Films and Series", "How far the skip buttons and Left and Right jump", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);

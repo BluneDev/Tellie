@@ -69,6 +69,8 @@ public partial class MainWindow : Window
         AttachVideo();
         AddHandler(KeyDownEvent, OnPreviewKey, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnLeftOverKey, RoutingStrategies.Bubble);
+        AddHandler(KeyUpEvent, (_, e) => { if (e.Key is Key.Escape or Key.Back or Key.BrowserBack) _backDown = _heldBack = false; }, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _backDown = _heldBack = false;
         Rescale(); ShowPage(); ShowToast(); ApplyMode();
         Opened += (_, _) =>
         {
@@ -474,6 +476,7 @@ public partial class MainWindow : Window
             else if (key == Key.Escape) { if (CurrentPage?.HandleBack() != true) GoToNav(); e.Handled = true; }
             return;
         }
+        if (key is Key.Escape or Key.Back or Key.BrowserBack && HeldBack()) { e.Handled = true; return; }
         if (_vm.Mode == PlayerMode.Full) { if (_player?.HandleKey(key, mods) == true) e.Handled = true; return; }
         if (key == Key.F11) { _vm.ShowFull(); _vm.Player.ToggleFullscreenCommand.Execute(null); e.Handled = true; return; }
         if (Tv.HasFocusWithin(Nav))
@@ -520,6 +523,21 @@ public partial class MainWindow : Window
         var tabs = _tabs.Values.Concat(new[] { _watching, _stopWatching }.OfType<Button>().Where(b => b.IsVisible)).ToList();
         var at = tabs.FindIndex(t => t.IsFocused);
         if (at >= 0) tabs[Math.Clamp(at + by, 0, tabs.Count - 1)].Focus(NavigationMethod.Directional);
+    }
+
+    private bool _backDown, _heldBack;
+
+    /// <summary>Back held in the guide opens what is playing full screen; the rest of that hold is then ignored.</summary>
+    private bool HeldBack()
+    {
+        var repeat = _backDown; // Avalonia does not say: down twice with no release between is a held key
+        _backDown = true;
+        if (!repeat) return _heldBack = false;
+        if (_heldBack) return true;
+        if (!_settings.Current.HoldBackFullScreen || _vm.Mode == PlayerMode.Full || _vm.Selected?.Key != "live"
+            || _services.GetRequiredService<PlaybackService>().Current is not { Kind: PlaybackKind.Live }) return false;
+        _vm.ShowFull();
+        return _heldBack = true;
     }
 
     private bool IsPlayerKey(Key key, KeyModifiers mods) =>

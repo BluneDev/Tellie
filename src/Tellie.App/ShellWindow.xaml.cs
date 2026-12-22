@@ -518,6 +518,8 @@ public partial class ShellWindow : Window
             return;
         }
 
+        if (key is Key.Escape or Key.Back or Key.BrowserBack && HeldBack(e.IsRepeat)) { e.Handled = true; return; }
+
         if (_vm.Mode == PlayerMode.Full) { if (PlayerHost.HandleKey(key, mods)) e.Handled = true; return; }
 
         if (key == Key.F11) { _vm.ShowFull(); _vm.Player.ToggleFullscreenCommand.Execute(null); e.Handled = true; return; }
@@ -540,6 +542,19 @@ public partial class ShellWindow : Window
             if (Page?.HandleBack() != true) FocusNav();
             e.Handled = true;
         }
+    }
+
+    private bool _heldBack;
+
+    /// <summary>Back held in the guide opens what is playing full screen; the rest of that hold is then ignored.</summary>
+    private bool HeldBack(bool repeat)
+    {
+        if (!repeat) return _heldBack = false;
+        if (_heldBack) return true;
+        if (!_settings.Current.HoldBackFullScreen || _vm.Mode == PlayerMode.Full || _vm.Selected?.Key != "live"
+            || _vm.Player.Playback.Current is not { Kind: Services.PlaybackKind.Live }) return false;
+        _vm.ShowFull();
+        return _heldBack = true;
     }
 
     /// <summary>Keys the player answers to from any screen. Arrows stay with the screen.</summary>
