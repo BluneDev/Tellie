@@ -42,13 +42,22 @@ public sealed class VideoFrameBuffer : IDisposable
         player.SetVideoCallbacks(_lock, _unlock, _display);
     }
 
+    /// <summary>The size frames are kept at.</summary>
+    public static (int Width, int Height) Kept(int width, int height)
+    {
+        if (width == 1920 && height is > 1080 and <= 1090) height = 1080; // 1080p as coded (1088), or as software decoding pads it (1090)
+        var scale = Math.Min(1.0, Math.Min((double)MaxWidth / width, (double)MaxHeight / height));
+        return ((int)Math.Max(2, Math.Round(width * scale)), (int)Math.Max(2, Math.Round(height * scale)));
+    }
+
+    /// <summary>Counts the times the decoder has described a new picture.</summary>
+    public int Formats { get; private set; }
+
     private uint Format(ref IntPtr opaque, IntPtr chroma, ref uint width, ref uint height, ref uint pitches, ref uint lines)
     {
         Marshal.Copy(new[] { (byte)'R', (byte)'V', (byte)'3', (byte)'2' }, 0, chroma, 4);
-        if (width == 1920 && height == 1088) height = 1080; // coded size of 1080p streams
-        var scale = Math.Min(1.0, Math.Min((double)MaxWidth / width, (double)MaxHeight / height));
-        width = (uint)Math.Max(2, Math.Round(width * scale));
-        height = (uint)Math.Max(2, Math.Round(height * scale));
+        var kept = Kept((int)width, (int)height);
+        (width, height) = ((uint)kept.Width, (uint)kept.Height);
         pitches = width * 4;
         lines = height;
         lock (_gate)
@@ -56,6 +65,7 @@ public sealed class VideoFrameBuffer : IDisposable
             Free();
             if (_disposed) return 0;
             _width = (int)width; _height = (int)height;
+            Formats++;
             var size = _width * 4 * _height;
             _back = Marshal.AllocHGlobal(size);
             _front = Marshal.AllocHGlobal(size);

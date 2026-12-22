@@ -16,6 +16,8 @@ public sealed class VideoImage : Control
 {
     private readonly PlayerService _engine;
     private WriteableBitmap? _bitmap;
+    private double? _shape; // the stream's own, asked for until it is known
+    private int _format;
     private int _pending; // 1 while a redraw is queued, so a slow machine drops frames instead of piling them up
 
     public VideoImage(PlayerService engine)
@@ -23,7 +25,7 @@ public sealed class VideoImage : Control
         _engine = engine;
         // Listens only while on screen: pages make these as they are drawn.
         Action frame = () => { if (Interlocked.Exchange(ref _pending, 1) == 0) Dispatcher.UIThread.Post(Take, DispatcherPriority.Render); };
-        Action picture = () => Dispatcher.UIThread.Post(() => { if (!engine.HasPicture) { _bitmap = null; InvalidateVisual(); } });
+        Action picture = () => Dispatcher.UIThread.Post(() => { if (!engine.HasPicture) { _bitmap = null; _shape = null; InvalidateVisual(); } });
         Action aspect = () => Dispatcher.UIThread.Post(InvalidateVisual);
         AttachedToVisualTree += (_, _) => { engine.Frames.FrameReady += frame; engine.PictureChanged += picture; engine.AspectChanged += aspect; };
         DetachedFromVisualTree += (_, _) => { engine.Frames.FrameReady -= frame; engine.PictureChanged -= picture; engine.AspectChanged -= aspect; _pending = 0; };
@@ -33,6 +35,8 @@ public sealed class VideoImage : Control
     {
         Interlocked.Exchange(ref _pending, 0);
         _engine.CheckPicture();
+        if (_format != _engine.Frames.Formats) { _format = _engine.Frames.Formats; _shape = null; }
+        _shape ??= _engine.SourceAspect();
         _engine.Frames.Read((pixels, width, height, pitch) =>
         {
             if (_bitmap == null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
@@ -58,7 +62,7 @@ public sealed class VideoImage : Control
         context.FillRectangle(Brushes.Black, all);
         if (_bitmap == null || all.Width <= 0 || all.Height <= 0) return;
         var source = new Rect(_bitmap.Size);
-        var ratio = _engine.Aspect switch { "16:9" => 16.0 / 9, "4:3" => 4.0 / 3, "stretch" => all.Width / all.Height, _ => source.Width / source.Height };
+        var ratio = PictureShape.Of(_engine.Aspect, _shape, _bitmap.PixelSize.Width, _bitmap.PixelSize.Height, all.Width / all.Height);
         var width = Math.Min(all.Width, all.Height * ratio);
         var height = width / ratio;
         context.DrawImage(_bitmap, source, new Rect((all.Width - width) / 2, (all.Height - height) / 2, width, height));
