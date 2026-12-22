@@ -38,7 +38,7 @@
                 <TextBlock x:Name="HeroTitle" FontSize="31" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
             <WrapPanel x:Name="HeroMeta" Margin="0,2,0,0" MinHeight="17"/>
-            <TextBlock x:Name="HeroText" FontSize="14" LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="38"
+            <TextBlock x:Name="HeroText" FontSize="14" LineHeight="19" LineStackingStrategy="BlockLineHeight" MinHeight="38" MaxHeight="38"
                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TvText}" Margin="0,1,0,0"/>
             <Grid x:Name="ProgressTrack" Width="210" Height="2.5" HorizontalAlignment="Left" Margin="0,9,0,0">
                 <Rectangle Fill="{DynamicResource TvTrack}"/>

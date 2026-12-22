@@ -49,6 +49,8 @@ public partial class LiveTvView : UserControl, ITvPage
         PauseButton.MouseEnter += (_, _) => PauseIcon.Opacity = 1;
         PauseButton.MouseLeave += (_, _) => PauseIcon.Opacity = 0.75;
         SizeChanged += (_, _) => Arrange();
+        Hero.SizeChanged += (_, _) => PlaceCategoryLine();
+        CategoryLine.SizeChanged += (_, _) => PlaceCategoryLine();
         DataContextChanged += (_, _) => Attach(DataContext as LiveTvViewModel);
         _minute.Tick += (_, _) =>
         {
@@ -132,9 +134,18 @@ public partial class LiveTvView : UserControl, ITvPage
         ArrangePicture(settings.ModernLayout, top);
         Guide.Modern = settings.ModernLayout;
         Guide.Margin = new Thickness(24, top, 0, 12);
-        CategoryLine.Margin = new Thickness(24, top - 20, 0, 0);
+        PlaceCategoryLine();
         Empty.Margin = new Thickness(24, top + 40, 24, 0);
         Guide.InvalidateVisual();
+    }
+
+    /// <summary>The category and its hint sit midway between the progress line above and the guide's day below, so the two gaps match.</summary>
+    private void PlaceCategoryLine()
+    {
+        var above = Hero.Margin.Top + Hero.ActualHeight;          // the progress line is the last thing in it
+        var below = Guide.Margin.Top + 8;                         // where the letters of "Today" begin
+        var y = Hero.ActualHeight > 0 && CategoryLine.ActualHeight > 0 ? Math.Round((above + below - CategoryLine.ActualHeight) / 2) : Guide.Margin.Top - 20;
+        if (CategoryLine.Margin.Top != y) CategoryLine.Margin = new Thickness(24, y, 0, 0);
     }
 
     /// <summary>The picture: flush and faded into the background as in the original, or (trial look) a rounded card clear of the text.</summary>

@@ -100,7 +100,7 @@ public partial class VodView : UserControl, ITvPage
         Preview.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         Backdrop.Visibility = playing ? Visibility.Collapsed : Visibility.Visible;
         PreviewKind.Text = Playback.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES";
-        ListArea.Margin = new Thickness(42, playing ? 300 : 188, 0, 0); // below a picture the size of the Live TV one
+        ListArea.Margin = new Thickness(42, playing ? 240 : 188, 0, 0); // the first heading lies over the picture's faded foot
         ShowResume();
         PadRows();
         FillVisibleRows();
