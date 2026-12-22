@@ -6,6 +6,7 @@
 Free and open source, with no ads, accounts or tracking.</p>
 
 <p align="center"><strong>Join <a href="https://www.reddit.com/r/TellieTV">r/TellieTV</a></strong> on Reddit for news, help and feedback.</p>
+<br>
 
 <p align="center">
   <a href="https://github.com/BluneDev/Tellie/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/BluneDev/Tellie?label=release&color=007ec6"></a>
