@@ -154,6 +154,5 @@ public sealed class LinuxLifecycle
         _sp.GetRequiredService<SyncService>().Dispose();
         if (_tray != null) { _tray.IsVisible = false; _tray.Dispose(); _tray = null; }
         LinuxDesktop.KeepAwake(false);
-        _screen.Dispose();
     }
 }

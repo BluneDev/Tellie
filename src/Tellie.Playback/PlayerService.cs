@@ -103,15 +103,15 @@ public sealed class PlayerService : IDisposable
             if (OperatingSystem.IsLinux()) { var v = _vlc.Version.Split(' ')[0]; _vlc.SetUserAgent("Tellie", $"VLC/{v} LibVLC/{v}"); }
             _vlc.Log += OnEngineLog;
             Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };
-            Player.Playing += (_, _) => Set(PlayerState.Playing);
-            Player.Paused += (_, _) => Set(PlayerState.Paused);
-            Player.Stopped += (_, _) => { if (!_switching && State != PlayerState.Error) Set(PlayerState.Idle); };
-            Player.EndReached += (_, _) => OnEnded();
-            Player.EncounteredError += (_, _) => OnError();
-            Player.Buffering += (_, e) => { BufferingPercent?.Invoke((int)e.Cache); if (e.Cache < 100 && State != PlayerState.Paused) Set(PlayerState.Buffering); else if (State == PlayerState.Buffering) Set(PlayerState.Playing); };
-            Player.TimeChanged += (_, e) => TimeChanged?.Invoke(e.Time, Player.Length);
-            Player.ESAdded += (_, _) => TracksChanged?.Invoke();
-            Player.ESSelected += (_, _) => TracksChanged?.Invoke();
+            Player.Playing += (_, _) => Heard(() => Set(PlayerState.Playing));
+            Player.Paused += (_, _) => Heard(() => Set(PlayerState.Paused));
+            Player.Stopped += (_, _) => Heard(() => { if (!_switching && State != PlayerState.Error) Set(PlayerState.Idle); });
+            Player.EndReached += (_, _) => Heard(OnEnded);
+            Player.EncounteredError += (_, _) => Heard(OnError);
+            Player.Buffering += (_, e) => Heard(() => { BufferingPercent?.Invoke((int)e.Cache); if (e.Cache < 100 && State != PlayerState.Paused) Set(PlayerState.Buffering); else if (State == PlayerState.Buffering) Set(PlayerState.Playing); });
+            Player.TimeChanged += (_, e) => Heard(() => TimeChanged?.Invoke(e.Time, Player.Length));
+            Player.ESAdded += (_, _) => Heard(() => TracksChanged?.Invoke());
+            Player.ESSelected += (_, _) => Heard(() => TracksChanged?.Invoke());
             return null;
         }
         catch (Exception ex)
@@ -119,6 +119,17 @@ public sealed class PlayerService : IDisposable
             _log?.LogError(ex, "LibVLC could not be loaded");
             return "The video engine (LibVLC) could not be loaded: " + ex.Message;
         }
+    }
+
+    /// <summary>
+    /// LibVLC raises its events from inside its own code: an error that escapes there ends the whole program, so it is
+    /// logged here instead. Closing the engine raises "stopped" too, and by then nobody is to be told: the screens are going.
+    /// </summary>
+    private void Heard(Action listener)
+    {
+        if (_disposed) return;
+        try { listener(); }
+        catch (Exception ex) { _log?.LogError(ex, "A player event handler failed"); }
     }
 
     private void Set(PlayerState s)
@@ -418,7 +429,7 @@ public sealed class PlayerService : IDisposable
     public void SetSubtitleDelayMs(int ms) => Player.SetSpuDelay(ms * 1000L);
     public void SetRate(float rate) => Player.SetRate(Math.Clamp(rate, 0.25f, 4f));
 
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public void Dispose()
     {

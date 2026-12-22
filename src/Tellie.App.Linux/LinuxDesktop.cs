@@ -76,8 +76,12 @@ public static class LinuxDesktop
     }
 }
 
-/// <summary>Stops the screen blanking while a picture is playing, through the desktop's screen saver service.</summary>
-public sealed class ScreenAwake : IDisposable
+/// <summary>
+/// Stops the screen blanking while a picture is playing, through the desktop's screen saver service. The connection is never
+/// closed by hand: the service drops the inhibit when the process ends, and closing it while Tellie shuts down crashed it
+/// (the D-Bus library reports the closed connection to a window thread that has already stopped).
+/// </summary>
+public sealed class ScreenAwake
 {
     private const string Service = "org.freedesktop.ScreenSaver", ObjectPath = "/org/freedesktop/ScreenSaver";
     private readonly SemaphoreSlim _one = new(1, 1);
@@ -135,5 +139,4 @@ public sealed class ScreenAwake : IDisposable
         return writer.CreateMessage();
     }
 
-    public void Dispose() => _bus?.Dispose(); // the service drops the inhibit when the connection goes
 }
