@@ -3,6 +3,8 @@ package dev.blune.tellie.ui.live
 import dev.blune.tellie.ui.theme.ink
 import dev.blune.tellie.ui.onTouchTap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import dev.blune.tellie.R
 
 import dev.blune.tellie.ui.theme.glass
@@ -60,6 +62,9 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
     val shift = dev.blune.tellie.data.settings.headerShiftDp(settings.headerSize).dp
 
     var screen by remember { mutableStateOf(Size.Zero) }
+    // Where the header text ends and how tall the category line is (px): the line sits midway between that and the guide.
+    var heroEnd by remember { mutableStateOf(0) }
+    var lineHeight by remember { mutableStateOf(0) }
     val colors = LocalTheme.current.colors // read here so a theme change re-rasterises the cached background
     val backdrop = LocalGlassBackdrop.current // Liquid Glass: same layout, glass panels over its backdrop
     val inset = if (backdrop != null) 12.dp else 0.dp
@@ -96,14 +101,19 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         GuideHero(vm, Modifier.padding(start = 24.dp, top = 80.dp)
             .then(if (sky) Modifier.width(575.dp) else if (settings.headerSize == HeaderSize.LARGE) Modifier.width(450.dp) else Modifier.padding(end = previewW + 24.dp).fillMaxWidth())
             // Liquid Glass: a fixed-size panel, so moving focus doesn't re-rasterise it for each description length.
-            .then(if (backdrop != null) Modifier.height(232.dp - shift) else Modifier).glass().padding(inset), settings.headerSize, sky)
+            .then(if (backdrop != null) Modifier.height(232.dp - shift) else Modifier).glass().padding(inset)
+            .onGloballyPositioned { heroEnd = (it.positionInRoot().y + it.size.height).toInt() }, settings.headerSize, sky)
 
         if (rail?.isEmpty() == true) {
             Text(stringResource(if (vm.hasChannels.collectAsState().value) R.string.live_all_hidden else R.string.live_no_channels), fontSize = 16.sp,
                 color = ink, modifier = Modifier.padding(start = 24.dp, top = 380.dp))
         }
         // Touch: a tap on the "◀ category" line opens the rail (a remote presses Left).
-        Row(Modifier.padding(start = gridStart, top = gridTop - 18.dp).onTouchTap { state.railOpen = true }, verticalAlignment = Alignment.CenterVertically) {
+        // The same gap to the progress line above as to "Today" below (Liquid keeps its place under the fixed panel).
+        val lineTop = with(androidx.compose.ui.platform.LocalDensity.current) {
+            if (backdrop == null && heroEnd > 0 && lineHeight > 0) ((heroEnd + (gridTop + 8.dp).roundToPx() - lineHeight) / 2).toDp() else gridTop - 18.dp
+        }
+        Row(Modifier.padding(start = gridStart, top = lineTop).onGloballyPositioned { lineHeight = it.size.height }.onTouchTap { state.railOpen = true }, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "◀ ${entry?.titleText().orEmpty()}", fontSize = 11.sp, color = ink, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(colors.cellDim).padding(horizontal = 7.dp, vertical = 2.dp),

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -211,7 +212,8 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
         if (size == HeaderSize.LARGE || sky) cur?.desc?.let {
             dev.blune.tellie.ui.ScrollingText(it, fontSize = 14.sp, lineHeight = 19.sp, color = ink.copy(alpha = 0.92f),
                 maxLines = if (!sky) (if (dev.blune.tellie.ui.LocalLogoScale.current > 1.35f) 2 else 3) else descLines ?: if (size == HeaderSize.SMALL) 1 else 2,
-                modifier = Modifier.padding(top = if (sky && size != HeaderSize.LARGE) 2.dp else 7.dp))
+                modifier = Modifier.padding(top = if (sky && size != HeaderSize.LARGE) 2.dp else 7.dp)
+                    .heightIn(min = with(androidx.compose.ui.platform.LocalDensity.current) { 38.sp.toDp() }))
         }
         if (cur != null && !cur.fromName && !later && !aired && size != HeaderSize.SMALL) {
             val f = ((now - cur.start).toFloat() / (cur.stop - cur.start)).coerceIn(0f, 1f)
