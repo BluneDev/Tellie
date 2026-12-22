@@ -256,10 +256,18 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Gamestation has opened at the playing channel once (or the user moved first). */
     var xmbRestored = false
 
+    private val qualities by lazy { getApplication<android.app.Application>().getSharedPreferences("merge_quality", android.content.Context.MODE_PRIVATE) }
+    init { viewModelScope.launch { player.errors.collect { moveOnFromSource() } } }
+    init {
+        qualities.all.forEach { (id, v) ->
+            val (h, b, smooth) = (v as? String)?.split(",")?.takeIf { it.size == 3 } ?: return@forEach
+            dev.blune.tellie.data.repo.ChannelMerge.seen[id.toLongOrNull() ?: return@forEach] =
+                dev.blune.tellie.data.repo.Quality(h.toIntOrNull() ?: return@forEach, b.toIntOrNull() ?: 0, smooth.toBoolean())
+        }
+    }
+
     // The channel search index (2 s on a Chromecast for 47k names) builds in the background once the guide is up, so the
     // first SportsHub lookup or search doesn't wait for it.
-    init { viewModelScope.launch { player.errors.collect { moveOnFromSource() } } }
-
     init {
         viewModelScope.launch {
             val p = provider.filterNotNull().first()
@@ -506,10 +514,36 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 else c.db.providerDao().get(ch.providerId) ?: return@launch
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = chosenSource?.let { c.db.channelDao().get(it.second) } ?: if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch,
-                settings.value.mergeBy, p.userAgent, p.login(), beforeProbe = player::stop) else ch
+                settings.value.mergeBy, p.userAgent, p.login()) else ch
             val from = if (src.providerId == p.id) p else c.db.providerDao().get(src.providerId) ?: p // a source from another playlist has its own login
             if (previewed.value?.id == ch.id) { playedSource = src; previewedUrl.value = src.streamUrl; player.play(src.streamUrl, from.userAgent, from.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
             saveLast(ch, key)
+            if (ch.mergeHead) learnQuality(src)
+        }
+    }
+
+    private var learning: kotlinx.coroutines.Job? = null
+
+    /** Merged channels prefer the smoother picture: once a source has played for a while, its size and frame rate are remembered. */
+    private fun learnQuality(source: ChannelEntity) {
+        learning?.cancel()
+        learning = viewModelScope.launch {
+            kotlinx.coroutines.delay(4_000)
+            val exo = player.player
+            if (player.currentUrl != source.streamUrl || !exo.isPlaying) return@launch
+            val counters = exo.videoDecoderCounters ?: return@launch
+            counters.ensureUpdated()
+            val frames = counters.renderedOutputBufferCount
+            val from = System.nanoTime()
+            kotlinx.coroutines.delay(5_000)
+            val format = exo.videoFormat ?: return@launch
+            if (player.currentUrl != source.streamUrl || !exo.isPlaying || format.height <= 0) return@launch
+            counters.ensureUpdated()
+            val fps = (counters.renderedOutputBufferCount - frames) / ((System.nanoTime() - from) / 1e9)
+            if (fps < 15) return@launch // stalled, or too slow a box to tell
+            val q = dev.blune.tellie.data.repo.Quality(format.height, maxOf(format.bitrate, 0), maxOf(fps, format.frameRate.toDouble()) >= 40)
+            dev.blune.tellie.data.repo.ChannelMerge.seen[source.id] = q
+            qualities.edit().putString(source.id.toString(), "${q.height},${q.bitrate},${q.smooth}").apply()
         }
     }
 
@@ -528,7 +562,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         val on = if (c.settings.settings.first().parentalOn) onNow(ch) else null
         if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return false
         val p = c.db.providerDao().get(ch.providerId) ?: return false
-        val src = if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch, settings.value.mergeBy, p.userAgent, p.login(), beforeProbe = pm::stop) else ch
+        val src = if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch, settings.value.mergeBy, p.userAgent, p.login()) else ch
         pm.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch))
         return true
     }

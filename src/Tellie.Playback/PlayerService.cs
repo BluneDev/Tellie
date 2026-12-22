@@ -356,6 +356,17 @@ public sealed class PlayerService : IDisposable
         catch (Exception ex) { _log?.LogDebug(ex, "Statistics not available"); return (0, 0); }
     }
 
+    /// <summary>Frames put on screen since this stream started; 0 when not known.</summary>
+    public int ShownFrames()
+    {
+        try
+        {
+            using var media = Player?.Media;
+            return media?.Statistics.DisplayedPictures ?? 0;
+        }
+        catch (Exception ex) { _log?.LogDebug(ex, "Statistics not available"); return 0; }
+    }
+
     /// <summary>What is playing, for the player's Stats panel. The bitrate is what is being read, so it is there even when the stream states none.</summary>
     public IReadOnlyList<string> Stats()
     {

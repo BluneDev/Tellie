@@ -40,6 +40,13 @@ public static class ChannelRules
     }
 
     /// <summary>
+    /// The order a merged channel's sources are tried in: by the quality in the name, and at the same quality one seen to run
+    /// at 50 frames a second before one at 25. Otherwise as given (the head first).
+    /// </summary>
+    public static List<Channel> OrderSources(IEnumerable<Channel> sources, IReadOnlyCollection<long> smooth) =>
+        sources.OrderByDescending(c => NameNormaliser.QualityRank(c.Name)).ThenByDescending(c => smooth.Contains(c.Id)).ToList();
+
+    /// <summary>
     /// Applies a playlist's name clean-up list (comma or line separated text removed from every name) and, with
     /// <paramref name="removeSymbols"/>, takes out decoration: raised tags, emblems, runs of #### and dividing bars.
     /// </summary>

@@ -73,6 +73,14 @@ public class EpgMatcherTests
 public class ChannelRulesTests
 {
     [Fact]
+    public void At_the_same_quality_a_source_seen_at_50_frames_goes_first()
+    {
+        var sources = new[] { new Channel { Id = 1, Name = "A FHD" }, new Channel { Id = 2, Name = "A FHD" }, new Channel { Id = 3, Name = "A HD" } };
+        Assert.Equal(new long[] { 2, 1, 3 }, ChannelRules.OrderSources(sources, new long[] { 2, 3 }).Select(c => c.Id));
+        Assert.Equal(new long[] { 1, 2, 3 }, ChannelRules.OrderSources(sources, Array.Empty<long>()).Select(c => c.Id));
+    }
+
+    [Fact]
     public void Merges_quality_variants_into_the_best_one()
     {
         var chs = new[]

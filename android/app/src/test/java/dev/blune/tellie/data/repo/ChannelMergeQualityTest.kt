@@ -17,6 +17,11 @@ class ChannelMergeQualityTest {
 
     @Test fun unknownFallsBackToNameTags() = assertEquals(2L, bestByQuality(listOf(ch(1, "UK HD"), ch(2, "UK FHD")), emptyMap()).id)
 
+    @Test fun atTheSameHeightTheSmootherPictureWins() {
+        val all = listOf(ch(1, "A FHD"), ch(2, "A FHD"), ch(3, "A HD"))
+        assertEquals(2L, bestByQuality(all, mapOf(1L to Quality(1080, 9_000_000), 2L to Quality(1080, 5_000_000, smooth = true), 3L to Quality(720, 0, smooth = true))).id)
+    }
+
     @Test fun tieKeepsHead() = assertEquals(1L, bestByQuality(listOf(ch(1, "A"), ch(2, "B")), emptyMap()).id)
 
     // A measured 720p beats an untagged name, but loses to a name tagged FHD that couldn't be probed.

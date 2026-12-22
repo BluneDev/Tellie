@@ -117,6 +117,8 @@ public sealed class AppSettings
     public bool MergeChannels { get; set; }
     public bool MergeAcross { get; set; }
     public MergeBy MergeBy { get; set; } = MergeBy.Resolution;
+    /// <summary>Merged channels' sources seen to run at about 50 frames a second, learned while watching.</summary>
+    public List<long> SmoothSources { get; set; } = new();
     public bool RemoveNameSymbols { get; set; }
     /// <summary>Show channel names written all in capitals in ordinary case.</summary>
     public bool CapitaliseNames { get; set; }

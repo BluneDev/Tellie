@@ -1,3 +1,5 @@
+using Tellie.Core.Channels;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Tellie.App.Infrastructure;
 using Tellie.Core.Models;
@@ -121,6 +123,8 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         if (_alternates.Count > 1)
             foreach (var source in _alternates) sources.Add((source, $"{source.DisplayName} · {(await _providers.GetAsync(source.ProviderId))?.Name}"));
         _sources = sources;
+        if (_alternates.Count > 1 && _settings.Current.MergeBy == MergeBy.Resolution)
+            _alternates = ChannelRules.OrderSources(_alternates, _settings.Current.SmoothSources);
         if (_chosen is { } pick && pick.Channel == ch.Id) _alternates = _alternates.OrderBy(x => x.Id == pick.Source ? 0 : 1).ToList();
         else
         {
@@ -159,9 +163,25 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, ChannelLogos.For(shown), shown, null, shown.ProviderId, shown.Id));
         Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s, automatic: 1000), s.HardwareDecoding)); // a channel starts after one second of buffer
         ApplyViewSettings();
+        if (_alternates.Count > 1) _ = LearnSmoothnessAsync(source.Id, epoch);
         _ = _user.MarkWatchedAsync(shown);
         if (s.LastChannelOnStart) _settings.Update(x => x.LastLiveChannelId = shown.Id);
         return epoch == _epoch;
+    }
+
+    /// <summary>Once a merged channel's source has played for a while, whether it runs at 50 frames a second is remembered.</summary>
+    private async Task LearnSmoothnessAsync(long sourceId, int epoch)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        if (epoch != _epoch || !_pictureCame) return;
+        var (frames, from) = (Engine.ShownFrames(), Stopwatch.GetTimestamp());
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        if (epoch != _epoch) return;
+        var fps = (Engine.ShownFrames() - frames) / Stopwatch.GetElapsedTime(from).TotalSeconds;
+        if (fps < 15) return; // paused, stalled or radio
+        var smooth = fps >= 40;
+        if (_settings.Current.SmoothSources.Contains(sourceId) != smooth)
+            _settings.Update(x => { if (smooth) x.SmoothSources.Add(sourceId); else x.SmoothSources.Remove(sourceId); });
     }
 
     private bool ConnectionOk(Provider p, long channelId)

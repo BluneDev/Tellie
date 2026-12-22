@@ -149,20 +149,12 @@ object ChannelMerge {
     private const val CACHE_MS = 30 * 60_000L
 
     /** The source to play for [ch]: itself unless other channels are merged into it. */
-    suspend fun pick(db: AppDatabase, http: OkHttpClient, ch: ChannelEntity, by: MergeBy, userAgent: String?, login: Login?,
-                     /** Called once before the first probe: stops the stream playing, so a one-connection playlist isn't refused. */
-                     beforeProbe: () -> Unit = {}): ChannelEntity {
+    suspend fun pick(db: AppDatabase, http: OkHttpClient, ch: ChannelEntity, by: MergeBy, userAgent: String?, login: Login?): ChannelEntity {
         val all = usable(sources(db.channelDao(), ch))
         if (all.size == 1) return all[0]
         val best = all.maxBy { qualityRank(it.name) } // first of the best: the head on a tie
-        if (by == MergeBy.RESOLUTION) {
-            // #147: the stream's own resolution, measured once per source; the name's tags only when that fails.
-            // A source that couldn't be read is tried again after 30 min, not on every zap (each probe stops the stream).
-            val unknown = all.filter { s -> measured[s.id].let { it == null || it.second == null && System.currentTimeMillis() - it.first > CACHE_MS } }
-            if (unknown.isNotEmpty()) beforeProbe() // callers are on Main
-            unknown.forEach { s -> currentCoroutineContext().ensureActive(); measured[s.id] = System.currentTimeMillis() to probe(withLogin(s.streamUrl, login), userAgent) }
-            return bestByQuality(all, measured.mapNotNull { (id, m) -> m.second?.let { id to it } }.toMap())
-        }
+        // No check while changing channel: the name's tags, and what each source was seen to play at, decide at once.
+        if (by == MergeBy.RESOLUTION) return bestByQuality(all, seen)
         val now = System.currentTimeMillis()
         cache[ch.id]?.let { (at, id) -> if (now - at < CACHE_MS) all.firstOrNull { it.id == id }?.let { return it } }
         val probe = http.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
@@ -185,21 +177,8 @@ object ChannelMerge {
     /** Whether a source of [all] has still to be tried. */
     fun anyLeft(all: List<ChannelEntity>) = all.any { s -> failed[s.id].let { it == null || System.currentTimeMillis() - it > CACHE_MS } }
 
-    // shortcut: in memory only, so each merged channel probes again once after the app restarts; persist it if zaps feel slow.
-    private val measured = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, Quality?>>() // id → (probed at, result; null = failed)
-
-    /** The video's height and bitrate (0 when the stream doesn't say, as TS rarely does), or null if it can't be read in 5 s. */
-    private suspend fun probe(url: String, userAgent: String?): Quality? = withContext(Dispatchers.IO) {
-        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).apply { userAgent?.let(::setUserAgent) }
-        val future = androidx.media3.exoplayer.MetadataRetriever.retrieveMetadata(
-            androidx.media3.exoplayer.source.DefaultMediaSourceFactory(http), androidx.media3.common.MediaItem.fromUri(url))
-        runCatching {
-            val groups = future.get(5, TimeUnit.SECONDS)
-            (0 until groups.length).flatMap { g -> (0 until groups[g].length).map { groups[g].getFormat(it) } }
-                .filter { it.height > 0 && androidx.media3.common.MimeTypes.isVideo(it.sampleMimeType) }
-                .maxByOrNull { it.height }?.let { Quality(it.height, maxOf(it.bitrate, 0)) }
-        }.also { future.cancel(true) }.getOrNull()
-    }
+    /** What each source was seen to play at, learned while watching (the app keeps it over restarts). */
+    val seen = java.util.concurrent.ConcurrentHashMap<Long, Quality>()
 
     /** Time to the first byte of [url], or null if it fails. */
     private suspend fun latency(http: OkHttpClient, url: String, userAgent: String?): Long? = withContext(Dispatchers.IO) {
@@ -211,12 +190,12 @@ object ChannelMerge {
     }
 }
 
-/** #147: a merged source's measured video height and bitrate (bits/s, 0 = not given). */
-data class Quality(val height: Int, val bitrate: Int)
+/** #147: a merged source's video height, bitrate (bits/s, 0 = not given) and whether it runs at 50 frames a second or so. */
+data class Quality(val height: Int, val bitrate: Int, val smooth: Boolean = false)
 
 /** The name's tag as a height (FHD 1080, HD 720…), 0 when it has none. */
 private fun tagHeight(name: String) = when (qualityRank(name)) { 4 -> 2160; 3 -> 1080; 2 -> 720; 0 -> 480; else -> 0 }
 
-/** Highest measured height (the name's tag where unmeasured), then bitrate; the earlier source (the head first) on a tie. */
+/** Highest height seen (the name's tag where never played), then a 50 fps picture over a 25 fps one, then bitrate; the earlier source (the head first) on a tie. */
 fun bestByQuality(all: List<ChannelEntity>, q: Map<Long, Quality>): ChannelEntity =
-    all.withIndex().maxWith(compareBy<IndexedValue<ChannelEntity>>({ q[it.value.id]?.height ?: tagHeight(it.value.name) }, { q[it.value.id]?.bitrate ?: 0 }, { -it.index })).value
+    all.withIndex().maxWith(compareBy<IndexedValue<ChannelEntity>>({ q[it.value.id]?.height ?: tagHeight(it.value.name) }, { q[it.value.id]?.smooth ?: false }, { q[it.value.id]?.bitrate ?: 0 }, { -it.index })).value
