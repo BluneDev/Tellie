@@ -31,6 +31,10 @@ public sealed class ChannelIndex
     public event Action? CatalogueChanged;
     public void NotifyCatalogueChanged() => CatalogueChanged?.Invoke();
 
+    /// <summary>Another box's watch history came in: screens showing what was watched should read it again.</summary>
+    public event Action? HistoryChanged;
+    public void NotifyHistoryChanged() => HistoryChanged?.Invoke();
+
     /// <summary>New guide data is stored: screens showing programmes should read it again.</summary>
     public event Action? GuideChanged;
     public void NotifyGuideChanged() => GuideChanged?.Invoke();

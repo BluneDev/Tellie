@@ -9,6 +9,8 @@ namespace Tellie.App.ViewModels;
 
 /// <summary>A page whose lists must be rebuilt when playlists change.</summary>
 public interface IReloadable { Task ReloadAsync(); }
+/// <summary>A page showing what was watched, told when that changes from outside (not a full reload: the highlight stays).</summary>
+public interface IHistoryAware { Task HistoryChangedAsync(); }
 
 /// <summary>A tab in the top navigation. <see cref="Icon"/> is 24x24 path data.</summary>
 public sealed class NavItem
@@ -57,6 +59,10 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
         index.CatalogueChanged += () => Ui.Post(async () =>
         {
             foreach (var p in Pages.ToList()) if (p.Instance is IReloadable r) { try { await r.ReloadAsync(); } catch (Exception ex) { _status.Error("Could not refresh " + p.Title + ": " + ex.Message); } }
+        });
+        index.HistoryChanged += () => Ui.Post(async () =>
+        {
+            foreach (var p in Pages.ToList()) if (p.Instance is IHistoryAware h) { try { await h.HistoryChangedAsync(); } catch (Exception ex) { _status.Error("Could not refresh " + p.Title + ": " + ex.Message); } }
         });
         foreach (var p in pages) Pages.Add(p);
         parental.AppLockChanged += () => Ui.Post(() =>

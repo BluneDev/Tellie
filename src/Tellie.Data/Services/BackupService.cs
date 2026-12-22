@@ -166,8 +166,10 @@ public sealed class BackupService
         {
             var (kind, table) = p.Kind == "Movie" ? (1, "movie") : (2, "series");
             await c.ExecuteAsync($"""
-                INSERT OR REPLACE INTO progress(providerId,kind,itemId,episode,positionMs,durationMs,updatedAt,completed)
+                INSERT INTO progress(providerId,kind,itemId,episode,positionMs,durationMs,updatedAt,completed)
                 SELECT @providerId,@kind,id,@ep,@pos,@dur,@upd,@done FROM {table} WHERE providerId=@providerId AND remoteId=@r
+                ON CONFLICT(providerId,kind,itemId,episode) DO UPDATE SET positionMs=excluded.positionMs, durationMs=excluded.durationMs, updatedAt=excluded.updatedAt, completed=excluded.completed
+                WHERE excluded.updatedAt > progress.updatedAt
                 """, new { providerId, kind, r = p.RemoteId, ep = p.Episode, pos = p.PositionMs, dur = p.DurationMs, upd = p.UpdatedAt, done = p.Completed }, tx);
         }
         await tx.CommitAsync(ct);

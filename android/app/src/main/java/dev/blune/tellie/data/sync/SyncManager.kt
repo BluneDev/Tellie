@@ -44,13 +44,18 @@ import kotlin.coroutines.resume
 
 enum class SyncRole { OFF, MASTER, FOLLOWER }
 
+/** How often a follower trades what was watched with its master. */
+private const val HISTORY_EVERY_MS = 5 * 60_000L
+
 /** [key] is the hex key, encrypted with [Secrets]. */
 @Serializable
 data class FollowerBox(val id: String, val name: String, val key: String, val lastSynced: Long? = null)
 
 @Serializable
 data class MasterBox(val name: String, val host: String, val port: Int, val followerId: String, val key: String,
-                     val lastSynced: Long? = null, val lastHash: String? = null)
+                     val lastSynced: Long? = null, val lastHash: String? = null,
+                     /** Watch history: up to when this box has sent its own, by its own clock, and the master's clock at its last answer. */
+                     val historySent: Long = 0, val historySince: Long = 0)
 
 /** This box's sync role and pairings. Per box: never in a backup or a snapshot. */
 @Serializable
@@ -105,6 +110,28 @@ class SyncManager(
                     .onFailure { Log.w(TAG, "Sync worker not (un)scheduled", it) }
             }
         }
+        // While the app runs, what is watched on a follower reaches its master within a few minutes.
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(HISTORY_EVERY_MS)
+                pullLock.withLock { current().master?.takeIf { current().role == SyncRole.FOLLOWER }?.let { shareHistory(it) } }
+            }
+        }
+    }
+
+    /** A follower's side: sends what is new here and takes in what the master answers. Quiet when it fails (or the master is older); tried again. */
+    private suspend fun shareHistory(m: MasterBox) {
+        val key = Secrets.decrypt(m.key)?.unhex() ?: return
+        runCatching {
+            val sentAt = System.currentTimeMillis()
+            val mine = History(since = m.historySince, playlists = backup.history(m.historySent))
+            val sealed = seal(key, encodeHistory(mine).toByteArray())
+            val (status, body) = request(m.host, m.port, SyncPath.HISTORY, mapOf("X-Follower" to m.followerId), sealed)
+            if (status != 200) return
+            val theirs = decodeHistory(String(open(key, body.first)))
+            backup.mergeHistory(theirs.playlists)
+            edit { s -> s.master?.takeIf { it.followerId == m.followerId }?.let { s.copy(master = it.copy(historySent = sentAt, historySince = theirs.now)) } ?: s }
+        }.onFailure { if (it is CancellationException) throw it; Log.w(TAG, "Watch history not shared", it) }
     }
 
     /** The app came to the front: a master re-advertises if its address changed; a follower pulls. */
@@ -194,6 +221,21 @@ class SyncManager(
                     if (hash == r.headers["x-hash"]) reply("304 Not Modified")
                     else reply("200 OK", seal(key, json), "Content-Type: application/octet-stream\r\nX-Hash: $hash\r\n")
                 }
+                SyncPath.HISTORY -> {
+                    val f = runBlocking { current() }.followers.find { it.id == r.headers["x-follower"] } ?: return reply("403 Forbidden")
+                    val key = Secrets.decrypt(f.key)?.unhex() ?: return reply("403 Forbidden")
+                    val length = r.headers["content-length"]?.toIntOrNull()?.takeIf { it in 1..HISTORY_MAX_BYTES } ?: return reply("404 Not Found")
+                    val body = ByteArray(length)
+                    java.io.DataInputStream(inp).readFully(body)
+                    // Only the follower that holds the key can have sealed it.
+                    val theirs = runCatching { decodeHistory(String(open(key, body))) }.getOrNull() ?: return reply("403 Forbidden")
+                    val mine = runBlocking {
+                        val now = System.currentTimeMillis()
+                        backup.mergeHistory(theirs.playlists)
+                        History(now = now, playlists = backup.history(if (theirs.since <= 0) 0 else theirs.since - HISTORY_OVERLAP))
+                    }
+                    reply("200 OK", seal(key, encodeHistory(mine).toByteArray()), "Content-Type: application/octet-stream\r\n")
+                }
             }
         }
     }
@@ -233,13 +275,13 @@ class SyncManager(
         }
     }
 
-    private suspend fun request(host: String, port: Int, path: SyncPath, headers: Map<String, String>): Pair<Int, Pair<ByteArray, String?>> =
+    private suspend fun request(host: String, port: Int, path: SyncPath, headers: Map<String, String>, send: ByteArray = ByteArray(0)): Pair<Int, Pair<ByteArray, String?>> =
         withContext(Dispatchers.IO) {
             val c = URL("http", host, port, path.path).openConnection() as HttpURLConnection
             try {
                 c.requestMethod = path.method; c.connectTimeout = 5000; c.readTimeout = 30_000; c.useCaches = false
                 headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-                if (path.method == "POST") { c.doOutput = true; c.setFixedLengthStreamingMode(0); c.outputStream.close() }
+                if (path.method == "POST") { c.doOutput = true; c.setFixedLengthStreamingMode(send.size); c.outputStream.use { it.write(send) } }
                 val code = c.responseCode
                 code to ((if (code == 200) c.inputStream.use { it.readBytes() } else ByteArray(0)) to c.getHeaderField("X-Hash"))
             } finally { c.disconnect() }
@@ -297,6 +339,7 @@ class SyncManager(
             }
             val done = at.copy(lastSynced = System.currentTimeMillis())
             edit { s -> if (s.master?.followerId == m.followerId) s.copy(master = done) else s }
+            shareHistory(done)
             problem.value = notCopied
         } catch (e: Exception) {
             if (e is CancellationException) throw e

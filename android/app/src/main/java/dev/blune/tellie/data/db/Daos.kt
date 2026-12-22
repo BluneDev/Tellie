@@ -657,6 +657,8 @@ abstract class RecentDao {
     @Query("DELETE FROM recent_channel") abstract suspend fun deleteAll()
     /** Long OK › Remove from Recently watched (#126). */
     @Query("DELETE FROM recent_channel WHERE channelId = :channelId") abstract suspend fun delete(channelId: Long)
+    @Query("SELECT * FROM recent_channel WHERE providerId = :providerId ORDER BY watchedAt DESC")
+    abstract suspend fun rows(providerId: Long): List<RecentChannelEntity>
 
     @Query(
         // Hidden channels don't count towards the cap (Recents doesn't show them); their rows go too.

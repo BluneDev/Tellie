@@ -18,7 +18,7 @@ public sealed record FoundMaster(string ServiceName, string DisplayName, IReadOn
 /// <summary>
 /// Sync between Tellie boxes on one network (the Android app speaks the same protocol): one box is the master and shows a code once;
 /// followers pair with it, then take its playlists at start, every six hours and on request. Playlists, categories, favourites, groups
-/// and watch progress travel; settings, PIN and recordings stay on each box. A follower adds and updates playlists and never removes one.
+/// and watch progress travel (what is watched on either box reaches the other within a few minutes); settings, PIN and recordings stay on each box. A follower adds and updates playlists and never removes one.
 /// </summary>
 public sealed class SyncService : IDisposable
 {
@@ -30,6 +30,9 @@ public sealed class SyncService : IDisposable
     private readonly PlaylistSyncService _playlistSync;
     private readonly EpgService _epg;
     private readonly EpgRepository _guides;
+    private readonly UserDataRepository _user;
+    private static readonly TimeSpan HistoryEvery = TimeSpan.FromMinutes(5);
+    private Timer? _historyTimer;
     private readonly ProviderCache _cache;
     private readonly ChannelIndex _index;
     private readonly ParentalService _parental;
@@ -44,9 +47,9 @@ public sealed class SyncService : IDisposable
     private Timer? _timer;
 
     public SyncService(SyncStateFile file, ProviderRepository repo, BackupService backup, PlaylistSyncService playlistSync, ProviderCache cache, ChannelIndex index,
-                       ParentalService parental, StatusService status, HttpClient http, EpgService epg, EpgRepository guides)
+                       ParentalService parental, StatusService status, HttpClient http, EpgService epg, EpgRepository guides, UserDataRepository user)
     {
-        _epg = epg; _guides = guides;
+        _epg = epg; _guides = guides; _user = user;
         _file = file; _repo = repo; _backup = backup; _playlistSync = playlistSync; _cache = cache; _index = index; _parental = parental; _status = status;
         _client = new SyncClient(http);
     }
@@ -87,6 +90,7 @@ public sealed class SyncService : IDisposable
     private void Stop()
     {
         _timer?.Dispose(); _timer = null;
+        _historyTimer?.Dispose(); _historyTimer = null;
         if (_profile != null) { try { _mdns?.Unadvertise(_profile); } catch (Exception ex) when (ex is SocketException or InvalidOperationException) { } _profile = null; }
         try { _mdns?.Dispose(); } catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { }
         _mdns = null;
@@ -106,7 +110,8 @@ public sealed class SyncService : IDisposable
             _server = new SyncServer(
                 id => { var f = _file.Load().Followers.FirstOrDefault(x => x.Id == id); return f == null ? null : SyncProtocol.FromHex(f.Key); },
                 (id, key, name) => _file.Update(s => s.Followers.Add(new PairedFollower { Id = id, Name = name, Key = SyncProtocol.ToHex(key) })),
-                BuildSnapshotJson);
+                BuildSnapshotJson,
+                history: MergeFromFollowerAsync);
             _server.PairingStarted += _ => Say("Another box asked to pair. Read it the code shown here.");
             _server.FollowerPaired += n => { _status.Info($"{n} is paired"); Say($"{n} is paired. It can now take your lists."); };
             _server.Start();
@@ -163,6 +168,7 @@ public sealed class SyncService : IDisposable
         }
         catch (Exception ex) when (ex is SocketException or InvalidOperationException) { Say("Could not look for other boxes: " + ex.Message); }
         _timer = new Timer(_ => { _ = PullAllAsync(quiet: true); }, null, TimeSpan.FromSeconds(8), Every);
+        _historyTimer = new Timer(_ => { _ = ShareHistoryWithAllAsync(); }, null, HistoryEvery, HistoryEvery);
     }
 
     /// <summary>Takes what an answer says about boxes offering the service: their name, port and address.</summary>
@@ -268,10 +274,10 @@ public sealed class SyncService : IDisposable
         if (!await _pulling.WaitAsync(0, ct)) return;
         try
         {
-            Uri? at = null;
-            if (!string.IsNullOrEmpty(m.Address)) Uri.TryCreate("http://" + m.Address + "/", UriKind.Absolute, out at);
-            else { FoundMaster? f; lock (_gate) _found.TryGetValue(serviceName, out f); if (f != null && await ReachableAsync(f, ct) is { } b) at = new Uri(b); }
+            var at = await AddressOfAsync(m, ct);
             if (at == null) { if (!quiet) Say($"{m.Name} is not on the network right now."); return; }
+            // Before the lists: the master's then already hold what was watched here.
+            await ShareHistoryAsync(m, at, ct);
 
             // Asked for by hand, or first run of a version that applies lists differently: take everything again.
             var repair = m.Rev < ApplyRevision;
@@ -291,6 +297,97 @@ public sealed class SyncService : IDisposable
         catch (SyncException ex) { if (!quiet) { Say(ex.Message); _status.Error(ex.Message); } }
         finally { _pulling.Release(); }
     }
+
+    private async Task<Uri?> AddressOfAsync(PairedMaster m, CancellationToken ct)
+    {
+        if (!string.IsNullOrEmpty(m.Address)) return Uri.TryCreate("http://" + m.Address + "/", UriKind.Absolute, out var typed) ? typed : null;
+        FoundMaster? f; lock (_gate) _found.TryGetValue(m.ServiceName, out f);
+        return f != null && await ReachableAsync(f, ct) is { } b ? new Uri(b) : null;
+    }
+
+    // ---- Watch history, both ways -------------------------------------------------------------------------------------
+
+    private async Task ShareHistoryWithAllAsync(CancellationToken ct = default)
+    {
+        if (!await _pulling.WaitAsync(0, ct)) return;
+        try
+        {
+            foreach (var m in _file.Load().Masters.ToList())
+                if (await AddressOfAsync(m, ct) is { } at) await ShareHistoryAsync(m, at, ct);
+        }
+        finally { _pulling.Release(); }
+    }
+
+    /// <summary>A follower's side: sends what is new here and takes in what the master answers. Quiet when it fails; it is tried again.</summary>
+    private async Task ShareHistoryAsync(PairedMaster m, Uri at, CancellationToken ct)
+    {
+        try
+        {
+            var sentAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var mine = await HistoryAsync(m.HistorySent, ct);
+            mine.Since = m.HistorySince;
+            var theirs = await _client.HistoryAsync(at, m.FollowerId, SyncProtocol.FromHex(m.Key), mine, ct);
+            if (theirs == null) return;
+            await MergeAsync(theirs, ct);
+            _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == m.ServiceName); if (x != null) { x.HistorySent = sentAt; x.HistorySince = theirs.Now; } });
+        }
+        catch (Exception ex) when (ex is SyncException or Microsoft.Data.Sqlite.SqliteException) { }
+    }
+
+    /// <summary>The master's side of the same exchange.</summary>
+    private async Task<WHistory> MergeFromFollowerAsync(WHistory theirs, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await MergeAsync(theirs, ct);
+        var mine = await HistoryAsync(theirs.Since <= 0 ? 0 : theirs.Since - WHistory.Overlap, ct);
+        mine.Now = now;
+        return mine;
+    }
+
+    internal async Task<WHistory> HistoryAsync(long since, CancellationToken ct = default)
+    {
+        var history = new WHistory();
+        foreach (var p in await _repo.ListAsync(ct))
+        {
+            if (p.Type is not (ProviderType.Xtream or ProviderType.M3u or ProviderType.Stalker)) continue;
+            var progress = await _user.ProgressSinceAsync(p.Id, since);
+            var recent = await _user.RecentSinceAsync(p.Id, since);
+            if (progress.Count == 0 && recent.Count == 0) continue;
+            history.Playlists.Add(new WHistoryPlaylist
+            {
+                Type = p.Type.ToString().ToUpperInvariant(), Name = p.Name, Login = WHistory.LoginHash(Login(p).User),
+                Url = p.Type == ProviderType.Xtream ? Core.Xtream.XtreamClient.NormaliseBase(p.Url) : UrlLogin.Strip(p.Url),
+                Progress = progress.Select(x => new WProgress(x.Kind.ToUpperInvariant(), x.RemoteId, x.Episode, x.PositionMs, x.DurationMs, x.UpdatedAt, x.Completed)).ToList(),
+                Recent = recent.Select(x => new WRecent(x.Channel, x.WatchedAt)).ToList(),
+            });
+        }
+        return history;
+    }
+
+    /// <summary>Takes another box's history into the playlists here that are the same as its own.</summary>
+    internal async Task MergeAsync(WHistory history, CancellationToken ct = default)
+    {
+        var all = await _repo.ListAsync(ct);
+        var changed = false;
+        foreach (var w in history.Playlists)
+        {
+            var same = all.Where(p => p.Type.ToString().Equals(w.Type, StringComparison.OrdinalIgnoreCase) && Address(p.Type, p.Url) == Address(p.Type, w.Url)
+                                      && (w.Login.Length == 0 || WHistory.LoginHash(Login(p).User) == w.Login)).ToList();
+            var mine = same.FirstOrDefault(p => string.Equals(p.Name, w.Name, StringComparison.OrdinalIgnoreCase)) ?? same.FirstOrDefault();
+            if (mine == null) continue;
+            changed |= await _user.MergeHistoryAsync(mine.Id,
+                w.Progress.Select(x => new BProgress(x.Kind.Equals("MOVIE", StringComparison.OrdinalIgnoreCase) ? "Movie" : "Series", x.RemoteId, x.Episode, x.PositionMs, x.DurationMs, x.UpdatedAt, x.Completed)).ToList(),
+                w.Recent.Select(x => (x.Channel, x.WatchedAt)).ToList());
+        }
+        if (changed) await Ui.RunAsync(_index.NotifyHistoryChanged);
+    }
+
+    private static string Address(ProviderType type, string url) => type switch
+    {
+        ProviderType.Xtream => Core.Xtream.XtreamClient.NormaliseBase(url).TrimEnd('/').ToLowerInvariant(),
+        ProviderType.M3u => UrlLogin.Strip(url),
+        _ => url.TrimEnd('/').ToLowerInvariant(),
+    };
 
     /// <summary>Goes up when a follower has to take everything again, to put right what an older version did with it.</summary>
     private const int ApplyRevision = 1;
@@ -359,12 +456,6 @@ public sealed class SyncService : IDisposable
     /// </summary>
     private static Dictionary<ReceivedPlaylist, Provider> Match(List<Provider> all, List<ReceivedPlaylist> got)
     {
-        static string Address(ProviderType type, string url) => type switch
-        {
-            ProviderType.Xtream => Core.Xtream.XtreamClient.NormaliseBase(url).TrimEnd('/').ToLowerInvariant(),
-            ProviderType.M3u => UrlLogin.Strip(url),
-            _ => url.TrimEnd('/').ToLowerInvariant(),
-        };
         bool SameAddress(Provider p, BPlaylist b) => p.Type.ToString() == b.Type && Address(p.Type, p.Url) == Address(p.Type, b.Url);
         static bool SameLogin(Provider p, ReceivedPlaylist r) => r.Username == null || string.Equals(Login(p).User, r.Username, StringComparison.Ordinal);
         static bool SameName(Provider p, BPlaylist b) => string.Equals(p.Name, b.Name, StringComparison.OrdinalIgnoreCase);

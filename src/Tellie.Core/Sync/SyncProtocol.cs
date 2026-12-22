@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Tellie.Core.Sync;
 
-public enum SyncPath { Hello, Pair, Snapshot }
+public enum SyncPath { Hello, Pair, Snapshot, History }
 
 /// <summary>One request to the master. <see cref="Headers"/> keys are lower case.</summary>
 public sealed record SyncRequest(SyncPath Path, IReadOnlyDictionary<string, string> Headers);
@@ -24,6 +24,7 @@ public static class SyncProtocol
     public const string HelloPath = "/tellie/sync/v1/hello";
     public const string PairPath = "/tellie/sync/v1/pair";
     public const string SnapshotPath = "/tellie/sync/v1/snapshot";
+    public const string HistoryPath = "/tellie/sync/v1/history";
 
     /// <summary>Header a follower sends to say it keeps its own settings when the snapshot says it carries none.</summary>
     public const string KeepsSettingsHeader = "X-Keeps-Settings";
@@ -72,6 +73,7 @@ public static class SyncProtocol
             ("POST", HelloPath) => SyncPath.Hello,
             ("POST", PairPath) => SyncPath.Pair,
             ("GET", SnapshotPath) => SyncPath.Snapshot,
+            ("POST", HistoryPath) => SyncPath.History,
             _ => null,
         };
         if (path == null) return null;

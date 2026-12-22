@@ -310,17 +310,79 @@ class BackupRepository(
         }
 
         if (b.progress.isNotEmpty()) {
+            val have = positionTimes(id)
             b.progress.forEach { bp ->
                 val kind = Kind.entries.find { it.name == bp.kind }
                 val item = when (kind) { Kind.MOVIE -> movies()[bp.remoteId]; Kind.SERIES -> series()[bp.remoteId]; else -> null }
                 if (kind != null && item != null) {
-                    db.progressDao().upsert(dev.blune.tellie.data.db.ProgressEntity(id, kind, item, bp.positionMs, bp.durationMs, bp.updatedAt, bp.completed, bp.episode))
+                    keepNewer(have, dev.blune.tellie.data.db.ProgressEntity(id, kind, item, bp.positionMs, bp.durationMs, bp.updatedAt, bp.completed, bp.episode))
                     applied++
                 } else skipped++
             }
         }
         return RestoreResult(applied, skipped)
     }
+
+    /** When each position here was last changed. */
+    private suspend fun positionTimes(id: Long) = db.progressDao().all(id).associate { Triple(it.kind, it.itemId, it.episode) to it.updatedAt }
+
+    /** The newer position is the one kept. */
+    private suspend fun keepNewer(have: Map<Triple<Kind, Long, String>, Long>, p: dev.blune.tellie.data.db.ProgressEntity) {
+        if (p.updatedAt > (have[Triple(p.kind, p.itemId, p.episode)] ?: Long.MIN_VALUE)) db.progressDao().upsert(p)
+    }
+
+    // --- Watch history, shared both ways between a master and its followers ---
+
+    /** What was watched here after [since], playlist by playlist. */
+    suspend fun history(since: Long): List<dev.blune.tellie.data.sync.HPlaylist> = db.providerDao().all().mapNotNull { p ->
+        val rows = db.progressDao().all(p.id).filter { it.updatedAt > since }
+        val recents = db.recentDao().rows(p.id).filter { it.watchedAt > since }
+        if (rows.isEmpty() && recents.isEmpty()) return@mapNotNull null
+        val movies = rows.filter { it.kind == Kind.MOVIE }.map { it.itemId }.distinct().chunked(900).flatMap { db.movieDao().byIds(it) }.associate { it.id to it.remoteId }
+        val series = rows.filter { it.kind == Kind.SERIES }.map { it.itemId }.distinct().chunked(900).flatMap { db.seriesDao().byIds(it) }.associate { it.id to it.remoteId }
+        val channels = if (recents.isEmpty()) emptyMap() else db.channelDao().remoteIds(p.id).associate { it.id to it.remoteId }
+        dev.blune.tellie.data.sync.HPlaylist(
+            p.type.name, if (p.type == ProviderType.M3U) m3uBackupUrl(p.url) else p.url,
+            dev.blune.tellie.data.sync.loginHash(loginName(p)), p.name,
+            rows.mapNotNull { r -> (if (r.kind == Kind.MOVIE) movies else series)[r.itemId]?.let { BProgress(r.kind.name, it, r.episode, r.positionMs, r.durationMs, r.updatedAt, r.completed) } },
+            recents.mapNotNull { r -> channels[r.channelId]?.let { dev.blune.tellie.data.sync.HRecent(it, r.watchedAt) } },
+        )
+    }
+
+    /** Takes another box's history into the playlists here that are the same as its own. Where both have an entry, the newer one stays. */
+    suspend fun mergeHistory(theirs: List<dev.blune.tellie.data.sync.HPlaylist>) {
+        val all = db.providerDao().all()
+        theirs.forEach { w ->
+            val type = ProviderType.entries.find { it.name == w.type } ?: return@forEach
+            val address = dev.blune.tellie.data.sync.historyAddress(type, w.url)
+            val same = all.filter { it.type == type && dev.blune.tellie.data.sync.historyAddress(type, it.url) == address &&
+                (w.login.isEmpty() || dev.blune.tellie.data.sync.loginHash(loginName(it)) == w.login) }
+            val id = (same.find { it.name.equals(w.name, ignoreCase = true) } ?: same.firstOrNull())?.id ?: return@forEach
+            db.withTransaction {
+                if (w.progress.isNotEmpty()) {
+                    val have = positionTimes(id)
+                    val movies = if (w.progress.any { it.kind == Kind.MOVIE.name }) db.movieDao().remoteIds(id).associate { it.remoteId to it.id } else emptyMap()
+                    val series = if (w.progress.any { it.kind == Kind.SERIES.name }) db.seriesDao().remoteIds(id).associate { it.remoteId to it.id } else emptyMap()
+                    w.progress.forEach { bp ->
+                        val kind = Kind.entries.find { it.name == bp.kind } ?: return@forEach
+                        val item = when (kind) { Kind.MOVIE -> movies[bp.remoteId]; Kind.SERIES -> series[bp.remoteId]; else -> null } ?: return@forEach
+                        keepNewer(have, dev.blune.tellie.data.db.ProgressEntity(id, kind, item, bp.positionMs, bp.durationMs, bp.updatedAt, bp.completed, bp.episode))
+                    }
+                }
+                if (w.recent.isNotEmpty()) {
+                    val channels = db.channelDao().remoteIds(id).associate { it.remoteId to it.id }
+                    val have = db.recentDao().rows(id).associate { it.channelId to it.watchedAt }
+                    // Oldest first: the list is capped as each one goes in.
+                    w.recent.sortedBy { it.watchedAt }.forEach { r ->
+                        val channel = channels[r.channel] ?: return@forEach
+                        if (r.watchedAt > (have[channel] ?: Long.MIN_VALUE)) db.recentDao().record(id, channel, r.watchedAt)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loginName(p: ProviderEntity) = if (p.type == ProviderType.M3U) m3uLogin(p.url)?.username else p.username
 
     suspend fun restoreSettings(s: BSettings) {
         settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword) }

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace Tellie.Core.Sync;
 
@@ -14,11 +16,13 @@ public sealed class SyncServer : IDisposable
     private readonly Action<string, byte[], string> _addFollower;
     private readonly Func<CancellationToken, Task<string>> _snapshotJson;
     private readonly Func<long>? _now;
+    private readonly Func<WHistory, CancellationToken, Task<WHistory>>? _history;
     private TcpListener? _listener;
     private CancellationTokenSource? _stop;
 
-    public SyncServer(Func<string, byte[]?> keyOf, Action<string, byte[], string> addFollower, Func<CancellationToken, Task<string>> snapshotJson, Func<long>? now = null)
-    { _keyOf = keyOf; _addFollower = addFollower; _snapshotJson = snapshotJson; _now = now; }
+    public SyncServer(Func<string, byte[]?> keyOf, Action<string, byte[], string> addFollower, Func<CancellationToken, Task<string>> snapshotJson, Func<long>? now = null,
+                      Func<WHistory, CancellationToken, Task<WHistory>>? history = null)
+    { _keyOf = keyOf; _addFollower = addFollower; _snapshotJson = snapshotJson; _now = now; _history = history; }
 
     public int Port { get; private set; }
     /// <summary>The pairing now open, if any: its code is what the owner reads out on the master's screen.</summary>
@@ -50,7 +54,7 @@ public sealed class SyncServer : IDisposable
     {
         client.ReceiveTimeout = client.SendTimeout = 15_000;
         var stream = client.GetStream();
-        var head = await ReadHead(stream, ct);
+        var (head, extra) = await ReadHead(stream, ct);
         var req = head == null ? null : SyncProtocol.ParseRequest(head);
         if (req == null) { await Write(stream, 404, null, null, ct); return; }
         string H(string k) => req.Headers.TryGetValue(k, out var v) ? v : "";
@@ -84,24 +88,46 @@ public sealed class SyncServer : IDisposable
                 await Write(stream, 200, SyncProtocol.Seal(key, plain), hash, ct);
                 break;
             }
+            case SyncPath.History:
+            {
+                var key = _keyOf(H("x-follower"));
+                if (key == null) { await Write(stream, 403, null, null, ct); break; }
+                if (_history == null || !int.TryParse(H("content-length"), out var length) || length <= 0 || length > WHistory.MaxBytes) { await Write(stream, 404, null, null, ct); break; }
+                WHistory theirs;
+                // Only the follower that holds the key can have sealed it.
+                try { theirs = WHistory.Decode(Encoding.UTF8.GetString(SyncProtocol.Open(key, await ReadBody(stream, extra, length, ct)))); }
+                catch (Exception ex) when (ex is CryptographicException or JsonException) { await Write(stream, 403, null, null, ct); break; }
+                var mine = await _history(theirs, ct);
+                await Write(stream, 200, SyncProtocol.Seal(key, Encoding.UTF8.GetBytes(mine.Encode())), null, ct);
+                break;
+            }
         }
     }
 
     private static string Unescape(string s) { try { return Uri.UnescapeDataString(s); } catch (UriFormatException) { return s; } }
 
-    private static async Task<string?> ReadHead(NetworkStream stream, CancellationToken ct)
+    /// <summary>The request head, and whatever of the body came with it.</summary>
+    private static async Task<(string? Head, byte[] Extra)> ReadHead(NetworkStream stream, CancellationToken ct)
     {
         var buf = new byte[8192]; var n = 0;
         while (n < buf.Length)
         {
             var r = await stream.ReadAsync(buf.AsMemory(n), ct);
-            if (r == 0) return null;
+            if (r == 0) break;
             n += r;
-            var s = Encoding.ASCII.GetString(buf, 0, n);
-            var end = s.IndexOf("\r\n\r\n", StringComparison.Ordinal);
-            if (end >= 0) return s[..end];
+            var end = buf.AsSpan(0, n).IndexOf("\r\n\r\n"u8);
+            if (end >= 0) return (Encoding.ASCII.GetString(buf, 0, end), buf[(end + 4)..n]);
         }
-        return null;
+        return (null, []);
+    }
+
+    private static async Task<byte[]> ReadBody(NetworkStream stream, byte[] already, int length, CancellationToken ct)
+    {
+        var body = new byte[length];
+        var have = Math.Min(already.Length, length);
+        already.AsSpan(0, have).CopyTo(body);
+        await stream.ReadExactlyAsync(body.AsMemory(have), ct);
+        return body;
     }
 
     private static async Task Write(NetworkStream stream, int code, byte[]? body, string? hash, CancellationToken ct)

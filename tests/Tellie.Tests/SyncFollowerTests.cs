@@ -4,6 +4,7 @@ using Tellie.App.Services;
 using Tellie.Core.Backup;
 using Tellie.Core.Models;
 using Tellie.Core.Sync;
+using Tellie.Data;
 using Tellie.Data.Services;
 
 namespace Tellie.Tests;
@@ -35,7 +36,7 @@ public class SyncFollowerTests
         var epg = new EpgService(http, f.Epg, f.Cat, f.Providers, f.Settings);
         var lists = new PlaylistSyncService(http, f.Providers, f.Cat, f.Search, epg, f.Settings);
         var sync = new SyncService(new SyncStateFile(Path.Combine(Path.GetTempPath(), "tellie-sync-" + Guid.NewGuid().ToString("N")), f.Protector), f.Providers,
-            new BackupService(f.Db, f.Providers, f.Settings), lists, new ProviderCache(f.Providers), new ChannelIndex(f.Cat), new ParentalService(f.Settings, f.Cat), new StatusService(), http, epg, f.Epg);
+            new BackupService(f.Db, f.Providers, f.Settings), lists, new ProviderCache(f.Providers), new ChannelIndex(f.Cat), new ParentalService(f.Settings, f.Cat), new StatusService(), http, epg, f.Epg, new UserDataRepository(f.Db));
         return (sync, f, net);
     }
 
@@ -44,6 +45,26 @@ public class SyncFollowerTests
             StreamFormat = "Ts", Enabled = true, EpgSources = guides.ToList() }, user, "pw");
 
     private static ReceivedSnapshot Snapshot(params ReceivedPlaylist[] lists) => new(lists.ToList(), new());
+
+    [Fact]
+    public async Task What_was_watched_on_one_box_lands_in_the_same_playlist_on_the_other()
+    {
+        var (there, a, _) = Make();
+        var (here, b, _) = Make();
+        using var __ = a; using var ___ = b;
+        // The same two logins on one server, named apart, added in a different order on each.
+        await there.ApplyAsync(Snapshot(From("First", "m.example", "anna"), From("Second", "m.example", "ben")), default);
+        await here.ApplyAsync(Snapshot(From("Second", "m.example", "ben"), From("First", "m.example", "anna")), default);
+        var ben = (await a.Providers.ListAsync()).Single(p => p.Name == "Second");
+        await new UserDataRepository(a.Db).MarkWatchedAsync((await a.Cat.GetAllChannelsAsync(ben.Id)).Single());
+
+        var sent = await there.HistoryAsync(0);
+        Assert.DoesNotContain("ben", Assert.Single(sent.Playlists).Login); // a hash, not the login
+        await here.MergeAsync(WHistory.Decode(sent.Encode()));
+
+        var got = Assert.Single(await new UserDataRepository(b.Db).GetRecentChannelsAsync());
+        Assert.Equal((await b.Providers.ListAsync()).Single(p => p.Name == "Second").Id, got.ProviderId);
+    }
 
     [Fact]
     public async Task Playlists_on_one_server_with_different_logins_all_arrive_and_stay_apart()

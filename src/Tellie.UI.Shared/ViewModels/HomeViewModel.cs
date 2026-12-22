@@ -15,7 +15,7 @@ public sealed record HomeCard(string Title, string Detail, string? Image, double
 public sealed record HomeRow(string Title, bool Posters, IReadOnlyList<HomeCard> Cards);
 
 /// <summary>The Home page: what is part watched, what is on and coming up on your favourite and recent channels, and today's sport.</summary>
-public sealed class HomeViewModel : IReloadable
+public sealed class HomeViewModel : IReloadable, IHistoryAware
 {
     private const int PerRow = 20;
     private readonly UserDataRepository _user;
@@ -41,6 +41,8 @@ public sealed class HomeViewModel : IReloadable
     public bool Loaded { get; private set; }
     public event Action? Changed;
     public event Action<Kind, long>? OpenVod;
+
+    public Task HistoryChangedAsync() => Loaded ? ReloadAsync() : Task.CompletedTask;
 
     public async Task ReloadAsync()
     {

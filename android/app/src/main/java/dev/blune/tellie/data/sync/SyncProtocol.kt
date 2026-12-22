@@ -38,6 +38,8 @@ enum class SyncPath(val method: String, val path: String) {
     PAIR("POST", "/tellie/sync/v1/pair"),
     /** Follower sends X-Follower and X-Hash (its last); 304 when unchanged, else the sealed snapshot. */
     SNAPSHOT("GET", "/tellie/sync/v1/snapshot"),
+    /** Follower sends X-Follower and, sealed, what it has watched; the answer is the master's, sealed. */
+    HISTORY("POST", "/tellie/sync/v1/history"),
 }
 
 /** [headers] keys are lower case. */

@@ -63,6 +63,19 @@ public sealed class SyncClient
         catch (System.Text.Json.JsonException ex) { throw new SyncException("The other box sent lists this version cannot read.", ex); }
     }
 
+    /// <summary>Gives the master what has been watched here and takes back what has been watched there. Null from a master too old to know how.</summary>
+    public async Task<WHistory?> HistoryAsync(Uri master, string followerId, byte[] key, WHistory mine, CancellationToken ct = default)
+    {
+        var r = Req(HttpMethod.Post, master, SyncProtocol.HistoryPath);
+        r.Headers.TryAddWithoutValidation("X-Follower", followerId);
+        r.Content = new ByteArrayContent(SyncProtocol.Seal(key, Encoding.UTF8.GetBytes(mine.Encode())));
+        using var res = await Send(r, ct);
+        if (res.StatusCode == HttpStatusCode.NotFound) return null;
+        if (res.StatusCode != HttpStatusCode.OK) throw new SyncException("The other box could not take what was watched here.");
+        try { return WHistory.Decode(Encoding.UTF8.GetString(SyncProtocol.Open(key, await res.Content.ReadAsByteArrayAsync(ct)))); }
+        catch (Exception ex) when (ex is CryptographicException or System.Text.Json.JsonException) { throw new SyncException("What the other box sent could not be read.", ex); }
+    }
+
     private async Task<HttpResponseMessage> Send(HttpRequestMessage r, CancellationToken ct)
     {
         try { return await _http.SendAsync(r, ct); }

@@ -1,4 +1,5 @@
 using Dapper;
+using Tellie.Core.Backup;
 using Tellie.Core.Settings;
 using Tellie.Core.Models;
 using Microsoft.Data.Sqlite;
@@ -80,6 +81,57 @@ public sealed class UserDataRepository
     {
         await using var c = await _db.OpenAsync();
         return (await c.QueryAsync<Channel>("SELECT ch.* FROM recent_channel r JOIN channel ch ON ch.id=r.channelId ORDER BY r.watchedAt DESC LIMIT @limit", new { limit })).ToList();
+    }
+
+    // ---------- history shared with another box ----------
+
+    /// <summary>Positions in this playlist's films and series changed after <paramref name="since"/>, by the provider's ids.</summary>
+    public async Task<List<BProgress>> ProgressSinceAsync(long providerId, long since)
+    {
+        await using var c = await _db.OpenAsync();
+        var rows = await c.QueryAsync<(long Kind, string RemoteId, string Episode, long PositionMs, long DurationMs, long UpdatedAt, long Completed)>("""
+            SELECT p.kind, COALESCE(m.remoteId, s.remoteId), p.episode, p.positionMs, p.durationMs, p.updatedAt, p.completed
+            FROM progress p LEFT JOIN movie m ON p.kind=1 AND m.id=p.itemId LEFT JOIN series s ON p.kind=2 AND s.id=p.itemId
+            WHERE p.providerId=@providerId AND p.updatedAt>@since AND COALESCE(m.remoteId, s.remoteId) IS NOT NULL
+            """, new { providerId, since });
+        return rows.Select(x => new BProgress(((Kind)x.Kind).ToString(), x.RemoteId, x.Episode, x.PositionMs, x.DurationMs, x.UpdatedAt, x.Completed != 0)).ToList();
+    }
+
+    public async Task<List<(string Channel, long WatchedAt)>> RecentSinceAsync(long providerId, long since)
+    {
+        await using var c = await _db.OpenAsync();
+        return (await c.QueryAsync<(string, long)>(
+            "SELECT ch.remoteId, r.watchedAt FROM recent_channel r JOIN channel ch ON ch.id=r.channelId WHERE r.providerId=@providerId AND r.watchedAt>@since ORDER BY r.watchedAt DESC",
+            new { providerId, since })).ToList();
+    }
+
+    /// <summary>Takes in what was watched on another box. Where both have an entry, the newer one stays. True when something changed.</summary>
+    public async Task<bool> MergeHistoryAsync(long providerId, IReadOnlyList<BProgress> progress, IReadOnlyList<(string Channel, long WatchedAt)> recent)
+    {
+        if (progress.Count == 0 && recent.Count == 0) return false;
+        await using var c = await _db.OpenAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        var changed = 0;
+        foreach (var p in progress)
+        {
+            if (p.Kind is not ("Movie" or "Series")) continue;
+            var (kind, table) = p.Kind == "Movie" ? (1, "movie") : (2, "series");
+            changed += await c.ExecuteAsync($"""
+                INSERT INTO progress(providerId,kind,itemId,episode,positionMs,durationMs,updatedAt,completed)
+                SELECT @providerId,@kind,id,@ep,@pos,@dur,@upd,@done FROM {table} WHERE providerId=@providerId AND remoteId=@r
+                ON CONFLICT(providerId,kind,itemId,episode) DO UPDATE SET positionMs=excluded.positionMs, durationMs=excluded.durationMs, updatedAt=excluded.updatedAt, completed=excluded.completed
+                WHERE excluded.updatedAt > progress.updatedAt
+                """, new { providerId, kind, r = p.RemoteId, ep = p.Episode, pos = p.PositionMs, dur = p.DurationMs, upd = p.UpdatedAt, done = p.Completed }, tx);
+        }
+        foreach (var (channel, at) in recent)
+            changed += await c.ExecuteAsync("""
+                INSERT INTO recent_channel(providerId,channelId,watchedAt) SELECT @providerId,id,@at FROM channel WHERE providerId=@providerId AND remoteId=@channel LIMIT 1
+                ON CONFLICT(providerId,channelId) DO UPDATE SET watchedAt=excluded.watchedAt WHERE excluded.watchedAt > recent_channel.watchedAt
+                """, new { providerId, channel, at }, tx);
+        if (recent.Count > 0)
+            await c.ExecuteAsync("DELETE FROM recent_channel WHERE channelId NOT IN (SELECT channelId FROM recent_channel ORDER BY watchedAt DESC LIMIT 50)", transaction: tx);
+        await tx.CommitAsync();
+        return changed > 0;
     }
 
     // ---------- progress ----------

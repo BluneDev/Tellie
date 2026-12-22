@@ -41,7 +41,7 @@ public sealed partial class EpisodeItem : ObservableObject
     [ObservableProperty] private bool _watched;
 }
 
-public sealed partial class VodViewModel : ObservableObject, IReloadable
+public sealed partial class VodViewModel : ObservableObject, IReloadable, IHistoryAware
 {
     private const int PageSize = 150;
     private readonly Kind _kind;
@@ -94,6 +94,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
         _ = RefreshProgressAsync();
     }
 
+    public Task HistoryChangedAsync() => RefreshProgressAsync();
     public async Task ReloadAsync() { await LoadCategoriesAsync(); await RefreshProgressAsync(); }
 
     /// <summary>Right-click on a category: takes it off the list.</summary>
