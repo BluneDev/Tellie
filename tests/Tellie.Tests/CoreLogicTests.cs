@@ -533,3 +533,19 @@ public class HomeRowTests
         Assert.Equal(new[] { "News", "Film" }, soon.Select(x => x.Programme.Title));
     }
 }
+
+public class PictureWatchTests
+{
+    [Fact]
+    public void Only_a_picture_that_stops_is_reported()
+    {
+        var watch = new Tellie.Core.PictureWatch(TimeSpan.FromSeconds(10));
+        static TimeSpan At(int s) => TimeSpan.FromSeconds(s);
+        Assert.False(watch.Stopped(0, true, At(0)));
+        Assert.False(watch.Stopped(50, true, At(2)));
+        Assert.False(watch.Stopped(50, true, At(11)));
+        Assert.True(watch.Stopped(50, true, At(12)));
+        Assert.False(watch.Stopped(50, true, At(14)));   // counts afresh
+        Assert.False(watch.Stopped(50, false, At(40)));  // radio
+    }
+}

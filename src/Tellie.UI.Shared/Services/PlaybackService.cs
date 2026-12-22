@@ -1,3 +1,4 @@
+using Tellie.Core;
 using Tellie.Core.Channels;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -48,7 +49,8 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private (long Channel, long Source)? _chosen;               // the source picked by hand, kept until the channel changes
     private int _altIndex;
     private int _retries;
-    private bool _pictureCame;           // whether the source last asked for ever played
+    private bool _pictureCame;
+    private int _pictureReloads;         // of the channel on now, so a stream with no picture to give is not reloaded for ever           // whether the source last asked for ever played
     private readonly Dictionary<long, DateTime> _failed = new(); // merged channels' sources that could not play, and when
     private long _lastSaved;
     private long _seenAt, _seenLength;    // where the film or episode on now had got to
@@ -164,6 +166,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s, automatic: 1000), s.HardwareDecoding)); // a channel starts after one second of buffer
         ApplyViewSettings();
         if (_alternates.Count > 1) _ = LearnSmoothnessAsync(source.Id, epoch);
+        _ = WatchPictureAsync(source, shown, epoch);
         _ = _user.MarkWatchedAsync(shown);
         if (s.LastChannelOnStart) _settings.Update(x => x.LastLiveChannelId = shown.Id);
         return epoch == _epoch;
@@ -182,6 +185,27 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var smooth = fps >= 40;
         if (_settings.Current.SmoothSources.Contains(sourceId) != smooth)
             _settings.Update(x => { if (smooth) x.SmoothSources.Add(sourceId); else x.SmoothSources.Remove(sourceId); });
+    }
+
+    /// <summary>
+    /// A picture that stops while the sound plays, or that never comes on a stream that has one, loads the channel again
+    /// (twice at most for one channel).
+    /// </summary>
+    private async Task WatchPictureAsync(Channel source, Channel shown, int epoch)
+    {
+        var watch = new PictureWatch(TimeSpan.FromSeconds(10));
+        var clock = Stopwatch.StartNew();
+        while (_pictureReloads < 2)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            if (epoch != _epoch) return;
+            if (Engine.State != PlayerState.Playing) { watch.Reset(); continue; }
+            if (!watch.Stopped(Engine.ShownFrames(), Engine.SourceAspect() != null, clock.Elapsed)) continue;
+            _pictureReloads++;
+            _log?.LogInformation("The picture stopped; loading {Channel} again", shown.DisplayName);
+            await StartLiveAsync(source, shown);
+            return;
+        }
     }
 
     private bool ConnectionOk(Provider p, long channelId)

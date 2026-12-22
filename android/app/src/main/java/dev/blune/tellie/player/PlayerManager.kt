@@ -421,11 +421,13 @@ class PlayerManager(private val context: Context) {
             if (vod && sideSubs.isNotEmpty()) " + ${sideSubs.size} subtitle files ${sideSubs.joinToString { "${it.language}/${it.mime}" }}" else "")
         start()
         stall.reset()
+        pictureStall.reset()
         handler.removeCallbacks(watchdog)
         if (!vod) handler.postDelayed(watchdog, WATCH_MS)
     }
 
     private val stall = StallClock(START_STALL_MS, STALL_MS)
+    private val pictureStall = StallClock(START_STALL_MS, STALL_MS)
     // A live stream can freeze with no error (picture and sound stop); loading it again is what fixed it by hand.
     private val watchdog = object : Runnable {
         override fun run() {
@@ -438,6 +440,17 @@ class PlayerManager(private val context: Context) {
             if (stall.update(player.currentPosition, android.os.SystemClock.elapsedRealtime())) {
                 Log.w(TAG, "stalled in ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[player.playbackState]}, reloading ${tail(url)}")
                 stall.reset() // the reconnect gets the start limit, or a slow provider would be reloaded in a loop
+                pictureStall.reset()
+                return start()
+            }
+            // The picture can stop while the sound plays on: a stream that has one, with nothing decoded for that long, is loaded again.
+            val video = player.videoDecoderCounters
+            if (player.playbackState != Player.STATE_READY || player.videoFormat == null || video == null) return pictureStall.reset()
+            video.ensureUpdated()
+            val pictures = video.renderedOutputBufferCount + video.skippedOutputBufferCount + video.droppedBufferCount
+            if (pictureStall.update(pictures.toLong(), android.os.SystemClock.elapsedRealtime())) {
+                Log.w(TAG, "picture stopped, reloading ${tail(url)}")
+                pictureStall.reset()
                 start()
             }
         }
