@@ -305,7 +305,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Go("Movie Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("moviecategories"), "moviecategories");
                 Go("Series Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("seriescategories"), "seriescategories");
                 Toggle("Recently Watched", "Add a Live TV category of the channels you watched last", vm.ShowRecent, v => vm.ShowRecent = v);
-                Toggle("Automatic Categories", "Add Sports, Movies, News, Kids, Documentaries and Music to Live TV, picked from channel names", vm.AutoGuideCategories, v => vm.AutoGuideCategories = v);
+                Toggle("Genres", "Adds All sports, All news, All kids and more to Live TV, each gathering the playlist's categories with that in the name", vm.AutoGuideCategories, v => vm.AutoGuideCategories = v);
                 Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
                 Toggle("Favourites For Each Playlist", "With several playlists, also list the favourites of each one on its own", vm.FavouritesPerPlaylist, v => vm.FavouritesPerPlaylist = v);
                 Heading("Channels");

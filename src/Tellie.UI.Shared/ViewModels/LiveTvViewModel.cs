@@ -205,8 +205,8 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     private async Task<Dictionary<long, string>> CategoryNamesAsync() =>
         (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).ToDictionary(c => c.Id, c => c.Name);
 
-    private static bool IsIn(string auto, Channel c, Dictionary<long, string> categories) =>
-        AutoCategories.Matches(auto, c.Name, c.CategoryId is long id && categories.TryGetValue(id, out var name) ? name : null);
+    private static bool IsIn(string genre, Channel c, Dictionary<long, string> categories) =>
+        c.CategoryId is long id && categories.TryGetValue(id, out var name) && AutoCategories.Matches(genre, name);
 
     private async Task LoadChannelsAsync(CategoryItem cat)
     {

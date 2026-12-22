@@ -87,7 +87,7 @@ public sealed class AppSettings
     public bool TrayHintShown { get; set; }
     public bool StopPlaybackInTray { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
-    /// <summary>Sports, Movies, News and so on in the guide, picked from channel names.</summary>
+    /// <summary>All sports, All news and so on in the guide, picked from category names.</summary>
     public bool AutoGuideCategories { get; set; }
     /// <summary>Movies and Series show a row of what was added to the playlists last.</summary>
     public bool ShowRecentlyAdded { get; set; } = true;
