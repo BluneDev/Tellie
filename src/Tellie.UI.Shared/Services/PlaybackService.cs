@@ -46,6 +46,8 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private (long Channel, long Source)? _chosen;               // the source picked by hand, kept until the channel changes
     private int _altIndex;
     private int _retries;
+    private bool _pictureCame;           // whether the source last asked for ever played
+    private readonly Dictionary<long, DateTime> _failed = new(); // merged channels' sources that could not play, and when
     private long _lastSaved;
     private long _seenAt, _seenLength;    // where the film or episode on now had got to
     private int _epoch;
@@ -120,7 +122,12 @@ public sealed class PlaybackService : ObservableObject, IDisposable
             foreach (var source in _alternates) sources.Add((source, $"{source.DisplayName} · {(await _providers.GetAsync(source.ProviderId))?.Name}"));
         _sources = sources;
         if (_chosen is { } pick && pick.Channel == ch.Id) _alternates = _alternates.OrderBy(x => x.Id == pick.Source ? 0 : 1).ToList();
-        else _chosen = null;
+        else
+        {
+            _chosen = null;
+            // A source that would not play in the last half hour is tried after the others.
+            _alternates = _alternates.OrderBy(x => _failed.TryGetValue(x.Id, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(30) ? 1 : 0).ToList();
+        }
         return await StartLiveAsync(_alternates[0], ch);
     }
 
@@ -148,6 +155,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         if (await TargetAsync(source.StreamUrl, provider, shown.DisplayName) is not { } target) return false;
         if (epoch != _epoch) return false; // another channel was chosen while a portal was answering
         var s = _settings.Current;
+        _pictureCame = false;
         SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, ChannelLogos.For(shown), shown, null, shown.ProviderId, shown.Id));
         Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s, automatic: 1000), s.HardwareDecoding)); // a channel starts after one second of buffer
         ApplyViewSettings();
@@ -360,7 +368,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         StateChanged?.Invoke(s);
         var np = Current;
         if (np == null) return;
-        if (s == PlayerState.Playing) { _retries = 0; ApplyTracksPreference(); }
+        if (s == PlayerState.Playing) { _retries = 0; _pictureCame = true; ApplyTracksPreference(); }
         if (np.Kind == PlaybackKind.Live && s is PlayerState.Ended or PlayerState.Error) _ = RecoverLiveAsync(np, _epoch);
         else if (s == PlayerState.Ended && np.Kind is PlaybackKind.Movie or PlaybackKind.Episode) _ = FinishedAsync(np);
         else if (s is PlayerState.Idle or PlayerState.Error) SaveProgress();
@@ -382,6 +390,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     {
         // A live stream that stops is almost always a dropped connection: try the next source, then the same one again.
         if (epoch != _epoch || np.Channel == null) return;
+        if (!_pictureCame && _alternates.Count > 1 && _altIndex < _alternates.Count) _failed[_alternates[_altIndex].Id] = DateTime.UtcNow;
         if (_altIndex + 1 < _alternates.Count)
         {
             _altIndex++;
@@ -389,9 +398,11 @@ public sealed class PlaybackService : ObservableObject, IDisposable
             await StartLiveAsync(_alternates[_altIndex], np.Channel);
             return;
         }
-        if (++_retries > 4) { _status.Error($"{np.Channel.DisplayName} is not available right now."); return; }
-        _status.Info($"{np.Channel.DisplayName} dropped. Reconnecting ({_retries}/4)…");
-        await Task.Delay(TimeSpan.FromSeconds(Math.Min(10, 2 * _retries)));
+        // Four quick tries, then one every half minute for as long as the channel is on: it comes back by itself after the
+        // Wi-Fi or the internet has been out, however long.
+        if (++_retries == 5) _status.Error($"{np.Channel.DisplayName} is not available right now. Still trying…");
+        else if (_retries < 5) _status.Info($"{np.Channel.DisplayName} dropped. Reconnecting ({_retries}/4)…");
+        await Task.Delay(TimeSpan.FromSeconds(_retries <= 4 ? Math.Min(10, 2 * _retries) : 30));
         if (epoch != _epoch) return;
         _altIndex = 0;
         await StartLiveAsync(_alternates.Count > 0 ? _alternates[0] : np.Channel, np.Channel);

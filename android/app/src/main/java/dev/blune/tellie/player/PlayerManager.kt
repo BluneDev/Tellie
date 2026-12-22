@@ -278,7 +278,11 @@ class PlayerManager(private val context: Context) {
     internal fun streamError(error: PlaybackException) {
         Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${minOf(retries + 1, MAX_RETRIES)}/$MAX_RETRIES)", error)
         fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false) }
-        if (!scheduleRetry()) _errors.tryEmit(error)
+        if (!scheduleRetry()) {
+            _errors.tryEmit(error)
+            // Live TV goes on trying every half minute: it comes back by itself after the Wi-Fi or internet has been out, however long.
+            if (!vod) handler.postDelayed(retry, SLOW_RETRY_MS)
+        }
     }
 
     /** Queues the next retry (1s, 2s, 4s); false once they are used up. */
@@ -828,6 +832,7 @@ class PlayerManager(private val context: Context) {
 
     private companion object {
         const val MAX_RETRIES = 3
+        const val SLOW_RETRY_MS = 30_000L
         /** Longer than the gaps of providers that send in bursts, short enough that a dead stream is retried within the buffer. */
         const val READ_TIMEOUT_MS = 20_000
         const val LIVE_MS = 4_000L

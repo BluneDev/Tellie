@@ -258,6 +258,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     // The channel search index (2 s on a Chromecast for 47k names) builds in the background once the guide is up, so the
     // first SportsHub lookup or search doesn't wait for it.
+    init { viewModelScope.launch { player.errors.collect { moveOnFromSource() } } }
+
     init {
         viewModelScope.launch {
             val p = provider.filterNotNull().first()
@@ -452,6 +454,19 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** A channel parental controls kept from playing (PIN cancelled, or autoplay): full screen says so, OK asks again. */
     val lockedChannel = MutableStateFlow<ChannelEntity?>(null)
 
+    /** The merged channel's source last asked for, to know which one a failure is about. */
+    private var playedSource: ChannelEntity? = null
+
+    /** A merged channel whose source cannot play moves on to the next one; the failed one is passed over for half an hour. */
+    private suspend fun moveOnFromSource() {
+        val head = previewed.value?.takeIf { it.mergeHead } ?: return
+        val source = playedSource?.takeIf { it.streamUrl == player.currentUrl } ?: return
+        dev.blune.tellie.data.repo.ChannelMerge.markFailed(source.id)
+        if (!dev.blune.tellie.data.repo.ChannelMerge.anyLeft(dev.blune.tellie.data.repo.ChannelMerge.sources(c.db.channelDao(), head))) return
+        chosenSource = null
+        preview(head, ask = false)
+    }
+
     /** A merged channel's source picked by hand (head id to source id), kept until the channel changes. */
     private var chosenSource: Pair<Long, Long>? = null
 
@@ -493,7 +508,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             val src = chosenSource?.let { c.db.channelDao().get(it.second) } ?: if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login(), beforeProbe = player::stop) else ch
             val from = if (src.providerId == p.id) p else c.db.providerDao().get(src.providerId) ?: p // a source from another playlist has its own login
-            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.play(src.streamUrl, from.userAgent, from.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
+            if (previewed.value?.id == ch.id) { playedSource = src; previewedUrl.value = src.streamUrl; player.play(src.streamUrl, from.userAgent, from.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
             saveLast(ch, key)
         }
     }

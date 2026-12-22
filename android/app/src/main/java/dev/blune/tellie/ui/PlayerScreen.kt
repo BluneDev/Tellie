@@ -75,6 +75,10 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     // The view model's value, not the composed one: a zap sets it, then plays, before the next recomposition.
     LaunchedEffect(Unit) { player.errors.collect { failure = liveVm?.focused?.value?.id to context.getString(R.string.live_err_cant_play, shownName, dev.blune.tellie.player.playErrorText(context, it)) } }
     val error = failure?.takeIf { it.first == focused?.id }?.second
+    // The stream came back (another source of the channel, or a later try): the message goes.
+    LaunchedEffect(failure) {
+        while (failure != null) { delay(1_000); if (player.player.playbackState == androidx.media3.common.Player.STATE_READY) failure = null }
+    }
 
     var overlay by remember { mutableStateOf(false) }
     var lastKey by remember { mutableLongStateOf(0L) }

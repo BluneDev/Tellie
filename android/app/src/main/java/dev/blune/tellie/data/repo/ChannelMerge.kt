@@ -152,8 +152,8 @@ object ChannelMerge {
     suspend fun pick(db: AppDatabase, http: OkHttpClient, ch: ChannelEntity, by: MergeBy, userAgent: String?, login: Login?,
                      /** Called once before the first probe: stops the stream playing, so a one-connection playlist isn't refused. */
                      beforeProbe: () -> Unit = {}): ChannelEntity {
-        val all = sources(db.channelDao(), ch)
-        if (all.size == 1) return ch
+        val all = usable(sources(db.channelDao(), ch))
+        if (all.size == 1) return all[0]
         val best = all.maxBy { qualityRank(it.name) } // first of the best: the head on a tie
         if (by == MergeBy.RESOLUTION) {
             // #147: the stream's own resolution, measured once per source; the name's tags only when that fails.
@@ -173,6 +173,17 @@ object ChannelMerge {
         cache[ch.id] = now to fastest.id
         return fastest
     }
+
+    /** Sources that could not play, and when: passed over for half an hour unless every one of them has failed. */
+    private val failed = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
+    fun markFailed(id: Long) { failed[id] = System.currentTimeMillis() }
+
+    fun usable(all: List<ChannelEntity>): List<ChannelEntity> =
+        all.filter { s -> failed[s.id].let { it == null || System.currentTimeMillis() - it > CACHE_MS } }.ifEmpty { all }
+
+    /** Whether a source of [all] has still to be tried. */
+    fun anyLeft(all: List<ChannelEntity>) = all.any { s -> failed[s.id].let { it == null || System.currentTimeMillis() - it > CACHE_MS } }
 
     // shortcut: in memory only, so each merged channel probes again once after the app restarts; persist it if zaps feel slow.
     private val measured = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, Quality?>>() // id → (probed at, result; null = failed)
