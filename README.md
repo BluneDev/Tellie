@@ -40,7 +40,7 @@ Pick the download for your system.
 |---|---|---|
 | **Windows 10/11** | [Installer (`TellieApp-win-Setup.exe`)](https://github.com/BluneDev/Tellie/releases/latest/download/TellieApp-win-Setup.exe) | [All Windows releases](https://github.com/BluneDev/Tellie/releases/latest). Not code-signed, so Windows asks you to choose *More info*, then *Run anyway*. |
 | **Android TV** (early test build) | [APK (`tellie-tv.apk`)](https://github.com/BluneDev/Tellie/releases/download/android-latest/tellie-tv.apk), or enter the **Downloader** code **2914122** | [All Android releases](https://github.com/BluneDev/Tellie/releases?q=android). Android releases are named `android-v…` and marked pre-release. |
-| **Linux x64** (early test build) | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test6/Tellie-x86_64.AppImage) | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Double-click to run; if nothing happens, make the file executable first. Needs X11 or XWayland. [More about the Linux build](#linux). |
+| **Linux x64** (early test build) | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test8/Tellie-x86_64.AppImage) | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Double-click to run; if nothing happens, make the file executable first. Needs X11 or XWayland. [More about the Linux build](#linux). |
 
 ## Screenshots
 
@@ -133,7 +133,7 @@ still being tested: releases are tagged `android-vX.Y.Z` and the file is `tellie
 ## Linux
 A Linux version (`src/Tellie.App.Linux`, Avalonia) is in development. It is not a finished release yet: it has had little testing on real Linux desktops, and may not look or work as well as the Windows app.
 
-To try the test build, download [Tellie-x86_64.AppImage (0.1.0-test6)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test6/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
+To try the test build, download [Tellie-x86_64.AppImage (0.1.0-test8)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test8/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
 
 If nothing happens, or it says you don't have permission, allow it to run: right-click it, choose Properties, and tick the option to make it executable (under Permissions). Or in a terminal, in the folder where you saved it:
 
