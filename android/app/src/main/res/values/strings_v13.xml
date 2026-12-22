@@ -40,4 +40,8 @@
     <string name="v13_sleep_soon">Sleep timer: TV stops in a minute</string>
     <string name="v13_record_buttons">Record buttons</string>
     <string name="v13_record_buttons_expl">Show Record in the live player. Recording from the guide still works when off</string>
+    <string name="v13_record_keyword_hint">Records anything in the next seven days of guide with this in its title or description</string>
+    <string name="v13_rule_series">Every showing of %1$s</string>
+    <string name="v13_rule_keyword">Anything with %1$s</string>
+    <string name="v13_rule_remove">Remove rule</string>
 </resources>

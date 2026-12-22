@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -171,6 +173,8 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
     val rows = rememberRecordingRows()
     val colors = LocalTheme.current.colors
     var menu by remember { mutableStateOf<Pair<RecordingEntity, Boolean>?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    val rules = remember { c.settings.settings.map { it.recordingRules.sorted() } }.collectAsState(emptyList()).value
     // Back from playing a recording lands on its row again (the screen is rebuilt meanwhile).
     val rowFocus = remember { mutableMapOf<Long, androidx.compose.ui.focus.FocusRequester>() }
     androidx.compose.runtime.LaunchedEffect(rows != null) {
@@ -204,11 +208,30 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
                         onFocused = { lastRow = r.id },
                     ) { f -> RecordingRow(r, f, textColor) }
                 }
+                if (rules.isNotEmpty()) {
+                    item(key = "rules") { Text(stringResource(R.string.v13_rules), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = textColor, modifier = Modifier.padding(top = 14.dp)) }
+                    items(rules, key = { "rule$it" }) { rule ->
+                        FocusBox(onClick = { removing = rule }) { f ->
+                            Text(ruleText(rule), fontSize = 16.sp, color = if (f) colors.onFocus else textColor,
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) colors.focus else colors.cell).padding(horizontal = 16.dp, vertical = 10.dp))
+                        }
+                    }
+                }
             }
         }
     }
     menu?.let { (r, all) -> RecordingMenu(r, all, onPlay) { menu = null } }
+    removing?.let { rule ->
+        ContextMenu(ruleText(rule), listOf(
+            stringResource(R.string.v13_rule_remove) to { c.background.launch { c.settings.update { it.copy(recordingRules = it.recordingRules - rule) } }; removing = null },
+            stringResource(R.string.vod_cancel) to { removing = null },
+        )) { removing = null }
+    }
 }
+
+/** "Every showing of “X”" or "Anything with “X”". */
+@Composable
+private fun ruleText(encoded: String): String = RecordingRule.decode(encoded)?.let { stringResource(if (it.keyword) R.string.v13_rule_keyword else R.string.v13_rule_series, it.text) }.orEmpty()
 
 @Composable
 private fun RecordingRow(r: RecordingEntity, f: Boolean, textColor: Color) {

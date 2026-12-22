@@ -162,6 +162,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val recordingOn = booleanPreferencesKey("recording_on")
+    private val recordingRules = androidx.datastore.preferences.core.stringSetPreferencesKey("recording_rules")
+    private val recordingSkips = androidx.datastore.preferences.core.stringSetPreferencesKey("recording_skips")
     private val recordButtons = booleanPreferencesKey("record_buttons")
     private val recordTo = stringPreferencesKey("record_to")
     private val shiftTo = stringPreferencesKey("shift_to")
@@ -293,6 +295,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             subtitleLanguage = this[subtitleLanguage],
             backupFolder = this[backupFolder],
             recordingOn = this[recordingOn] ?: d.recordingOn,
+            recordingRules = this[recordingRules] ?: d.recordingRules, recordingSkips = this[recordingSkips] ?: d.recordingSkips,
             recordButtons = this[recordButtons] ?: d.recordButtons,
             recordTo = dev.blune.tellie.recording.RecStorage.entries.find { it.name == this[recordTo] } ?: d.recordTo,
             shiftTo = dev.blune.tellie.recording.RecStorage.entries.find { it.name == this[shiftTo] } ?: d.shiftTo,
@@ -414,6 +417,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         s.lastLiveChannelId?.let { this[lastChannel] = it } ?: remove(lastChannel)
         s.lastLiveEntryKey?.let { this[lastEntry] = it } ?: remove(lastEntry)
         this[recordingOn] = s.recordingOn
+        this[recordingRules] = s.recordingRules; this[recordingSkips] = s.recordingSkips
         this[recordButtons] = s.recordButtons
         this[recordTo] = s.recordTo.name
         this[shiftTo] = s.shiftTo.name

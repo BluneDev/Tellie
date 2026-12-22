@@ -277,6 +277,9 @@ data class AppSettings(
     val backupFolder: String? = null,
     /** Record and Stop Recording in the live player's menu; recording from the guide still works without them. */
     val recordButtons: Boolean = true,
+    /** Recording rules ([dev.blune.tellie.recording.RecordingRule.encode]) and the showings cancelled by hand, which they leave alone. */
+    val recordingRules: Set<String> = emptySet(),
+    val recordingSkips: Set<String> = emptySet(),
     val recordingOn: Boolean = true,
     val recordTo: dev.blune.tellie.recording.RecStorage = dev.blune.tellie.recording.RecStorage.INTERNAL,
     /** The chosen USB drive's recordings folder; null = the first drive found. Not backed up: per box. */

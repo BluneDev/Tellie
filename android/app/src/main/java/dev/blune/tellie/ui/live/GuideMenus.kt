@@ -33,6 +33,8 @@ internal sealed interface GuideMenu {
     data class Channel(val ch: ChannelEntity) : GuideMenu
     /** OK then Up while watching: the category's channels with what is on now and next. */
     data class Quick(val ch: ChannelEntity) : GuideMenu
+    /** A programme's menu › Record by keyword. */
+    data class Keyword(val text: String) : GuideMenu
     /** Player menu › Source: which playlist's version of a merged channel plays. */
     data class Source(val ch: ChannelEntity) : GuideMenu
     /** Player menu › Sleep timer. */
@@ -289,11 +291,15 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 if (!recordingOn) null
                 else if (marked) stringResource(R.string.live_menu_cancel_recording) to { vm.cancelRecording(m.ch, m.p); state.menu = null }
                 else stringResource(R.string.live_menu_record) to { vm.schedule(m.ch, m.p); state.menu = null },
+                if (recordingOn) stringResource(R.string.v13_record_series) to { vm.addRule(dev.blune.tellie.recording.RecordingRule(false, m.p.title, m.ch.id)); state.menu = null } else null,
+                if (recordingOn) stringResource(R.string.v13_record_keyword) to { state.menu = GuideMenu.Keyword(m.p.title) } else null,
                 // A popup shortly before the start, while the app is in front (#18).
                 if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p); state.menu = null }
                 else stringResource(R.string.live_menu_remind) to { vm.remind(m.ch, m.p); state.menu = null },
             )) { state.menu = null }
         }
+        is GuideMenu.Keyword -> TextPrompt(stringResource(R.string.v13_record_keyword), m.text, stringResource(R.string.v13_record_keyword_hint),
+            onSave = { if (it.isNotBlank()) vm.addRule(dev.blune.tellie.recording.RecordingRule(true, it)); state.menu = null }) { state.menu = null }
         is GuideMenu.CancelRecording -> ContextMenu(m.p.title, listOf(
             (if (m.p.start <= System.currentTimeMillis()) stringResource(R.string.live_menu_stop_recording) else stringResource(R.string.live_menu_cancel_recording)) to { vm.cancelRecording(m.ch, m.p); state.menu = null },
             stringResource(R.string.live_menu_keep_it) to { state.menu = null },

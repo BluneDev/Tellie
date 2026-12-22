@@ -214,7 +214,16 @@ class AppContainer(context: Context) {
             stopService = { dev.blune.tellie.recording.RecordingService.stop(appContext, it) },
             stopPlayer = { main.post { if (player.isInitialized()) playerManager.stop() } },
             watching = ::isWatching, scope = background,
-        )
+        ).also { repo ->
+            repo.onCancelled = { r ->
+                val id = r.channelId
+                val start = r.programmeStart
+                if (id != null && start != null) settings.update { s ->
+                    if (s.recordingRules.isEmpty()) s else s.copy(recordingSkips = s.recordingSkips.filterTo(HashSet()) { (it.substringAfter('@').toLongOrNull() ?: 0L) > System.currentTimeMillis() } +
+                        dev.blune.tellie.recording.programmeKey(id, start))
+                }
+            }
+        }
     }
 
     /** Xtream: asks the provider for the login's stream limit and keeps it; falls back to the last known one. */

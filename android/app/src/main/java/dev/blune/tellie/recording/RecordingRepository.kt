@@ -94,17 +94,20 @@ class RecordingRepository(
         startNow(r, r.channelName)
     }
 
-    suspend fun schedule(ch: ChannelEntity, displayName: String, p: GuideProgramme) {
+    /** A scheduled recording was cancelled by hand: a rule must not put it back. */
+    var onCancelled: suspend (RecordingEntity) -> Unit = {}
+
+    suspend fun schedule(ch: ChannelEntity, displayName: String, p: GuideProgramme, quiet: Boolean = false) {
         val s = settings()
         val new = row(ch, displayName, s, p.title, p.desc, maxOf(p.start - s.startEarlyMin * MIN, now()), p.stop + s.endLateMin * MIN, p.start)
         val (r, changed) = trimBackToBack(new, dao.onChannel(ch.id, listOf(RecStatus.SCHEDULED, RecStatus.RECORDING)))
         changed.forEach { dao.update(it) }
         arm(r.copy(id = dao.insert(r)))
-        prompt.value = Prompt.Notice("Scheduled ${p.title}, ${dayDate(p.start)} ${clockTime(p.start)}", res = R.string.vod_rec_notice_scheduled, args = listOf(p.title, dayDate(p.start), clockTime(p.start)))
+        if (!quiet) prompt.value = Prompt.Notice("Scheduled ${p.title}, ${dayDate(p.start)} ${clockTime(p.start)}", res = R.string.vod_rec_notice_scheduled, args = listOf(p.title, dayDate(p.start), clockTime(p.start)))
     }
 
     /** A scheduled recording: forgotten (row and alarms). */
-    suspend fun cancel(id: Long) { disarm(id); dao.delete(id) }
+    suspend fun cancel(id: Long) { disarm(id); dao.get(id)?.let { onCancelled(it) }; dao.delete(id) }
 
     /** A running recording: the service stops it and keeps what was saved. */
     fun stop(id: Long) = stopService(id)

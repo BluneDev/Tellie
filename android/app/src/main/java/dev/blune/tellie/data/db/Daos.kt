@@ -410,6 +410,13 @@ abstract class ProgrammeDao {
     )
     abstract suspend fun window(keys: List<String>, from: Long, to: Long): List<ProgrammeEntity>
 
+    /** Recording rules: the guide channels with something to come whose title or description is LIKE [pattern] (escape \). */
+    @Query(
+        """SELECT DISTINCT epgChannelKey FROM programme WHERE start > :now AND start < :to AND (title LIKE :pattern ESCAPE '\' OR `desc` LIKE :pattern ESCAPE '\')
+           AND gen = (SELECT gen FROM epg_source WHERE id = programme.sourceId)"""
+    )
+    abstract suspend fun keysMatching(now: Long, to: Long, pattern: String): List<String>
+
     /** Search: programmes of [keys] still to end by [now] whose title is LIKE [pattern] (escape \), soonest first. */
     @Query(
         """SELECT * FROM programme WHERE epgChannelKey IN (:keys) AND stop > :now AND title LIKE :pattern ESCAPE '\'
@@ -491,6 +498,7 @@ interface EpgDao {
     @Query("DELETE FROM epg_link WHERE manual = 1 AND channelId IN (SELECT id FROM channel WHERE providerId = :providerId)")
     suspend fun deleteManualLinks(providerId: Long)
     @Query("SELECT * FROM epg_link WHERE channelId IN (:ids)") suspend fun linksFor(ids: List<Long>): List<EpgLinkEntity>
+    @Query("SELECT channelId FROM epg_link WHERE sourceId || '|' || xmltvId IN (:keys)") suspend fun channelsFor(keys: List<String>): List<Long>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertLinks(list: List<EpgLinkEntity>)
     /** Copies each channel's linked guide icon to channel.epgLogo; only changed rows are written. */
     @Query("""UPDATE channel SET epgLogo = (SELECT nullif(e.icon, '') FROM epg_link l JOIN epg_channel e ON e.sourceId = l.sourceId AND e.xmltvId = l.xmltvId

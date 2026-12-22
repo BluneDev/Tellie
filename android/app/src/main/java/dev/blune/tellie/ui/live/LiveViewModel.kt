@@ -815,6 +815,15 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Recording (channel menu) ---
 
+    /** A new recording rule, applied at once to the guide there is. */
+    fun addRule(rule: dev.blune.tellie.recording.RecordingRule) {
+        viewModelScope.launch {
+            c.settings.update { it.copy(recordingRules = it.recordingRules + rule.encode()) }
+            val made = dev.blune.tellie.recording.applyRecordingRules(c)
+            c.recordings.prompt.value = dev.blune.tellie.recording.Prompt.Notice("Scheduled $made recording(s) from your rules", res = R.string.v13_rule_scheduled, args = listOf(made))
+        }
+    }
+
     val recordingOn: StateFlow<Boolean> = c.settings.settings.map { it.recordingOn }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** (channelId, programme start) of scheduled/recording programmes: the guide's dot and the menu's mark. */

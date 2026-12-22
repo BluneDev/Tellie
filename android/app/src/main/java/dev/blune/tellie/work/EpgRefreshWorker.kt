@@ -104,6 +104,8 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val again = if (overdueOnly) retryOverdue(failed, runAttemptCount) else shouldRetry(attempted, failed)
         if (again) return Result.retry()
         starts.edit().remove(id.toString()).apply()
+        // New guide: the recording rules may have new showings to record.
+        runCatching { dev.blune.tellie.recording.applyRecordingRules(c) }.onFailure { if (it is CancellationException) throw it; Log.w(EpgImporter.TAG, "recording rules failed", it) }
         return Result.success()
     }
 
