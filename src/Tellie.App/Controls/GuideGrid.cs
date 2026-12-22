@@ -201,8 +201,8 @@ public sealed class GuideGrid : FrameworkElement
         switch (key)
         {
             case Key.Up:
+                // A held Up stops on the first channel: going round to the last made it loop, never reaching the menu.
                 if (_row > 0) { _row--; EnsureVisible(); Changed(); }
-                else if (WrapRows && e.IsRepeat && _channels.Count > 1) { _row = _channels.Count - 1; EnsureVisible(); Changed(); }
                 else if (!e.IsRepeat) TopEdge?.Invoke();
                 break;
             case Key.Down: MoveRow(+1); break;
@@ -608,7 +608,7 @@ DrawingContext dc, FormattedText t, double x, double top, double height) => dc.D
                     {
                         dc.PushClip(new RectangleGeometry(rect, round, round));
                         dc.PushOpacity(recMark == GuideMark.Recording ? 0.34 : 0.28);
-                        dc.DrawRectangle(recMark == GuideMark.Recording ? Brushes.White : Res("TvAccent"), null, new Rect(rect.X, rect.Y, Math.Min(played, rect.Width), rect.Height));
+                        dc.DrawRectangle(recMark == GuideMark.Recording ? Brushes.White : Res("TvPlayed"), null, new Rect(rect.X, rect.Y, Math.Min(played, rect.Width), rect.Height));
                         dc.Pop();
                         dc.Pop();
                     }

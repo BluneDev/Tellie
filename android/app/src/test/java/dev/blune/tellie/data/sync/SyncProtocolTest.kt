@@ -53,4 +53,11 @@ class SyncProtocolTest {
         assertEquals("LoungeTV", cleanName(" Lounge\r\nTV "))
         assertEquals(40, cleanName("x".repeat(100)).length)
     }
+
+    @org.junit.Test fun `a typed address is a host and a port`() {
+        org.junit.Assert.assertEquals(FoundBox("192.168.1.202:47810", "192.168.1.202", 47810), typedMaster("  192.168.1.202:47810 "))
+        org.junit.Assert.assertEquals(FoundBox("study-pc:47810", "study-pc", 47810), typedMaster("http://study-pc:47810/"))
+        for (bad in listOf("", "192.168.1.202", "192.168.1.202:0", "192.168.1.202:99999", "a b:5", "192.168.1.202:47810/other"))
+            org.junit.Assert.assertNull(bad, typedMaster(bad))
+    }
 }

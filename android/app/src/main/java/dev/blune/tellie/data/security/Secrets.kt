@@ -118,6 +118,17 @@ fun m3uLogin(url: String): Login? {
     return if (name.isNullOrEmpty() || pass.isNullOrEmpty() || name == USER_TOKEN) null else Login(name, pass)
 }
 
+/** An M3U entry's id is its address, which often holds the login: what leaves this box carries placeholders instead. */
+fun hideLogin(id: String, login: Login?): String {
+    if (login == null) return id
+    return id.replace("/${login.username}/${login.password}/", "/$USER_TOKEN/$PASS_TOKEN/")
+        .replace(Regex("(?<=[?&]username=)" + Regex.escape(login.username) + "(?=$|[&#|])"), Regex.escapeReplacement(USER_TOKEN))
+        .replace(Regex("(?<=[?&]password=)" + Regex.escape(login.password) + "(?=$|[&#|])"), Regex.escapeReplacement(PASS_TOKEN))
+}
+
+/** Puts the login back into an id made by [hideLogin], exactly as it was written. */
+fun showLogin(id: String, login: Login?): String = if (login == null) id else id.replace(USER_TOKEN, login.username).replace(PASS_TOKEN, login.password)
+
 /** The M3U address as a backup stores it: its login replaced by placeholders, asked for again on restore. */
 fun m3uBackupUrl(url: String): String = m3uLogin(url)?.let { withoutLogin(url, it) } ?: url
 

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Web;
 using Makaretu.Dns;
@@ -98,8 +99,23 @@ public sealed class SyncService : IDisposable
         lock (_gate) _found.Clear();
     }
 
-    private static IEnumerable<IPAddress> LocalAddresses() => Dns.GetHostAddresses(Dns.GetHostName())
-        .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a) && !a.ToString().StartsWith("169.254", StringComparison.Ordinal));
+    private static IReadOnlyList<IPAddress> LocalAddresses()
+    {
+        try
+        {
+            return LanAddresses.Usable(NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .Select(n => n.GetIPProperties())
+                .SelectMany(p =>
+                {
+                    var routed = p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+                    return p.UnicastAddresses.Select(u => u.Address)
+                        .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !a.ToString().StartsWith("169.254", StringComparison.Ordinal))
+                        .Select(a => new LanAdapter(a, routed));
+                }));
+        }
+        catch (NetworkInformationException) { return []; }
+    }
 
     // ---- Master -------------------------------------------------------------------------------------------------------
 
@@ -114,9 +130,9 @@ public sealed class SyncService : IDisposable
                 history: MergeFromFollowerAsync);
             _server.PairingStarted += _ => Say("Another box asked to pair. Read it the code shown here.");
             _server.FollowerPaired += n => { _status.Info($"{n} is paired"); Say($"{n} is paired. It can now take your lists."); };
-            _server.Start();
+            _server.Start(SyncProtocol.Port);
             _mdns = new ServiceDiscovery();
-            _profile = new ServiceProfile(SyncProtocol.CleanName(DeviceName) + SyncProtocol.ServiceSuffix, SyncProtocol.Service, (ushort)_server.Port);
+            _profile = new ServiceProfile(SyncProtocol.CleanName(DeviceName) + SyncProtocol.ServiceSuffix, SyncProtocol.Service, (ushort)_server.Port, LocalAddresses() is { Count: > 0 } mine ? mine : null);
             _mdns.Advertise(_profile);
             Say("Ready. On the other box, choose this PC to pair.");
         }
@@ -129,7 +145,7 @@ public sealed class SyncService : IDisposable
     private async Task<string> BuildSnapshotJson(CancellationToken ct)
     {
         var list = await _repo.ListAsync(ct);
-        var file = await _backup.BuildAsync(list, ct);
+        var file = await _backup.BuildAsync(list, ct, forAndroid: true);
         var left = new List<string>();
         var json = SyncConverter.ToAndroid(file, list.Select(Login).ToList(), left).Encode();
         if (left.Count > 0) Say($"Lists sent. Not shared: {string.Join(", ", left)} (Jellyfin and Emby stay on this PC).");

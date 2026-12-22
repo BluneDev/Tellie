@@ -81,6 +81,7 @@ public static class ThemeApplier
         Solid("TvOnFocus", p != null ? H(p.OnFocus) : back);
         Solid("TvCursor", p != null ? H(p.Cursor) : A(0x40, fg));
         Solid("TvAccent", p != null && themeAccent ? H(p.Accent) : accent);
+        Solid("TvPlayed", p != null && themeAccent ? H(p.Played) : accent);
         Solid("TvCell", p != null ? H(p.Cell) : cellBase);
         Solid("TvCellDim", p != null ? H(p.CellDim) : A(0x8C, cellBase));
         r["TvCellColor"] = cellBase;

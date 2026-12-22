@@ -117,6 +117,10 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
                     }
                 }
                 if (found.isEmpty()) Text(stringResource(R.string.set_b_looking), fontSize = 14.sp, color = muted)
+                AddByAddress { b ->
+                    if (b == null) vm.notice(ctx.getString(R.string.set_b_bad_address))
+                    else scope.launch { if (sync.hello(b)) chosen = b else { chosen = null; vm.notice(ctx.getString(R.string.set_b_cant_reach, b.name)) } }
+                }
                 chosen?.let { b -> key(b) {
                     EditRow(stringResource(R.string.set_b_code_shown, b.name), stringResource(R.string.set_b_code_expl), stringResource(R.string.set_b_not_set), "", keyboard = KeyboardType.Number, saveLabel = stringResource(R.string.set_b_pair)) { code ->
                         scope.launch {
@@ -152,4 +156,11 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
             MenuItem(stringResource(R.string.set_b_cancel), Modifier) { removing = null }
         }
     }
+}
+
+/** Pairing with a box that isn't in the list, by the address it shows. */
+@Composable
+fun AddByAddress(onAddress: (FoundBox?) -> Unit) {
+    EditRow(stringResource(R.string.set_b_add_by_address), stringResource(R.string.set_b_add_by_address_expl), null, "",
+        keyboard = KeyboardType.Uri, saveLabel = stringResource(R.string.set_b_pair)) { onAddress(dev.blune.tellie.data.sync.typedMaster(it)) }
 }

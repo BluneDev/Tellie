@@ -34,7 +34,8 @@
                     </LinearGradientBrush>
                 </Rectangle.OpacityMask>
             </Rectangle>
-            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,100,30,0" CornerRadius="10" Background="#99000000" Padding="7,3">
+            <!-- For a title's page only: elsewhere the menu has MOVIE and Stop, where the keys and a remote reach. -->
+            <Border x:Name="PreviewBadge" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,100,30,0" CornerRadius="10" Background="#99000000" Padding="7,3">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock x:Name="PreviewKind" FontSize="10" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
                     <Border x:Name="PreviewStop" Width="18" Height="14" Margin="5,0,-3,0" Cursor="Hand" Background="Transparent" VerticalAlignment="Center" ToolTip="Stop">

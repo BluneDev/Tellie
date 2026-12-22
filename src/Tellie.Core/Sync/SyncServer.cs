@@ -30,10 +30,11 @@ public sealed class SyncServer : IDisposable
     public event Action<Pairing>? PairingStarted;
     public event Action<string>? FollowerPaired;
 
-    public void Start()
+    public void Start(int preferred = 0)
     {
-        _listener = new TcpListener(IPAddress.Any, 0);
-        _listener.Start();
+        // The same port every time where possible: a box paired by typing the address has nothing else to find us by.
+        try { _listener = new TcpListener(IPAddress.Any, preferred); _listener.Start(); }
+        catch (SocketException) when (preferred != 0) { _listener = new TcpListener(IPAddress.Any, 0); _listener.Start(); }
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _stop = new CancellationTokenSource();
         _ = Task.Run(() => Accept(_listener, _stop.Token));

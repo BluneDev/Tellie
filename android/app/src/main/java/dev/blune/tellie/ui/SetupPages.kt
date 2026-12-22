@@ -212,6 +212,10 @@ fun FollowerPage(sync: SyncManager, error: String?, onPaired: () -> Unit, onBack
             Spinner(size = 16.dp)
             Text(stringResource(R.string.set_b_looking), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
         }
+        dev.blune.tellie.ui.settings.AddByAddress { b ->
+            if (b == null) message = ctx.getString(R.string.set_b_bad_address)
+            else if (!busy) scope.launch { busy = true; message = null; if (sync.hello(b)) chosen = b else { chosen = null; message = ctx.getString(R.string.set_b_cant_reach, b.name) }; busy = false }
+        }
         chosen?.let { b -> key(b) {
             EditRow(stringResource(R.string.set_b_code_shown, b.name), stringResource(R.string.set_b_code_expl), stringResource(R.string.set_b_not_set), "", Modifier.focusRequester(code), keyboard = KeyboardType.Number,
                 saveLabel = stringResource(R.string.set_b_pair)) { typed ->

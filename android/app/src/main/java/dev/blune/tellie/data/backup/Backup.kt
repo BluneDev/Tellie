@@ -208,6 +208,23 @@ data class BSettings(
     val hideAdult: Boolean = false,
     val catchUpOn: Boolean = AppSettings().catchUpOn,
     val holdBackOther: Boolean = AppSettings().holdBackOther,
+    val homePage: Boolean = AppSettings().homePage,
+    val homeRows: String = AppSettings().homeRows,
+    val showRecentlyAdded: Boolean = AppSettings().showRecentlyAdded,
+    val interfaceSizePercent: Int = AppSettings().interfaceSizePercent,
+    val skipSeconds: Int = AppSettings().skipSeconds,
+    val skipSecondsLive: Int = AppSettings().skipSecondsLive,
+    val skipSecondsCatchUp: Int = AppSettings().skipSecondsCatchUp,
+    val liveFfSkips: Boolean = AppSettings().liveFfSkips,
+    val wrapChannelList: Boolean = AppSettings().wrapChannelList,
+    val showNavHints: Boolean = AppSettings().showNavHints,
+    val showChannelCount: Boolean = AppSettings().showChannelCount,
+    val timeshiftMinutes: Int = AppSettings().timeshiftMinutes,
+    val bufferSeconds: Int = AppSettings().bufferSeconds,
+    val reminderSwitchesChannel: Boolean = AppSettings().reminderSwitchesChannel,
+    val hiddenHomeRows: List<String> = emptyList(),
+    val hiddenTabs: List<String> = emptyList(),
+    val tabNames: List<String> = emptyList(),
     val guideTimeoutMin: Int = AppSettings().guideTimeoutMin,
     val descScrollSec: Int = AppSettings().descScrollSec,
     val favouritesSortBy: String? = null,
@@ -309,6 +326,7 @@ data class BSettings(
             sportsTeams = sportsTeams.toSet(), sportsLeagueOrder = sportsLeagueOrder, sportsPreviewFade = sportsPreviewFade, sportsTeamResults = sportsTeamResults, sportsFocusPreview = sportsFocusPreview,
             scoreboardOn = scoreboardOn, scoreboardSide = scoreboardSide, scoreboardShow = scoreboardShow, scoreboardLiveTable = scoreboardLiveTable, scoreboardOtherLeagues = scoreboardOtherLeagues,
             scoreboardLeague = scoreboardLeague, scoreboardRows = scoreboardRows, scoreboardSizePercent = scoreboardSizePercent,
+            homePage = homePage, homeRows = homeRows, showRecentlyAdded = showRecentlyAdded, interfaceSizePercent = interfaceSizePercent, skipSeconds = skipSeconds, skipSecondsLive = skipSecondsLive, skipSecondsCatchUp = skipSecondsCatchUp, liveFfSkips = liveFfSkips, wrapChannelList = wrapChannelList, showNavHints = showNavHints, showChannelCount = showChannelCount, timeshiftMinutes = timeshiftMinutes, bufferSeconds = bufferSeconds, reminderSwitchesChannel = reminderSwitchesChannel, hiddenHomeRows = hiddenHomeRows.toSet(), hiddenTabs = hiddenTabs.toSet(), tabNames = tabNames.toSet(),
         ).clamped()
     }
 
@@ -329,6 +347,7 @@ data class BSettings(
             sportsTeams = s.sportsTeams.toList(), sportsLeagueOrder = s.sportsLeagueOrder, sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
             scoreboardOn = s.scoreboardOn, scoreboardSide = s.scoreboardSide, scoreboardShow = s.scoreboardShow, scoreboardLiveTable = s.scoreboardLiveTable, scoreboardOtherLeagues = s.scoreboardOtherLeagues,
             scoreboardLeague = s.scoreboardLeague, scoreboardRows = s.scoreboardRows, scoreboardSizePercent = s.scoreboardSizePercent,
+            homePage = s.homePage, homeRows = s.homeRows, showRecentlyAdded = s.showRecentlyAdded, interfaceSizePercent = s.interfaceSizePercent, skipSeconds = s.skipSeconds, skipSecondsLive = s.skipSecondsLive, skipSecondsCatchUp = s.skipSecondsCatchUp, liveFfSkips = s.liveFfSkips, wrapChannelList = s.wrapChannelList, showNavHints = s.showNavHints, showChannelCount = s.showChannelCount, timeshiftMinutes = s.timeshiftMinutes, bufferSeconds = s.bufferSeconds, reminderSwitchesChannel = s.reminderSwitchesChannel, hiddenHomeRows = s.hiddenHomeRows.toList(), hiddenTabs = s.hiddenTabs.toList(), tabNames = s.tabNames.toList(),
         )
     }
 }

@@ -658,8 +658,6 @@ public sealed partial class PlayerScreen : Panel
         if (ticket != _cardTicket) return;
         _cards.Children.Clear();
 
-        _cards.Children.Add(Card(Icon(Icons.Settings, 13), 32, () => Service<IPlayerHost>().Navigate("settings")));
-        _cards.Children.Add(new Border { Width = 1, Background = Fill("#4DFFFFFF"), Margin = new Thickness(0, 6, 10, 6) });
         if (rows.Count > 0) _cards.Children.Add(Tv.Muted("Recent", 10).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 10, 0)));
         foreach (var (channel, now) in rows)
         {

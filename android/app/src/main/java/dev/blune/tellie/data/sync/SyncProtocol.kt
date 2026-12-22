@@ -8,6 +8,8 @@ import javax.crypto.spec.SecretKeySpec
 
 /** NSD service type the master advertises; the service name is the box's name. */
 const val SYNC_SERVICE = "_tellie-sync._tcp"
+/** The port a master listens on when it is free (Windows' `SyncProtocol.Port`). */
+const val SYNC_PORT = 47810
 const val PAIR_TRIES = 5
 const val PAIR_MS = 120_000L
 

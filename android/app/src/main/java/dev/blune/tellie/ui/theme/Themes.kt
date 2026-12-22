@@ -20,13 +20,18 @@ data class ThemeColors(
     val glow: Color = Color.Transparent, val menu: Color = panel, val cursor: Color = Color(0x40FFFFFF), val dark: Boolean = true,
     /** How solid the guide's programme cells are: Black and White draw them solid, the rest let the background through. */
     val solidCells: Boolean = false,
-)
+    /** A theme whose accent would turn muddy over its own cells names another colour for [played]. */
+    val playedShade: Color? = null,
+) {
+    /** The wash over the part of a programme already shown. */
+    val played: Color get() = playedShade ?: accent
+}
 
 private fun c(argb: Long) = Color(argb)
 
 /** The seven colour themes (Windows `ScreenPalettes`). */
 private fun palette(id: ThemeId): ThemeColors? = when (id) {
-    ThemeId.BLUE -> pal(true, 0xFF0A1753, 0xFF1A39A6, 0xFF3459CA, 0x5978A0FF, 0xFFEEF2FF, 0xFFEEF3FF, 0xFF0A1753, 0x8C7891AA, 0x8C3F63CF, 0x59365ABD, 0xFF0A1440, 0xFF16245E, 0xF0071040, 0xF2101A3A, 0xFFE5A00D)
+    ThemeId.BLUE -> pal(true, 0xFF0A1753, 0xFF1A39A6, 0xFF3459CA, 0x5978A0FF, 0xFFEEF2FF, 0xFFEEF3FF, 0xFF0A1753, 0x8C7891AA, 0x8C3F63CF, 0x59365ABD, 0xFF0A1440, 0xFF16245E, 0xF0071040, 0xF2101A3A, 0xFFE5A00D, played = 0xFFA8C4FF) // amber over blue reads as grey
     ThemeId.GREEN -> pal(true, 0xFF04201A, 0xFF0A4632, 0xFF12694A, 0x4D5CE0A8, 0xFFEFFFF7, 0xFFECFFF5, 0xFF04201A, 0x8C6FA890, 0x8C228C60, 0x59237F5A, 0xFF051A14, 0xFF0C3326, 0xF0041C15, 0xF20C2A20, 0xFFFFC53D)
     ThemeId.RED -> pal(true, 0xFF24060A, 0xFF560E17, 0xFF821723, 0x4DFF7A6B, 0xFFFFF2F2, 0xFFFFF1F1, 0xFF24060A, 0x8CB07880, 0x8CB93644, 0x59962B37, 0xFF1C0508, 0xFF3A0D13, 0xF0200609, 0xF22E0B11, 0xFFFFC53D)
     ThemeId.BLACK -> pal(true, 0xFF000000, 0xFF030304, 0xFF0B0C0F, 0x1AFFFFFF, 0xFFF2F3F5, 0xFFF2F3F5, 0xFF000000, 0xFF33363F, 0xFF1C1E25, 0xFF121318, 0xFF000000, 0xFF141519, 0xF5070709, 0xF7111216, 0xFFFFB020)
@@ -37,10 +42,11 @@ private fun palette(id: ThemeId): ThemeColors? = when (id) {
 }
 
 private fun pal(dark: Boolean, top: Long, mid: Long, bottom: Long, glow: Long, text: Long, focus: Long, onFocus: Long, cursor: Long,
-                cell: Long, cellDim: Long, page: Long, card: Long, panel: Long, menu: Long, accent: Long) = ThemeColors(
+                cell: Long, cellDim: Long, page: Long, card: Long, panel: Long, menu: Long, accent: Long, played: Long? = null) = ThemeColors(
     bg = listOf(c(top), c(mid), c(bottom)), panel = c(panel), cell = c(cell), cellDim = c(cellDim), focus = c(focus), onFocus = c(onFocus),
     accent = c(accent), text = c(text), muted = c(text).copy(alpha = 0x9E / 255f), vodBg = c(page), vodCard = c(card),
     glow = c(glow), menu = c(menu), cursor = c(cursor), dark = dark, solidCells = (cell ushr 24) == 0xFFL,
+    playedShade = played?.let(::c),
 )
 
 /** The other themes are a few base colours on the same layout (Windows `ThemeService.Ported`). */
@@ -88,7 +94,7 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
         ThemeColour.CUSTOM -> custom?.accent
         else -> colour.accent
     }
-    return if (accent == null) t else t.copy(accent = Color(accent))
+    return if (accent == null) t else t.copy(accent = Color(accent), playedShade = null)
 }
 
 data class Theme(val id: ThemeId, val colors: ThemeColors)

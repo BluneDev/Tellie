@@ -96,6 +96,7 @@ public sealed class ThemeService
         Solid("TvOnFocus", p != null ? Hex(p.OnFocus) : back);
         Solid("TvCursor", p != null ? Hex(p.Cursor) : A(0x40, fg));
         Solid("TvAccent", p != null && themeAccent ? Hex(p.Accent) : accent);
+        Solid("TvPlayed", p != null && themeAccent ? Hex(p.Played) : accent);
         Solid("TvCell", p != null ? Hex(p.Cell) : cellBase);
         Solid("TvCellDim", p != null ? Hex(p.CellDim) : A(0x8C, cellBase));
         r["TvCellColor"] = cellBase;

@@ -116,8 +116,8 @@ public sealed class GuideControl : Control
         switch (e.Key)
         {
             case Key.Up:
+                // A held Up stops on the first channel: going round to the last made it loop, never reaching the menu.
                 if (Navigator.Row > 0) { Navigator.MoveRow(-1); Changed(); }
-                else if (WrapRows && repeat && Navigator.Channels.Count > 1) { Navigator.MoveRow(Navigator.Channels.Count); Changed(); }
                 else if (!repeat) TopEdge?.Invoke();
                 break;
             case Key.Down: Navigator.MoveRow(+1); Changed(); break;
@@ -416,7 +416,7 @@ public sealed class GuideControl : Control
                         {
                             using var clip = dc.PushClip(new RoundedRect(rect, round));
                             using var faded = dc.PushOpacity(rec == GuideMark.Recording ? 0.34 : 0.28);
-                            dc.DrawRectangle(rec == GuideMark.Recording ? Brushes.White : Res("TvAccent"), null, new Rect(rect.X, rect.Y, Math.Min(played, rect.Width), rect.Height));
+                            dc.DrawRectangle(rec == GuideMark.Recording ? Brushes.White : Res("TvPlayed"), null, new Rect(rect.X, rect.Y, Math.Min(played, rect.Width), rect.Height));
                         }
                     }
                     if (w > 14)

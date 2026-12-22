@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web;
 
 namespace Tellie.Core.Security;
@@ -55,6 +56,28 @@ public static class UrlLogin
         var b = new UriBuilder(u) { Query = string.Join("&", q.AllKeys.Select(k => $"{k}={q[k]}")) };
         return b.Uri.ToString().Replace("%7E", "~", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>The login in a playlist address' username= and password= values; nulls when there is none.</summary>
+    public static (string? User, string? Pass) Of(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || string.IsNullOrEmpty(u.Query)) return (null, null);
+        var q = HttpUtility.ParseQueryString(u.Query);
+        string? Get(string k) => q.AllKeys.Where(x => x != null && x.Equals(k, StringComparison.OrdinalIgnoreCase)).Select(x => q[x!]).FirstOrDefault();
+        return (Get("username"), Get("password"));
+    }
+
+    /// <summary>An M3U entry's id is its address, which often holds the login: what leaves this PC carries tokens instead.</summary>
+    public static string HideIn(string id, string? user, string? pass)
+    {
+        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass)) return id;
+        id = id.Replace($"/{user}/{pass}/", $"/{UserToken}/{PassToken}/");
+        id = Regex.Replace(id, $"(?<=[?&]username=){Regex.Escape(user)}(?=$|[&#|])", UserToken);
+        return Regex.Replace(id, $"(?<=[?&]password=){Regex.Escape(pass)}(?=$|[&#|])", PassToken);
+    }
+
+    /// <summary>Puts the login back into an id made by <see cref="HideIn"/>, exactly as it was written.</summary>
+    public static string ShowIn(string id, string? user, string? pass) =>
+        string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass) ? id : id.Replace(UserToken, user).Replace(PassToken, pass);
 
     public static bool HasTokens(string url) => url.Contains("iptvu", StringComparison.Ordinal) || url.Contains("iptvp", StringComparison.Ordinal);
 

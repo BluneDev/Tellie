@@ -99,6 +99,8 @@ public partial class VodView : UserControl, ITvPage
 
     private void OnNowPlaying(NowPlaying? now) => Dispatcher.BeginInvoke(ShowPlaying);
 
+    private void ShowPreviewBadge() => PreviewBadge.Visibility = _vm?.DetailOpen == true ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>A film or an episode still playing shows top right, and the rows start below it.</summary>
     private void ShowPlaying()
     {
@@ -106,6 +108,7 @@ public partial class VodView : UserControl, ITvPage
         Preview.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         Backdrop.Visibility = playing ? Visibility.Collapsed : Visibility.Visible;
         PreviewKind.Text = Playback.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES";
+        ShowPreviewBadge();
         ListArea.Margin = new Thickness(42, playing ? 240 : 188, 0, 0); // the first heading lies over the picture's faded foot
         ShowResume();
         PadRows();
@@ -182,7 +185,7 @@ public partial class VodView : UserControl, ITvPage
     {
         switch (e.PropertyName)
         {
-            case nameof(VodViewModel.DetailOpen): if (_vm!.DetailOpen) ShowDetail(); else HideDetail(); break;
+            case nameof(VodViewModel.DetailOpen): if (_vm!.DetailOpen) ShowDetail(); else HideDetail(); ShowPreviewBadge(); break;
             case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
                 if (_vm!.DetailOpen) QueueDetail(); break;
             case nameof(VodViewModel.NoContent): ShowList(); break;

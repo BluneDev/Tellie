@@ -7,7 +7,13 @@ namespace Tellie.Core.Settings;
 /// Kept here rather than in the app so that readability can be tested.
 /// </summary>
 public sealed record ScreenPalette(string Name, bool Dark, string Top, string Middle, string Bottom, string Glow, string Text,
-    string Focus, string OnFocus, string Cursor, string Cell, string CellDim, string Page, string Card, string Panel, string Menu, string Accent);
+    string Focus, string OnFocus, string Cursor, string Cell, string CellDim, string Page, string Card, string Panel, string Menu, string Accent)
+{
+    /// <summary>A theme whose accent would turn muddy over its own cells names another colour for <see cref="Played"/>.</summary>
+    public string? PlayedShade { get; init; }
+    /// <summary>The wash over the part of a programme already shown.</summary>
+    public string Played => PlayedShade ?? Accent;
+}
 
 public static class ScreenPalettes
 {
@@ -15,7 +21,7 @@ public static class ScreenPalettes
     {
         // Blue is the original look, unchanged; Purple is the default and is listed first.
         [ThemeId.CelestialGlass] = new("Blue", true, "#0A1753", "#1A39A6", "#3459CA", "#5978A0FF", "#EEF2FF", "#EEF3FF", "#0A1753",
-            "#8C7891AA", "#8C3F63CF", "#59365ABD", "#0A1440", "#16245E", "#F0071040", "#F2101A3A", "#E5A00D"),
+            "#8C7891AA", "#8C3F63CF", "#59365ABD", "#0A1440", "#16245E", "#F0071040", "#F2101A3A", "#E5A00D") { PlayedShade = "#A8C4FF" }, // amber over blue reads as grey
         [ThemeId.Green] = new("Green", true, "#04201A", "#0A4632", "#12694A", "#4D5CE0A8", "#EFFFF7", "#ECFFF5", "#04201A",
             "#8C6FA890", "#8C228C60", "#59237F5A", "#051A14", "#0C3326", "#F0041C15", "#F20C2A20", "#FFC53D"),
         [ThemeId.Red] = new("Red", true, "#24060A", "#560E17", "#821723", "#4DFF7A6B", "#FFF2F2", "#FFF1F1", "#24060A",

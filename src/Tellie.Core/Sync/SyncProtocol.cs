@@ -18,6 +18,8 @@ public static class SyncProtocol
     public const string Service = "_tellie-sync._tcp";
     /// <summary>Added to the box's name in the advertised service name (Android 14 wants names unique across services).</summary>
     public const string ServiceSuffix = " (Tellie)";
+    /// <summary>The port a master listens on when it is free (Android's <c>SYNC_PORT</c>).</summary>
+    public const int Port = 47810;
     public const int PairTries = 5;
     public const long PairMs = 120_000;
 

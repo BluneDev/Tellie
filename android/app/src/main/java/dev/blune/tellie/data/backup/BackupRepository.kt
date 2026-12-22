@@ -65,7 +65,7 @@ class BackupRepository(
         val channelNumbers = chans.mapNotNull { c -> c.customNumber?.let { BChannelNumber(c.remoteId, it) } }
         val channelOrder = chans.filter { it.sortOrder != null && it.categoryId != null }.groupBy { it.categoryId!! }
             .mapNotNull { (cid, chs) -> liveCats[cid]?.let { BChannelOrder(it, chs.sortedBy { c -> c.sortOrder }.map { c -> c.remoteId }) } }
-        return BPlaylist(
+        val playlist = BPlaylist(
             // Never a login in a backup: an M3U address carrying one keeps placeholders, filled in on restore.
             name = p.name, type = p.type.name, url = if (p.type == ProviderType.M3U) m3uBackupUrl(p.url) else p.url, userAgent = p.userAgent, streamFormat = p.streamFormat.name,
             nameStrip = p.nameStrip, epgSources = sources,
@@ -84,6 +84,7 @@ class BackupRepository(
                     BProgress(r.kind.name, it, r.episode, r.positionMs, r.durationMs, r.updatedAt, r.completed) } }
             },
         )
+        return if (p.type == ProviderType.M3U) playlist.mapIds { dev.blune.tellie.data.security.hideLogin(it, m3u) } else playlist
     }
 
     private fun webLogo(logo: String?) = logo?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
@@ -233,7 +234,9 @@ class BackupRepository(
         }
     }
 
-    private suspend fun applyUserData(id: Long, b: BPlaylist): RestoreResult {
+    private suspend fun applyUserData(id: Long, playlist: BPlaylist): RestoreResult {
+        val own = db.providerDao().get(id)
+        val b = if (own?.type == ProviderType.M3U) m3uLogin(own.url).let { login -> playlist.mapIds { dev.blune.tellie.data.security.showLogin(it, login) } } else playlist
         var applied = 0
         var skipped = 0
         val cats = db.categoryDao().allKinds(id).associateBy { it.kind.name to it.remoteId }
@@ -388,6 +391,9 @@ class BackupRepository(
 
     suspend fun restoreSettings(s: BSettings) {
         settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword,
+            // and nothing else a backup leaves out is put back to its default
+            onlineSubsKey = it.onlineSubsKey, audioDelayMs = it.audioDelayMs, channelAudioDelays = it.channelAudioDelays, seenThemes = it.seenThemes,
+            lastLiveEntryKey = it.lastLiveEntryKey, nameGuideChannels = it.nameGuideChannels, recordingRules = it.recordingRules, recordingSkips = it.recordingSkips,
             // a backup holds neither the key nor what was chosen with it
             tmdbKey = it.tmdbKey, tmdbRatings = it.tmdbRatings, tmdbGenres = it.tmdbGenres, tmdbTrending = it.tmdbTrending, tmdbAllPlaylists = it.tmdbAllPlaylists) }
         // Merging follows the restored settings; a mirror skips the playlist sync that would have run it (#22).
@@ -396,3 +402,16 @@ class BackupRepository(
         db.providerDao().ids().forEach { dev.blune.tellie.data.repo.ChannelMerge.applyAuto(db, it, opts) }
     }
 }
+
+/** Every channel and title this playlist's data refers to, renamed (categories are named by their group, not an address). */
+private fun BPlaylist.mapIds(f: (String) -> String) = copy(
+    favourites = favourites.map { it.copy(remoteId = f(it.remoteId)) },
+    progress = progress.map { it.copy(remoteId = f(it.remoteId), episode = f(it.episode)) },
+    groups = groups.map { it.copy(channels = it.channels.map(f)) },
+    channelOrder = channelOrder.map { it.copy(channels = it.channels.map(f)) },
+    hiddenChannels = hiddenChannels.map(f), lockedChannels = lockedChannels.map(f),
+    channelEdits = channelEdits.map { it.copy(channel = f(it.channel)) },
+    channelNumbers = channelNumbers.map { it.copy(channel = f(it.channel)) },
+    merges = merges.map { it.copy(member = f(it.member), head = f(it.head)) },
+    guideLinks = guideLinks.map { it.copy(channel = f(it.channel)) },
+)

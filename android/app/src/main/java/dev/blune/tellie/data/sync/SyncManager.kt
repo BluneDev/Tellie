@@ -65,6 +65,13 @@ data class SyncState(val role: SyncRole = SyncRole.OFF, val followers: List<Foll
 data class FoundBox(val name: String, val host: String, val port: Int)
 
 private const val TAG = "IptvSync"
+/** The address a master shows, typed by hand: for networks where the boxes can't find each other (a VPN, some routers). */
+fun typedMaster(text: String): FoundBox? {
+    val at = text.trim().removePrefix("http://").removeSuffix("/")
+    val (host, port) = Regex("""^([A-Za-z0-9.\-]+):(\d{1,5})$""").matchEntire(at)?.destructured ?: return null
+    return port.toInt().takeIf { it in 1..65535 }?.let { FoundBox(at, host, it) }
+}
+
 /** Android 14's advertiser wants names unique across service types, and a TV's own services already use its name. */
 private const val SERVICE_SUFFIX = " (Tellie)"
 private val stateJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -161,7 +168,8 @@ class SyncManager(
     private fun stopServer() { server?.stop(); server = null; pairing.value = null }
 
     private inner class Server(val addr: InetAddress) {
-        private val socket = ServerSocket(0, 4, addr)
+        // The same port every time where possible: a box paired by typing the address has nothing else to find us by.
+        private val socket = runCatching { ServerSocket(SYNC_PORT, 4, addr) }.getOrElse { ServerSocket(0, 4, addr) }
         private val reg = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) = Log.i(TAG, "Advertised as ${info.serviceName}").let { }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) = Log.w(TAG, "NSD register failed $code").let { }

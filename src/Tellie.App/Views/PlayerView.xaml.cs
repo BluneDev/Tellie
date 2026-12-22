@@ -598,9 +598,6 @@ public partial class PlayerView : UserControl
         if (ticket != _cardTicket) return;
         Cards.Children.Clear();
 
-        var settings = Card(Tv.Icon(Icons.Settings, 13).With(h: HorizontalAlignment.Center), 32, () => Service<IPlayerHost>().Navigate("settings"));
-        Cards.Children.Add(settings);
-        Cards.Children.Add(new Border { Width = 1, Background = new SolidColorBrush(Color.FromArgb(0x4D, 255, 255, 255)), Margin = new Thickness(0, 6, 10, 6) });
         if (rows.Count > 0) Cards.Children.Add(Tv.Muted("Recent", 10).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 10, 0)));
         foreach (var (channel, now) in rows)
         {

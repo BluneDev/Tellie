@@ -80,6 +80,21 @@ public sealed class BPlaylist
     /// <summary>Logins are never in a backup; these are the playlists that ask for one again when restored.</summary>
     public bool NeedsLogin => Type is "Xtream" or "Stalker" or "Jellyfin" or "Emby" || UrlLoginTokens;
     [JsonIgnore] public bool UrlLoginTokens => Security.UrlLogin.HasTokens(Url);
+
+    /// <summary>Renames every channel and title this playlist's data refers to (categories are named by their group, not an address).</summary>
+    public void MapIds(Func<string, string> channel, Func<string, string> title)
+    {
+        string Item(string kind, string id) => kind == "Live" ? channel(id) : title(id);
+        Favourites = Favourites.Select(f => f with { RemoteId = Item(f.Kind, f.RemoteId) }).ToList();
+        Progress = Progress.Select(p => p with { RemoteId = title(p.RemoteId), Episode = title(p.Episode) }).ToList();
+        Groups = Groups.Select(g => g with { Channels = g.Channels.Select(channel).ToList() }).ToList();
+        ChannelOrder = ChannelOrder.Select(o => o with { Channels = o.Channels.Select(channel).ToList() }).ToList();
+        HiddenChannels = HiddenChannels.Select(channel).ToList();
+        LockedChannels = LockedChannels.Select(channel).ToList();
+        ChannelEdits = ChannelEdits.Select(e => e with { Channel = channel(e.Channel) }).ToList();
+        ChannelNumbers = ChannelNumbers.Select(n => n with { Channel = channel(n.Channel) }).ToList();
+        Merges = Merges.Select(m => m with { Member = channel(m.Member), Head = channel(m.Head) }).ToList();
+    }
 }
 
 public sealed record BEpgSource(string Url, string? Name, int Priority, int OffsetMinutes);

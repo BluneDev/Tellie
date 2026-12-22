@@ -22,7 +22,7 @@ public sealed class BackupService
     public async Task<BackupFile> BuildAsync(CancellationToken ct = default) => await BuildAsync(await _providers.ListAsync(ct), ct);
 
     /// <summary>The backup of exactly these playlists, in this order (sync pairs each with its login by position).</summary>
-    public async Task<BackupFile> BuildAsync(IReadOnlyList<Provider> providers, CancellationToken ct = default)
+    public async Task<BackupFile> BuildAsync(IReadOnlyList<Provider> providers, CancellationToken ct = default, bool forAndroid = false)
     {
         var file = new BackupFile { Settings = _settings.Current.Clone() };
         await using var c = await _db.OpenAsync(ct);
@@ -74,15 +74,30 @@ public sealed class BackupService
                 WHERE ch.providerId=@id AND ch.sortOrder IS NOT NULL AND cat.sortBy=2 ORDER BY cat.remoteId, ch.sortOrder
                 """, id)).GroupBy(x => x.Cat))
                 b.ChannelOrder.Add(new BChannelOrder(grp.Key, grp.Select(x => x.Ch).ToList()));
+            if (p.Type == ProviderType.M3u)
+            {
+                // Ids here can be addresses with the login in them, which no backup may hold. Android knows a channel by its address only.
+                var (user, pass) = UrlLogin.Of(p.Url);
+                var address = forAndroid ? await AddressesAsync(c, p.Id) : new();
+                b.MapIds(x => UrlLogin.HideIn(address.GetValueOrDefault(x, x), user, pass), x => UrlLogin.HideIn(forAndroid ? x.Split('|')[0] : x, user, pass));
+            }
             file.Playlists.Add(b);
         }
         foreach (var r in await c.QueryAsync<(string Prov, string? ChRid, string ChName, string Title, long S, long E)>("""
             SELECT p.name AS Prov, ch.remoteId AS ChRid, r.channelName AS ChName, r.title AS Title, r.scheduledStart AS S, r.scheduledEnd AS E
             FROM recording r JOIN provider p ON p.id=r.providerId LEFT JOIN channel ch ON ch.id=r.channelId WHERE r.status=0
             """))
-            file.Schedules.Add(new BRecordingSchedule(r.Prov, r.ChRid ?? "", r.ChName, r.Title, r.S, r.E));
+        {
+            var (user, pass) = UrlLogin.Of(providers.FirstOrDefault(p => p.Name == r.Prov && p.Type == ProviderType.M3u)?.Url ?? "");
+            file.Schedules.Add(new BRecordingSchedule(r.Prov, UrlLogin.HideIn(r.ChRid ?? "", user, pass), r.ChName, r.Title, r.S, r.E));
+        }
         return file;
     }
+
+    /// <summary>This list's channels by the id used here, each with its address (without any "|Header=" ending).</summary>
+    private static async Task<Dictionary<string, string>> AddressesAsync(SqliteConnection c, long providerId) =>
+        (await c.QueryAsync<(string Id, string Url)>("SELECT remoteId, streamUrl FROM channel WHERE providerId=@providerId", new { providerId }))
+            .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Url.Split('|')[0]);
 
     // Plain classes with setters: Dapper maps them whatever type SQLite infers for expression columns.
     private sealed class EpgRow { public string Url { get; set; } = ""; public string? Name { get; set; } public int Priority { get; set; } public int OffsetMinutes { get; set; } }
@@ -103,7 +118,7 @@ public sealed class BackupService
     public async Task<List<string>> SaveForAndroidAsync(string path, CancellationToken ct = default)
     {
         var skipped = new List<string>();
-        var json = Tellie.Core.Sync.SyncConverter.ToAndroidBackupJson(await BuildAsync(ct), skipped);
+        var json = Tellie.Core.Sync.SyncConverter.ToAndroidBackupJson(await BuildAsync(await _providers.ListAsync(ct), ct, forAndroid: true), skipped);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         await File.WriteAllTextAsync(path, json, ct);
         return skipped;
@@ -129,6 +144,14 @@ public sealed class BackupService
     public async Task ApplyUserDataAsync(long providerId, BPlaylist b, CancellationToken ct = default)
     {
         await using var c = await _db.OpenAsync(ct);
+        if (await _providers.GetAsync(providerId, ct) is { Type: ProviderType.M3u } own)
+        {
+            // The login goes back into the ids, and a channel named by its address is found under the id used here.
+            var (user, pass) = UrlLogin.Of(own.Url);
+            var here = await AddressesAsync(c, providerId);
+            var byAddress = here.GroupBy(x => x.Value).ToDictionary(g => g.Key, g => g.First().Key);
+            b.MapIds(x => { var id = UrlLogin.ShowIn(x, user, pass); return here.ContainsKey(id) ? id : byAddress.GetValueOrDefault(id, id); }, x => UrlLogin.ShowIn(x, user, pass));
+        }
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
         var pid = new { providerId };
 

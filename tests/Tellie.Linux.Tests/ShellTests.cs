@@ -275,6 +275,23 @@ public class GuideControlTests
         Press(g, Key.Up);
         Assert.Equal(1, asked);
     }
+
+    [AvaloniaFact]
+    public void A_held_Up_stops_on_the_first_channel_even_when_the_list_wraps()
+    {
+        var g = Make();
+        g.WrapRows = true;
+        var asked = 0;
+        g.TopEdge += () => asked++;
+        void Down(Key key) => g.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+        Press(g, Key.Down);
+        Down(Key.Up); Down(Key.Up); Down(Key.Up); // held: one press, then its repeats
+        Assert.Equal(1, g.Channel!.Id);
+        Assert.Equal(0, asked);
+        g.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Up });
+        Press(g, Key.Up); // let go and press again for the menu
+        Assert.Equal(1, asked);
+    }
 }
 
 /// <summary>The guide as it is used: inside the window, which sees every key before the guide does.</summary>
@@ -887,6 +904,15 @@ public class KeepPlayingTests
         Assert.True(window.StopButton!.IsVisible);
         var movies = Assert.IsType<VodScreen>(window.CurrentPage);
         Assert.True(movies.PreviewShown); // and the picture is top right on the page
+        Assert.False(movies.PreviewBadgeShown); // the menu has the stop here, so the picture has no second one
+
+        var vod = Assert.IsType<VodViewModel>(movies.ViewModel);
+        await vod.Open(new VodItem(new Movie { Id = 2, Name = "Another Film", Plot = "A story." }, false));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(movies.PreviewBadgeShown); // the title page has no menu, so the picture keeps its own
+        vod.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        Assert.False(movies.PreviewBadgeShown);
+
         window.StopButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.Null(playback.Current);

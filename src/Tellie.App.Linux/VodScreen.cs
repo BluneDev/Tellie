@@ -283,7 +283,7 @@ public sealed class VodScreen : Panel, ITvPage
     {
         switch (e.PropertyName)
         {
-            case nameof(VodViewModel.DetailOpen): if (_vm.DetailOpen) ShowDetail(); else HideDetail(); break;
+            case nameof(VodViewModel.DetailOpen): if (_vm.DetailOpen) ShowDetail(); else HideDetail(); ShowPreviewBadge(); break;
             case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
                 if (_vm.DetailOpen) QueueDetail(); break;
             case nameof(VodViewModel.NoContent): ShowList(); break;
@@ -300,6 +300,9 @@ public sealed class VodScreen : Panel, ITvPage
     }
 
     internal bool PreviewShown => _preview.IsVisible;
+    internal bool PreviewBadgeShown => _previewBadge?.IsVisible == true;
+    internal VodViewModel ViewModel => _vm;
+    private Border? _previewBadge;
 
     private void BuildPreview()
     {
@@ -323,7 +326,7 @@ public sealed class VodScreen : Panel, ITvPage
         var stop = new Border { Width = 18, Height = 14, Margin = new Thickness(5, 0, -3, 0), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Child = icon };
         ToolTip.SetTip(stop, "Stop");
         stop.PointerReleased += (_, e) => { e.Handled = true; _playback.Stop(); }; // handled: the picture below opens full screen
-        var badge = new Border
+        var badge = _previewBadge = new Border
         {
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 100, 30, 0),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 3), Background = new SolidColorBrush(Color.Parse("#99000000")), Child = Tv.Row(_previewKind, stop),
@@ -337,6 +340,9 @@ public sealed class VodScreen : Panel, ITvPage
         DetachedFromVisualTree += (_, _) => _playback.NowPlayingChanged -= Changed;
     }
 
+    /// <summary>MOVIE and Stop on the picture, for a title's page only: elsewhere the menu has them, where the keys reach.</summary>
+    private void ShowPreviewBadge() { if (_previewBadge != null) _previewBadge.IsVisible = _vm.DetailOpen; }
+
     /// <summary>The picture top right while a film or an episode plays on; the rows then start below it.</summary>
     private void ShowPlaying()
     {
@@ -344,6 +350,7 @@ public sealed class VodScreen : Panel, ITvPage
         _preview.IsVisible = playing;
         _backdrop.IsVisible = !playing;
         _previewKind.Text = _playback?.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES";
+        ShowPreviewBadge();
         _listArea.Margin = new Thickness(42, playing ? 240 : 188, 0, 0); // the first heading lies over the picture's faded foot
         ShowResume();
         PadRows();

@@ -546,7 +546,7 @@ private fun GuideRow(
                             if (isNow && !rec) {
                                 val cs = maxOf(from, windowStart); val ce = minOf(p.stop, end)
                                 val done = if (ce > cs) ((now - cs).toFloat() / (ce - cs)).coerceIn(0f, 1f) else 0f
-                                if (done > 0f) drawRect(colors.accent.copy(alpha = 0.28f), Offset.Zero, Size(size.width * done, size.height))
+                                if (done > 0f) drawRect(colors.played.copy(alpha = 0.28f), Offset.Zero, Size(size.width * done, size.height))
                             }
                             if (!style.boxed && !style.roundedCells && p.stop <= end && size.width > 1.dp.toPx()) drawRect(cellInk.copy(alpha = 0.25f), Offset(size.width - 1.dp.toPx(), 0f), Size(1.dp.toPx(), size.height))
                             val a = 4.dp.toPx(); val mid = size.height / 2

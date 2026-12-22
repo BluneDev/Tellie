@@ -213,16 +213,24 @@ public sealed class VideoStage
         if (_masks.TryGetValue(backdrop, out var old) && old == key && backdrop.OpacityMask != null) return;
         _masks[backdrop] = key;
 
+        backdrop.OpacityMask = Mask(size, here, surface.Feather, corner);
+    }
+
+    /// <summary>A background's opacity: solid everywhere but <paramref name="here"/>, where the picture shows through.</summary>
+    internal static Brush Mask(Size size, Rect here, bool feather, double corner)
+    {
         var all = new Rect(size);
         var drawing = new DrawingGroup();
+        // Faded edges overlap the solid part by a unit: two smoothed edges that only meet leave a faint line where they join.
+        var open = feather && here.Width > 1 && here.Height > 1 ? new Rect(here.X + 1, here.Y, here.Width - 1, here.Height - 1) : here;
         drawing.Children.Add(new GeometryDrawing(Brushes.Black, null,
-            new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(all), new RectangleGeometry(here, corner, corner))));
-        if (surface.Feather)
+            new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(all), new RectangleGeometry(open, corner, corner))));
+        if (feather)
         {
             drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(1, 0), (1, 0), (0, 0.45)), null, new RectangleGeometry(here)));
             drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(0, 1), (0, 0.6), (1, 1)), null, new RectangleGeometry(here)));
         }
-        backdrop.OpacityMask = new DrawingBrush(drawing)
+        return new DrawingBrush(drawing)
         {
             ViewboxUnits = BrushMappingMode.Absolute, Viewbox = all, ViewportUnits = BrushMappingMode.Absolute, Viewport = all, Stretch = Stretch.None,
         };

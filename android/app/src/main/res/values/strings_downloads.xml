@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dl_download">⤓  Download</string>
+    <string name="dl_download_episode">⤓  Download E%1$d</string>
+    <string name="dl_waiting">Waiting…</string>
+    <string name="dl_downloading">Downloading…</string>
+    <string name="dl_percent">Downloading %1$d%%</string>
+    <string name="dl_downloaded">✓  Downloaded</string>
+    <string name="dl_retry">Try download again</string>
+    <string name="dl_menu_download">Download</string>
+    <string name="dl_menu_cancel">Cancel download</string>
+    <string name="dl_menu_remove">Remove</string>
+    <string name="dl_heading">Downloads</string>
+    <string name="dl_started">Downloading %1$s</string>
+    <string name="dl_delete_q">Delete %1$s?</string>
+    <string name="dl_row_waiting">Waiting</string>
+    <string name="dl_row_percent">%1$d%% of %2$s</string>
+    <string name="dl_channel_name">Downloads</string>
+    <string name="dl_no_address">This title has no address that can be downloaded.</string>
+    <string name="dl_not_a_file">This title is delivered as a stream rather than a file, so it can\'t be downloaded.</string>
+    <string name="dl_web_page">The server sent a web page instead of the video. Your connection limit may be reached.</string>
+    <string name="dl_refused">The server refused the download (%1$d).</string>
+    <string name="dl_empty">The server sent an empty file.</string>
+    <string name="dl_dropped">The connection dropped before the end. Download it again to carry on.</string>
+    <string name="dl_no_room">Not enough free space.</string>
+    <string name="dl_no_storage">No storage to download to.</string>
+    <string name="dl_failed">The download failed.</string>
+</resources>

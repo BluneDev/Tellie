@@ -50,7 +50,7 @@ Pick the download for your system.
 
 **Player** (Red)
 
-<img src="screenshots/player.jpg" alt="Player controls over a film" width="100%">
+<img src="screenshots/player-2.jpg" alt="Player controls over a film" width="100%">
 
 **SportsHub** (Blue)
 
