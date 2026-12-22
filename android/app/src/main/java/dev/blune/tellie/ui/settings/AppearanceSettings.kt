@@ -56,6 +56,8 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     }
     // A dark version, only for a light theme with no palette of its own (Daylight).
     if (s.theme == ThemeId.DAYLIGHT) ChoiceRow(stringResource(R.string.set_a_theme_mode), stringResource(R.string.set_a_theme_mode_expl), listOf(false, true), s.themeDark, { if (it) stringResource(R.string.set_a_mode_dark) else stringResource(R.string.set_a_mode_light) }, default = AppSettings().themeDark, onPick = { d -> vm.update { it.copy(themeDark = d) } })
+    // Straight under the theme, as on Windows: at the foot of the guide rows nobody found it (tester, 22 Dec).
+    ChoiceRow(stringResource(R.string.set_a_interface_size), stringResource(R.string.set_a_interface_size_expl), dev.blune.tellie.data.settings.INTERFACE_SIZES, s.interfaceSizePercent, { if (it == 100) stringResource(R.string.set_a_interface_normal) else "$it%" }, default = 100, onPick = { v -> vm.update { it.copy(interfaceSizePercent = v) } })
     SettingsHeading(R.string.set_h_menu_top_bar)
     TopMenuRows(s, vm)
 
@@ -97,7 +99,6 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
     SwitchRow(stringResource(R.string.set_a_playlist_guide), stringResource(R.string.set_a_playlist_guide_expl), s.playlistInGuide) { on -> vm.update { it.copy(playlistInGuide = on) } }
     SwitchRow(stringResource(R.string.set_a_playlist_player), stringResource(R.string.set_a_playlist_player_expl), s.playlistInPlayer) { on -> vm.update { it.copy(playlistInPlayer = on) } }
     SettingsHeading(R.string.set_h_text)
-    ChoiceRow(stringResource(R.string.set_a_interface_size), stringResource(R.string.set_a_interface_size_expl), dev.blune.tellie.data.settings.INTERFACE_SIZES, s.interfaceSizePercent, { if (it == 100) stringResource(R.string.set_a_interface_normal) else "$it%" }, default = 100, onPick = { v -> vm.update { it.copy(interfaceSizePercent = v) } })
     ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_live_expl), TitleSize.entries, s.titleSize, { stringResource(it.labelRes) }, default = AppSettings().titleSize, onPick = { v -> vm.update { it.copy(titleSize = v) } })
     ChoiceRow(stringResource(R.string.set_a_logo_size), stringResource(R.string.set_a_logo_size_expl), dev.blune.tellie.data.settings.LogoSize.entries, s.logoSize, { stringResource(it.labelRes) }, default = AppSettings().logoSize, onPick = { v -> vm.update { it.copy(logoSize = v) } })
     ChoiceRow(stringResource(R.string.set_a_epg_text_size), stringResource(R.string.set_a_epg_text_size_expl), dev.blune.tellie.data.settings.EpgTextSize.entries, s.epgTextSize, { stringResource(it.labelRes) }, default = AppSettings().epgTextSize, onPick = { v -> vm.update { it.copy(epgTextSize = v) } })

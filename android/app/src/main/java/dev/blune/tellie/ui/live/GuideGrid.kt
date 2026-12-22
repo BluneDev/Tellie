@@ -289,10 +289,10 @@ fun GuideGrid(
                                 }
                                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when (e.key) {
-                                    Key.DirectionUp -> if (i == 0 && vm.settings.value.wrapChannelList && e.nativeKeyEvent.repeatCount > 0 && channels.size > 1) {
-                                        // Holding Up on the first channel goes round to the last (a single press still goes to the menu).
-                                        state.focusIndex = channels.lastIndex; scope.launch { state.list.scrollToItem(channels.lastIndex); state.refocus() }; true
-                                    } else if (i == 0 && onUpAtTop != null) { onUpAtTop(); true } else false
+                                    // A held Up stops at the first channel: going round to the last made it loop, never reaching the
+                                    // menu (Fire Stick tester, 22 Dec). Let go and press Up again for the menu.
+                                    Key.DirectionUp -> if (i == 0 && e.nativeKeyEvent.repeatCount > 0) true
+                                    else if (i == 0 && onUpAtTop != null) { onUpAtTop(); true } else false
                                     Key.DirectionDown -> if (i == channels.lastIndex && vm.settings.value.wrapChannelList && channels.size > 1 && e.nativeKeyEvent.repeatCount == 0) {
                                         state.focusIndex = 0; scope.launch { state.list.scrollToItem(0); state.refocus() }; true
                                     } else false

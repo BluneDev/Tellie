@@ -323,7 +323,7 @@ data class AppSettings(
     val holdBackOther: Boolean = true,
     /** A reminder also changes to its channel when the programme starts. */
     val reminderSwitchesChannel: Boolean = false,
-    /** Down on the last guide channel goes to the first (and Up held on the first goes to the last). */
+    /** Down on the last guide channel goes to the first. A held key stops at either end. */
     val wrapChannelList: Boolean = true,
     /** Movies and Series show a row of the newest titles. */
     val showRecentlyAdded: Boolean = true,
