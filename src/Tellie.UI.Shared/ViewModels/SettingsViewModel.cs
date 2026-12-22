@@ -194,6 +194,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Set(s => { s.LogoOrder.Remove(k); if (on) s.LogoOrder.Add(k); }, name);
 
     // ---- Recording ----
+    public bool RecordButtons { get => S.RecordButtons; set => Set(s => s.RecordButtons = value); }
     public bool RecordingOn { get => S.RecordingOn; set => Set(s => s.RecordingOn = value); }
     public string RecordFolder => string.IsNullOrWhiteSpace(S.RecordFolder) ? AppPaths.DefaultRecordings : S.RecordFolder;
     public int StartEarlyMin { get => S.StartEarlyMin; set => Set(s => s.StartEarlyMin = value); }

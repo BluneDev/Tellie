@@ -38,4 +38,6 @@
     <string name="v13_rules">Recording rules</string>
     <string name="v13_rule_scheduled">Scheduled %1$d recording(s) from your rules</string>
     <string name="v13_sleep_soon">Sleep timer: TV stops in a minute</string>
+    <string name="v13_record_buttons">Record buttons</string>
+    <string name="v13_record_buttons_expl">Show Record in the live player. Recording from the guide still works when off</string>
 </resources>

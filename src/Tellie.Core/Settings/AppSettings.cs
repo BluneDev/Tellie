@@ -133,6 +133,8 @@ public sealed class AppSettings
 
     // Recording
     public bool RecordingOn { get; set; } = true;
+    /// <summary>The Record button in the player. Off: recording from the guide still works.</summary>
+    public bool RecordButtons { get; set; } = true;
     public string RecordFolder { get; set; } = "";
     public int StartEarlyMin { get; set; } = 2;
     public int EndLateMin { get; set; } = 5;

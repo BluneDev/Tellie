@@ -162,6 +162,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val recordingOn = booleanPreferencesKey("recording_on")
+    private val recordButtons = booleanPreferencesKey("record_buttons")
     private val recordTo = stringPreferencesKey("record_to")
     private val shiftTo = stringPreferencesKey("shift_to")
     private val recordUsbPath = stringPreferencesKey("record_usb_path")
@@ -292,6 +293,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             subtitleLanguage = this[subtitleLanguage],
             backupFolder = this[backupFolder],
             recordingOn = this[recordingOn] ?: d.recordingOn,
+            recordButtons = this[recordButtons] ?: d.recordButtons,
             recordTo = dev.blune.tellie.recording.RecStorage.entries.find { it.name == this[recordTo] } ?: d.recordTo,
             shiftTo = dev.blune.tellie.recording.RecStorage.entries.find { it.name == this[shiftTo] } ?: d.shiftTo,
             recordUsbPath = this[recordUsbPath],
@@ -412,6 +414,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         s.lastLiveChannelId?.let { this[lastChannel] = it } ?: remove(lastChannel)
         s.lastLiveEntryKey?.let { this[lastEntry] = it } ?: remove(lastEntry)
         this[recordingOn] = s.recordingOn
+        this[recordButtons] = s.recordButtons
         this[recordTo] = s.recordTo.name
         this[shiftTo] = s.shiftTo.name
         s.recordUsbPath?.let { this[recordUsbPath] = it } ?: remove(recordUsbPath)

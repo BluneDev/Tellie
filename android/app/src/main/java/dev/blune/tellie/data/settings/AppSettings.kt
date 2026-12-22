@@ -275,6 +275,8 @@ data class AppSettings(
     val subtitleLanguage: String? = null,
     /** Folder backups are saved to (absolute path; needs all files access). Null = Downloads. Not backed up: per box. */
     val backupFolder: String? = null,
+    /** Record and Stop Recording in the live player's menu; recording from the guide still works without them. */
+    val recordButtons: Boolean = true,
     val recordingOn: Boolean = true,
     val recordTo: dev.blune.tellie.recording.RecStorage = dev.blune.tellie.recording.RecStorage.INTERNAL,
     /** The chosen USB drive's recordings folder; null = the first drive found. Not backed up: per box. */

@@ -77,6 +77,7 @@ fun RecordingGroupRows(vm: SettingsViewModel, first: Modifier) {
     if (uses(RecStorage.USB)) UsbDriveRow(vm, drives, s.recordUsbPath)
     if (uses(RecStorage.SMB)) SmbRows(vm)
     if (s.recordingOn) {
+        SwitchRow(stringResource(R.string.v13_record_buttons), stringResource(R.string.v13_record_buttons_expl), s.recordButtons) { on -> vm.update { it.copy(recordButtons = on) } }
         SettingRow(stringResource(R.string.vod_rec_free_space_title), stringResource(R.string.vod_rec_free_space_expl), free?.let { freeSpaceText(context, it) } ?: "…") {}
         SettingsHeading(R.string.set_h_timing)
         ChoiceRow(stringResource(R.string.vod_rec_start_early), stringResource(R.string.vod_rec_start_early_expl), START_EARLY, s.startEarlyMin, { stringResource(R.string.vod_minutes_short, it) }, default = AppSettings().startEarlyMin) { m ->

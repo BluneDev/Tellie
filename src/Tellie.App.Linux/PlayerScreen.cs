@@ -481,7 +481,7 @@ public sealed partial class PlayerScreen : Panel
         _leftRow.Children.Clear(); _centreRow.Children.Clear(); _rightRow.Children.Clear();
 
         Control(_leftRow, Icon(Icons.More, 12), "Subtitles, audio, picture shape and more", ShowMoreMenu);
-        _recordButton = live ? Control(_leftRow, RecordDot(false), "Record this channel", () => _vm.RecordNowCommand.Execute(null)) : null;
+        _recordButton = live && Settings.Current is { RecordingOn: true, RecordButtons: true } ? Control(_leftRow, RecordDot(false), "Record this channel", () => _vm.RecordNowCommand.Execute(null)) : null;
         ScoreboardButton(_leftRow, live);
 
         // Pause sits in the middle of the window: what follows Forward is as wide as Stop.

@@ -333,7 +333,7 @@ public partial class PlayerView : UserControl
         LeftRow.Children.Clear(); CentreRow.Children.Clear(); RightRow.Children.Clear();
 
         Control(LeftRow, Tv.Icon(Icons.More, 12), "Subtitles, audio, picture shape and more", ShowMoreMenu);
-        _recordButton = live ? Control(LeftRow, RecordDot(false), "Record this channel", () => vm.RecordNowCommand.Execute(null)) : null;
+        _recordButton = live && Service<SettingsStore>().Current is { RecordingOn: true, RecordButtons: true } ? Control(LeftRow, RecordDot(false), "Record this channel", () => vm.RecordNowCommand.Execute(null)) : null;
         ScoreboardButton(LeftRow, live);
 
         // Pause sits in the middle of the window: what follows Forward is as wide as Stop.

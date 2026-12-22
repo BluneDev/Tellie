@@ -153,7 +153,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 // Steps Auto → 16:9 → 4:3 → Fill; global and remembered.
                 val aspect = vm.settings.collectAsState().value.videoAspect
                 add(stringResource(R.string.live_menu_aspect, stringResource(aspect.labelRes)) to { vm.setVideoAspect(dev.blune.tellie.data.settings.VideoAspect.entries.let { it[(aspect.ordinal + 1) % it.size] }) })
-                if (recordingOn) {
+                if (recordingOn && vm.settings.collectAsState().value.recordButtons) {
                     val rec = recordingOnChannel[m.ch.id]
                     if (rec != null) add(stringResource(R.string.live_menu_stop_recording) to { vm.stopRecording(rec); state.menu = null })
                     else add(stringResource(R.string.live_menu_record_now) to { vm.recordNow(m.ch); state.menu = null })

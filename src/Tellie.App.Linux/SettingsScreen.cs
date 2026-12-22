@@ -445,6 +445,7 @@ public sealed class SettingsScreen : Panel, ITvPage
             case "recording":
                 Heading("Recordings");
                 Toggle("Allow Recording", "Adds the Recordings tab and the record buttons", vm.RecordingOn, v => vm.RecordingOn = v);
+                Toggle("Record Buttons", "Show Record in the live player. Recording from the guide still works when off", vm.RecordButtons, v => vm.RecordButtons = v);
                 Row("Save Recordings In", vm.RecordFolder, Tv.Text("Change…", 14), () => { vm.ChooseRecordFolderCommand.Execute(null); Queue(); });
                 Heading("Timing");
                 Numbers("Start Early", "Begin this long before the programme", new[] { 0, 1, 2, 3, 5, 10, 15, 30 }, m => $"{m} min", vm.StartEarlyMin, v => vm.StartEarlyMin = v);
