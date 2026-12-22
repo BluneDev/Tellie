@@ -136,6 +136,7 @@ private fun ChannelsPageRows(vm: SettingsViewModel, first: FocusRequester, opene
         SwitchRow(stringResource(R.string.set_a_remove_symbols), stringResource(R.string.set_a_remove_symbols_expl), s.removeNameSymbols) { on ->
             vm.update { it.copy(removeNameSymbols = on) }
         }
+        SwitchRow(stringResource(R.string.set_a_capitalise), stringResource(R.string.set_a_capitalise_expl), s.capitaliseNames) { on -> vm.update { it.copy(capitaliseNames = on) } }
         SwitchRow(stringResource(R.string.set_a_hide_header), stringResource(R.string.set_a_hide_header_expl), s.hideHeaderChannels) { on ->
             vm.update { it.copy(hideHeaderChannels = on) }
         }

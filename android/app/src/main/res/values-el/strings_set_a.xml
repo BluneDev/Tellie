@@ -381,4 +381,6 @@
     <string name="set_a_offset_minutes">Λεπτά</string>
     <string name="set_a_sources_yours">Οι πηγές σας</string>
     <string name="set_a_sources_open">Ανοιχτού κώδικα</string>
+    <string name="set_a_capitalise">Κανονική γραφή ονομάτων</string>
+    <string name="set_a_capitalise_expl">Εμφάνιση ονομάτων με όλα κεφαλαία σε κανονική γραφή</string>
 </resources>

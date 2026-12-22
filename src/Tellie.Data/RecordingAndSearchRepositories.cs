@@ -120,7 +120,7 @@ public sealed class SearchRepository
               AND (@noAdult=0 OR (NOT {AdultFilter.Title("f.name")} AND NOT EXISTS (SELECT 1 FROM category cc WHERE {AdultFilter.Category("cc.name")} AND cc.id = {CategoryOf})))
             ORDER BY rank LIMIT @limit
             """, new { match, kinds = kindList, limit, noAdult = _settings?.Current.HideAdult == true ? 1 : 0 });
-        return rows.Select(r => new SearchHit((Kind)r.Kind, r.ItemId, r.ProviderId, r.Name)).ToList();
+        return rows.Select(r => new SearchHit((Kind)r.Kind, r.ItemId, r.ProviderId, r.Kind == (int)Kind.Live ? Tellie.Core.Channels.NameCase.Shown(r.Name) : r.Name)).ToList();
     }
 
     private sealed class HitRow { public int Kind { get; set; } public long ItemId { get; set; } public long ProviderId { get; set; } public string Name { get; set; } = ""; }

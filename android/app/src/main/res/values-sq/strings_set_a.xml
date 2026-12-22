@@ -382,4 +382,6 @@
     <string name="set_a_offset_minutes">Minuta</string>
     <string name="set_a_sources_yours">Burimet tuaja</string>
     <string name="set_a_sources_open">Burim i hapur</string>
+    <string name="set_a_capitalise">Emra me shkrim normal</string>
+    <string name="set_a_capitalise_expl">Shfaq me shkrim normal emrat e shkruar vetëm me shkronja të mëdha</string>
 </resources>

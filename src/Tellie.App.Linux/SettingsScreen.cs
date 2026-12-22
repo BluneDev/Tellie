@@ -364,6 +364,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Choice("Which Copy Plays First", "When a channel has several", new[] { ("Best quality", MergeBy.Resolution), ("First in the playlist", MergeBy.Latency) }, vm.MergeBy, v => vm.MergeBy = v);
                 Heading("Names");
                 Toggle("Tidy Channel Names", "Strip symbols from channel names", vm.RemoveNameSymbols, v => vm.RemoveNameSymbols = v);
+                Toggle("Capitalise Names", "Show names written all in capitals in ordinary case", vm.CapitaliseNames, v => vm.CapitaliseNames = v);
                 BuildStrips();
                 break;
 

@@ -381,4 +381,6 @@
     <string name="set_a_offset_minutes">Minuten</string>
     <string name="set_a_sources_yours">Jouw bronnen</string>
     <string name="set_a_sources_open">Open source</string>
+    <string name="set_a_capitalise">Namen normaal schrijven</string>
+    <string name="set_a_capitalise_expl">Namen in alleen hoofdletters gewoon weergeven</string>
 </resources>

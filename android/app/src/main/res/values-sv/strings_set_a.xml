@@ -381,4 +381,6 @@
     <string name="set_a_offset_minutes">Minuter</string>
     <string name="set_a_sources_yours">Dina källor</string>
     <string name="set_a_sources_open">Öppen källkod</string>
+    <string name="set_a_capitalise">Normal versalisering av namn</string>
+    <string name="set_a_capitalise_expl">Visa namn skrivna med bara versaler på vanligt sätt</string>
 </resources>

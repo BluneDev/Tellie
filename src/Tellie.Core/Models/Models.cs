@@ -96,7 +96,7 @@ public sealed class Channel
     /// <summary>Parser output only: the category's remote id, resolved to <see cref="CategoryId"/> on save.</summary>
     public string? CategoryRemoteId { get; set; }
 
-    public string DisplayName => string.IsNullOrWhiteSpace(CustomName) ? Name : CustomName!;
+    public string DisplayName => string.IsNullOrWhiteSpace(CustomName) ? Tellie.Core.Channels.NameCase.Shown(Name) : CustomName!;
     public int? DisplayNumber => CustomNumber ?? Number;
     public string? DisplayLogo => CustomLogo ?? Logo ?? EpgLogo ?? BuiltinLogo;
     public bool HasCatchUp => (ArchiveDays ?? 0) > 0 || !string.IsNullOrEmpty(CatchupSource);

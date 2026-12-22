@@ -102,6 +102,8 @@ public sealed class AppSettings
     public bool MergeAcross { get; set; }
     public MergeBy MergeBy { get; set; } = MergeBy.Resolution;
     public bool RemoveNameSymbols { get; set; }
+    /// <summary>Show channel names written all in capitals in ordinary case.</summary>
+    public bool CapitaliseNames { get; set; }
     public bool HideHeaderChannels { get; set; }
     public VodSort VodSort { get; set; } = VodSort.Playlist;
     public PosterSize PosterSize { get; set; } = PosterSize.Large;
@@ -214,6 +216,7 @@ public sealed class SettingsStore
     {
         _path = path;
         Load();
+        Channels.NameCase.On = Current.CapitaliseNames;
     }
 
     private void Load()
@@ -243,6 +246,7 @@ public sealed class SettingsStore
             File.WriteAllText(tmp, JsonSerializer.Serialize(Current, AppSettings.Json));
             File.Move(tmp, _path, overwrite: true);
         }
+        Channels.NameCase.On = Current.CapitaliseNames;
         Changed?.Invoke(Current);
     }
 }

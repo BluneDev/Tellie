@@ -173,6 +173,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool MergeAcross { get => S.MergeAcross; set { Set(s => s.MergeAcross = value); _ = ReapplyMergesAsync(); } }
     public MergeBy MergeBy { get => S.MergeBy; set { Set(s => s.MergeBy = value); _ = ReapplyMergesAsync(); } }
     public bool RemoveNameSymbols { get => S.RemoveNameSymbols; set => Set(s => s.RemoveNameSymbols = value); }
+    public bool CapitaliseNames { get => S.CapitaliseNames; set => Set(s => s.CapitaliseNames = value); }
     public bool HideHeaderChannels { get => S.HideHeaderChannels; set => Set(s => s.HideHeaderChannels = value); }
     public VodSort VodSort { get => S.VodSort; set => Set(s => s.VodSort = value); }
     public PosterSize PosterSize { get => S.PosterSize; set => Set(s => s.PosterSize = value); }

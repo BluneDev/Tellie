@@ -195,6 +195,8 @@ data class AppSettings(
     val hideHeaderChannels: Boolean = false,
     /** Channel names lose superscript / circled letters and symbols (ᴿᴬᵂ, ⓋⒾⓅ, ◉). */
     val removeNameSymbols: Boolean = false,
+    /** Show channel names written all in capitals in ordinary case. */
+    val capitaliseNames: Boolean = false,
     val themeColour: ThemeColour = ThemeColour.DEFAULT,
     /** Interface Size: the whole app bigger or smaller, 80 to 115 percent (as on Windows). */
     val interfaceSizePercent: Int = 100,

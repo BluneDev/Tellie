@@ -403,4 +403,6 @@
     <string name="set_a_offset_minutes">Minuty</string>
     <string name="set_a_sources_yours">Twoje źródła</string>
     <string name="set_a_sources_open">Open source</string>
+    <string name="set_a_capitalise">Zwykła pisownia nazw</string>
+    <string name="set_a_capitalise_expl">Pokazuj nazwy pisane samymi wielkimi literami w zwykłej pisowni</string>
 </resources>

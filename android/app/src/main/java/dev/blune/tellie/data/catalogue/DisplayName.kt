@@ -60,6 +60,7 @@ private fun boundary(entryEdge: Char, neighbour: Char) = !entryEdge.isLetterOrDi
 
 fun ChannelEntity.displayName(strip: List<String>) =
     displayName(if (mergeHead) dev.blune.tellie.data.repo.baseName(name) else name, customName, strip)
+        .let { if (customName.isNullOrBlank()) NameCase.shown(it) else it }
 
 /** Provider divider rows such as "#### SKY CINEMA HD/4K ####" (two to five hashes in practice): any name starting with #. */
 fun isHeaderChannel(name: String): Boolean = name.trimStart().startsWith('#')
