@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import dev.blune.tellie.data.parental.locksApp
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -333,6 +334,14 @@ class MainActivity : ComponentActivity() {
                             onCategories = { live.openRail = true; app.back() },
                             onSettings = { app.openSettings(dev.blune.tellie.ui.settings.SettingsGroup.PLAYLISTS) }) } }
                     // Connection questions and recording notices, over every screen.
+                    val gate = (application as IptvApp).container.parental
+                    val locked by gate.locked.collectAsState(initial = false)
+                    // Lock Now locks while on screen: the sound goes too, and comes back once the PIN opens the app again.
+                    LaunchedEffect(locked) {
+                        if (locked) app.player.toBackground() else if (app.stack.value.last() != Screen.MultiWatch) app.player.toForeground()
+                    }
+                    // Nothing pops up over, or names what's on behind, a locked app.
+                    if (!locked) {
                     dev.blune.tellie.recording.PromptHost((application as IptvApp).container.recordings) {
                         if ((app.stack.value.last() as? Screen.Player)?.live == true) app.back()
                     }
@@ -352,6 +361,8 @@ class MainActivity : ComponentActivity() {
                     dev.blune.tellie.ui.ParentalPrompt((application as IptvApp).container.parental, settings)
                     dev.blune.tellie.data.update.UpdatePrompt((application as IptvApp).container.updater, (application as IptvApp).container.background)
                     dev.blune.tellie.data.update.WhatsNewPrompt((application as IptvApp).container.updater)
+                    }
+                    if (locked) dev.blune.tellie.ui.LockScreen(gate) { moveTaskToBack(true) }
                     if (exitHint) dev.blune.tellie.ui.InfoBar(
                         buildAnnotatedString {
                             val hint = androidx.compose.ui.res.stringResource(dev.blune.tellie.R.string.live_exit_hint, "\u0000")
@@ -401,10 +412,13 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (crashScreen) return
+        resumeJob?.cancel()
+        // A locked app comes back to its lock screen: Multi-Watch's tiles mustn't play behind it.
+        if (app.settings.value.locksApp() && !isChangingConfigurations) app.leaveMulti()
         // Don't keep streaming (or holding the provider's connection) after the user leaves the app.
         app.player.toBackground()
         if (app.stack.value.last() != Screen.MultiWatch) app.dropTiles() // tiles kept while picking a channel (#138) stop too
-        (application as IptvApp).container.parental.relock() // "Until the app closes"
+        if (!isChangingConfigurations) (application as IptvApp).container.parental.relock() // "Until the app closes"
     }
 
     /** Picture-in-picture: leaving the app (Home, the gesture bar, the recents key) from a full-screen channel or film keeps it playing in a small window. */
@@ -431,12 +445,19 @@ class MainActivity : ComponentActivity() {
         dev.blune.tellie.work.EpgRefreshWorker.runOverdue(this)
     }
 
+    private var resumeJob: kotlinx.coroutines.Job? = null
+
     /** Not in onStart: the "Open with" list only pauses the app, and cancelling it must bring the channel back (#77). */
     override fun onResume() {
         super.onResume()
         if (crashScreen) return
         // Multi-Watch's tiles start again by themselves; the main player's stream waits until it closes.
-        if (app.stack.value.last() != Screen.MultiWatch) app.player.toForeground()
+        // A locked app: the stream comes back once the PIN has been given.
+        resumeJob?.cancel()
+        resumeJob = lifecycleScope.launch {
+            (application as IptvApp).container.parental.awaitOpen()
+            if (app.stack.value.last() != Screen.MultiWatch) app.player.toForeground()
+        }
     }
 }
 

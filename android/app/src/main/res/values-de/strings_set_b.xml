@@ -473,4 +473,10 @@
     <string name="set_h_updates">Updates</string>
     <string name="set_h_whats_locked">Was gesperrt ist</string>
     <string name="set_h_your_playlists">Deine Playlists</string>
+    <string name="set_b_lock_app">Ganze App sperren</string>
+    <string name="set_b_lock_app_expl">Beim Öffnen von Tellie nach der PIN fragen, und erneut, nachdem die App verlassen wurde.</string>
+    <string name="set_b_lock_now">Jetzt sperren</string>
+    <string name="set_b_lock_now_expl">Sofort wieder nach der PIN fragen.</string>
+    <string name="set_b_locked_title">Tellie ist gesperrt</string>
+    <string name="set_b_lock_wait">Zu viele falsche PINs. Erneut versuchen in %1$d Sekunden.</string>
 </resources>

@@ -473,4 +473,10 @@
     <string name="set_h_updates">Mises à jour</string>
     <string name="set_h_whats_locked">Ce qui est verrouillé</string>
     <string name="set_h_your_playlists">Vos playlists</string>
+    <string name="set_b_lock_app">Verrouiller toute l’application</string>
+    <string name="set_b_lock_app_expl">Demander le code PIN pour ouvrir Tellie, puis à nouveau après l’avoir quitté.</string>
+    <string name="set_b_lock_now">Verrouiller maintenant</string>
+    <string name="set_b_lock_now_expl">Redemander le code PIN immédiatement.</string>
+    <string name="set_b_locked_title">Tellie est verrouillé</string>
+    <string name="set_b_lock_wait">Trop de codes PIN incorrects. Réessayez dans %1$d secondes.</string>
 </resources>

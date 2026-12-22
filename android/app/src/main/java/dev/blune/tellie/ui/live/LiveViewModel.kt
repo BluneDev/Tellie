@@ -364,6 +364,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** #77: [ch] in the user's own player app; ours lets go of the stream first (accounts allow few connections). */
     fun openExternally(ch: ChannelEntity) {
         viewModelScope.launch {
+            c.parental.awaitOpen()
             val on = onNow(ch)
             if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return@launch
             val prov = c.db.providerDao().get(ch.providerId)
@@ -395,6 +396,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** [startMs] = position in the programme. A programme still on air keeps its full length: the stream ends at now. */
     fun playCatchUp(ch: ChannelEntity, p: dev.blune.tellie.data.repo.GuideProgramme, startMs: Long = 0) {
         viewModelScope.launch {
+            c.parental.awaitOpen()
             if (!c.parental.allow(lockedNow(ch, p), "c${ch.id}@${p.start}", p.stop, ask = true)) return@launch
             val prov = c.db.providerDao().get(ch.providerId) ?: return@launch
             val urls = c.catchUpLinks(prov, ch, p.start, p.stop)
@@ -455,6 +457,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         previewed.value = ch
         previewJob?.cancel() // a latency check for the channel scrolled past stops here
         previewJob = viewModelScope.launch {
+            c.parental.awaitOpen() // the last channel at start waits behind the lock screen
             val on = if (c.settings.settings.first().parentalOn) onNow(ch) else null
             val locked = lockedNow(ch, on)
             val until = on?.stop ?: (System.currentTimeMillis() + 3_600_000L)
@@ -492,6 +495,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Plays [ch] in a tile as [preview] would (parental PIN, merged channels' best source); false = locked. */
     suspend fun playInTile(pm: dev.blune.tellie.player.PlayerManager, ch: ChannelEntity): Boolean {
+        c.parental.awaitOpen()
         val on = if (c.settings.settings.first().parentalOn) onNow(ch) else null
         if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return false
         val p = c.db.providerDao().get(ch.providerId) ?: return false

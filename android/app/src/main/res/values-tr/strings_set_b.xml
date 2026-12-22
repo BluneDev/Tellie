@@ -473,4 +473,10 @@
     <string name="set_h_updates">Güncellemeler</string>
     <string name="set_h_whats_locked">Kilitli olanlar</string>
     <string name="set_h_your_playlists">Playlistleriniz</string>
+    <string name="set_b_lock_app">Tüm uygulamayı kilitle</string>
+    <string name="set_b_lock_app_expl">Tellie’yi açarken ve uygulamadan çıktıktan sonra yeniden PIN sorulsun.</string>
+    <string name="set_b_lock_now">Şimdi kilitle</string>
+    <string name="set_b_lock_now_expl">PIN hemen yeniden sorulsun.</string>
+    <string name="set_b_locked_title">Tellie kilitli</string>
+    <string name="set_b_lock_wait">Çok fazla yanlış PIN. %1$d saniye sonra yeniden deneyin.</string>
 </resources>

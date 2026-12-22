@@ -473,4 +473,10 @@
     <string name="set_h_updates">Përditësimet</string>
     <string name="set_h_whats_locked">Çfarë është e kyçur</string>
     <string name="set_h_your_playlists">Listat e tua</string>
+    <string name="set_b_lock_app">Kyç të gjithë aplikacionin</string>
+    <string name="set_b_lock_app_expl">Kërko PIN-in për të hapur Tellie dhe përsëri pasi të dilni prej tij.</string>
+    <string name="set_b_lock_now">Kyç tani</string>
+    <string name="set_b_lock_now_expl">Kërko sërish PIN-in menjëherë.</string>
+    <string name="set_b_locked_title">Tellie është i kyçur</string>
+    <string name="set_b_lock_wait">Shumë PIN të gabuar. Provoni sërish pas %1$d sekondash.</string>
 </resources>

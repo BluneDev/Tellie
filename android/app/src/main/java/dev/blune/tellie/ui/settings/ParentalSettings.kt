@@ -31,6 +31,11 @@ fun ParentalRows(vm: SettingsViewModel, first: FocusRequester) {
         if (on) step = 0 else vm.update { it.copy(parentalOn = false, parentalPin = null, parentalWord = null) }
     }
     if (s.parentalOn) {
+        SwitchRow(stringResource(R.string.set_b_lock_app), stringResource(R.string.set_b_lock_app_expl), s.lockApp) { on ->
+            if (on) vm.parental.opened.value = true // not to shut out whoever is switching it on
+            vm.update { it.copy(lockApp = on) }
+        }
+        if (s.lockApp) SettingRow(stringResource(R.string.set_b_lock_now), stringResource(R.string.set_b_lock_now_expl), null) { vm.parental.relock() }
         SettingsHeading(R.string.set_h_whats_locked)
         ChoiceRow(stringResource(R.string.set_b_age_limit), stringResource(R.string.set_b_age_limit_expl), AgeLimit.entries, s.ageLimit, { stringResource(it.labelRes) },
             default = AppSettings().ageLimit) { v -> vm.update { it.copy(ageLimit = v) } }

@@ -500,6 +500,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         restoreRunning.value = true
         viewModelScope.launch {
           try {
+            // A backup can bring looser parental controls with it.
+            if (c.settings.settings.first().let { it.parentalOn && it.parentalPin != null } && !c.parental.askPin()) return@launch
             val r = c.backup.restore(b, logins, ::hasSavedLogin, ::restoreMessage, onPlaylist = { backupStatus.value = str(R.string.set_b_restoring, it.name) },
                 onProgress = { pl, step -> backupStatus.value = str(R.string.set_b_playlist_progress, pl.name, step) }, after = { c.epgMatcher.rematch(it) })
             EpgRefreshWorker.runNow(getApplication())

@@ -473,4 +473,10 @@
     <string name="set_h_updates">Ενημερώσεις</string>
     <string name="set_h_whats_locked">Τι είναι κλειδωμένο</string>
     <string name="set_h_your_playlists">Οι λίστες σας</string>
+    <string name="set_b_lock_app">Κλείδωμα όλης της εφαρμογής</string>
+    <string name="set_b_lock_app_expl">Να ζητείται το PIN για το άνοιγμα του Tellie και ξανά αφού το αφήσετε.</string>
+    <string name="set_b_lock_now">Κλείδωμα τώρα</string>
+    <string name="set_b_lock_now_expl">Να ζητηθεί ξανά το PIN αμέσως.</string>
+    <string name="set_b_locked_title">Το Tellie είναι κλειδωμένο</string>
+    <string name="set_b_lock_wait">Πάρα πολλά λανθασμένα PIN. Δοκιμάστε ξανά σε %1$d δευτερόλεπτα.</string>
 </resources>

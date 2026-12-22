@@ -2,7 +2,10 @@ package dev.blune.tellie.data.parental
 
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import dev.blune.tellie.R
 import dev.blune.tellie.data.settings.AppSettings
@@ -64,11 +67,42 @@ object Pin {
 fun AppSettings.parentalLocked(categoryLocked: Boolean, age: Int?): Boolean =
     parentalOn && parentalPin != null && (categoryLocked || if (age == null) lockUnrated else age >= ageLimit.age)
 
+/** Whether the PIN is wanted to open the app at all. */
+fun AppSettings.locksApp(): Boolean = parentalOn && parentalPin != null && lockApp
+
+/** The lock screen's PIN or backup word: after three wrong ones it waits half a minute, as on Windows. */
+class LockDoor(private val now: () -> Long = System::currentTimeMillis) {
+    private var wrong = 0
+    private var until = 0L
+
+    /** Seconds still to wait; 0 when a try may be made. */
+    fun waitSeconds(): Int = ((until - now() + 999) / 1000).toInt().coerceAtLeast(0)
+
+    fun tryText(text: String, s: AppSettings): Boolean {
+        if (waitSeconds() > 0) return false
+        if (Pin.matches(text, s.parentalPin) || Pin.matches(text, s.parentalWord)) { wrong = 0; return true }
+        if (++wrong >= 3) { wrong = 0; until = now() + 30_000 }
+        return false
+    }
+}
+
 /** Asks for the PIN (a dialog at the app's root shows [request]) and remembers unlocks per Ask for the PIN. */
 class ParentalGate(private val settings: SettingsRepository) {
     val request = MutableStateFlow<CompletableDeferred<Boolean>?>(null)
     private var appOpen = false
     private val openUntil = HashMap<String, Long>()
+
+    /** Set once the lock screen has let someone in; cleared when the app is left. Content locks still apply. */
+    val opened = MutableStateFlow(false)
+    val door = LockDoor()
+    /** The lock screen is up: nothing plays and nothing behind it is reachable. */
+    val locked: Flow<Boolean> = combine(settings.settings, opened) { s, o -> s.locksApp() && !o }.distinctUntilChanged()
+
+    /** Every way of starting playback waits here. */
+    suspend fun awaitOpen() { locked.first { !it } }
+
+    /** The lock screen's entry; true when the app is open. */
+    suspend fun open(text: String): Boolean = door.tryText(text, settings.settings.first()).also { if (it) opened.value = true }
 
     /** The PIN (or backup word) once, unlocking nothing: Settings › Parental controls, turning a category lock off. */
     suspend fun askPin(): Boolean {
@@ -92,5 +126,5 @@ class ParentalGate(private val settings: SettingsRepository) {
     }
 
     /** Leaving the app ends an Until the app closes unlock (TV boxes keep the process alive for days). */
-    fun relock() { appOpen = false; openUntil.clear() }
+    fun relock() { appOpen = false; openUntil.clear(); opened.value = false }
 }

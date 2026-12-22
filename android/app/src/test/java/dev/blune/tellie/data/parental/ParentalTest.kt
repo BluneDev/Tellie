@@ -30,4 +30,25 @@ class ParentalTest {
         assertTrue(s.parentalLocked(true, null))
         assertFalse(s.copy(parentalOn = false).parentalLocked(true, 18))
     }
+
+    @Test fun theAppLocksOnlyWhenAskedTo() {
+        val s = AppSettings(parentalOn = true, parentalPin = Pin.hash("1234"))
+        assertFalse(s.locksApp())
+        assertTrue(s.copy(lockApp = true).locksApp())
+        assertFalse(s.copy(lockApp = true, parentalOn = false).locksApp())
+        assertFalse(s.copy(lockApp = true, parentalPin = null).locksApp())
+    }
+
+    @Test fun theDoorTakesThePinOrTheWordAndWaitsAfterThreeWrongOnes() {
+        var now = 0L
+        val door = LockDoor { now }
+        val s = AppSettings(parentalOn = true, parentalPin = Pin.hash("1234"), parentalWord = Pin.hash("teapot"), lockApp = true)
+        assertTrue(door.tryText("1234", s)); assertTrue(door.tryText("Teapot", s))
+        repeat(3) { assertFalse(door.tryText("0000", s)) }
+        assertEquals(30, door.waitSeconds())
+        assertFalse(door.tryText("1234", s))
+        now = 30_000
+        assertEquals(0, door.waitSeconds())
+        assertTrue(door.tryText("1234", s))
+    }
 }

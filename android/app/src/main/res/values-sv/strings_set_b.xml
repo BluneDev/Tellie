@@ -473,4 +473,10 @@
     <string name="set_h_updates">Uppdateringar</string>
     <string name="set_h_whats_locked">Vad som är låst</string>
     <string name="set_h_your_playlists">Dina playlistor</string>
+    <string name="set_b_lock_app">Lås hela appen</string>
+    <string name="set_b_lock_app_expl">Fråga efter PIN-koden för att öppna Tellie, och igen när du har lämnat appen.</string>
+    <string name="set_b_lock_now">Lås nu</string>
+    <string name="set_b_lock_now_expl">Fråga efter PIN-koden igen direkt.</string>
+    <string name="set_b_locked_title">Tellie är låst</string>
+    <string name="set_b_lock_wait">För många felaktiga PIN-koder. Försök igen om %1$d sekunder.</string>
 </resources>

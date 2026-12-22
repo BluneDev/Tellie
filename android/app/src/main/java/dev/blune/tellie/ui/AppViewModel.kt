@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import dev.blune.tellie.data.parental.parentalLocked
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -186,8 +187,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A finished (or stopped) recording, from where it was left. */
     fun playRecording(r: dev.blune.tellie.recording.RecordingEntity) {
         val location = r.location ?: return
-        player.playRecording(location, r.positionMs)
-        push(Screen.Player(r.title, live = false, recordingId = r.id))
+        viewModelScope.launch {
+            c.parental.awaitOpen()
+            val s = c.settings.settings.first()
+            if (s.parentalOn) {
+                // A recording of a locked channel is as locked as the channel; it keeps no age rating of its own.
+                val ch = r.channelId?.let { c.db.channelDao().get(it) }
+                val catLocked = ch?.categoryId?.let { c.db.categoryDao().get(it) }?.parentalLock == true
+                if (!c.parental.allow(s.parentalLocked(ch?.parentalLock == true || catLocked, null), "r${r.id}", Long.MAX_VALUE, ask = true)) return@launch
+            }
+            player.playRecording(location, r.positionMs)
+            push(Screen.Player(r.title, live = false, recordingId = r.id))
+        }
     }
 
     /** #65 Multi-Watch's channels, kept until the app closes so more can be added from the player menu or SportsHub. */

@@ -477,4 +477,10 @@
     <string name="set_h_updates">Updates</string>
     <string name="set_h_whats_locked">What\'s Locked</string>
     <string name="set_h_your_playlists">Your Playlists</string>
+    <string name="set_b_lock_app">Lock the Whole App</string>
+    <string name="set_b_lock_app_expl">Ask for the PIN to open Tellie at all, and again after you leave it.</string>
+    <string name="set_b_lock_now">Lock Now</string>
+    <string name="set_b_lock_now_expl">Ask for the PIN again straight away.</string>
+    <string name="set_b_locked_title">Tellie is locked</string>
+    <string name="set_b_lock_wait">Too many wrong PINs. Try again in %1$d seconds.</string>
 </resources>

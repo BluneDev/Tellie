@@ -87,6 +87,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val unlockFor = stringPreferencesKey("unlock_for")
     private val lockUnrated = booleanPreferencesKey("lock_unrated")
     private val lockSettings = booleanPreferencesKey("lock_settings")
+    private val lockApp = booleanPreferencesKey("lock_app")
     private val hideAdult = booleanPreferencesKey("hide_adult")
     private val catchUpOn = booleanPreferencesKey("catch_up_on")
     private val holdBackOther = booleanPreferencesKey("hold_back_other")
@@ -225,7 +226,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             parentalPin = this[parentalPin], parentalWord = this[parentalWord],
             ageLimit = dev.blune.tellie.data.parental.AgeLimit.entries.find { it.name == this[ageLimit] } ?: d.ageLimit,
             unlockFor = dev.blune.tellie.data.parental.UnlockFor.entries.find { it.name == this[unlockFor] } ?: d.unlockFor,
-            lockUnrated = this[lockUnrated] ?: d.lockUnrated, lockSettings = this[lockSettings] ?: d.lockSettings, hideAdult = this[hideAdult] ?: d.hideAdult,
+            lockUnrated = this[lockUnrated] ?: d.lockUnrated, lockSettings = this[lockSettings] ?: d.lockSettings, lockApp = this[lockApp] ?: d.lockApp, hideAdult = this[hideAdult] ?: d.hideAdult,
             catchUpOn = this[catchUpOn] ?: d.catchUpOn,
             holdBackOther = this[holdBackOther] ?: d.holdBackOther,
             reminderSwitchesChannel = this[reminderSwitchesChannel] ?: d.reminderSwitchesChannel, wrapChannelList = this[wrapChannelList] ?: d.wrapChannelList,
@@ -345,6 +346,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[unlockFor] = s.unlockFor.name
         this[lockUnrated] = s.lockUnrated
         this[lockSettings] = s.lockSettings
+        this[lockApp] = s.lockApp
         this[hideAdult] = s.hideAdult
         this[catchUpOn] = s.catchUpOn
         this[holdBackOther] = s.holdBackOther

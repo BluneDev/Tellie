@@ -473,4 +473,10 @@
     <string name="set_h_updates">Actualizări</string>
     <string name="set_h_whats_locked">Ce este blocat</string>
     <string name="set_h_your_playlists">Playlisturile tale</string>
+    <string name="set_b_lock_app">Blochează toată aplicația</string>
+    <string name="set_b_lock_app_expl">Cere PIN-ul pentru a deschide Tellie și din nou după ce ieși din aplicație.</string>
+    <string name="set_b_lock_now">Blochează acum</string>
+    <string name="set_b_lock_now_expl">Cere din nou PIN-ul imediat.</string>
+    <string name="set_b_locked_title">Tellie este blocat</string>
+    <string name="set_b_lock_wait">Prea multe PIN-uri greșite. Încearcă din nou în %1$d secunde.</string>
 </resources>

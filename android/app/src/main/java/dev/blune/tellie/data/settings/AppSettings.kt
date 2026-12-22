@@ -329,6 +329,8 @@ data class AppSettings(
     val unlockFor: dev.blune.tellie.data.parental.UnlockFor = dev.blune.tellie.data.parental.UnlockFor.APP,
     /** #141: programmes and films with no age rating need the PIN too. */
     val lockUnrated: Boolean = false,
+    /** The PIN is needed to open the app at all, not only what is locked. */
+    val lockApp: Boolean = false,
     /** #142: opening Settings needs the PIN. */
     val lockSettings: Boolean = false,
     /** Leave adult (XXX) categories and tagged titles out of the lists and search. */

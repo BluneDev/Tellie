@@ -473,4 +473,10 @@
     <string name="set_h_updates">Updates</string>
     <string name="set_h_whats_locked">Wat is vergrendeld</string>
     <string name="set_h_your_playlists">Je playlists</string>
+    <string name="set_b_lock_app">Hele app vergrendelen</string>
+    <string name="set_b_lock_app_expl">Om de pincode vragen om Tellie te openen, en opnieuw nadat je de app hebt verlaten.</string>
+    <string name="set_b_lock_now">Nu vergrendelen</string>
+    <string name="set_b_lock_now_expl">Meteen weer om de pincode vragen.</string>
+    <string name="set_b_locked_title">Tellie is vergrendeld</string>
+    <string name="set_b_lock_wait">Te veel onjuiste pincodes. Probeer het over %1$d seconden opnieuw.</string>
 </resources>

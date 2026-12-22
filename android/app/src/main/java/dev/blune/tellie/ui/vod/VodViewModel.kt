@@ -352,11 +352,12 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
      */
     fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0, external: String? = null) {
         viewModelScope.launch {
+            c.parental.awaitOpen()
             val p = item?.let { providerOf(it) } ?: provider.value
             // Parental controls: a locked category's titles need the PIN. shortcut: no VOD age ratings (list APIs carry none), add them if a provider field proves reliable.
-            val cat = item?.categoryId
-            if (cat != null) {
-                val locked = c.settings.settings.first().let { s -> s.parentalOn && s.parentalLocked(c.db.categoryDao().get(cat)?.parentalLock == true, null) }
+            if (item != null) { // one with no category still has no rating
+                val cat = item.categoryId
+                val locked = c.settings.settings.first().let { s -> s.parentalOn && s.parentalLocked(cat?.let { c.db.categoryDao().get(it) }?.parentalLock == true, null) }
                 if (!c.parental.allow(locked, "v${item.kind}${item.id}", Long.MAX_VALUE, ask = true)) return@launch
             }
             val real = if (url.startsWith(dev.blune.tellie.data.source.STREMIO_PLAY) && p != null) {

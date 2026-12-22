@@ -473,4 +473,10 @@
     <string name="set_h_updates">Atualizações</string>
     <string name="set_h_whats_locked">O que está bloqueado</string>
     <string name="set_h_your_playlists">Suas playlists</string>
+    <string name="set_b_lock_app">Bloquear toda a aplicação</string>
+    <string name="set_b_lock_app_expl">Pedir o PIN para abrir o Tellie, e de novo depois de sair.</string>
+    <string name="set_b_lock_now">Bloquear agora</string>
+    <string name="set_b_lock_now_expl">Voltar a pedir o PIN de imediato.</string>
+    <string name="set_b_locked_title">O Tellie está bloqueado</string>
+    <string name="set_b_lock_wait">Demasiados PIN errados. Tente novamente dentro de %1$d segundos.</string>
 </resources>
