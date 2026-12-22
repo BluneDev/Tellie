@@ -149,7 +149,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         if (epoch != _epoch) return false; // another channel was chosen while a portal was answering
         var s = _settings.Current;
         SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, ChannelLogos.For(shown), shown, null, shown.ProviderId, shown.Id));
-        Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding));
+        Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s, automatic: 1000), s.HardwareDecoding)); // a channel starts after one second of buffer
         ApplyViewSettings();
         _ = _user.MarkWatchedAsync(shown);
         if (s.LastChannelOnStart) _settings.Update(x => x.LastLiveChannelId = shown.Id);
@@ -174,7 +174,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         { _status.Error($"\"{name}\": {ex.Message}"); return null; }
     }
 
-    private static int NetworkCaching(AppSettings s) => s.BufferSeconds > 0 ? s.BufferSeconds * 1000 : 1500;
+    private static int NetworkCaching(AppSettings s, int automatic = 1500) => s.BufferSeconds > 0 ? s.BufferSeconds * 1000 : automatic;
 
     private async Task<Programme?> OnNowAsync(Channel ch) => (await _epg.NowNextAsync(ch.Id, DateTimeOffset.UtcNow)).Now;
 

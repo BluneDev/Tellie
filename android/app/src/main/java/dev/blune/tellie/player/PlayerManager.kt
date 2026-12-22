@@ -50,6 +50,8 @@ import kotlinx.coroutines.flow.StateFlow
 internal fun delayedPositionUs(positionUs: Long, delayMs: Int): Long =
     if (positionUs == androidx.media3.exoplayer.audio.AudioSink.CURRENT_POSITION_NOT_SET) positionUs else positionUs + delayMs * 1000L
 
+private const val QUICK_START_MS = 1_000
+
 /** #53 Buffer before playing, in seconds: (start, after a stall) in ms; null (0) = Media3's defaults, as before. */
 internal fun bufferMs(seconds: Int): Pair<Int, Int>? = if (seconds <= 0) null else
     maxOf(seconds * 1000, androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS) to
@@ -132,7 +134,8 @@ class PlayerManager(private val context: Context) {
         // Films and episodes: back and forward are 10 s, as in Tellie for Windows (Media3's own are 5 s back and 15 s forward).
         setSeekBackIncrementMs(SkipStep.ms)
         setSeekForwardIncrementMs(SkipStep.ms)
-        bufferMs(bufferS)?.let { (start, stall) ->
+        // Automatic: playing starts after one second of buffer (Media3's own is 2.5 s), so channels come on sooner.
+        (bufferMs(bufferS) ?: (QUICK_START_MS to androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)).let { (start, stall) ->
             setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(
                 maxOf(androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, start), maxOf(androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, start), start, stall).build())
         }
