@@ -2,7 +2,7 @@
 
 <h1 align="center">Tellie</h1>
 
-<p align="center"><strong>Live TV, films, series and sport on Windows and Android TV. One app.</strong><br>
+<p align="center"><strong>Live TV, films, series and sport on Windows and Android TV, now with an early Linux build.</strong><br>
 Free and open source, with no ads, accounts or tracking.</p>
 
 <p align="center">
@@ -11,6 +11,7 @@ Free and open source, with no ads, accounts or tracking.</p>
   <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/license-GPL--3.0-007ec6"></a>
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2ea44f">
   <img alt="Android TV" src="https://img.shields.io/badge/Android%20TV-7.1%2B-2ea44f">
+  <a href="#linux"><img alt="Linux" src="https://img.shields.io/badge/Linux-x64%20test%20build-orange"></a>
   <a href="https://ko-fi.com/blunedev"><img alt="Ko-fi" src="https://img.shields.io/badge/buy%20me%20a%20coffee-Ko--fi-ffd000?logo=ko-fi&logoColor=white"></a>
 </p>
 
@@ -30,12 +31,13 @@ or M3U) from a source you are entitled to use. It is a personal-use project.
 
 ## Download
 
-Tellie comes as two separate apps, each with its own releases page.
+Pick the download for your system.
 
 | | Download | Notes |
 |---|---|---|
 | **Windows 10/11** | [Installer (`TellieApp-win-Setup.exe`)](https://github.com/BluneDev/Tellie/releases/latest/download/TellieApp-win-Setup.exe) | [All Windows releases](https://github.com/BluneDev/Tellie/releases/latest). Not code-signed, so Windows asks you to choose *More info*, then *Run anyway*. |
 | **Android TV** (early test build) | [APK (`tellie-tv.apk`)](https://github.com/BluneDev/Tellie/releases/download/android-latest/tellie-tv.apk), or enter the **Downloader** code **2914122** | [All Android releases](https://github.com/BluneDev/Tellie/releases?q=android). Android releases are named `android-v…` and marked pre-release. |
+| **Linux x64** (early test build) | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test6/Tellie-x86_64.AppImage) | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Double-click to run; if nothing happens, make the file executable first. Needs X11 or XWayland. [More about the Linux build](#linux). |
 
 ## Screenshots
 
