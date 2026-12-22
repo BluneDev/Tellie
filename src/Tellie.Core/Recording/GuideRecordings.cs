@@ -18,7 +18,7 @@ public static class GuideRecordings
     {
         var start = r.ActualStart ?? r.ScheduledStart;
         var end = r.Status == RecStatus.Recording ? Math.Max(nowMs, start) : r.ActualEnd ?? r.ScheduledEnd;
-        return new RecordedSpan(r.ProviderId, r.ChannelId, r.Title, r.ProgrammeStart, start, end, r.Status, r.Bytes);
+        return new RecordedSpan(r.ProviderId, r.ChannelId, r.Title, r.ProgrammeStart, start, end, r.Status, r.ServerId != null ? 1 : r.Bytes); // the server keeps the size to itself
     }
 
     /// <summary>

@@ -325,8 +325,9 @@ public partial class LiveTvView : UserControl, ITvPage
 
     private async Task AddRuleAsync(RecordingRule rule, string message)
     {
-        await Service<RecordingService>().AddRuleAsync(rule);
-        Service<StatusService>().Info(message);
+        var refused = await Service<RecordingService>().AddRuleAsync(rule);
+        if (refused != null) Service<StatusService>().Error(refused);
+        else Service<StatusService>().Info(message);
     }
 
     private void PromptKeywordRule(string suggestion)

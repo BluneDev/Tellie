@@ -102,7 +102,7 @@ public class AgeRatingTests
         var index = new ChannelIndex(f.Cat);
         var status = new StatusService();
         var links = new StreamLinks(http);
-        var recordings = new RecordingService(f.Rec, f.Rules, f.Cat, f.Epg, providers, index, f.Settings, status, http, links);
+        var recordings = new RecordingService(f.Rec, f.Rules, f.Cat, f.Epg, providers, index, f.Settings, status, http, links, new ServerRecorder(f.Rec, f.Providers, f.Cat));
         using var play = new PlaybackService(new PlayerService(), providers, index, f.Cat, f.User, parental, recordings, f.Settings, status, links, f.Epg);
 
         Assert.True(await play.RatedNowAsync(channel));

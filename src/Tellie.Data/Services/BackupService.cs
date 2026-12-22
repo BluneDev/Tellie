@@ -117,7 +117,7 @@ public sealed class BackupService
         if (type == ProviderType.M3u && UrlLogin.HasTokens(url)) url = UrlLogin.Fill(url, username ?? "", password ?? "");
         var p = new Provider
         {
-            Name = b.Name, Type = type, Url = url, Username = type != ProviderType.M3u ? username : null, Password = type is ProviderType.Xtream or ProviderType.Jellyfin or ProviderType.Emby ? password : null,
+            Name = b.Name, Type = type, Url = url, Username = type is not (ProviderType.M3u or ProviderType.Dispatcharr) ? username : null, Password = type is ProviderType.Xtream or ProviderType.Jellyfin or ProviderType.Emby or ProviderType.Dispatcharr ? password : null,
             UserAgent = b.UserAgent, StreamFormat = Enum.TryParse<StreamFormat>(b.StreamFormat, out var f) ? f : StreamFormat.Ts,
             NameStrip = b.NameStrip, CategoryStrip = b.CategoryStrip, ContentOff = b.ContentOff, Enabled = b.Enabled, MergeOn = b.MergeOn,
             CatchUpOffsetMinutes = b.CatchUpOffsetMinutes, EpgUrls = string.Join('\n', b.EpgSources.Select(e => UrlLogin.Fill(e.Url, username ?? "", password ?? ""))),

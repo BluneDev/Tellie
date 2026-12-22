@@ -7,7 +7,8 @@ namespace Tellie.Core.Recording;
 public enum RuleKind { Series, Keyword }
 
 /// <summary>Record every showing of a title on one channel (Series), or anything with some text in its title or description (Keyword).</summary>
-public sealed record RecordingRule(long Id, RuleKind Kind, string Text, long? ChannelId = null, int? StartMinuteOfDay = null, bool Enabled = true);
+public sealed record RecordingRule(long Id, RuleKind Kind, string Text, long? ChannelId = null, int? StartMinuteOfDay = null, bool Enabled = true,
+    /* Kept as a series rule on a Dispatcharr server, which makes its recordings: never scheduled here. */ bool Server = false);
 
 public static class RecordingRules
 {

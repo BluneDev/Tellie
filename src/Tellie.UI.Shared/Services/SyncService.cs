@@ -349,7 +349,7 @@ public sealed class SyncService : IDisposable
         var history = new WHistory();
         foreach (var p in await _repo.ListAsync(ct))
         {
-            if (p.Type is not (ProviderType.Xtream or ProviderType.M3u or ProviderType.Stalker)) continue;
+            if (p.Type is not (ProviderType.Xtream or ProviderType.M3u or ProviderType.Stalker or ProviderType.Dispatcharr)) continue;
             var progress = await _user.ProgressSinceAsync(p.Id, since);
             var recent = await _user.RecentSinceAsync(p.Id, since);
             if (progress.Count == 0 && recent.Count == 0) continue;
@@ -457,7 +457,7 @@ public sealed class SyncService : IDisposable
     private static Dictionary<ReceivedPlaylist, Provider> Match(List<Provider> all, List<ReceivedPlaylist> got)
     {
         bool SameAddress(Provider p, BPlaylist b) => p.Type.ToString() == b.Type && Address(p.Type, p.Url) == Address(p.Type, b.Url);
-        static bool SameLogin(Provider p, ReceivedPlaylist r) => r.Username == null || string.Equals(Login(p).User, r.Username, StringComparison.Ordinal);
+        static bool SameLogin(Provider p, ReceivedPlaylist r) => r.Username == null || string.Equals(Login(p).User ?? "", r.Username, StringComparison.Ordinal);
         static bool SameName(Provider p, BPlaylist b) => string.Equals(p.Name, b.Name, StringComparison.OrdinalIgnoreCase);
 
         var found = new Dictionary<ReceivedPlaylist, Provider>(ReferenceEqualityComparer.Instance);
@@ -487,6 +487,7 @@ public sealed class SyncService : IDisposable
             if (p.Type == ProviderType.M3u && UrlLogin.HasTokens(b.Url)) p.Url = UrlLogin.Fill(b.Url, r.Username, r.Password ?? "");
             else if (p.Type == ProviderType.Xtream) { p.Username = r.Username; p.Password = r.Password; }
             else if (p.Type == ProviderType.Stalker) p.Username = r.Username;
+            else if (p.Type == ProviderType.Dispatcharr) p.Password = r.Password;
         }
     }
 

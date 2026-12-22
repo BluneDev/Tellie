@@ -384,6 +384,21 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         return true;
     }
 
+    private HeaderRelay? _serverFile;
+
+    /// <summary>A recording kept on a server that wants its key with every request.</summary>
+    public void PlayServerFile(Uri url, IReadOnlyDictionary<string, string> headers, string title)
+    {
+        if (_parental.AppLocked) return;
+        if (!Available) { _status.Error(EngineError!); return; }
+        ++_epoch; _alternates = new();
+        SetCurrent(new NowPlaying(PlaybackKind.Recording, title));
+        _serverFile?.Dispose();
+        _serverFile = new HeaderRelay(Tellie.Core.Dispatcharr.DispatcharrClient.NoRedirects, url, headers);
+        Engine.Play(new PlayRequest(_serverFile.Url.AbsoluteUri, false, null, 0, 1500, _settings.Current.HardwareDecoding));
+        ApplyViewSettings();
+    }
+
     public void PlayFile(string path, string title)
     {
         if (_parental.AppLocked) return;

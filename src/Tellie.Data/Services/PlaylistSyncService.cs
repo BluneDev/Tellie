@@ -4,6 +4,7 @@ using Tellie.Core.Models;
 using Tellie.Core.Parsing;
 using Tellie.Core.Security;
 using Tellie.Core.Settings;
+using Tellie.Core.Dispatcharr;
 using Tellie.Core.Stalker;
 using Tellie.Core.Xtream;
 using Microsoft.Extensions.Logging;
@@ -190,17 +191,22 @@ public sealed class PlaylistSyncService
         else
         {
             progress?.Report("Downloading playlist…");
+            // Dispatcharr: the channels and guide are the server's own outputs, which need no login.
+            var server = p.Type == ProviderType.Dispatcharr;
+            var address = server ? DispatcharrClient.PlaylistUrl(p.Url) : p.Url;
             M3uResult r;
-            if (File.Exists(p.Url))
+            if (!server && File.Exists(address))
             {
-                using var reader = new StreamReader(p.Url);
+                using var reader = new StreamReader(address);
                 r = await M3uParser.ParseAsync(reader, ct);
             }
             else
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, p.Url);
+                using var req = new HttpRequestMessage(HttpMethod.Get, address);
                 if (!string.IsNullOrEmpty(p.UserAgent)) req.Headers.TryAddWithoutValidation("User-Agent", p.UserAgent);
                 using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                if (server && resp.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                    throw new InvalidOperationException("Dispatcharr's network access settings block this computer (Settings, Network Access, M3U/EPG).");
                 resp.EnsureSuccessStatusCode();
                 await using var body = await resp.Content.ReadAsStreamAsync(ct);
                 using var reader = new StreamReader(body, System.Text.Encoding.UTF8, true);
@@ -210,7 +216,8 @@ public sealed class PlaylistSyncService
             if (p.Loads(Kind.Movie)) { data.Kinds.Add(Kind.Movie); data.Movies.AddRange(r.Movies); }
             if (p.Loads(Kind.Series)) { data.Kinds.Add(Kind.Series); data.Series.AddRange(r.Series); }
             data.Categories.AddRange(r.Categories.Where(c => data.Kinds.Contains(c.Kind)));
-            guideUrls.AddRange(r.EpgUrls.Select(UrlLogin.Strip));
+            if (server) guideUrls.Add(DispatcharrClient.GuideUrl(p.Url));
+            else guideUrls.AddRange(r.EpgUrls.Select(UrlLogin.Strip));
         }
 
         progress?.Report("Tidying names…");

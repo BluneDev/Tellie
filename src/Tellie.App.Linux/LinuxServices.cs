@@ -42,6 +42,7 @@ public static class LinuxServices
 
         s.AddSingleton<StatusService>();
         s.AddSingleton<ProviderCache>(); s.AddSingleton<ChannelIndex>(); s.AddSingleton<ParentalService>();
+        s.AddSingleton<ServerRecorder>(p => new ServerRecorder(p.GetRequiredService<RecordingRepository>(), p.GetRequiredService<ProviderRepository>(), p.GetRequiredService<CatalogueRepository>()));
         s.AddSingleton<RecordingService>();
         s.AddSingleton<DownloadService>();
         s.AddSingleton<PlayerService>(p => { PlayerService.AudioPassthrough = p.GetRequiredService<SettingsStore>().Current.AudioPassthrough; return new PlayerService(p.GetService<ILogger<PlayerService>>()); });

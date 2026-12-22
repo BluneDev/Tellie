@@ -47,6 +47,7 @@ public static class RecordingPlanner
         var start = new List<Models.Recording>();
         foreach (var r in all)
         {
+            if (r.ServerId != null) continue; // the server records it whether or not this is running
             if (r.Status == RecStatus.Recording)
             {
                 r.Status = RecStatus.Stopped; r.StatusReason = "The app closed while recording."; r.ActualEnd ??= ms;

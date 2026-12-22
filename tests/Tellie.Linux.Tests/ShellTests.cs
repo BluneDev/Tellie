@@ -100,10 +100,10 @@ public class ShellWindowTests
         var (w, vm, _) = Open();
         var buttons = w.GetVisualDescendantsOf<Button>().Where(b => b.Classes.Contains("nav")).ToList();
         Assert.Equal(vm.Pages.Count, buttons.Count);
-        Assert.Equal(new[] { "Live", "Movies", "Series", "SportsHub", "Recordings", "Settings", "Search" }, buttons.Select(b => ((NavItem)b.Tag!).Title));
-        buttons[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(new[] { "Home", "Live", "Movies", "Series", "SportsHub", "Recordings", "Settings", "Search" }, buttons.Select(b => ((NavItem)b.Tag!).Title));
+        buttons[3].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("series", vm.Selected!.Key);
-        Assert.Contains("selected", buttons[2].Classes);
+        Assert.Contains("selected", buttons[3].Classes);
         Assert.DoesNotContain("selected", buttons[0].Classes);
     }
 
@@ -387,7 +387,7 @@ public class PlayerScreenTests
         window.Show();
         player.ShowMoreMenu();
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(new[] { "Subtitles", "Audio", "Picture shape", "Sleep timer" }, TvMenu.Rows.Select(r => ((MenuEntry)r.Tag!).Label));
+        Assert.Equal(new[] { "Subtitles", "Audio", "Picture shape", "Sleep timer", "Show stats" }, TvMenu.Rows.Select(r => ((MenuEntry)r.Tag!).Label));
         TvMenu.Close();
     }
 

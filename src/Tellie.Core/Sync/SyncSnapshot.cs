@@ -85,8 +85,8 @@ public sealed record ReceivedSnapshot(List<ReceivedPlaylist> Playlists, List<str
 /// <summary>Turns Tellie's backup model into the Android one and back. Playlists only: settings never cross.</summary>
 public static class SyncConverter
 {
-    private static readonly HashSet<string> WindowsToAndroid = new(StringComparer.OrdinalIgnoreCase) { "Xtream", "M3u", "Stalker" };
-    private static readonly HashSet<string> AndroidToWindows = new(StringComparer.OrdinalIgnoreCase) { "XTREAM", "M3U", "STALKER" };
+    private static readonly HashSet<string> WindowsToAndroid = new(StringComparer.OrdinalIgnoreCase) { "Xtream", "M3u", "Stalker", "Dispatcharr" };
+    private static readonly HashSet<string> AndroidToWindows = new(StringComparer.OrdinalIgnoreCase) { "XTREAM", "M3U", "STALKER", "DISPATCHARR" };
 
     private static string Up(string? s) => (s ?? "").ToUpperInvariant();
     private static string? UpN(string? s) => s == null ? null : s.ToUpperInvariant();
@@ -121,7 +121,9 @@ public static class SyncConverter
                 Merges = b.Merges.Select(m => new WMerge(m.Member, m.Head)).ToList(),
             });
             var (user, pass) = i < logins.Count ? logins[i] : (null, null);
-            snap.Logins.Add(string.IsNullOrEmpty(user) ? null : new WLogin(user, pass ?? ""));
+            // A Dispatcharr playlist has no user name: its login is the API key alone.
+            var keyOnly = string.Equals(b.Type, "Dispatcharr", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(pass);
+            snap.Logins.Add(string.IsNullOrEmpty(user) && !keyOnly ? null : new WLogin(user ?? "", pass ?? ""));
         }
         return snap;
     }

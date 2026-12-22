@@ -17,18 +17,18 @@ public sealed class RecordingRepository
         var args = new
         {
             r.Id, r.ProviderId, r.ChannelId, r.ChannelName, r.ChannelLogo, r.Title, r.Description, r.ScheduledStart, r.ScheduledEnd,
-            r.ProgrammeStart, r.ActualStart, r.ActualEnd, Status = (int)r.Status, r.StatusReason, r.Location, r.Bytes, r.PositionMs, r.StreamUrl, r.AgeRating,
+            r.ProgrammeStart, r.ActualStart, r.ActualEnd, Status = (int)r.Status, r.StatusReason, r.Location, r.Bytes, r.PositionMs, r.StreamUrl, r.AgeRating, r.ServerId,
         };
         if (r.Id == 0)
             r.Id = await c.ExecuteScalarAsync<long>("""
-                INSERT INTO recording(providerId,channelId,channelName,channelLogo,title,description,scheduledStart,scheduledEnd,programmeStart,actualStart,actualEnd,status,statusReason,location,bytes,positionMs,streamUrl,ageRating)
-                VALUES(@ProviderId,@ChannelId,@ChannelName,@ChannelLogo,@Title,@Description,@ScheduledStart,@ScheduledEnd,@ProgrammeStart,@ActualStart,@ActualEnd,@Status,@StatusReason,@Location,@Bytes,@PositionMs,@StreamUrl,@AgeRating);
+                INSERT INTO recording(providerId,channelId,channelName,channelLogo,title,description,scheduledStart,scheduledEnd,programmeStart,actualStart,actualEnd,status,statusReason,location,bytes,positionMs,streamUrl,ageRating,serverId)
+                VALUES(@ProviderId,@ChannelId,@ChannelName,@ChannelLogo,@Title,@Description,@ScheduledStart,@ScheduledEnd,@ProgrammeStart,@ActualStart,@ActualEnd,@Status,@StatusReason,@Location,@Bytes,@PositionMs,@StreamUrl,@AgeRating,@ServerId);
                 SELECT last_insert_rowid();
                 """, args);
         else
             await c.ExecuteAsync("""
                 UPDATE recording SET channelName=@ChannelName,channelLogo=@ChannelLogo,title=@Title,description=@Description,scheduledStart=@ScheduledStart,scheduledEnd=@ScheduledEnd,
-                  programmeStart=@ProgrammeStart,actualStart=@ActualStart,actualEnd=@ActualEnd,status=@Status,statusReason=@StatusReason,location=@Location,bytes=@Bytes,positionMs=@PositionMs,streamUrl=@StreamUrl,ageRating=@AgeRating
+                  programmeStart=@ProgrammeStart,actualStart=@ActualStart,actualEnd=@ActualEnd,status=@Status,statusReason=@StatusReason,location=@Location,bytes=@Bytes,positionMs=@PositionMs,streamUrl=@StreamUrl,ageRating=@AgeRating,serverId=@ServerId
                 WHERE id=@Id
                 """, args);
         return r.Id;
@@ -139,21 +139,21 @@ public sealed class RecordingRuleRepository
     private readonly Database _db;
     public RecordingRuleRepository(Database db) => _db = db;
 
-    private sealed class Row { public long Id { get; set; } public int Kind { get; set; } public string Text { get; set; } = ""; public long? ChannelId { get; set; } public int? StartMinute { get; set; } public bool Enabled { get; set; } }
-    private static RecordingRule ToRule(Row r) => new(r.Id, (RuleKind)r.Kind, r.Text, r.ChannelId, r.StartMinute, r.Enabled);
+    private sealed class Row { public long Id { get; set; } public int Kind { get; set; } public string Text { get; set; } = ""; public long? ChannelId { get; set; } public int? StartMinute { get; set; } public bool Enabled { get; set; } public bool Server { get; set; } }
+    private static RecordingRule ToRule(Row r) => new(r.Id, (RuleKind)r.Kind, r.Text, r.ChannelId, r.StartMinute, r.Enabled, r.Server);
 
     public async Task<List<RecordingRule>> ListAsync()
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Row>("SELECT id, kind, text, channelId, startMinute, enabled FROM recording_rule ORDER BY id")).Select(ToRule).ToList();
+        return (await c.QueryAsync<Row>("SELECT id, kind, text, channelId, startMinute, enabled, server FROM recording_rule ORDER BY id")).Select(ToRule).ToList();
     }
 
     public async Task<long> SaveAsync(RecordingRule r)
     {
         await using var c = await _db.OpenAsync();
-        var args = new { r.Id, Kind = (int)r.Kind, r.Text, r.ChannelId, StartMinute = r.StartMinuteOfDay, r.Enabled };
-        if (r.Id == 0) return await c.ExecuteScalarAsync<long>("INSERT INTO recording_rule(kind,text,channelId,startMinute,enabled) VALUES(@Kind,@Text,@ChannelId,@StartMinute,@Enabled); SELECT last_insert_rowid();", args);
-        await c.ExecuteAsync("UPDATE recording_rule SET kind=@Kind,text=@Text,channelId=@ChannelId,startMinute=@StartMinute,enabled=@Enabled WHERE id=@Id", args);
+        var args = new { r.Id, Kind = (int)r.Kind, r.Text, r.ChannelId, StartMinute = r.StartMinuteOfDay, r.Enabled, r.Server };
+        if (r.Id == 0) return await c.ExecuteScalarAsync<long>("INSERT INTO recording_rule(kind,text,channelId,startMinute,enabled,server) VALUES(@Kind,@Text,@ChannelId,@StartMinute,@Enabled,@Server); SELECT last_insert_rowid();", args);
+        await c.ExecuteAsync("UPDATE recording_rule SET kind=@Kind,text=@Text,channelId=@ChannelId,startMinute=@StartMinute,enabled=@Enabled,server=@Server WHERE id=@Id", args);
         return r.Id;
     }
 

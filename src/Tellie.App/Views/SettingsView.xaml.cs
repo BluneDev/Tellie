@@ -627,6 +627,7 @@ public partial class SettingsView : UserControl, ITvPage
             Choice("Type", "What your provider or server gave you", new[]
             {
                 ("Xtream login", ProviderType.Xtream), ("M3U address or file", ProviderType.M3u), ("Stalker portal (MAC address)", ProviderType.Stalker),
+                ("Dispatcharr server", ProviderType.Dispatcharr),
                 ("Jellyfin server", ProviderType.Jellyfin), ("Emby server", ProviderType.Emby),
             }, f.SourceType, v => f.SourceType = v);
         Label("Name (optional)");
@@ -636,10 +637,20 @@ public partial class SettingsView : UserControl, ITvPage
             ProviderType.Xtream => "Server address",
             ProviderType.Stalker => "Portal address, for example http://portal.example.com/c/",
             ProviderType.Jellyfin or ProviderType.Emby => "Server address, for example nas:8096",
+            ProviderType.Dispatcharr => "Server address, for example http://192.168.1.10:9191",
             _ => "Playlist address or file",
         });
         Field(f.Url, "url", v => f.Url = v);
         if (f.IsM3u) Row("Choose a File…", "Use an .m3u file on this PC", null, () => { f.ChooseFileCommand.Execute(null); Queue(); }, "file");
+        else if (f.IsDispatcharr)
+        {
+            Label("API key (optional)");
+            var key = new PasswordBox { Password = f.Password, Tag = "api-key", Margin = new Thickness(0, 0, 0, 10) };
+            key.SetResourceReference(StyleProperty, "TvSecret");
+            key.PasswordChanged += (_, _) => f.Password = key.Password;
+            Rows.Children.Add(key);
+            Note("Needed for recordings on the server. Make one in Dispatcharr: your user, API key.");
+        }
         else if (f.IsStalker)
         {
             Label("MAC address of your box, like 00:1A:79:12:34:56");

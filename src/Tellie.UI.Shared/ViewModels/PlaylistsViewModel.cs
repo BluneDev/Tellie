@@ -20,7 +20,7 @@ public sealed partial class PlaylistItem : ObservableObject
     [ObservableProperty] private string _nameStrip;
     [ObservableProperty] private string _categoryStrip;
     public string Name => Provider.Name;
-    public string Kind => Provider.Type switch { ProviderType.Xtream => "Xtream", ProviderType.Jellyfin => "Jellyfin", ProviderType.Emby => "Emby", ProviderType.Stalker => "Stalker portal", _ => "M3U" };
+    public string Kind => Provider.Type switch { ProviderType.Xtream => "Xtream", ProviderType.Jellyfin => "Jellyfin", ProviderType.Dispatcharr => "Dispatcharr", ProviderType.Emby => "Emby", ProviderType.Stalker => "Stalker portal", _ => "M3U" };
     public string LastSync => Provider.LastSync is long ms ? "Updated " + DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("g") : "Never updated";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _busy;
@@ -51,12 +51,13 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private long _editingId;
     [ObservableProperty] private string _name = "";
     /// <summary>What the form is for. The form shows only the fields that type needs.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsXtream), nameof(IsM3u), nameof(IsMediaServer), nameof(IsStalker))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsXtream), nameof(IsM3u), nameof(IsMediaServer), nameof(IsStalker), nameof(IsDispatcharr))]
     private ProviderType _sourceType = ProviderType.Xtream;
     public bool IsXtream => SourceType == ProviderType.Xtream;
     public bool IsM3u => SourceType == ProviderType.M3u;
     public bool IsMediaServer => SourceType is ProviderType.Jellyfin or ProviderType.Emby;
     public bool IsStalker => SourceType == ProviderType.Stalker;
+    public bool IsDispatcharr => SourceType == ProviderType.Dispatcharr;
     [ObservableProperty] private string _serial = "";
     [ObservableProperty] private string _deviceId = "";
     [ObservableProperty] private string _deviceId2 = "";
@@ -134,7 +135,8 @@ public sealed partial class PlaylistsViewModel : ObservableObject
             FormError = SourceType switch
             {
                 ProviderType.Xtream => "Enter the server address.", ProviderType.Stalker => "Enter the portal address, for example http://portal.example.com/c/",
-                ProviderType.Jellyfin or ProviderType.Emby => "Enter the server address, for example nas:8096.", _ => "Enter the playlist address or choose a file.",
+                ProviderType.Jellyfin or ProviderType.Emby => "Enter the server address, for example nas:8096.",
+                ProviderType.Dispatcharr => "Enter the server address, for example http://192.168.1.10:9191", _ => "Enter the playlist address or choose a file.",
             };
             return;
         }
@@ -144,6 +146,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         var keepsSignIn = IsMediaServer && existing is { Type: ProviderType.Jellyfin or ProviderType.Emby } && string.IsNullOrWhiteSpace(Username) && string.IsNullOrEmpty(Password);
         if (IsMediaServer && !keepsSignIn && (string.IsNullOrWhiteSpace(Username) || string.IsNullOrEmpty(Password))) { FormError = "Enter the username and password you use on the server."; return; }
         if ((IsXtream || IsStalker) && !Url.Contains("://")) Url = "http://" + Url.Trim();
+        if (IsDispatcharr) Url = Tellie.Core.Dispatcharr.DispatcharrClient.BaseOf(Url);
         var off = new List<string>();
         if (!LoadLive || IsMediaServer) off.Add(nameof(Kind.Live)); if (!LoadMovies) off.Add(nameof(Kind.Movie)); if (!LoadSeries) off.Add(nameof(Kind.Series));
         var p = existing ?? new Provider();
@@ -174,6 +177,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
                     { FormError = "Could not reach the server: " + ex.Message; return; }
                 }
                 break;
+            case ProviderType.Dispatcharr: p.Username = null; p.Password = string.IsNullOrWhiteSpace(Password) ? null : Password.Trim(); break;
             default: p.Username = null; p.Password = null; break;
         }
         p.UserAgent = string.IsNullOrWhiteSpace(UserAgent) ? null : UserAgent.Trim();
@@ -185,7 +189,22 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         await ReloadAsync();
         var item = Items.FirstOrDefault(i => i.Provider.Id == id);
         if (item != null) await SyncOne(item);
+        if (p.Type == ProviderType.Dispatcharr) await SayWhereItRecordsAsync(p);
         if (firstSource && p.Type is ProviderType.Jellyfin or ProviderType.Emby) FirstMediaServerAdded?.Invoke();
+    }
+
+    /// <summary>Tries the API key, so that a wrong one is found now and not when something fails to record.</summary>
+    private async Task SayWhereItRecordsAsync(Provider p)
+    {
+        if (p.Password == null) { _status.Info("Recordings of this playlist are made on this computer. Add an API key to record on the server."); return; }
+        var client = new Tellie.Core.Dispatcharr.DispatcharrClient(Tellie.Core.Dispatcharr.DispatcharrClient.NoRedirects, p.Url, p.Password);
+        switch (await client.CheckAsync())
+        {
+            case Tellie.Core.Dispatcharr.DispatcharrAccess.Ok: _status.Info("Ready: the server records this playlist's channels."); break;
+            case Tellie.Core.Dispatcharr.DispatcharrAccess.KeyRefused: _status.Error("The Dispatcharr server refused the API key. Recordings are made on this computer."); break;
+            case Tellie.Core.Dispatcharr.DispatcharrAccess.NoRecordings: _status.Error("This Dispatcharr user is not allowed to manage recordings. They are made on this computer."); break;
+            default: _status.Error("Cannot reach the Dispatcharr API at that address."); break;
+        }
     }
 
     [RelayCommand]

@@ -67,7 +67,7 @@ public sealed class RecordingsScreen : Panel, ITvPage
         _vm.Items.CollectionChanged += ItemsChanged;
         _vm.PropertyChanged += VmChanged;
         if (Service<DownloadService>() is { } downloads) downloads.Changed += DownloadsChanged;
-        if (Service<RecordingService>() is { } recording) recording.Changed += RulesChanged;
+        if (Service<RecordingService>() is { } recording) { recording.Changed += RulesChanged; _ = recording.SyncServerAsync(); } // the server's own list, fresh
         _savedShape = "\0";
         BuildList();
         ShowFolder();

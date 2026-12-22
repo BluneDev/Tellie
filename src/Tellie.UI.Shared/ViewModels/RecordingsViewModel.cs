@@ -22,7 +22,9 @@ public sealed partial class RecordingItem : ObservableObject
     public string? Logo => R.ChannelLogo;
     public bool IsActive => R.Status == RecStatus.Recording;
     public bool IsScheduled => R.Status == RecStatus.Scheduled;
-    public bool IsPlayable => R.Status is RecStatus.Done or RecStatus.Stopped && !string.IsNullOrEmpty(R.Location) && File.Exists(R.Location);
+    public bool OnServer => R.ServerId != null;
+    public bool IsPlayable => R.Status is RecStatus.Done or RecStatus.Stopped && !string.IsNullOrEmpty(R.Location) && (OnServer || File.Exists(R.Location));
+    private string Size => OnServer ? "on the server" : BytesText.Format(R.Bytes);
     public bool IsProblem => R.Status is RecStatus.Failed or RecStatus.Missed or RecStatus.Skipped;
     public string Group => R.Status switch
     {
@@ -33,10 +35,10 @@ public sealed partial class RecordingItem : ObservableObject
     };
     public string StatusText => R.Status switch
     {
-        RecStatus.Recording => "Recording · " + BytesText.Format(R.Bytes),
+        RecStatus.Recording => "Recording · " + Size,
         RecStatus.Scheduled => "Scheduled",
-        RecStatus.Done => "Done · " + BytesText.Format(R.Bytes),
-        RecStatus.Stopped => "Stopped · " + BytesText.Format(R.Bytes),
+        RecStatus.Done => "Done · " + Size,
+        RecStatus.Stopped => "Stopped · " + Size,
         RecStatus.Failed => "Failed",
         RecStatus.Missed => "Missed",
         RecStatus.Skipped => "Skipped",
@@ -108,7 +110,9 @@ public sealed partial class RecordingsViewModel : ObservableObject
         if (i == null) return;
         if (!i.IsPlayable) { _status.Error("The recording file is missing."); return; }
         if (!await _play.AllowRecordingAsync(i.R)) return;
-        _play.PlayFile(i.R.Location!, i.R.Title);
+        if (!i.OnServer) _play.PlayFile(i.R.Location!, i.R.Title);
+        else if (await _svc.ServerFileAsync(i.R) is { } file) _play.PlayServerFile(file.Url, file.Headers, i.R.Title);
+        else { _status.Error("That playlist no longer has a server key."); return; }
         _host.ShowFull();
     }
 
@@ -118,6 +122,11 @@ public sealed partial class RecordingsViewModel : ObservableObject
     private async Task Delete(RecordingItem? i)
     {
         if (i == null) return;
+        if (i.OnServer)
+        {
+            if (Dialogs.Confirm("Delete recording", $"Delete \"{i.Title}\" from the Dispatcharr server?", "Delete")) await _svc.DeleteAsync(i.R, false);
+            return;
+        }
         var hasFile = !string.IsNullOrEmpty(i.R.Location) && File.Exists(i.R.Location);
         if (i.IsActive && !Dialogs.Confirm("Stop recording", $"\"{i.Title}\" is recording. Stop and remove it?", "Stop and remove")) return;
         var deleteFile = false;

@@ -506,7 +506,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         }
         if (p.IsRecorded) { _status.Info("Already scheduled. Manage it in Recordings."); return; }
         var r = await _recordings.ScheduleProgrammeAsync(ch, p.P);
-        p.IsRecorded = true;
+        p.IsRecorded = r.Status != RecStatus.Failed;
         var warn = await _recordings.ConflictAsync(r);
         _status.Info(warn ?? $"Scheduled: {p.Title} at {p.P.StartTime.LocalDateTime:ddd HH:mm}");
     }

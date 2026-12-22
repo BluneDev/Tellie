@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using Tellie.App.Infrastructure;
+using Tellie.Core.Dispatcharr;
 using Tellie.Core.Models;
 using Tellie.Core.Recording;
 using Tellie.Core.Settings;
@@ -27,6 +28,8 @@ public sealed class RecordingService : IDisposable
     private readonly StatusService _status;
     private readonly StreamRecorder _recorder;
     private readonly StreamLinks _links;
+    private readonly ServerRecorder _server;
+    private readonly UiTimer _serverTimer = new() { Interval = TimeSpan.FromMinutes(2) };
     private readonly ILogger<RecordingService>? _log;
     private readonly ConcurrentDictionary<long, CancellationTokenSource> _running = new();
     private readonly UiTimer _timer = new() { Interval = TimeSpan.FromSeconds(10) };
@@ -36,12 +39,13 @@ public sealed class RecordingService : IDisposable
 
 
     public RecordingService(RecordingRepository repo, RecordingRuleRepository rules, CatalogueRepository cat, EpgRepository epg, ProviderCache providers, ChannelIndex channels,
-        SettingsStore settings, StatusService status, HttpClient http, StreamLinks links, ILogger<RecordingService>? log = null)
+        SettingsStore settings, StatusService status, HttpClient http, StreamLinks links, ServerRecorder server, ILogger<RecordingService>? log = null)
     {
-        _repo = repo; _rules = rules; _cat = cat; _epg = epg; _providers = providers; _channels = channels; _settings = settings; _status = status; _log = log; _links = links;
+        _repo = repo; _rules = rules; _cat = cat; _epg = epg; _providers = providers; _channels = channels; _settings = settings; _status = status; _log = log; _links = links; _server = server;
         _recorder = new StreamRecorder(http, log);
         _timer.Tick += async (_, _) => await TickAsync();
         _rulesTimer.Tick += async (_, _) => await ApplyRulesAsync();
+        _serverTimer.Tick += async (_, _) => await SyncServerAsync();
     }
 
     public int ActiveFor(long providerId) => _running.Keys.Count(id => _active.TryGetValue(id, out var p) && p == providerId);
@@ -59,11 +63,13 @@ public sealed class RecordingService : IDisposable
     public async Task<List<long>> RunningForAsync(Channel ch)
     {
         var ids = ActiveRecordingIds(ch.Id).ToList();
-        if (ids.Count > 0 || _running.IsEmpty) return ids;
+        if (ids.Count > 0) return ids;
+        var rows = (await _repo.WithStatusAsync(RecStatus.Recording)).Where(r => r.ProviderId == ch.ProviderId && (r.ServerId != null || _running.ContainsKey(r.Id))).ToList();
+        if (rows.Count == 0) return ids;
+        ids.AddRange(rows.Where(r => r.ServerId != null && r.ChannelId == ch.Id).Select(r => r.Id));
         var (now, _) = await _epg.NowNextAsync(ch.Id, DateTimeOffset.UtcNow);
         if (now == null) return ids;
-        foreach (var r in await _repo.WithStatusAsync(RecStatus.Recording))
-            if (_running.ContainsKey(r.Id) && r.ProviderId == ch.ProviderId && string.Equals(r.Title, now.Title, StringComparison.OrdinalIgnoreCase)) ids.Add(r.Id);
+        ids.AddRange(rows.Where(r => !ids.Contains(r.Id) && string.Equals(r.Title, now.Title, StringComparison.OrdinalIgnoreCase)).Select(r => r.Id));
         return ids;
     }
 
@@ -76,14 +82,40 @@ public sealed class RecordingService : IDisposable
         foreach (var r in changed) await _repo.SaveAsync(r);
         _timer.Start();
         _rulesTimer.Start();
+        _serverTimer.Start();
         _ = ApplyRulesAsync();
+        _ = SyncServerAsync();
         Changed?.Invoke();
         await TickAsync();
         UpdateAwake();
     }
 
+    /// <summary>Brings the mirrors of Dispatcharr recordings up to date, including ones made in its own web page.</summary>
+    public async Task SyncServerAsync()
+    {
+        try { if (await _server.SyncAsync()) Ui.Post(() => Changed?.Invoke()); }
+        catch (Exception ex) { _log?.LogError(ex, "Reading recordings from the server failed"); }
+    }
+
+    /// <summary>What plays a recording kept on the server, or null when the playlist or its key has gone.</summary>
+    public async Task<(Uri Url, IReadOnlyDictionary<string, string> Headers)?> ServerFileAsync(Rec r)
+    {
+        if (r.ServerId is not { } id || await _providers.GetAsync(r.ProviderId) is not { } p || !ServerRecorder.Keyed(p)) return null;
+        var client = new DispatcharrClient(DispatcharrClient.NoRedirects, p.Url, p.Password!);
+        return (new Uri(client.FileUrl(id)), client.Headers);
+    }
+
+    /// <summary>Saves a recording to make, on the server for a Dispatcharr channel. One the server could not take comes back as
+    /// <see cref="RecStatus.Failed"/>, unsaved, with the reason.</summary>
     public async Task<Rec> ScheduleAsync(Rec r)
     {
+        // A catch-up download has its own address and is always made here.
+        if (r.StreamUrl == null && r.ChannelId is long cid && await _channels.ByIdAsync(cid) is { } ch)
+            try
+            {
+                if (await _server.RecordAsync(r, ch)) { Changed?.Invoke(); return r; }
+            }
+            catch (ServerRecordException ex) { r.Status = RecStatus.Failed; r.StatusReason = ex.Message; return r; }
         r.Id = await _repo.SaveAsync(r);
         Changed?.Invoke(); UpdateAwake();
         _ = TickAsync();
@@ -101,14 +133,32 @@ public sealed class RecordingService : IDisposable
 
     public Task<List<RecordingRule>> ListRulesAsync() => _rules.ListAsync();
 
-    public async Task AddRuleAsync(RecordingRule rule)
+    /// <summary>Null when the rule was taken; otherwise why it was not.</summary>
+    public async Task<string?> AddRuleAsync(RecordingRule rule)
     {
+        // A series picked on a Dispatcharr channel is the server's to watch for; keyword rules stay here.
+        if (rule.Kind == RuleKind.Series && rule.ChannelId is long cid && await _channels.ByIdAsync(cid) is { } ch)
+            try
+            {
+                if (await _server.SeriesRuleAsync(ch, rule.Text)) rule = rule with { Server = true };
+            }
+            catch (ServerRecordException ex) { return ex.Message; }
         await _rules.SaveAsync(rule);
-        await ApplyRulesAsync();
+        if (rule.Server) await SyncServerAsync(); else await ApplyRulesAsync();
         Changed?.Invoke();
+        return null;
     }
 
-    public async Task DeleteRuleAsync(long id) { await _rules.DeleteAsync(id); Changed?.Invoke(); }
+    public async Task DeleteRuleAsync(long id)
+    {
+        var rule = (await _rules.ListAsync()).FirstOrDefault(r => r.Id == id);
+        if (rule is { Server: true, ChannelId: long cid } && await _channels.ByIdAsync(cid) is { } ch)
+            try { await _server.RemoveSeriesRuleAsync(ch, rule.Text); }
+            catch (ServerRecordException ex) { _status.Error(ex.Message); return; }
+        await _rules.DeleteAsync(id);
+        if (rule is { Server: true }) await SyncServerAsync();
+        Changed?.Invoke();
+    }
 
     /// <summary>Schedules what the rules match in the next seven days of guide. Run at start, every half hour, and when a rule is added.</summary>
     public async Task<int> ApplyRulesAsync()
@@ -116,7 +166,7 @@ public sealed class RecordingService : IDisposable
         if (!await _rulesGate.WaitAsync(0)) return 0;
         try
         {
-            var rules = (await _rules.ListAsync()).Where(r => r.Enabled).ToList();
+            var rules = (await _rules.ListAsync()).Where(r => r.Enabled && !r.Server).ToList();
             if (rules.Count == 0) return 0;
             var now = DateTimeOffset.UtcNow;
             var found = new Dictionary<(long, long), Programme>();
@@ -131,7 +181,7 @@ public sealed class RecordingService : IDisposable
             {
                 var ch = await _channels.ByIdAsync(p.ChannelId);
                 if (ch == null || ch.IsDrm) continue;
-                await ScheduleProgrammeAsync(ch, p); made++;
+                if ((await ScheduleProgrammeAsync(ch, p)).Status != RecStatus.Failed) made++;
             }
             if (made > 0) Ui.Post(() => _status.Info(made == 1 ? "Scheduled 1 recording from your rules" : $"Scheduled {made} recordings from your rules"));
             return made;
@@ -150,11 +200,13 @@ public sealed class RecordingService : IDisposable
     /// <summary>Warns about overlapping recordings on a playlist that allows fewer connections.</summary>
     public async Task<string?> ConflictAsync(Rec r)
     {
+        if (r.Status == RecStatus.Failed) return r.StatusReason;
+        if (r.ServerId != null) return null; // the server looks after its own connections
         var p = await _providers.GetAsync(r.ProviderId);
         var max = p?.MaxConnections;
         if (max is not > 0) return null;
         var overlapping = (await _repo.WithStatusAsync(RecStatus.Scheduled, RecStatus.Recording))
-            .Count(o => o.Id != r.Id && o.ProviderId == r.ProviderId && RecordingPlanner.Overlaps(o, r));
+            .Count(o => o.Id != r.Id && o.ServerId == null && o.ProviderId == r.ProviderId && RecordingPlanner.Overlaps(o, r));
         return overlapping + 1 > max ? $"This overlaps {overlapping} other recording(s) on \"{p!.Name}\", which allows {max} connection(s) at once. Some will be skipped." : null;
     }
 
@@ -166,6 +218,7 @@ public sealed class RecordingService : IDisposable
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             foreach (var r in await _repo.WithStatusAsync(RecStatus.Scheduled))
             {
+                if (r.ServerId != null) continue;
                 if (r.ScheduledEnd <= now)
                 {
                     r.Status = RecStatus.Missed; r.StatusReason = "The app was not running at that time."; await _repo.SaveAsync(r); Changed?.Invoke();
@@ -249,10 +302,25 @@ public sealed class RecordingService : IDisposable
         Ui.Post(() => { Changed?.Invoke(); _status.Error(reason); });
     }
 
-    public void Stop(long id) { if (_running.TryGetValue(id, out var c)) c.Cancel(); }
+    public void Stop(long id) { if (_running.TryGetValue(id, out var c)) c.Cancel(); else _ = StopOnServerAsync(id); }
+
+    private async Task StopOnServerAsync(long id)
+    {
+        if (await _repo.GetAsync(id) is not { ServerId: not null } r) return;
+        try { await _server.StopAsync(r); }
+        catch (ServerRecordException ex) { _status.Error(ex.Message); }
+        Changed?.Invoke();
+    }
 
     public async Task DeleteAsync(Rec r, bool deleteFile)
     {
+        if (r.ServerId != null)
+        {
+            try { await _server.RemoveAsync(r); }
+            catch (ServerRecordException ex) { _status.Error(ex.Message); }
+            Changed?.Invoke(); UpdateAwake();
+            return;
+        }
         Stop(r.Id);
         for (var i = 0; i < 50 && _running.ContainsKey(r.Id); i++) await Task.Delay(100);
         if (deleteFile && !string.IsNullOrEmpty(r.Location)) TryDelete(r.Location);
@@ -275,7 +343,7 @@ public sealed class RecordingService : IDisposable
         try
         {
             var soon = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
-            var need = !_running.IsEmpty || (await _repo.WithStatusAsync(RecStatus.Scheduled)).Any(r => r.ScheduledStart <= soon);
+            var need = !_running.IsEmpty || (await _repo.WithStatusAsync(RecStatus.Scheduled)).Any(r => r.ServerId == null && r.ScheduledStart <= soon);
             StayAwake.Set(need);
         }
         catch (Exception ex) { _log?.LogDebug(ex, "Keep-awake update failed"); }
@@ -284,6 +352,7 @@ public sealed class RecordingService : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _serverTimer.Stop();
         foreach (var c in _running.Values) c.Cancel();
         StayAwake.Set(false);
     }

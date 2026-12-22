@@ -187,5 +187,7 @@ public sealed class Database
           kind INTEGER NOT NULL, title TEXT NOT NULL, year INTEGER NOT NULL, tmdbId INTEGER NOT NULL, rating REAL NOT NULL, genres TEXT NOT NULL,
           checkedAt INTEGER NOT NULL, PRIMARY KEY(kind, title, year));
         """,
+        // 9: recordings and series rules that live on a Dispatcharr server
+        "ALTER TABLE recording ADD COLUMN serverId INTEGER; ALTER TABLE recording_rule ADD COLUMN server INTEGER NOT NULL DEFAULT 0;",
     };
 }

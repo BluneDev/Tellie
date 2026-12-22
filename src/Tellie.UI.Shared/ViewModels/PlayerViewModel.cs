@@ -198,8 +198,9 @@ public sealed partial class PlayerViewModel : ObservableObject
             Flash("Recording stopped"); return;
         }
         if (ch.IsDrm) { _status.Error("This channel is copy-protected and cannot be recorded."); return; }
-        await _recordings.RecordNowAsync(ch);
-        Flash("Recording");
+        var made = await _recordings.RecordNowAsync(ch);
+        if (made.Status == Core.Models.RecStatus.Failed) _status.Error(made.StatusReason ?? "Could not record.");
+        else Flash("Recording");
     }
 
     [RelayCommand]

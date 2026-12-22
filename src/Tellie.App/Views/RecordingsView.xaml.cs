@@ -23,6 +23,7 @@ public partial class RecordingsView : UserControl, ITvPage
         {
             Service<DownloadService>().Changed += DownloadsChanged;
             Service<RecordingService>().Changed += RulesChanged;
+            _ = Service<RecordingService>().SyncServerAsync(); // the server's own list, fresh
             RulesChanged();
             IsVisibleChanged += OnShown;
             Vm.PropertyChanged += OnVmChanged;

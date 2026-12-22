@@ -4,10 +4,11 @@ public enum Kind { Live, Movie, Series }
 
 /// <summary>
 /// Stored as numbers: new types go at the end. Jellyfin and Emby are media servers (Movies and Series only);
-/// a Stalker portal is a live, movie and series source signed in by the MAC address of a box.
+/// a Stalker portal is a live, movie and series source signed in by the MAC address of a box. Dispatcharr is a server
+/// whose outputs give channels and guide; its API key (kept as the password) lets it make the recordings.
 /// Plex, Stremio and SMB are still deferred, see docs/PLAN.md.
 /// </summary>
-public enum ProviderType { Xtream, M3u, Jellyfin, Emby, Stalker }
+public enum ProviderType { Xtream, M3u, Jellyfin, Emby, Stalker, Dispatcharr }
 
 public enum StreamFormat { Ts, Hls }
 
@@ -252,6 +253,8 @@ public sealed class Recording
     public long Bytes { get; set; }
     public long PositionMs { get; set; }
     public string? StreamUrl { get; set; }
+    /// <summary>Set for a recording the Dispatcharr server makes and keeps: this is only its mirror.</summary>
+    public int? ServerId { get; set; }
     /// <summary>From the guide, kept here because the guide is thrown away long before the recording is.</summary>
     public int? AgeRating { get; set; }
 }
