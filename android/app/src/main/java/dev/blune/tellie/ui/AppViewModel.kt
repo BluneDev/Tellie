@@ -39,6 +39,7 @@ import dev.blune.tellie.work.EpgRefreshWorker
 
 sealed interface Screen {
     data object Loading : Screen
+    data object Home : Screen
     /** Add a playlist, or edit [editId]. */
     data class Setup(val editId: Long? = null) : Screen
     data class Settings(val group: dev.blune.tellie.ui.settings.SettingsGroup = dev.blune.tellie.ui.settings.SettingsGroup.PLAYLISTS) : Screen
@@ -75,6 +76,7 @@ fun rootBack(top: Screen, menuFocused: Boolean, hintShowing: Boolean, confirmExi
 fun startStack(hasProvider: Boolean, s: AppSettings, lastChannelExists: Boolean): List<Screen> = when {
     !hasProvider -> listOf(Screen.Setup())
     s.lastChannelOnStart && s.lastLiveChannelId != null && lastChannelExists -> listOf(Screen.Live, Screen.Player("", live = true))
+    s.homePage -> listOf(Screen.Home)
     else -> listOf(Screen.Live)
 }
 
@@ -138,6 +140,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 stack.value = listOf(Screen.Live, Screen.Player(last.displayName(dev.blune.tellie.data.catalogue.channelStrip(c.db.providerDao().get(last.providerId)?.nameStrip, s.removeNameSymbols)), live = true))
             } else {
                 stack.value = start
+                if (start.last() == Screen.Home) tab.value = Tab.HOME
             }
             val (kind, id) = dev.blune.tellie.home.WatchNext.vodTarget(link) ?: return@launch
             val item = (if (kind == Kind.MOVIE) c.db.movieDao().byIds(listOf(id)).firstOrNull()?.item() else c.db.seriesDao().byIds(listOf(id)).firstOrNull()?.item())
@@ -163,7 +166,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // The live preview shouldn't keep playing behind other pages; a kept film stays in its corner on Movies and Series.
         if (t != Tab.LIVE && !((t == Tab.MOVIES || t == Tab.SERIES) && keptShowing)) player.stop()
         tab.value = t
-        stack.value = listOf(when (t) { Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod })
+        stack.value = listOf(when (t) { Tab.HOME -> Screen.Home; Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod })
     }
 
     fun addPlaylist() { resetForm(); push(Screen.Setup()) }

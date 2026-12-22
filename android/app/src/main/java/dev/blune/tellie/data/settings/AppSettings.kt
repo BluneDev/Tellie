@@ -277,6 +277,11 @@ data class AppSettings(
     val backupFolder: String? = null,
     /** Record and Stop Recording in the live player's menu; recording from the guide still works without them. */
     val recordButtons: Boolean = true,
+    /** The Home tab, and whether the app opens there when it isn't going back to the last channel. */
+    val homePage: Boolean = true,
+    /** Tabs taken off the top menu, and names given to them as "MOVIES=Films". */
+    val hiddenTabs: Set<String> = emptySet(),
+    val tabNames: Set<String> = emptySet(),
     /** Recording rules ([dev.blune.tellie.recording.RecordingRule.encode]) and the showings cancelled by hand, which they leave alone. */
     val recordingRules: Set<String> = emptySet(),
     val recordingSkips: Set<String> = emptySet(),

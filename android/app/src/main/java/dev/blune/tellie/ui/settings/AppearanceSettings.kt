@@ -57,6 +57,7 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     // A dark version, only for a light theme with no palette of its own (Daylight).
     if (s.theme == ThemeId.DAYLIGHT) ChoiceRow(stringResource(R.string.set_a_theme_mode), stringResource(R.string.set_a_theme_mode_expl), listOf(false, true), s.themeDark, { if (it) stringResource(R.string.set_a_mode_dark) else stringResource(R.string.set_a_mode_light) }, default = AppSettings().themeDark, onPick = { d -> vm.update { it.copy(themeDark = d) } })
     SettingsHeading(R.string.set_h_menu_top_bar)
+    TopMenuRows(s, vm)
 
     SwitchRow(stringResource(R.string.set_a_auto_hide_menu), stringResource(R.string.set_a_auto_hide_menu_expl), s.autoHideMenu) { on -> vm.update { it.copy(autoHideMenu = on) } }
     val dt = ChannelPage.DATE_TIME
@@ -191,4 +192,28 @@ fun AppearanceRows(vm: SettingsViewModel, first: FocusRequester, openers: Map<Ch
     AppearanceAppRows(vm, first, openers, onOpen)
     AppearanceLiveRows(vm, live)
     AppearanceVodRows(vm, vod)
+}
+
+/** The Home page, which tabs the top menu has, and their names. */
+@Composable
+private fun TopMenuRows(s: AppSettings, vm: SettingsViewModel) {
+    SwitchRow(stringResource(R.string.v13_home_page), stringResource(R.string.v13_home_page_expl), s.homePage) { on -> vm.update { it.copy(homePage = on) } }
+    var renaming by remember { mutableStateOf<dev.blune.tellie.ui.Tab?>(null) }
+    val names = dev.blune.tellie.ui.tabNames(s)
+    for (tab in listOf(dev.blune.tellie.ui.Tab.MOVIES, dev.blune.tellie.ui.Tab.SERIES, dev.blune.tellie.ui.Tab.SPORTS, dev.blune.tellie.ui.Tab.RECORDINGS, dev.blune.tellie.ui.Tab.SEARCH)) {
+        val label = names[tab] ?: stringResource(tab.labelRes)
+        SwitchRow(stringResource(R.string.v13_menu_show, label), stringResource(R.string.v13_menu_show_expl), tab.name !in s.hiddenTabs) { on ->
+            vm.update { it.copy(hiddenTabs = if (on) it.hiddenTabs - tab.name else it.hiddenTabs + tab.name) }
+        }
+    }
+    for (tab in dev.blune.tellie.ui.Tab.entries.filter { it != dev.blune.tellie.ui.Tab.SEARCH }) {
+        SettingRow(stringResource(R.string.v13_menu_rename, stringResource(tab.labelRes)), stringResource(R.string.v13_menu_rename_expl), names[tab] ?: "›") { renaming = tab }
+    }
+    renaming?.let { tab ->
+        val usual = stringResource(tab.labelRes)
+        dev.blune.tellie.ui.TextPrompt(stringResource(R.string.v13_menu_rename, usual), names[tab].orEmpty(), usual, onSave = { name ->
+            vm.update { it.copy(tabNames = it.tabNames.filterNot { e -> e.startsWith("${tab.name}=") }.toSet() + if (name.isBlank()) emptySet() else setOf("${tab.name}=$name")) }
+            renaming = null
+        }) { renaming = null }
+    }
 }

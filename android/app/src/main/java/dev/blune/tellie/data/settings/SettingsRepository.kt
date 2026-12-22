@@ -162,6 +162,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val recordingOn = booleanPreferencesKey("recording_on")
+    private val homePage = booleanPreferencesKey("home_page")
+    private val hiddenTabs = androidx.datastore.preferences.core.stringSetPreferencesKey("hidden_tabs")
+    private val tabNames = androidx.datastore.preferences.core.stringSetPreferencesKey("tab_names")
     private val recordingRules = androidx.datastore.preferences.core.stringSetPreferencesKey("recording_rules")
     private val recordingSkips = androidx.datastore.preferences.core.stringSetPreferencesKey("recording_skips")
     private val recordButtons = booleanPreferencesKey("record_buttons")
@@ -295,6 +298,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             subtitleLanguage = this[subtitleLanguage],
             backupFolder = this[backupFolder],
             recordingOn = this[recordingOn] ?: d.recordingOn,
+            homePage = this[homePage] ?: d.homePage, hiddenTabs = this[hiddenTabs] ?: d.hiddenTabs, tabNames = this[tabNames] ?: d.tabNames,
             recordingRules = this[recordingRules] ?: d.recordingRules, recordingSkips = this[recordingSkips] ?: d.recordingSkips,
             recordButtons = this[recordButtons] ?: d.recordButtons,
             recordTo = dev.blune.tellie.recording.RecStorage.entries.find { it.name == this[recordTo] } ?: d.recordTo,
@@ -417,6 +421,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         s.lastLiveChannelId?.let { this[lastChannel] = it } ?: remove(lastChannel)
         s.lastLiveEntryKey?.let { this[lastEntry] = it } ?: remove(lastEntry)
         this[recordingOn] = s.recordingOn
+        this[homePage] = s.homePage; this[hiddenTabs] = s.hiddenTabs; this[tabNames] = s.tabNames
         this[recordingRules] = s.recordingRules; this[recordingSkips] = s.recordingSkips
         this[recordButtons] = s.recordButtons
         this[recordTo] = s.recordTo.name

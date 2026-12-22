@@ -63,6 +63,7 @@ fun keepOrFirst(current: dev.blune.tellie.data.db.CategoryEntity?, list: List<de
     list.firstOrNull { it.id == current?.id } ?: list.firstOrNull { it.id == preferId } ?: list.firstOrNull()
 
 enum class Tab(val label: String, @androidx.annotation.DrawableRes val icon: Int, @androidx.annotation.StringRes val labelRes: Int) {
+    HOME("Home", R.drawable.ic_tab_home, R.string.v13_tab_home),
     LIVE("Live", R.drawable.ic_tab_live, R.string.live_tab_live), MOVIES("Movies", R.drawable.ic_tab_movies, R.string.live_tab_movies),
     SERIES("Series", R.drawable.ic_tab_series, R.string.live_tab_series), SPORTS("SportsHub", R.drawable.ic_tab_sports, R.string.live_tab_sports),
     RECORDINGS("Recordings", R.drawable.ic_tab_recordings, R.string.live_tab_recordings), SETTINGS("Settings", R.drawable.ic_tab_settings, R.string.live_tab_settings),
@@ -74,8 +75,23 @@ enum class Tab(val label: String, @androidx.annotation.DrawableRes val icon: Int
 /** Movies & Series › Show Movies & Series tabs (#95), kept in step with the setting by MainActivity. */
 var vodTabsOn by androidx.compose.runtime.mutableStateOf(true)
 
+/** Appearance › Top menu: the tabs taken off it and the names given to them, kept in step with the settings by MainActivity. */
+var hiddenTabsNow by androidx.compose.runtime.mutableStateOf(emptySet<String>())
+var tabNamesNow by androidx.compose.runtime.mutableStateOf(emptyMap<Tab, String>())
+
+/** The tabs off the menu: Live and Settings are always on it. */
+fun hiddenTabs(s: dev.blune.tellie.data.settings.AppSettings): Set<String> =
+    s.hiddenTabs - Tab.LIVE.name - Tab.SETTINGS.name + if (s.homePage) emptySet() else setOf(Tab.HOME.name)
+
+fun tabNames(s: dev.blune.tellie.data.settings.AppSettings): Map<Tab, String> = s.tabNames.mapNotNull { e ->
+    Tab.entries.find { it.name == e.substringBefore('=') }?.let { it to e.substringAfter('=') }
+}.toMap()
+
+@Composable
+fun tabLabel(t: Tab): String = tabNamesNow[t] ?: stringResource(t.labelRes)
+
 fun visibleTabs(recordingOn: Boolean, sportsOn: Boolean = false): List<Tab> =
-    Tab.entries.filter { (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) && (vodTabsOn || (it != Tab.MOVIES && it != Tab.SERIES)) }
+    Tab.entries.filter { (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) && (vodTabsOn || (it != Tab.MOVIES && it != Tab.SERIES)) && it.name !in hiddenTabsNow }
 
 /** A D-pad focusable, OK-clickable box that tells its content whether it has focus. */
 @Composable
@@ -125,7 +141,7 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(painterResource(t.icon), contentDescription = if (t == Tab.SEARCH) stringResource(t.labelRes) else null, tint = fg, modifier = Modifier.size(14.dp))
-                    if (t != Tab.SEARCH) Text("  " + stringResource(t.labelRes), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg)
+                    if (t != Tab.SEARCH) Text("  " + tabLabel(t), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg)
                 }
             }
         }

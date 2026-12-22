@@ -164,6 +164,8 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.SideEffect { dev.blune.tellie.ui.catchUpOn = catchUp }
             val vodTabs = app.settings.collectAsState().value.vodTabs
             androidx.compose.runtime.SideEffect { dev.blune.tellie.ui.vodTabsOn = vodTabs }
+            val menu = app.settings.collectAsState().value
+            androidx.compose.runtime.SideEffect { dev.blune.tellie.ui.hiddenTabsNow = dev.blune.tellie.ui.hiddenTabs(menu); dev.blune.tellie.ui.tabNamesNow = dev.blune.tellie.ui.tabNames(menu) }
             MaterialTheme(colorScheme = darkColorScheme()) {
             // Celestial Glass and Liquid Glass: every TV Text in Inter (the website's font). Inside MaterialTheme, which
             // otherwise sets its own sans-serif text style over anything provided outside it.
@@ -256,6 +258,7 @@ class MainActivity : ComponentActivity() {
                 // Recording switched off while its tab is open: back to Live.
                 LaunchedEffect(settings.recordingOn) { if (!settings.recordingOn && tab == Tab.RECORDINGS) selectTab(Tab.LIVE) }
                 LaunchedEffect(settings.sportsTab) { if (!settings.sportsTab && tab == Tab.SPORTS) selectTab(Tab.LIVE) }
+                LaunchedEffect(settings.homePage, settings.hiddenTabs) { if (tab.name in dev.blune.tellie.ui.hiddenTabs(settings)) selectTab(Tab.LIVE) }
                 LaunchedEffect(settings.vodTabs) { if (!settings.vodTabs && (tab == Tab.MOVIES || tab == Tab.SERIES)) selectTab(Tab.LIVE) }
                 val keptVod by app.keptVod.collectAsState()
                 val nowPlaying by app.player.playingUrl.collectAsState()
@@ -313,6 +316,9 @@ class MainActivity : ComponentActivity() {
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
                             onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.group)
                         Screen.Live -> LiveGuideScreen(live, nav, full, menuFocus, pingMs)
+                        Screen.Home -> dev.blune.tellie.ui.HomeScreen(vod, live, sportsVm, nav, onOpen = { item ->
+                            vod.setKind(item.kind); app.open(item) // Home stays underneath, so Back lands on it
+                        }, onChannel = searchChannel, onGame = app::openMatch)
                         Screen.Vod -> VodHomeScreen(vod, nav, onOpen = app::open, twoRows = settings.vodTwoRows, onUsePlaylist = { live.usePlaylistAt(it.providerId, null) })
                         Screen.Search -> dev.blune.tellie.ui.search.SearchScreen(searchVm, nav, searchChannel, app::open, live = live)
                         Screen.Recordings -> dev.blune.tellie.recording.RecordingsScreen(nav, app::playRecording)
