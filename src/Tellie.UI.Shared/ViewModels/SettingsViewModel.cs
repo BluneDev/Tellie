@@ -136,6 +136,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
     public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
     public bool HomePage { get => S.HomePage; set => Set(s => s.HomePage = value); }
+    /// <summary>The Home page's rows top to bottom, with each one's place (0 = off).</summary>
+    public IReadOnlyList<(string Key, string Title, int Place)> HomeRowPlaces =>
+        Core.HomeRows.Order(S.HomeRowOrder).Select((key, i) => (key, Core.HomeRows.Title(key), S.HiddenHomeRows.Contains(key) ? 0 : i + 1)).ToList();
+    public void PlaceHomeRow(string key, int place) => Set(s =>
+    {
+        s.HiddenHomeRows.Remove(key);
+        if (place == 0) s.HiddenHomeRows.Add(key);
+        else s.HomeRowOrder = Core.HomeRows.Move(s.HomeRowOrder, key, place);
+    });
     public bool TabShown(string key) => S.TabShown(key);
     public void ShowTab(string key, bool show) => Set(s => { s.HiddenTabs.Remove(key); if (!show) s.HiddenTabs.Add(key); });
     public string TabName(string key, string usual) => S.TabName(key, usual);

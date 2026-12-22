@@ -89,6 +89,9 @@ public sealed class AppSettings
     public bool ShowRecent { get; set; } = true;
     /// <summary>The Home page: the first tab, and where the app opens unless it goes back to the last channel.</summary>
     public bool HomePage { get; set; } = true;
+    /// <summary>The Home page's rows in the order wanted (see <see cref="HomeRows"/>), and those switched off.</summary>
+    public List<string> HomeRowOrder { get; set; } = new();
+    public List<string> HiddenHomeRows { get; set; } = new();
     /// <summary>Tabs taken off the top menu, by key ("movies"), and names given to them.</summary>
     public List<string> HiddenTabs { get; set; } = new();
     public Dictionary<string, string> TabNames { get; set; } = new();

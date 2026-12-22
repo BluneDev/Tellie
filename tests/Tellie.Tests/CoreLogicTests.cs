@@ -510,3 +510,26 @@ public class ShortenedGuideNameTests
         Assert.Equal("c1", Assert.Single(links, l => l.ChannelId == 3).XmltvId);
     }
 }
+
+public class HomeRowTests
+{
+    [Fact]
+    public void Rows_keep_the_saved_order_and_gain_new_ones_at_the_end()
+    {
+        var order = Tellie.Core.HomeRows.Order(new[] { "recent", "gone", "continue" });
+        Assert.Equal(new[] { "recent", "continue", "sport", "favourites", "soon", "tonight" }, order);
+        Assert.Equal(new[] { "continue", "recent", "sport" }, Tellie.Core.HomeRows.Move(order, "continue", 1).Take(3));
+    }
+
+    [Fact]
+    public void Starting_soon_takes_each_channels_first_programme_of_some_length()
+    {
+        var now = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+        Programme P(int inMinutes, int length, string title) => new()
+            { Start = now.AddMinutes(inMinutes).ToUnixTimeMilliseconds(), Stop = now.AddMinutes(inMinutes + length).ToUnixTimeMilliseconds(), Title = title };
+        var guide = new Dictionary<long, List<Programme>> { [1] = new() { P(5, 5, "Trailer"), P(30, 60, "Film") }, [2] = new() { P(10, 30, "News") }, [3] = new() { P(90, 30, "Late") } };
+        var channels = new[] { new Channel { Id = 1 }, new Channel { Id = 2 }, new Channel { Id = 3 } };
+        var soon = Tellie.Core.HomeRows.StartingIn(guide, channels, now, now.AddHours(1));
+        Assert.Equal(new[] { "News", "Film" }, soon.Select(x => x.Programme.Title));
+    }
+}

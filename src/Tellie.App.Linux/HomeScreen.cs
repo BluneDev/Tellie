@@ -49,6 +49,13 @@ public sealed class HomeScreen : Panel, ITvPage
         if (at != null && (again ?? first) is { } back) Tv.FocusLater(back);
     }
 
+    /// <summary>A programme still to come offers what can be done with it; anything else opens.</summary>
+    private static void Press(HomeCard card)
+    {
+        if (card.Choices is not { } choices) { _ = card.Open(); return; }
+        TvMenu.Show(card.Title, choices.Select(c => new MenuEntry(c.Label, () => _ = c.Run())).ToArray());
+    }
+
     private static Button Card(HomeCard card, bool poster)
     {
         var (width, height) = poster ? (112.0, 168.0) : (176.0, 92.0);
@@ -66,7 +73,7 @@ public sealed class HomeScreen : Panel, ITvPage
         title.TextTrimming = detail.TextTrimming = TextTrimming.CharacterEllipsis;
         var content = Tv.Column(picture, title, detail);
         content.Width = width;
-        var button = Tv.Button("frame", content, () => _ = card.Open(), new Thickness(3, 0, 3, 0));
+        var button = Tv.Button("frame", content, () => Press(card), new Thickness(3, 0, 3, 0));
         ToolTip.SetTip(button, card.Title);
         return button;
     }

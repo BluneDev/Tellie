@@ -437,6 +437,10 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Layout");
                 Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 80, 90, 100, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
                 Toggle("Home Page", "The first tab: what you were watching, your channels and today's sport. Off: the app opens on Live", vm.HomePage, v => vm.HomePage = v);
+                Heading("Home Rows");
+                foreach (var (key, title, place) in vm.HomeRowPlaces)
+                    Numbers(title, "Where this row comes on the Home page", Enumerable.Range(0, Tellie.Core.HomeRows.All.Count + 1).ToArray(),
+                        p => p == 0 ? "Off" : p == 1 ? "Top" : $"Row {p}", place, p => vm.PlaceHomeRow(key, p));
                 Heading("Top Menu");
                 foreach (var (key, usual) in new[] { ("movies", "Movies"), ("series", "Series"), ("sports", "SportsHub"), ("recordings", "Recordings"), ("search", "Search") })
                     Toggle(vm.TabName(key, usual), "Show this in the top menu", vm.TabShown(key), v => vm.ShowTab(key, v));
