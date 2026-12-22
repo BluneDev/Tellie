@@ -98,6 +98,9 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     /** The playlist in use: the rail's section header for its categories. */
     val activeProvider: StateFlow<ProviderEntity?> get() = provider
     val kind = MutableStateFlow(Kind.MOVIE)
+    /** Each playlist's name, for a title page to say which one it is from; empty with only one. */
+    val playlistNames: StateFlow<Map<Long, String>> = c.db.providerDao().observeAll().map { l -> if (l.count { it.enabled } > 1) l.associate { it.id to it.name } else emptyMap() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     // Rows key on the id only: the provider row also changes on every sync and name clean-up edit.
     private val providerId = provider.filterNotNull().map { it.id }.distinctUntilChanged()
 
@@ -123,6 +126,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         val recent = System.currentTimeMillis() - 30L * 24 * 3600_000
         return items(k, rows.filter { it.kind == k }.distinctBy { it.itemId } // newest row per movie/series
             .filter { !it.completed || (k == Kind.SERIES && it.updatedAt > recent) }.map { it.itemId }).noAdult(c)
+            // A title in two playlists is listed once, where it was watched last.
+            .distinctBy { dev.blune.tellie.recording.normaliseTitle(it.name) to it.year }
     }
 
     val categories: StateFlow<List<RailCategory>> = combine(providerId, kind) { p, k -> p to k }

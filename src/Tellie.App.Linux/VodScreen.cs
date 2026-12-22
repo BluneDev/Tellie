@@ -600,6 +600,8 @@ public sealed class VodScreen : Panel, ITvPage
         Backdrop(backdrop);
     }
 
+    private static string? With(string? fact, string? playlist) => playlist == null ? fact : fact == null ? playlist : $"{fact} · {playlist}";
+
     private static void AddHeading(Panel into, string name, int? year, double? rating, string? genre, int? seconds, string? plot, int titleLines, string? extra = null, bool compact = false)
     {
         into.Children.Add(new TextBlock
@@ -685,7 +687,7 @@ public sealed class VodScreen : Panel, ITvPage
 
         if (_vm.Movie is { } m && !_vm.IsSeries)
         {
-            AddHeading(_detailHead, m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2);
+            AddHeading(_detailHead, m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2, extra: _vm.DetailPlaylist);
             Backdrop(m.Backdrop ?? m.Poster);
             var credits = string.Join("  ·  ", new[] { m.Director == null ? null : "Director: " + m.Director, m.Cast == null ? null : "Cast: " + m.Cast }.Where(x => !string.IsNullOrWhiteSpace(x)));
             if (credits.Length > 0) _detailHead.Children.Add(Tv.Muted(credits, 10.5).With(margin: new Thickness(0, 9, 0, 0)));
@@ -714,7 +716,7 @@ public sealed class VodScreen : Panel, ITvPage
         else if (_vm.Series is { } s)
         {
             var seasons = _vm.Seasons.Count;
-            AddHeading(_detailHead, s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons");
+            AddHeading(_detailHead, s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: With(seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons", _vm.DetailPlaylist));
             Backdrop(s.Backdrop ?? s.Poster);
             var next = _vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = _vm.ContinueSeriesCommand.ExecuteAsync(null));

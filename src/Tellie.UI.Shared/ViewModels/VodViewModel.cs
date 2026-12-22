@@ -76,6 +76,8 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable
     [ObservableProperty] private Series? _series;
     [ObservableProperty] private int _season;
     [ObservableProperty] private string _resumeText = "";
+    /// <summary>The playlist the open title is from, when more than one is on; otherwise null.</summary>
+    public string? DetailPlaylist { get; private set; }
     [ObservableProperty] private bool _detailFavourite;
 
     public string Title => _kind == Kind.Movie ? "Movies" : "Series";
@@ -258,11 +260,13 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         switch (cat.Key)
         {
             case "continue":
+                var once = new HashSet<string>(); // a film in two playlists is listed once, where it was watched last
                 foreach (var pr in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
                 {
                     if (progress.ContainsKey(pr.ItemId)) continue;
                     object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(pr.ItemId) : await _cat.GetSeriesByIdAsync(pr.ItemId);
                     if (m == null) continue;
+                    if (!once.Add(TitleKey(m))) continue;
                     list.Add(m);
                     progress[pr.ItemId] = pr.DurationMs > 0 ? Math.Clamp((double)pr.PositionMs / pr.DurationMs, 0, 1) : 0;
                 }
@@ -337,7 +341,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                     foreach (var pr in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
                     {
                         object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(pr.ItemId) : await _cat.GetSeriesByIdAsync(pr.ItemId);
-                        if (m != null && !list.Any(x => (x is Movie a ? a.Id : ((Series)x).Id) == pr.ItemId)) list.Add(m);
+                        if (m != null && !list.Any(x => TitleKey(x) == TitleKey(m))) list.Add(m);
                     }
                     break;
                 case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): { var pid = long.Parse(fk[4..]); list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(pid)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(pid)).Cast<object>()); break; }
@@ -385,6 +389,8 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         _shown = next; CanShowMore = _filtered.Count > _shown;
     }
 
+    private static string TitleKey(object m) => m is Movie film ? TitleYear.Key(film.Name, film.Year) : TitleYear.Key(((Series)m).Name, ((Series)m).Year);
+
     [RelayCommand]
     public async Task Open(VodItem? item)
     {
@@ -393,6 +399,8 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         DetailFavourite = item.IsFavourite;
         try
         {
+            var on = (await _providers.AllAsync()).Where(p => p.Enabled).ToList();
+            DetailPlaylist = on.Count > 1 ? on.FirstOrDefault(p => p.Id == item.ProviderId)?.Name : null;
             if (item.Model is Movie m)
             {
                 Movie = m;
