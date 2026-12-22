@@ -308,6 +308,11 @@ data class AppSettings(
     val showRecentlyAdded: Boolean = true,
     /** Seconds the skip keys jump (5, 10, 15, 30 or 60). */
     val skipSeconds: Int = 10,
+    /** The same for catch-up (0 = as for films) and for paused live TV. */
+    val skipSecondsCatchUp: Int = 0,
+    val skipSecondsLive: Int = 30,
+    /** Fast forward and rewind jump by [skipSecondsLive] in paused live TV; off, they scan at 2x to 4x. */
+    val liveFfSkips: Boolean = false,
     val showChannelCount: Boolean = true,
     val showNavHints: Boolean = true,
     /** Minutes without a key press in the live TV guide before the playing channel goes full screen; 0 = never. */

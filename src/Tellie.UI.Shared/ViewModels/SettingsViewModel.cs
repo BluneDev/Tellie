@@ -246,6 +246,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ShowChannelCount { get => S.ShowChannelCount; set => Set(s => s.ShowChannelCount = value); }
     public bool ShowNavHints { get => S.ShowNavHints; set => Set(s => s.ShowNavHints = value); }
     public int SkipSeconds { get => Tellie.Core.Models.SkipSteps.Clamp(S.SkipSeconds); set => Set(s => s.SkipSeconds = value); }
+    public int SkipSecondsCatchUp { get => Tellie.Core.Models.SkipSteps.For(S.SkipSecondsCatchUp, S.SkipSeconds); set => Set(s => s.SkipSecondsCatchUp = value); }
+    public int SkipSecondsLive { get => Tellie.Core.Models.SkipSteps.For(S.SkipSecondsLive, S.SkipSeconds); set => Set(s => s.SkipSecondsLive = value); }
     public bool ShowRecentlyAdded { get => S.ShowRecentlyAdded; set => Set(s => s.ShowRecentlyAdded = value); }
     public bool WrapChannelList { get => S.WrapChannelList; set => Set(s => s.WrapChannelList = value); }
     public bool ReminderSwitchesChannel { get => S.ReminderSwitchesChannel; set => Set(s => s.ReminderSwitchesChannel = value); }

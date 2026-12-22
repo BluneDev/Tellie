@@ -145,7 +145,12 @@ public sealed partial class PlayerViewModel : ObservableObject
         CloseRequested?.Invoke();
     }
     [RelayCommand] private void Stop() { _sleep.Cancel(); _sleepTick.Stop(); _play.Stop(); CloseRequested?.Invoke(); }
-    public int Skip => Tellie.Core.Models.SkipSteps.Clamp(_settings.Current.SkipSeconds);
+    public int Skip => Tellie.Core.Models.SkipSteps.For(_play.Current?.Kind switch
+    {
+        PlaybackKind.Live => _settings.Current.SkipSecondsLive,
+        PlaybackKind.CatchUp => _settings.Current.SkipSecondsCatchUp,
+        _ => 0,
+    }, _settings.Current.SkipSeconds);
     [RelayCommand] private void SeekBack() { if (CanSeek) { Engine.SeekBy(-Skip * 1000L); Flash($"−{Skip} s"); } else Rewind(-Skip); }
     [RelayCommand] private void SeekForward() { if (CanSeek) { Engine.SeekBy(Skip * 1000L); Flash($"+{Skip} s"); } else Rewind(Skip); }
     private void Rewind(int seconds)

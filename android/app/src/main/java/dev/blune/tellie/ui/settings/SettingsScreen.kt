@@ -351,6 +351,11 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         SwitchRow(stringResource(R.string.v13_recent_added), stringResource(R.string.v13_recent_added_expl), s.showRecentlyAdded) { on -> vm.update { it.copy(showRecentlyAdded = on) } }
                         ChoiceRow(stringResource(R.string.v13_skip_step), stringResource(R.string.v13_skip_step_expl), listOf(5, 10, 15, 30, 60), s.skipSeconds,
                             { stringResource(R.string.v13_seconds, it) }, default = 10) { v -> vm.update { it.copy(skipSeconds = v) } }
+                        ChoiceRow(stringResource(R.string.v13_skip_catchup), stringResource(R.string.v13_skip_catchup_expl), listOf(5, 10, 15, 30, 60), if (s.skipSecondsCatchUp > 0) s.skipSecondsCatchUp else s.skipSeconds,
+                            { stringResource(R.string.v13_seconds, it) }, default = 10) { v -> vm.update { it.copy(skipSecondsCatchUp = v) } }
+                        ChoiceRow(stringResource(R.string.v13_skip_live), stringResource(R.string.v13_skip_live_expl), listOf(5, 10, 15, 30, 60), s.skipSecondsLive,
+                            { stringResource(R.string.v13_seconds, it) }, default = 30) { v -> vm.update { it.copy(skipSecondsLive = v) } }
+                        SwitchRow(stringResource(R.string.v13_ff_skips), stringResource(R.string.v13_ff_skips_expl), s.liveFfSkips) { on -> vm.update { it.copy(liveFfSkips = on) } }
                         SwitchRow(stringResource(R.string.set_a_rail_open_on_focus), stringResource(R.string.set_a_rail_open_on_focus_expl), s.railOpenOnFocus) { on -> vm.update { it.copy(railOpenOnFocus = on) } }
                         // #129: Off / Up and down / Left and right, kept as the two switches it was built from.
                         ChoiceRow(stringResource(R.string.set_a_rail_hold_jump), stringResource(R.string.set_a_rail_hold_jump_expl), listOf(0, 1, 2),

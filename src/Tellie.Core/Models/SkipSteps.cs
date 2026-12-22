@@ -8,4 +8,7 @@ public static class SkipSteps
 
     /// <summary>A value from settings.json that was edited by hand, or is not one of the choices, becomes ten.</summary>
     public static int Clamp(int seconds) => Array.IndexOf(Choices, seconds) >= 0 ? seconds : Default;
+
+    /// <summary>The step for catch-up or paused live TV: its own if one has been chosen, otherwise the films' step.</summary>
+    public static int For(int own, int films) => Clamp(own == 0 ? films : own);
 }

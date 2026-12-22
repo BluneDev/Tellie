@@ -76,7 +76,13 @@ internal fun readAheadFor(availRam: Long, maxHeap: Long): Long = minOf(availRam 
 const val VOD_SKIP_MS = 10_000L
 
 /** How far the skip keys jump, from Settings (Skip step). Read when a key is pressed; set whenever the setting changes. */
-object SkipStep { @Volatile var ms = VOD_SKIP_MS }
+object SkipStep {
+    @Volatile var ms = VOD_SKIP_MS
+    @Volatile var catchUpMs = VOD_SKIP_MS
+    @Volatile var liveMs = 30_000L
+    /** Fast forward and rewind jump in paused live TV instead of scanning. */
+    @Volatile var ffSkips = false
+}
 
 class PlayerManager(private val context: Context) {
     /** The mode [player] was built with. A change waits until the player is idle (spec §4.4). */
@@ -582,7 +588,7 @@ class PlayerManager(private val context: Context) {
     val scan: StateFlow<Int> = _scan
 
     /** A press of rewind ([dir] -1) or fast-forward (+1): 2x, then 3x, 4x. */
-    fun shiftScan(dir: Int) = setScan(nextScan(_scan.value, dir))
+    fun shiftScan(dir: Int) = if (SkipStep.ffSkips && shift != null) shiftBy(dir * SkipStep.liveMs) else setScan(nextScan(_scan.value, dir))
 
     /** Held: [speed] (signed) until let go, then plays on from there. */
     /** #140: rewinding live reached the oldest moment kept ([behindMs] behind live; 0 = no live pause): the guide's catch-up takes over. */
@@ -763,6 +769,9 @@ class PlayerManager(private val context: Context) {
 
     /** #65: the stream [toBackground] saved isn't wanted back (Multi-Watch closed by picking another channel). */
     fun forgetResume() { resume = null }
+
+    /** The item is a catch-up programme (only those are cut to a length). */
+    val isCatchUp: Boolean get() = clipMs > 0
 
     /** What was playing has reached its end. */
     fun ended(): Boolean = player.playbackState == Player.STATE_ENDED

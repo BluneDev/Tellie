@@ -135,7 +135,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
         AndroidView(
-            factory = { ctx -> VodPlayerView(ctx) { skip.value }.also {
+            factory = { ctx -> VodPlayerView(ctx, { player.isCatchUp }) { skip.value }.also {
                 it.useController = !live
                 if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it) } // shown beside the cog only when the file has subtitles
                 player.attach(it)
@@ -302,6 +302,11 @@ class NextUp(val url: String, val countdown: Boolean, val onPlay: () -> Unit, va
 internal class ScanHold {
     private var holding = false
     fun key(e: androidx.compose.ui.input.key.KeyEvent, dir: Int, player: PlayerManager): Boolean {
+        // Set to skip: each press, and each repeat while held, is one jump.
+        if (dev.blune.tellie.player.SkipStep.ffSkips && player.shifting.value) {
+            if (e.type == KeyEventType.KeyDown) player.shiftBy(dir * dev.blune.tellie.player.SkipStep.liveMs)
+            return true
+        }
         when (e.type) {
             KeyEventType.KeyDown -> if (e.nativeKeyEvent.repeatCount > 0 && !holding) { holding = true; player.setScan(2 * dir) }
             KeyEventType.KeyUp -> if (holding) { holding = false; player.setScan(0) } else player.shiftScan(dir)
@@ -382,7 +387,7 @@ fun keepFocusWhenControlsHide(view: PlayerView) {
 
 
 /** OK presses [skip] while it's offered and the controls are hidden: the view keeps the focus, which the D-pad needs to bring the controls back. */
-private class VodPlayerView(context: android.content.Context, private val skip: () -> (() -> Unit)?) : PlayerView(context) {
+private class VodPlayerView(context: android.content.Context, private val catchUp: () -> Boolean, private val skip: () -> (() -> Unit)?) : PlayerView(context) {
     private var swallowUp = false
     private var lastSkip = 0L
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
@@ -393,7 +398,7 @@ private class VodPlayerView(context: android.content.Context, private val skip: 
         if (side && useController && p != null && p.playbackState != androidx.media3.common.Player.STATE_ENDED
             && (!isControllerFullyVisible || event.eventTime - lastSkip < 3_000)) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                val step = dev.blune.tellie.player.SkipStep.ms // Settings: Skip step
+                val step = if (catchUp()) dev.blune.tellie.player.SkipStep.catchUpMs else dev.blune.tellie.player.SkipStep.ms // Settings: Skip step
                 val back = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
                 p.seekTo((p.currentPosition + if (back) -step else step).coerceIn(0L, if (p.duration > 0) p.duration else Long.MAX_VALUE))
                 lastSkip = event.eventTime

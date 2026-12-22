@@ -147,7 +147,14 @@ class AppContainer(context: Context) {
     init {
         // Hide Adult Content: the lists and search read it from here; search runs its query again when it changes.
         background.launch { settings.settings.map { it.hideAdult }.distinctUntilChanged().collect { dev.blune.tellie.data.parental.AdultFilter.hide.value = it; search.version.update { v -> v + 1 } } }
-        background.launch { settings.settings.map { it.skipSeconds }.distinctUntilChanged().collect { dev.blune.tellie.player.SkipStep.ms = it * 1000L } }
+        background.launch {
+            settings.settings.collect {
+                dev.blune.tellie.player.SkipStep.ms = it.skipSeconds * 1000L
+                dev.blune.tellie.player.SkipStep.catchUpMs = (if (it.skipSecondsCatchUp > 0) it.skipSecondsCatchUp else it.skipSeconds) * 1000L
+                dev.blune.tellie.player.SkipStep.liveMs = it.skipSecondsLive * 1000L
+                dev.blune.tellie.player.SkipStep.ffSkips = it.liveFfSkips
+            }
+        }
     }
 
     private val player = lazy {

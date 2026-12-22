@@ -191,7 +191,7 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
 
 /**
  * Live pause's kept stretch as a bar, live at the right end (#158). Focused it thickens and shows how far behind;
- * Left/Right jump [SEEK_STEP_MS] back or forward (forward stops at live). Key-ups are swallowed with their presses.
+ * Left/Right jump the paused live TV skip step back or forward (forward stops at live). Key-ups are swallowed with their presses.
  */
 @Composable
 private fun ShiftSeekBar(player: dev.blune.tellie.player.PlayerManager, modifier: Modifier = Modifier) {
@@ -203,7 +203,7 @@ private fun ShiftSeekBar(player: dev.blune.tellie.player.PlayerManager, modifier
     val at = shiftBarFraction(behind, most)
     FocusBox(onClick = {}, modifier = modifier.fillMaxWidth().height(22.dp).onPreviewKeyEvent { e ->
         val dir = when (e.key) { androidx.compose.ui.input.key.Key.DirectionLeft -> -1; androidx.compose.ui.input.key.Key.DirectionRight -> 1; else -> return@onPreviewKeyEvent false }
-        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) player.shiftBy(dir * SEEK_STEP_MS)
+        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) player.shiftBy(dir * dev.blune.tellie.player.SkipStep.liveMs)
         true
     }) { f ->
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +218,6 @@ private fun ShiftSeekBar(player: dev.blune.tellie.player.PlayerManager, modifier
 
 /** Where the picture is along what live pause kept: 0 = the oldest kept, 1 = live. */
 internal fun shiftBarFraction(behind: Long, most: Long): Float = if (most <= 0) 1f else (1f - behind.toFloat() / most).coerceIn(0f, 1f)
-internal const val SEEK_STEP_MS = 30_000L
 
 private val ROW_HEIGHT = 78.dp
 private val ROW_BOTTOM = 24.dp

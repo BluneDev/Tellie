@@ -70,6 +70,9 @@ public sealed class AppSettings
     public bool ShowNavHints { get; set; } = true;
     /// <summary>Seconds the skip buttons and Left/Right jump (5, 10, 15, 30 or 60).</summary>
     public int SkipSeconds { get; set; } = 10;
+    /// <summary>The same for catch-up and for paused live TV; 0 = as for films.</summary>
+    public int SkipSecondsCatchUp { get; set; }
+    public int SkipSecondsLive { get; set; }
     /// <summary>Down on the last channel of the guide goes to the first (and the reverse when Up is held).</summary>
     public bool WrapChannelList { get; set; } = true;
     /// <summary>A programme reminder also changes to its channel when the programme starts.</summary>

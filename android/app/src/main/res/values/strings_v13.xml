@@ -12,8 +12,14 @@
     <string name="v13_recent_added">Recently added row</string>
     <string name="v13_recent_added_expl">Movies and Series show a row of the newest titles</string>
     <string name="v13_recently_added">Recently added</string>
-    <string name="v13_skip_step">Skip step</string>
+    <string name="v13_skip_step">Skip step: films and series</string>
     <string name="v13_skip_step_expl">How far the skip keys jump</string>
+    <string name="v13_skip_catchup">Skip step: catch-up</string>
+    <string name="v13_skip_catchup_expl">How far Left and Right jump while watching catch-up</string>
+    <string name="v13_skip_live">Skip step: paused live TV</string>
+    <string name="v13_skip_live_expl">How far Left and Right jump on the time bar when you are behind live</string>
+    <string name="v13_ff_skips">Fast forward and rewind skip</string>
+    <string name="v13_ff_skips_expl">In paused live TV, jump by the step above. Off: scan at 2x, 3x or 4x</string>
     <string name="v13_seconds">%1$d seconds</string>
     <string name="v13_channel_count">Channel count in categories</string>
     <string name="v13_channel_count_expl">Show how many channels each category has</string>

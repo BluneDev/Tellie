@@ -95,6 +95,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val wrapChannelList = booleanPreferencesKey("wrap_channel_list")
     private val showRecentlyAdded = booleanPreferencesKey("show_recently_added")
     private val skipSeconds = intPreferencesKey("skip_seconds")
+    private val skipSecondsCatchUp = intPreferencesKey("skip_seconds_catchup")
+    private val skipSecondsLive = intPreferencesKey("skip_seconds_live")
+    private val liveFfSkips = booleanPreferencesKey("live_ff_skips")
     private val showChannelCount = booleanPreferencesKey("show_channel_count")
     private val showNavHints = booleanPreferencesKey("show_nav_hints")
     private val guideTimeoutMin = intPreferencesKey("guide_timeout_min")
@@ -233,7 +236,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             catchUpOn = this[catchUpOn] ?: d.catchUpOn,
             holdBackOther = this[holdBackOther] ?: d.holdBackOther,
             reminderSwitchesChannel = this[reminderSwitchesChannel] ?: d.reminderSwitchesChannel, wrapChannelList = this[wrapChannelList] ?: d.wrapChannelList,
-            showRecentlyAdded = this[showRecentlyAdded] ?: d.showRecentlyAdded, skipSeconds = (this[skipSeconds] ?: d.skipSeconds).let { if (it in listOf(5, 10, 15, 30, 60)) it else 10 },
+            showRecentlyAdded = this[showRecentlyAdded] ?: d.showRecentlyAdded,
+            skipSecondsCatchUp = this[skipSecondsCatchUp] ?: d.skipSecondsCatchUp, skipSecondsLive = this[skipSecondsLive] ?: d.skipSecondsLive, liveFfSkips = this[liveFfSkips] ?: d.liveFfSkips,
+            skipSeconds = (this[skipSeconds] ?: d.skipSeconds).let { if (it in listOf(5, 10, 15, 30, 60)) it else 10 },
             showChannelCount = this[showChannelCount] ?: d.showChannelCount, showNavHints = this[showNavHints] ?: d.showNavHints,
             guideTimeoutMin = this[guideTimeoutMin] ?: d.guideTimeoutMin,
             descScrollSec = this[descScrollSec] ?: d.descScrollSec,
@@ -356,6 +361,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[catchUpOn] = s.catchUpOn
         this[holdBackOther] = s.holdBackOther
         this[reminderSwitchesChannel] = s.reminderSwitchesChannel; this[wrapChannelList] = s.wrapChannelList; this[showRecentlyAdded] = s.showRecentlyAdded
+        this[skipSecondsCatchUp] = s.skipSecondsCatchUp; this[skipSecondsLive] = s.skipSecondsLive; this[liveFfSkips] = s.liveFfSkips
         this[skipSeconds] = s.skipSeconds; this[showChannelCount] = s.showChannelCount; this[showNavHints] = s.showNavHints
         this[guideTimeoutMin] = s.guideTimeoutMin
         this[descScrollSec] = s.descScrollSec
