@@ -31,4 +31,5 @@
     <string name="v13_rule_added">Recording every showing of %1$s</string>
     <string name="v13_rules">Recording rules</string>
     <string name="v13_rule_scheduled">Scheduled %1$d recording(s) from your rules</string>
+    <string name="v13_sleep_soon">Sleep timer: TV stops in a minute</string>
 </resources>

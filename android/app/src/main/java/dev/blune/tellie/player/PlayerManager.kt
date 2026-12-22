@@ -775,8 +775,9 @@ class PlayerManager(private val context: Context) {
     private val sleepHandler = Handler(Looper.getMainLooper())
     private val sleepCheck = object : Runnable {
         override fun run() {
+            if (sleep.warn()) android.widget.Toast.makeText(context, dev.blune.tellie.R.string.v13_sleep_soon, android.widget.Toast.LENGTH_LONG).show()
             if (sleep.poll()) stop()
-            else if (sleep.remainingMs() != null) sleepHandler.postDelayed(this, 15_000)
+            else if (sleep.remainingMs() != null) sleepHandler.postDelayed(this, 5_000)
         }
     }
 
@@ -785,7 +786,7 @@ class PlayerManager(private val context: Context) {
         sleepHandler.removeCallbacks(sleepCheck)
         if (minutes <= 0) { sleep.cancel(); return }
         sleep.start(minutes * 60_000L)
-        sleepHandler.postDelayed(sleepCheck, 15_000)
+        sleepHandler.postDelayed(sleepCheck, 5_000)
     }
 
     fun stop() {

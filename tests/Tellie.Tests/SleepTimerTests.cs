@@ -16,6 +16,16 @@ public sealed class SleepTimerTests
         Assert.True(t.Poll()); Assert.False(t.Poll()); Assert.Null(t.Remaining);
     }
 
+    [Fact]
+    public void Warns_once_in_the_last_minute()
+    {
+        var t = Make(); t.Start(TimeSpan.FromMinutes(15)); _now = _now.AddMinutes(13.9);
+        Assert.False(t.Warn()); _now = _now.AddMinutes(0.2);
+        Assert.True(t.Warn()); Assert.False(t.Warn());
+        t.Start(TimeSpan.FromMinutes(1)); Assert.True(t.Warn()); // a new time warns again
+        _now = _now.AddMinutes(2); t.Start(TimeSpan.FromMinutes(5)); _now = _now.AddMinutes(6); Assert.False(t.Warn()); // too late to warn
+    }
+
     [Fact] public void Cancel_stops_it() { var t = Make(); t.Start(TimeSpan.FromMinutes(15)); t.Cancel(); _now = _now.AddHours(1); Assert.False(t.Poll()); }
 
     [Fact]

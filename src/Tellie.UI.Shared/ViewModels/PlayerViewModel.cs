@@ -23,7 +23,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     private readonly UiTimer _digitTimer = new() { Interval = TimeSpan.FromMilliseconds(1600) };
 
     private readonly Tellie.Core.Playback.SleepTimer _sleep = new(() => DateTimeOffset.Now);
-    private readonly UiTimer _sleepTick = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly UiTimer _sleepTick = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly UiTimer _ratingTick = new() { Interval = TimeSpan.FromSeconds(5) }; // for a programme over the age limit starting
 
     /// <summary>Stops playback after this many minutes; 0 cancels.</summary>
@@ -68,7 +68,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public PlayerViewModel(PlaybackService play, EpgRepository epg, SettingsStore settings, RecordingService recordings, StatusService status)
     {
-        _sleepTick.Tick += (_, _) => { if (!_sleep.Poll()) return; _sleepTick.Stop(); _play.Stop(); CloseRequested?.Invoke(); Flash("Sleep timer: stopped"); };
+        _sleepTick.Tick += (_, _) => { if (_sleep.Warn()) _status.Info("Sleep timer: TV stops in a minute"); if (!_sleep.Poll()) return; _sleepTick.Stop(); _play.Stop(); CloseRequested?.Invoke(); Flash("Sleep timer: stopped"); };
         _play = play; _epg = epg; _settings = settings; _recordings = recordings; _status = status;
         _volume = settings.Current.Volume;
         _play.NowPlayingChanged += OnNowPlaying;
