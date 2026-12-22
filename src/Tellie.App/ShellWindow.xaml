@@ -25,9 +25,6 @@
                 <Rectangle x:Name="NavShade" Width="76" HorizontalAlignment="Left" Fill="{DynamicResource TvWashFaint}" IsHitTestVisible="False" Visibility="Collapsed"/>
                 <StackPanel x:Name="Nav" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"
                             Margin="24,22,0,0" WindowChrome.IsHitTestVisibleInChrome="True"/>
-                <!-- The time and date, out of the way of the menu and the guide's logos. Clicks pass through it. -->
-                <Border x:Name="ClockBox" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,10" Padding="10,4"
-                        CornerRadius="8" Background="{DynamicResource TvMenu}" IsHitTestVisible="False"/>
             </Grid>
 
             <views:PlayerView x:Name="PlayerHost" DataContext="{Binding Player}" Visibility="Collapsed"

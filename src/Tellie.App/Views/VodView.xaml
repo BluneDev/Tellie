@@ -5,12 +5,23 @@
              xmlns:s="clr-namespace:Tellie.App.Services"
              Focusable="False">
     <Grid>
-        <!-- A rectangle of its own, so that the film playing top right can be cut out of it without cutting what lies above. -->
-        <Rectangle Fill="{DynamicResource TvPage}" s:VideoStage.Backdrop="True"/>
+        <!-- The artwork fades to see-through, so the app's background shows behind it, as behind the guide and SportsHub. -->
         <Grid x:Name="Backdrop" Width="700" Height="410" HorizontalAlignment="Right" VerticalAlignment="Top">
-            <c:LogoImage x:Name="BackdropImage" DecodeWidth="1280" Stretch="UniformToFill"/>
-            <Rectangle x:Name="BackdropSide"/>
-            <Rectangle x:Name="BackdropBottom"/>
+            <Grid.OpacityMask>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#26000000" Offset="0.22"/>
+                    <GradientStop Color="#CC000000" Offset="0.6"/><GradientStop Color="#FF000000" Offset="1"/>
+                </LinearGradientBrush>
+            </Grid.OpacityMask>
+            <Grid>
+                <Grid.OpacityMask>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#FF000000" Offset="0.45"/><GradientStop Color="#66000000" Offset="0.75"/>
+                        <GradientStop Color="#00000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Grid.OpacityMask>
+                <c:LogoImage x:Name="BackdropImage" DecodeWidth="1280" Stretch="UniformToFill"/>
+            </Grid>
         </Grid>
 
         <!-- A film or an episode that was backed out of plays on here, as live TV does in the guide. -->

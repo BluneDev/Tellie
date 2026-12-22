@@ -40,7 +40,6 @@ public sealed class VodScreen : Panel, ITvPage
     private readonly Panel _backdrop = new() { Width = 700, Height = 410, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
     private readonly Border _backdropImage = new();
     private string? _backdropShown;
-    private readonly Border _backdropSide = new(), _backdropBottom = new();
     private readonly Panel _browse = new(), _detail = new() { IsVisible = false }, _rail = new() { IsVisible = false };
     // A film or an episode that was backed out of plays on top right, as live TV does in the guide.
     private readonly Panel _preview = new() { Width = 464, Height = 261, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), IsVisible = false };
@@ -84,8 +83,10 @@ public sealed class VodScreen : Panel, ITvPage
     public VodScreen(VodViewModel vm, IServiceProvider? services = null)
     {
         _vm = vm; _services = services;
-        this.Brush(BackgroundProperty, "TvPage");
-        _backdrop.Children.Add(_backdropImage); _backdrop.Children.Add(_backdropSide); _backdrop.Children.Add(_backdropBottom);
+        // No fill of its own: the app's background shows, as behind the guide, and the artwork fades to see-through over it.
+        _backdrop.OpacityMask = Fade(false, (0, 0), (0.15, 0.22), (0.8, 0.6), (1, 1));
+        var art = new Panel { OpacityMask = Fade(true, (1, 0.45), (0.4, 0.75), (0, 1)), Children = { _backdropImage } };
+        _backdrop.Children.Add(art);
         _backdrop.ClipToBounds = true;
         Children.Add(_backdrop);
         BuildPreview();
@@ -184,7 +185,6 @@ public sealed class VodScreen : Panel, ITvPage
         var downloads = Service<DownloadService>();
         AttachedToVisualTree += (_, _) =>
         {
-            Tint();
             _ = _vm.RefreshProgressAsync(); // something may have been watched since
             ApplySort(); ApplySize();       // either may have been changed on the other tab or in Settings
             if (downloads != null) downloads.Changed += DownloadsChanged;
@@ -232,17 +232,12 @@ public sealed class VodScreen : Panel, ITvPage
     private MainWindow? Window => TopLevel.GetTopLevel(this) as MainWindow;
     private object? Focus_ => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
 
-    private void Tint()
+    /// <summary>An opacity mask running across or down, from (how solid, how far along) pairs.</summary>
+    private static LinearGradientBrush Fade(bool down, params (double Alpha, double At)[] stops)
     {
-        if (!this.TryFindResource("TvPageColor", ActualThemeVariant, out var v) || v is not Color page) return;
-        LinearGradientBrush Fade(bool down, params (double Alpha, double At)[] stops)
-        {
-            var b = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(down ? 0 : 1, down ? 1 : 0, RelativeUnit.Relative) };
-            foreach (var (alpha, at) in stops) b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha * 255), page.R, page.G, page.B), at));
-            return b;
-        }
-        _backdropSide.Background = Fade(false, (1, 0), (0.85, 0.22), (0.2, 0.6), (0, 1));
-        _backdropBottom.Background = Fade(true, (0, 0.45), (0.6, 0.75), (1, 1));
+        var b = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(down ? 0 : 1, down ? 1 : 0, RelativeUnit.Relative) };
+        foreach (var (alpha, at) in stops) b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha * 255), 0, 0, 0), at));
+        return b;
     }
 
     public static string SortName(VodSort sort) => sort switch

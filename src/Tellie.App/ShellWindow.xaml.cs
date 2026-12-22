@@ -24,8 +24,7 @@ public partial class ShellWindow : Window
         Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Resources/logo.png")),
         Height = 24, Width = 24, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
     };
-    private readonly TextBlock _clock = Tv.Text("", 12);     // bottom right, on every page but Live
-    private readonly TextBlock _navClock = Tv.Text("", 12);  // next to the tabs, on the Live guide
+    private readonly TextBlock _navClock = Tv.Text("", 12);  // next to the tabs
     private Button? _home;      // the logo
     private Button? _watching;  // "LIVE" (or "MOVIE", "SERIES"), while something plays behind the other pages
     private Button? _stopWatching;  // beside it for a film or an episode
@@ -49,7 +48,6 @@ public partial class ShellWindow : Window
         BuildNav();
         DragScroll.Install(this);
         BuildCaptionButtons();
-        ClockBox.Child = _clock;
         ShowToast();
         vm.PropertyChanged += OnVmChanged;
         vm.Player.PropertyChanged += OnPlayerChanged;
@@ -210,11 +208,8 @@ public partial class ShellWindow : Window
     private void SetClock()
     {
         var text = _vm.ShowClock ? _vm.Clock : "";
-        var onGuide = _vm.Selected?.Key == "live";
-        _clock.Text = text;
         _navClock.Text = _settings.Current.ModernLayout ? text.Replace("  ", "\n") : text;
-        _navClock.Visibility = onGuide && text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ClockBox.Visibility = onGuide || text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _navClock.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void FocusNav()

@@ -11,10 +11,6 @@
           <ContentControl x:Name="PageHost"/>
           <Rectangle x:Name="NavShade" Width="76" HorizontalAlignment="Left" Fill="{DynamicResource TvWashFaint}" IsHitTestVisible="False" IsVisible="False"/>
           <StackPanel x:Name="Nav" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,22,0,0"/>
-          <Border x:Name="ClockBox" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,10" Padding="10,4"
-                  CornerRadius="8" Background="{DynamicResource TvMenu}" IsHitTestVisible="False">
-            <TextBlock x:Name="ClockText" FontSize="12"/>
-          </Border>
         </Panel>
         <Panel x:Name="PlayerStage" IsVisible="False">
           <Panel x:Name="VideoHost" Background="Black"/>

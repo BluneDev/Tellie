@@ -105,11 +105,11 @@ public class ShellWindowTests
     {
         var (w, vm, _) = Open();
         var buttons = w.GetVisualDescendantsOf<Button>().Where(b => b.Classes.Contains("nav")).ToList();
-        Assert.Equal(vm.Pages.Count, buttons.Count);
-        Assert.Equal(new[] { "Home", "Live", "Movies", "Series", "SportsHub", "Recordings", "Settings", "Search" }, buttons.Select(b => ((NavItem)b.Tag!).Title));
-        buttons[3].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(vm.Pages.Count(p => p.Key != "home"), buttons.Count);
+        Assert.Equal(new[] { "Live", "Movies", "Series", "SportsHub", "Recordings", "Settings", "Search" }, buttons.Select(b => ((NavItem)b.Tag!).Title)); // Home is off until asked for
+        buttons[2].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("series", vm.Selected!.Key);
-        Assert.Contains("selected", buttons[3].Classes);
+        Assert.Contains("selected", buttons[2].Classes);
         Assert.DoesNotContain("selected", buttons[0].Classes);
     }
 

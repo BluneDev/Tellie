@@ -10,7 +10,6 @@ import dev.blune.tellie.ui.live.railFocusTrap
 import dev.blune.tellie.ui.theme.LocalTheme
 import dev.blune.tellie.R
 import androidx.compose.ui.res.stringResource
-import dev.blune.tellie.ui.theme.themeBackground
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +58,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.draw.drawWithContent
+import dev.blune.tellie.ui.sports.sportsBackground
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -187,7 +190,7 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
 
     val kept = LocalKeptPicture.current
     val keptFocus = remember { FocusRequester() }
-    Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
+    Box(Modifier.sportsBackground()) {
         // A film left playing takes the backdrop's place; drawn first, so the menu and the pills lie over it.
         if (kept == null) Backdrop(focused?.let { details[it.detailKey]?.backdrop ?: it.poster })
         else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(455.dp, 256.dp), keptFocus)
@@ -388,10 +391,13 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
 @Composable
 fun Backdrop(url: String?) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
-        Box(Modifier.size(700.dp, 410.dp)) {
+        // The artwork itself fades to see-through, so the app's background shows behind it, as behind the guide.
+        Box(Modifier.size(700.dp, 410.dp).graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+            drawContent()
+            drawRect(Brush.horizontalGradient(0f to Color.Transparent, .22f to Color.Black.copy(alpha = .15f), .6f to Color.Black.copy(alpha = .8f), 1f to Color.Black), blendMode = BlendMode.DstIn)
+            drawRect(Brush.verticalGradient(.45f to Color.Black, .75f to Color.Black.copy(alpha = .4f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }) {
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to LocalTheme.current.colors.vodBg, .22f to LocalTheme.current.colors.vodBg.copy(alpha = .85f), .6f to LocalTheme.current.colors.vodBg.copy(alpha = .2f), 1f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, .75f to LocalTheme.current.colors.vodBg.copy(alpha = .6f), 1f to LocalTheme.current.colors.vodBg)))
         }
     }
 }
@@ -547,7 +553,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
     val resolution = (d?.height ?: vm.learnedHeight(item))?.let { dev.blune.tellie.player.resolutionLabel(it) }
 
     val kept = LocalKeptPicture.current
-    Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
+    Box(Modifier.sportsBackground()) {
         if (kept == null) Backdrop(d?.backdrop ?: item.poster)
         else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(368.dp, 207.dp))
         if (item.kind == Kind.MOVIE) {

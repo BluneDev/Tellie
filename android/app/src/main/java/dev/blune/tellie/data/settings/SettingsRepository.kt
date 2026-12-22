@@ -162,7 +162,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val recordingOn = booleanPreferencesKey("recording_on")
-    private val homePage = booleanPreferencesKey("home_page")
+    private val homePage = booleanPreferencesKey("home_page_on") // not "home_page": that was saved while Home was on by default
     private val homeRows = androidx.datastore.preferences.core.stringPreferencesKey("home_rows")
     private val hiddenHomeRows = androidx.datastore.preferences.core.stringSetPreferencesKey("hidden_home_rows")
     private val hiddenTabs = androidx.datastore.preferences.core.stringSetPreferencesKey("hidden_tabs")

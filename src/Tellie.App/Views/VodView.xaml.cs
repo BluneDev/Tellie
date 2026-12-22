@@ -84,7 +84,6 @@ public partial class VodView : UserControl, ITvPage
             if (ReferenceEquals(item, _focused)) ShowHero(full.Name, TitleYear.Resolve(full.Year, full.Name), full.Rating, full.Genre, full.DurationSecs, full.Plot, full.Backdrop ?? full.Poster, item.Tmdb);
         };
         DataContextChanged += (_, _) => Attach(DataContext as VodViewModel);
-        Loaded += (_, _) => Tint();
         Loaded += (_, _) => Service<DownloadService>().Changed += DownloadsChanged;
         Unloaded += (_, _) => Service<DownloadService>().Changed -= DownloadsChanged;
 
@@ -111,14 +110,6 @@ public partial class VodView : UserControl, ITvPage
         ShowResume();
         PadRows();
         FillVisibleRows();
-    }
-
-    private void Tint()
-    {
-        if (TryFindResource("TvPageColor") is not Color page) return;
-        Color At(double a) => Color.FromArgb((byte)(a * 255), page.R, page.G, page.B);
-        BackdropSide.Fill = new LinearGradientBrush(new GradientStopCollection { new(At(1), 0), new(At(0.85), 0.22), new(At(0.2), 0.6), new(At(0), 1) }, new Point(0, 0), new Point(1, 0));
-        BackdropBottom.Fill = new LinearGradientBrush(new GradientStopCollection { new(At(0), 0.45), new(At(0.6), 0.75), new(At(1), 1) }, new Point(0, 0), new Point(0, 1));
     }
 
     private void Attach(VodViewModel? vm)

@@ -87,8 +87,10 @@ public sealed class AppSettings
     public bool TrayHintShown { get; set; }
     public bool StopPlaybackInTray { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
-    /// <summary>The Home page: the first tab, and where the app opens unless it goes back to the last channel.</summary>
-    public bool HomePage { get; set; } = true;
+    /// <summary>The Home page: the first tab, and where the app opens unless it goes back to the last channel. Off until asked
+    /// for; saved under a newer name, so settings written while it was on by default do not keep it on.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("HomePageOn")]
+    public bool HomePage { get; set; }
     /// <summary>The Home page's rows in the order wanted (see <see cref="HomeRows"/>), and those switched off.</summary>
     public List<string> HomeRowOrder { get; set; } = new();
     public List<string> HiddenHomeRows { get; set; } = new();

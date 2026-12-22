@@ -278,7 +278,7 @@ data class AppSettings(
     /** Record and Stop Recording in the live player's menu; recording from the guide still works without them. */
     val recordButtons: Boolean = true,
     /** The Home tab, and whether the app opens there when it isn't going back to the last channel. */
-    val homePage: Boolean = true,
+    val homePage: Boolean = false,
     /** The Home page's rows in the order wanted ([homeRowOrder]), and those switched off. */
     val homeRows: String = "",
     val hiddenHomeRows: Set<String> = emptySet(),

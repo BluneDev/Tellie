@@ -206,11 +206,8 @@ public partial class MainWindow : Window
     private void SetClock()
     {
         var text = _vm.ShowClock ? _vm.Clock : "";
-        var onGuide = _vm.Selected?.Key == "live";
-        ClockText.Text = text;
         _navClock.Text = _settings.Current.ModernLayout ? text.Replace("  ", "\n") : text;
-        _navClock.IsVisible = onGuide && text.Length > 0;
-        ClockBox.IsVisible = !onGuide && text.Length > 0;
+        _navClock.IsVisible = text.Length > 0;
     }
 
     public void GoToNav()
