@@ -282,8 +282,11 @@ public sealed partial class SportsViewModel : ObservableObject
     private async Task<List<Channel>> ShownChannelsAsync()
     {
         if (_quick.Value) return new();
-        var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
-        var all = (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null).ToList();
+        var categories = await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true);
+        var off = categories.Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
+        var names = categories.ToDictionary(c => c.Id, c => c.Name);
+        var all = (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null
+            && SportsChannelMatcher.Watchable(c.Name, c.CategoryId is long at && names.TryGetValue(at, out var category) ? category : null)).ToList();
         bool IsOff(Channel c) => c.CategoryId is long id && off.Contains(id);
         // Event channels in categories that are switched off ("US Peacock PPV") are the last resort for a game nothing else carries.
         _off = all.Where(c => IsOff(c) && SportsChannelMatcher.IsFixtureName(c.Name)).ToList();
@@ -299,6 +302,7 @@ public sealed partial class SportsViewModel : ObservableObject
         var guessed = on.Count == 0;
         if (guessed) on = SportsChannelMatcher.ByFixtureName(game, _off).ToList();
         if (on.Count == 0 && guessed) on = SportsChannelMatcher.ByBroadcast(game, channels).ToList();
+        if (SportsChannelMatcher.IsOver(game, DateTimeOffset.Now)) on.Clear();
         return new GameItem(game, SpoilerFree, SportsChannelMatcher.BestFew(on), homeFav, awayFav, guessed && on.Count > 0);
     }
 

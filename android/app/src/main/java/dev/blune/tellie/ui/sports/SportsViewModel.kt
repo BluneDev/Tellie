@@ -40,6 +40,10 @@ enum class SportsPage { HOME, GAMES, UPCOMING, STANDINGS, SETTINGS, TEAMS, LEAGU
 /** Change sport's first choice, as [AppSettings.sportsSport] keeps it (#68). */
 const val ALL_SPORTS = "all"
 
+/** False for a radio station, or an event channel marked as ended: neither is somewhere to watch a game. */
+internal fun watchable(channel: String, category: String?): Boolean =
+    listOfNotNull(channel, category).none { name -> name.lowercase().split(Regex("[^a-z0-9]+")).any { it == "radio" || it == "ended" } }
+
 /** Where a game is on: the channel and the programme that names both teams. */
 data class OnTv(val ch: ChannelEntity, val p: GuideProgramme) { fun liveAt(t: Long) = p.start <= t && t < p.stop }
 
@@ -293,6 +297,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         // "Match TV language": a channel named for another language ("CY| Cytavision Sports") stays out, even in a shown category.
         val keep = settings.value.matchTvLanguage
         val found = hits.values.filter { (h, _) -> !keep || dev.blune.tellie.data.catalogue.matchesLanguage(dev.blune.tellie.data.catalogue.detectCountry(h.ch.name), lang) }
+            .filter { (h, _) -> watchable(h.ch.name, h.ch.categoryId?.let { id -> categoryNames.getOrPut(id) { c.db.categoryDao().get(id)?.name } }) }
             .map { (h, m) -> Triple(h, m, place(h.ch)) }
             .sortedWith(compareBy({ it.second }, { it.first.p.start > now }, { it.third }, { it.first.p.start }))
             .also { r -> android.util.Log.i("SportsHub", "${g.home.name} v ${g.away.name}: " + r.joinToString { "${it.first.ch.name} (match ${it.second}, place ${it.third})" }.ifEmpty { "no channel" }) }

@@ -500,6 +500,14 @@ public static class NextGames
 /// <summary>Finds which of the user's channels is showing a game.</summary>
 public static class SportsChannelMatcher
 {
+    private static readonly Regex NothingToWatch = new(@"\bradio\b|\bended\b", RegexOptions.IgnoreCase);
+
+    /// <summary>False for a radio station, or an event channel marked as ended: neither is somewhere to watch a game.</summary>
+    public static bool Watchable(string channelName, string? categoryName) => !NothingToWatch.IsMatch(channelName) && !(categoryName != null && NothingToWatch.IsMatch(categoryName));
+
+    /// <summary>A game finished long enough ago that no channel is showing it any more.</summary>
+    public static bool IsOver(Game game, DateTimeOffset now) => game.State == GameState.Post && now > game.Start.AddHours(4);
+
     /// <summary>A channel matches when its normalised name contains a broadcaster name (e.g. "Sky Sports Main Event").</summary>
     public static IEnumerable<Channel> ByBroadcast(Game game, IEnumerable<Channel> channels)
     {
