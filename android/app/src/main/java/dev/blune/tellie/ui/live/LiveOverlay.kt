@@ -146,12 +146,15 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
                 }
             }
             // #158: with live pause, the line is what it kept: Up from the buttons, then Left/Right jump in 30 s chunks.
-            if (shift != null) ShiftSeekBar(vm.player, Modifier.padding(top = 14.dp, start = 48.dp, end = 48.dp).focusProperties { down = guideFocus })
+            val quickGuide = Modifier.onPreviewKeyEvent { e -> // OK, then Up: the category's channels
+                (e.key == androidx.compose.ui.input.key.Key.DirectionUp).also { if (it && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) menus.menu = GuideMenu.Quick(ch) }
+            }
+            if (shift != null) ShiftSeekBar(vm.player, Modifier.padding(top = 14.dp, start = 48.dp, end = 48.dp).focusProperties { down = guideFocus }.then(quickGuide))
             else if (!plus) Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
                 if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
             }
             LazyRow(
-                Modifier.padding(top = if (plus) 16.dp else 14.dp, bottom = ROW_BOTTOM).height(ROW_HEIGHT),
+                Modifier.padding(top = if (plus) 16.dp else 14.dp, bottom = ROW_BOTTOM).height(ROW_HEIGHT).then(if (shift == null) quickGuide else Modifier),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp),
             ) {

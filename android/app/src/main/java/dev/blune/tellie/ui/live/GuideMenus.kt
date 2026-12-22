@@ -31,6 +31,8 @@ import dev.blune.tellie.ui.TextPrompt
 
 internal sealed interface GuideMenu {
     data class Channel(val ch: ChannelEntity) : GuideMenu
+    /** OK then Up while watching: the category's channels with what is on now and next. */
+    data class Quick(val ch: ChannelEntity) : GuideMenu
     /** Player menu › Source: which playlist's version of a merged channel plays. */
     data class Source(val ch: ChannelEntity) : GuideMenu
     /** Player menu › Sleep timer. */
@@ -145,6 +147,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 // Stays open: the label shows the new state.
                 val stats = vm.player.showStats.collectAsState().value
                 add(stringResource(if (stats) R.string.live_menu_stats_on else R.string.live_menu_stats_off) to { vm.player.showStats.value = !stats }) // #139
+                add(stringResource(R.string.live_menu_channels) to { state.menu = GuideMenu.Quick(m.ch) })
                 if (m.ch.mergeHead) add(stringResource(R.string.live_menu_source) to { state.menu = GuideMenu.Source(m.ch) })
                 add((if (subtitles) stringResource(R.string.live_menu_subtitles_on) else stringResource(R.string.live_menu_subtitles_off)) to { vm.setLiveSubtitles(!subtitles) })
                 // Steps Auto → 16:9 → 4:3 → Fill; global and remembered.
@@ -165,6 +168,21 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 add((if (fav) stringResource(R.string.live_menu_fav_remove) else stringResource(R.string.live_menu_fav_add)) to { vm.toggleFavourite(m.ch); state.menu = null })
                 add(stringResource(R.string.live_menu_add_to_category) to { state.menu = GuideMenu.AddTo(m.ch) })
             }) { state.menu = null }
+        }
+        is GuideMenu.Quick -> {
+            val channels = vm.channels.collectAsState().value
+            val programmes = vm.programmes.collectAsState().value
+            val time = vm.now.collectAsState().value
+            val at = channels.indexOfFirst { it.id == m.ch.id }.coerceAtLeast(0)
+            val from = (at - 10).coerceAtLeast(0) // the channels around this one: a category can hold hundreds
+            val none = stringResource(R.string.live_no_guide_info)
+            if (channels.isNotEmpty()) ContextMenu(stringResource(R.string.live_menu_channels), channels.drop(from).take(40).map { ch ->
+                val progs = programmes[ch.id].orEmpty()
+                val cur = progs.firstOrNull { it.start <= time && time < it.stop }
+                val next = progs.firstOrNull { it.start >= (cur?.stop ?: time) }
+                val line = (cur?.title ?: none) + next?.let { "  ·  ${dev.blune.tellie.ui.clockTime(it.start)} ${it.title}" }.orEmpty()
+                "${ch.displayName(strip)}\n$line" to { vm.switchTo(ch); state.menu = null }
+            }, at - from) { state.menu = null }
         }
         is GuideMenu.Source -> {
             val sources by androidx.compose.runtime.produceState(emptyList<Pair<ChannelEntity, String>>(), m.ch.id) { value = vm.sourcesOf(m.ch) }

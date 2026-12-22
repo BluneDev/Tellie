@@ -180,4 +180,5 @@
     <string name="tt_fastext_options">Maintenir OK Options</string>
     <string name="tt_fastext_menu">Retour Menu</string>
     <string name="live_menu_source">Source</string>
+    <string name="live_menu_channels">Chaînes</string>
 </resources>

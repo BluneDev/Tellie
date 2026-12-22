@@ -307,6 +307,8 @@ public sealed partial class PlayerScreen : Panel
         var lit = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         if (_shown)
         {
+            // OK, then Up: the quick guide.
+            if (key == Key.Up && _vm.IsLive && _playButton?.IsFocused == true) { _ = ShowQuickGuideAsync(); return true; }
             Restart();
             var arrow = key is Key.Left or Key.Right or Key.Up or Key.Down;
             // With nothing lit (the pointer moved off), the first press of an arrow brings the highlight back to Pause.
@@ -554,6 +556,7 @@ public sealed partial class PlayerScreen : Panel
         };
         entries.Add(new MenuEntry(_vm.StatsOn ? "Hide stats" : "Show stats", () => _vm.ToggleStats()));
         if (_vm.Playback.Sources.Count > 1) entries.Insert(0, new MenuEntry("Source", Sub: SourceEntries));
+        if (_vm.Playback.Current?.Kind == PlaybackKind.Live && _vm.Playback.ZapList.Count > 0) entries.Insert(0, new MenuEntry("Channels", () => _ = ShowQuickGuideAsync()));
         if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
             entries.Add(new MenuEntry(RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent));
         TvMenu.Show("More", entries);
@@ -567,6 +570,26 @@ public sealed partial class PlayerScreen : Panel
         _bufferWait = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _bufferWait.Tick += (_, _) => { _bufferWait?.Stop(); if (_vm.IsBuffering) _buffering.IsVisible = true; };
         _bufferWait.Start();
+    }
+
+    /// <summary>The category's channels with what is on now and next, over the picture: OK plays one, Back closes it.</summary>
+    private async Task ShowQuickGuideAsync()
+    {
+        var play = _vm.Playback;
+        if (play.Current is not { Kind: PlaybackKind.Live, Channel: { } on } || play.ZapList.Count == 0) return;
+        var at = Math.Max(0, play.ZapList.ToList().FindIndex(c => c.Id == on.Id));
+        var epg = Service<EpgRepository>();
+        var entries = new List<MenuEntry>();
+        // The channels around this one: a category can hold hundreds.
+        foreach (var channel in play.ZapList.Skip(Math.Max(0, at - 10)).Take(40))
+        {
+            var (now, next) = await epg.NowNextAsync(channel.Id, DateTimeOffset.UtcNow);
+            var line = now?.Title ?? "No guide information";
+            if (next != null) line += $"   ·   {next.StartTime.LocalDateTime:HH:mm} {next.Title}";
+            var picked = channel;
+            entries.Add(new MenuEntry($"{channel.DisplayNumber}  {channel.DisplayName}".Trim() + "\n" + line, () => _ = play.PlayChannelAsync(picked), Current: channel.Id == on.Id));
+        }
+        if (_active && play.Current?.Channel?.Id == on.Id) TvMenu.Show("Channels", entries);
     }
 
     private void ShowStats()

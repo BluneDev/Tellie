@@ -177,4 +177,5 @@
     <string name="tt_fastext_options">Hold OK Options</string>
     <string name="tt_fastext_menu">Back Menu</string>
     <string name="live_menu_source">Source</string>
+    <string name="live_menu_channels">Channels</string>
 </resources>

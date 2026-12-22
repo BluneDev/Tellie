@@ -180,4 +180,5 @@
     <string name="tt_fastext_options">Κρατήστε OK Επιλογές</string>
     <string name="tt_fastext_menu">Πίσω Μενού</string>
     <string name="live_menu_source">Πηγή</string>
+    <string name="live_menu_channels">Κανάλια</string>
 </resources>

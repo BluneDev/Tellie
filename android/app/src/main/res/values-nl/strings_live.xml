@@ -180,4 +180,5 @@
     <string name="tt_fastext_options">OK lang Opties</string>
     <string name="tt_fastext_menu">Terug Menu</string>
     <string name="live_menu_source">Bron</string>
+    <string name="live_menu_channels">Zenders</string>
 </resources>

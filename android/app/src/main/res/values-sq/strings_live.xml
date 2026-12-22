@@ -180,4 +180,5 @@
     <string name="tt_fastext_options">Mbaj OK Opsione</string>
     <string name="tt_fastext_menu">Mbrapa Menu</string>
     <string name="live_menu_source">Burimi</string>
+    <string name="live_menu_channels">Kanalet</string>
 </resources>

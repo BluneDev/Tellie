@@ -180,4 +180,5 @@
     <string name="tt_fastext_options">OK lungo Opzioni</string>
     <string name="tt_fastext_menu">Indietro Menu</string>
     <string name="live_menu_source">Sorgente</string>
+    <string name="live_menu_channels">Canali</string>
 </resources>
