@@ -120,7 +120,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
         _alternates = new() { ch };
         if (ch.MergeHead) _alternates.AddRange(await _cat.GetMergeSourcesAsync(ch.Id));
-        _altIndex = 0; _retries = 0;
+        _altIndex = 0; _retries = 0; _pictureReloads = 0;
         var sources = new List<(Channel, string)>();
         if (_alternates.Count > 1)
             foreach (var source in _alternates) sources.Add((source, $"{source.DisplayName} · {(await _providers.GetAsync(source.ProviderId))?.Name}"));
