@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +64,7 @@ fun recordingStatus(context: Context, r: RecordingEntity): String = when (r.stat
     RecStatus.SCHEDULED -> context.getString(R.string.vod_rec_status_scheduled)
     RecStatus.RECORDING -> if (r.fromCatchUp) context.getString(R.string.vod_rec_status_saving, android.text.format.Formatter.formatShortFileSize(context, r.bytes))
         else context.getString(R.string.vod_rec_status_recording, clockTime(r.scheduledEnd))
-    RecStatus.DONE -> ""
+    RecStatus.DONE -> if (r.serverId != null) context.getString(R.string.v13_dis_on_server) else ""
     RecStatus.STOPPED -> r.statusReason?.let { recordingReason(context, it) } ?: context.getString(R.string.vod_rec_status_stopped)
     RecStatus.FAILED -> r.statusReason?.let { recordingReason(context, it) } ?: context.getString(R.string.vod_rec_status_failed)
     RecStatus.SKIPPED -> context.getString(R.string.vod_rec_reason_skipped)
@@ -76,6 +77,9 @@ private val FIXED_REASONS = mapOf(
     "Missed — the box was off" to R.string.vod_rec_reason_missed,
     "Skipped — you were watching" to R.string.vod_rec_reason_skipped,
     "Channel no longer in the playlist" to R.string.vod_rec_reason_channel_gone,
+    STOPPED_ON_SERVER to R.string.v13_dis_stopped_server,
+    FAILED_ON_SERVER to R.string.v13_dis_failed_server,
+    GONE_FROM_SERVER to R.string.v13_dis_gone,
     "No free connection" to R.string.vod_rec_reason_no_connection,
     "Failed — the recording couldn't start" to R.string.vod_rec_reason_cant_start,
     "Failed — no USB drive found" to R.string.vod_rec_reason_no_usb,
@@ -175,6 +179,7 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
     var menu by remember { mutableStateOf<Pair<RecordingEntity, Boolean>?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
     val rules = remember { c.settings.settings.map { it.recordingRules.sorted() } }.collectAsState(emptyList()).value
+    androidx.compose.runtime.LaunchedEffect(Unit) { c.background.launch { c.serverRecorder.syncAll() } } // Dispatcharr's own list, fresh
     // Back from playing a recording lands on its row again (the screen is rebuilt meanwhile).
     val rowFocus = remember { mutableMapOf<Long, androidx.compose.ui.focus.FocusRequester>() }
     androidx.compose.runtime.LaunchedEffect(rows != null) {
@@ -185,7 +190,12 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
     Box(if (nav != null) Modifier.fillMaxSize().themeBackground(colors.vodBg) else Modifier.fillMaxSize()) {
         Column(Modifier.padding(if (nav != null) androidx.compose.foundation.layout.PaddingValues(start = 50.dp, end = 50.dp, top = 22.dp) else androidx.compose.foundation.layout.PaddingValues(0.dp))) {
             // The menu sits where it does on every other screen (the list keeps its own margin).
-            if (nav != null) Box(Modifier.offset(x = (-26).dp)) { nav() }
+            if (nav != null) Box(Modifier.layout { measurable, constraints ->
+                // Out past the list's margins to the full width the other screens give it, or the clock is cut off.
+                val wide = constraints.maxWidth + 76.dp.roundToPx()
+                val menu = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+                layout(constraints.maxWidth, menu.height) { menu.place(-26.dp.roundToPx(), 0) }
+            }) { nav() }
             val list = rows
             if (list != null && list.isEmpty()) {
                 FocusBox(onClick = {}, modifier = firstModifier.padding(top = 32.dp)) { f ->
@@ -223,7 +233,7 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
     menu?.let { (r, all) -> RecordingMenu(r, all, onPlay) { menu = null } }
     removing?.let { rule ->
         ContextMenu(ruleText(rule), listOf(
-            stringResource(R.string.v13_rule_remove) to { c.background.launch { c.settings.update { it.copy(recordingRules = it.recordingRules - rule) } }; removing = null },
+            stringResource(R.string.v13_rule_remove) to { c.background.launch { removeRecordingRule(c, rule) }; removing = null },
             stringResource(R.string.vod_cancel) to { removing = null },
         )) { removing = null }
     }

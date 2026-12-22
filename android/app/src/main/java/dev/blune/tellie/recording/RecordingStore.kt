@@ -56,4 +56,5 @@ fun freeSpaceText(context: Context, bytes: Long?): String {
 }
 
 /** A recording's file (path or smb://), as opposed to a provider stream the player is showing. */
-fun isRecordingLocation(url: String) = url.startsWith("/") || url.startsWith("smb://")
+fun isRecordingLocation(url: String) = url.startsWith("/") || url.startsWith("smb://") ||
+    (url.startsWith("http") && "/api/channels/recordings/" in url) // on a Dispatcharr server

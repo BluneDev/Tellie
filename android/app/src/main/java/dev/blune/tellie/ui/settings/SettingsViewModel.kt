@@ -484,7 +484,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         it.type.name == p.type && when (it.type) {
             dev.blune.tellie.data.db.ProviderType.XTREAM, dev.blune.tellie.data.db.ProviderType.STALKER -> it.url == p.url && !it.username.isNullOrBlank()
             dev.blune.tellie.data.db.ProviderType.M3U -> dev.blune.tellie.data.security.m3uBackupUrl(it.url) == p.url // same playlist, login in its address
-            dev.blune.tellie.data.db.ProviderType.PLEX, dev.blune.tellie.data.db.ProviderType.JELLYFIN, dev.blune.tellie.data.db.ProviderType.STREMIO, dev.blune.tellie.data.db.ProviderType.EMBY, dev.blune.tellie.data.db.ProviderType.SMB -> it.url == p.url && !it.password.isNullOrBlank()
+            dev.blune.tellie.data.db.ProviderType.PLEX, dev.blune.tellie.data.db.ProviderType.JELLYFIN, dev.blune.tellie.data.db.ProviderType.STREMIO, dev.blune.tellie.data.db.ProviderType.EMBY, dev.blune.tellie.data.db.ProviderType.SMB, dev.blune.tellie.data.db.ProviderType.DISPATCHARR -> it.url == p.url && !it.password.isNullOrBlank()
         }
     }
 

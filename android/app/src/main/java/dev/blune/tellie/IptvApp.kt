@@ -27,6 +27,11 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
             // A fresh process runs no recording: alarms are set again (boot and updates clear them) and cut-off rows closed.
             runCatching { container.recordingScheduler.rearm { container.recordings.running.value.keys } }
                 .onFailure { android.util.Log.e("IptvApp", "Setting recording alarms failed", it) }
+            // Recordings a Dispatcharr server makes, including ones made in its own web page.
+            while (true) {
+                runCatching { container.serverRecorder.syncAll() }.onFailure { android.util.Log.w("IptvApp", "Reading server recordings failed", it) }
+                kotlinx.coroutines.delay(120_000)
+            }
         }
     }
 

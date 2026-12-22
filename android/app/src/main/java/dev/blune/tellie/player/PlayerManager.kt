@@ -713,8 +713,11 @@ class PlayerManager(private val context: Context) {
     /** Network-share login for smb:// recordings (set by the app container). */
     var smbSettings: () -> dev.blune.tellie.recording.SmbSettings = { dev.blune.tellie.recording.SmbSettings("", "", "", "", "") }
 
-    /** A recording (file path or smb://) from [startMs]; no guard: it uses no provider connection. */
-    fun playRecording(location: String, startMs: Long) {
+    private var recordingHeaders: Map<String, String> = emptyMap()
+
+    /** A recording (file path, smb:// or a Dispatcharr file) from [startMs]; no guard: it uses no provider connection. */
+    fun playRecording(location: String, startMs: Long, headers: Map<String, String> = emptyMap()) {
+        if (headers.isNotEmpty()) recordingHeaders = headers
         fallback = null; clipMs = 0; channelDelayMs = null
         handler.removeCallbacks(retry)
         resolving?.cancel()
@@ -730,9 +733,13 @@ class PlayerManager(private val context: Context) {
         closeShift()
         resetFormats()
         val smb = location.startsWith("smb://")
+        // A recording on a Dispatcharr server: fetched with the playlist's key, which stays out of the address.
+        val remote = location.startsWith("http")
         val factory: androidx.media3.datasource.DataSource.Factory =
-            if (smb) androidx.media3.datasource.DataSource.Factory { dev.blune.tellie.recording.SmbDataSource(smbSettings) } else DefaultDataSource.Factory(context)
-        val uri = if (smb) android.net.Uri.parse(location) else android.net.Uri.fromFile(java.io.File(location))
+            if (smb) androidx.media3.datasource.DataSource.Factory { dev.blune.tellie.recording.SmbDataSource(smbSettings) }
+            else if (remote) DefaultHttpDataSource.Factory().setDefaultRequestProperties(recordingHeaders)
+            else DefaultDataSource.Factory(context)
+        val uri = if (smb || remote) android.net.Uri.parse(location) else android.net.Uri.fromFile(java.io.File(location))
         player.setMediaSource(androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(uri)))
         player.prepare()
         if (startMs > 0) player.seekTo(startMs)

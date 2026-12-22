@@ -39,6 +39,8 @@ data class RecordingEntity(
     val positionMs: Long = 0,
     /** "Keep watching" was picked at the 1-minute warning. */
     val skipAsked: Boolean = false,
+    /** Set for a recording the Dispatcharr server makes and keeps: this is only its mirror. */
+    val serverId: Int? = null,
 )
 
 @Dao
@@ -53,6 +55,7 @@ interface RecordingDao {
         CASE WHEN status IN ('RECORDING','SCHEDULED') THEN scheduledStart ELSE -COALESCE(actualStart, scheduledStart) END""")
     fun observeAll(): Flow<List<RecordingEntity>>
 
+    @Query("SELECT * FROM recording WHERE serverId IS NOT NULL") suspend fun serverRows(): List<RecordingEntity>
     @Query("SELECT * FROM recording WHERE status IN (:s)") suspend fun withStatus(vararg s: RecStatus): List<RecordingEntity>
     @Query("SELECT * FROM recording WHERE channelId = :channelId AND status IN (:statuses) ORDER BY scheduledStart")
     suspend fun onChannel(channelId: Long, statuses: List<RecStatus>): List<RecordingEntity>

@@ -143,6 +143,7 @@ class BackupRepository(
             Backup(playlists = all.map { export(it) }, settings = BSettings.of(settings.settings.first())),
             all.map { p ->
                 if (p.type == ProviderType.M3U) m3uLogin(p.url)?.let { dev.blune.tellie.data.sync.SLogin(it.username, it.password) }
+                else if (p.type == ProviderType.DISPATCHARR) p.password?.takeIf { it.isNotEmpty() }?.let { dev.blune.tellie.data.sync.SLogin("", it) }
                 else p.username?.let { dev.blune.tellie.data.sync.SLogin(it, p.password.orEmpty()) }
             },
             all.indexOfFirst { it.id == active }.takeIf { it >= 0 },
@@ -185,18 +186,19 @@ class BackupRepository(
         val same = db.providerDao().all().filter { it.type == type && (it.url == b.url || m3uBackupUrl(it.url) == b.url) }
         // #159: one server can hold several logins. Given one, only that login's playlist is the same; else the same name, else the first.
         val loginOf = { p: ProviderEntity -> if (type == ProviderType.M3U) m3uLogin(p.url)?.username else p.username }
-        val existing = if (username != null) same.find { loginOf(it) == username } else same.find { it.name == b.name } ?: same.firstOrNull()
+        // A Dispatcharr login is the key alone: it says nothing about which playlist this is.
+        val existing = if (username != null && type != ProviderType.DISPATCHARR) same.find { loginOf(it) == username } else same.find { it.name == b.name } ?: same.firstOrNull()
         // M3U: the login goes back into the address (it never had separate fields); Xtream keeps it in its fields.
         val m3uLogin = if (type == ProviderType.M3U && username != null && password != null) Login(username, password) else null
         val url = m3uLogin?.let { withLogin(b.url, it) } ?: existing?.url ?: b.url
         val id = if (existing != null) {
             providers.update(existing.copy(name = b.name, url = url,
-                username = if (m3uLogin != null) existing.username else username ?: existing.username,
+                username = if (m3uLogin != null || type == ProviderType.DISPATCHARR) existing.username else username ?: existing.username,
                 password = if (m3uLogin != null) existing.password else password ?: existing.password, userAgent = b.userAgent, streamFormat = format))
             existing.id
         } else {
             providers.add(ProviderEntity(name = b.name, type = type, url = url,
-                username = username.takeIf { m3uLogin == null }, password = password.takeIf { m3uLogin == null },
+                username = username.takeIf { m3uLogin == null && type != ProviderType.DISPATCHARR }, password = password.takeIf { m3uLogin == null },
                 userAgent = b.userAgent, streamFormat = format, epgOverrideUrls = emptyList(), lastSync = null))
         }
         db.providerDao().setNameStrip(id, b.nameStrip)

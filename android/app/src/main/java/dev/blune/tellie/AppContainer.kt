@@ -56,6 +56,7 @@ class AppContainer(context: Context) {
             p.url, p.username.orEmpty(), p.password.orEmpty(), p.streamFormat, http, json, p.userAgent,
         )
         ProviderType.M3U -> M3uSource(p.url, p.epgOverrideUrls, http, p.userAgent)
+        ProviderType.DISPATCHARR -> dev.blune.tellie.data.source.DispatcharrSource(p.url, http, p.userAgent)
         ProviderType.STALKER -> dev.blune.tellie.data.source.StalkerSource(p.id, stalkerLinks.client(p))
         ProviderType.PLEX -> dev.blune.tellie.data.source.PlexSource(p.url, p.password.orEmpty(), plexClientId,
             p.skipLibraries.split(',').filter { it.isNotEmpty() }.toSet(), http, json)
@@ -203,6 +204,10 @@ class AppContainer(context: Context) {
         dev.blune.tellie.recording.RecordingScheduler(appContext, db.recordingDao(), startNow = { recordings.onStart(it) }) // through the gate, as the alarm would
     }
 
+    fun dispatcharrApi(p: ProviderEntity) = dev.blune.tellie.data.source.DispatcharrApi(p.url, p.password.orEmpty(), http, json)
+    /** Recordings of Dispatcharr playlists that have an API key. */
+    val serverRecorder by lazy { dev.blune.tellie.recording.ServerRecorder(db, ::dispatcharrApi) }
+
     val recordings: dev.blune.tellie.recording.RecordingRepository by lazy {
         background.launch {
             db.providerDao().all().forEach { p -> p.maxConnections?.let { limits[p.id] = it } }
@@ -214,7 +219,7 @@ class AppContainer(context: Context) {
             startService = { dev.blune.tellie.recording.RecordingService.start(appContext, it) },
             stopService = { dev.blune.tellie.recording.RecordingService.stop(appContext, it) },
             stopPlayer = { main.post { if (player.isInitialized()) playerManager.stop() } },
-            watching = ::isWatching, scope = background,
+            watching = ::isWatching, scope = background, server = serverRecorder,
         ).also { repo ->
             repo.onCancelled = { r ->
                 val id = r.channelId

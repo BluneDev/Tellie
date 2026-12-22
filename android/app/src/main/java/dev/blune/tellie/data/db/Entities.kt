@@ -9,7 +9,7 @@ import dev.blune.tellie.data.model.Kind
 import dev.blune.tellie.data.model.StreamFormat
 
 enum class ProviderType {
-    XTREAM, M3U, STALKER, PLEX, JELLYFIN, STREMIO, EMBY, SMB;
+    XTREAM, M3U, STALKER, PLEX, JELLYFIN, STREMIO, EMBY, SMB, DISPATCHARR;
     /** Added under Settings › Media servers: Movies + Series only, no form, not in file backups. */
     val mediaServer get() = this == PLEX || this == JELLYFIN || this == STREMIO || this == EMBY || this == SMB
 }

@@ -16,7 +16,7 @@ object GuideRecordings {
     fun span(r: RecordingEntity, nowMs: Long): RecordedSpan {
         val start = r.actualStart ?: r.scheduledStart
         val end = if (r.status == RecStatus.RECORDING) maxOf(nowMs, start) else r.actualEnd ?: r.scheduledEnd
-        return RecordedSpan(r.providerId, r.channelId, r.title, r.programmeStart, start, end, r.status, r.bytes)
+        return RecordedSpan(r.providerId, r.channelId, r.title, r.programmeStart, start, end, r.status, if (r.serverId != null) 1 else r.bytes) // the server keeps the size to itself
     }
 
     /**

@@ -867,8 +867,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** A new recording rule, applied at once to the guide there is. */
     fun addRule(rule: dev.blune.tellie.recording.RecordingRule) {
         viewModelScope.launch {
-            c.settings.update { it.copy(recordingRules = it.recordingRules + rule.encode()) }
-            val made = dev.blune.tellie.recording.applyRecordingRules(c)
+            val made = try { dev.blune.tellie.recording.addRecordingRule(c, rule) } catch (e: dev.blune.tellie.recording.ServerRecordError) {
+                c.recordings.prompt.value = dev.blune.tellie.recording.Prompt.Notice(rule.text, res = e.resId)
+                return@launch
+            }
             c.recordings.prompt.value = dev.blune.tellie.recording.Prompt.Notice("Scheduled $made recording(s) from your rules", res = R.string.v13_rule_scheduled, args = listOf(made))
         }
     }
@@ -880,12 +882,15 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Every recording with the time it covers: the guide's red cells, and "recorded under another entry". */
     val recordingSpans: StateFlow<List<dev.blune.tellie.recording.RecordedSpan>> = c.recordings.spans().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** Channel id → the recording running on it. */
-    val recordingOnChannel: StateFlow<Map<Long, Long>> = c.recordings.running
-        .map { m -> m.values.mapNotNull { r -> r.channelId?.let { it to r.id } }.toMap() }
+    val recordingOnChannel: StateFlow<Map<Long, Long>> = combine(c.recordings.running, c.recordings.observe()) { m, rows ->
+        (m.values + rows.filter { it.serverId != null && it.status == dev.blune.tellie.recording.RecStatus.RECORDING }).mapNotNull { r -> r.channelId?.let { it to r.id } }.toMap()
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     /** Channels recording live now; a catch-up download of an old programme isn't one (it once lit the programme on now). */
-    val liveRecordingChannels: StateFlow<Set<Long>> = c.recordings.running
-        .map { m -> m.values.filter { it.scheduledEnd > System.currentTimeMillis() }.mapNotNull { it.channelId }.toSet() } // the service's row has no actualStart yet, so not fromCatchUp
+    val liveRecordingChannels: StateFlow<Set<Long>> = combine(c.recordings.running, c.recordings.observe()) { m, rows ->
+        (m.values + rows.filter { it.serverId != null && it.status == dev.blune.tellie.recording.RecStatus.RECORDING })
+            .filter { it.scheduledEnd > System.currentTimeMillis() }.mapNotNull { it.channelId }.toSet()
+    } // the service's row has no actualStart yet, so not fromCatchUp
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /** Now and the next programmes (up to 8, next 24 h) for "Record a later programme…". */

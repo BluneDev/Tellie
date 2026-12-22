@@ -210,7 +210,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val catLocked = ch?.categoryId?.let { c.db.categoryDao().get(it) }?.parentalLock == true
                 if (!c.parental.allow(s.parentalLocked(ch?.parentalLock == true || catLocked, null), "r${r.id}", Long.MAX_VALUE, ask = true)) return@launch
             }
-            player.playRecording(location, r.positionMs)
+            val headers = if (r.serverId == null) emptyMap() else c.serverRecorder.headers(r) ?: run {
+                c.recordings.prompt.value = dev.blune.tellie.recording.Prompt.Notice(r.title, res = R.string.v13_dis_no_key)
+                return@launch
+            }
+            player.playRecording(location, r.positionMs, headers)
             push(Screen.Player(r.title, live = false, recordingId = r.id))
         }
     }
@@ -323,7 +327,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A blank [name] keeps the automatic one: the URL's host. */
     fun save(type: ProviderType, url: String, username: String, password: String, epgUrls: String, userAgent: String, editing: ProviderEntity? = null, name: String = "") {
-        val trimmed = url.trim().trimEnd('/')
+        val trimmed = if (type == ProviderType.DISPATCHARR && url.isNotBlank()) dev.blune.tellie.data.source.dispatcharrBase(url) else url.trim().trimEnd('/')
         if (Uri.parse(trimmed).host.isNullOrEmpty()) {
             form.value = FormState(error = str(R.string.set_b_enter_full_url))
             return
@@ -332,8 +336,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             form.value = FormState(error = str(R.string.set_b_enter_mac_pairs))
             return
         }
-        val login = username.trim().ifEmpty { null }?.let { if (type == ProviderType.STALKER) it.uppercase() else it }
-        val pass = password.ifEmpty { null }
+        // A Dispatcharr playlist has no user name: its login is the API key alone.
+        val login = username.trim().ifEmpty { null }?.takeIf { type != ProviderType.DISPATCHARR }?.let { if (type == ProviderType.STALKER) it.uppercase() else it }
+        val pass = (if (type == ProviderType.DISPATCHARR) password.trim() else password).ifEmpty { null }
         val agent = userAgent.trim().ifEmpty { null }
         if (editing != null) {
             saveEdit(editing, editing.copy(name = name.trim().ifEmpty { Uri.parse(trimmed).host ?: editing.name }, url = trimmed, username = login, password = pass, userAgent = agent))
@@ -356,6 +361,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 c.providerRepository.setActive(id)
                 hasProvider = true
                 EpgRefreshWorker.runNow(getApplication())
+                sayWhereItRecords(entity)
                 show { it.copy(busy = false, load = null, result = r, countries = countries, providerId = id) }
                 if (countries.size < 2) chooseCountries(null)
             } catch (e: Exception) {
@@ -365,6 +371,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 android.util.Log.w("AppViewModel", "Add ${type.name} playlist failed", e) // for Send logs on the form
                 show { FormState(error = loadError(e)) }
             }
+        }
+    }
+
+    /** Tries a Dispatcharr API key, so that a wrong one is found now and not when something fails to record. */
+    private fun sayWhereItRecords(p: ProviderEntity) {
+        if (p.type != ProviderType.DISPATCHARR) return
+        viewModelScope.launch {
+            val res = if (p.password.isNullOrBlank()) R.string.v13_dis_box_records else when (c.dispatcharrApi(p).check()) {
+                dev.blune.tellie.data.source.DispatcharrAccess.OK -> R.string.v13_dis_ready
+                dev.blune.tellie.data.source.DispatcharrAccess.KEY_REFUSED -> R.string.v13_dis_key_refused
+                dev.blune.tellie.data.source.DispatcharrAccess.NO_RECORDINGS -> R.string.v13_dis_no_recordings
+                dev.blune.tellie.data.source.DispatcharrAccess.UNREACHABLE -> R.string.v13_dis_unreachable
+            }
+            c.recordings.prompt.value = dev.blune.tellie.recording.Prompt.Notice(p.name, res = res)
         }
     }
 
@@ -486,6 +506,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val r = c.providerRepository.syncNow(new.id, onStage = { s -> show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) } })
                 show { it.copy(busy = false, load = null, result = r) }
+                sayWhereItRecords(new)
                 // Not waited for (seconds on a big playlist, with every line ticked), and its failure isn't the edit's.
                 viewModelScope.launch {
                     try { c.epgMatcher.rematch(new.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("AppViewModel", "Guide match after an edit failed", e) }

@@ -292,7 +292,7 @@ public partial class SettingsView : UserControl, ITvPage
                     var description = ((StackPanel)((DockPanel)row.Content).Children[^1]).Children.OfType<TextBlock>().Last();
                     Follow(item, description);
                 }
-                Row("Add Playlist", "An Xtream login, M3U, Stalker portal, or a Jellyfin or Emby server", null, () => _lists.NewCommand.Execute(null));
+                Row("Add Playlist", "An Xtream login, M3U, Stalker portal, or a Dispatcharr, Jellyfin or Emby server", null, () => _lists.NewCommand.Execute(null));
                 Heading("Updating");
                 Row("Update All Now", "Download every playlist again", null, () => _ = _lists.RefreshAllCommand.ExecuteAsync(null));
                 Numbers("Update Playlists Every", "How often every playlist downloads again in the background", new[] { 0, 6, 12, 24, 48, 72, 168 },

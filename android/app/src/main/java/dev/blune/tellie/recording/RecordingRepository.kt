@@ -38,6 +38,8 @@ class RecordingRepository(
     private val watching: () -> Boolean,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Dispatcharr playlists with a key record on the server. */
+    val server: ServerRecorder? = null,
 ) {
     private val dao = db.recordingDao()
     val prompt = MutableStateFlow<Prompt?>(null)
@@ -67,7 +69,16 @@ class RecordingRepository(
         val t = now()
         val r = row(ch, displayName, s, current?.title ?: "Live recording", current?.desc, t,
             current?.let { it.stop + s.endLateMin * MIN } ?: (t + NO_GUIDE_CAP), current?.start) // its start ties it to the programme, so the guide marks it at once
+        if (onServer(ch, r, R.string.vod_rec_notice_recording, listOf(r.title), quiet = false) != null) return
         startNow(r, displayName)
+    }
+
+    /** Null = this box is to record [r]. Otherwise the server's job: true if it took it, false (said) if it could not. */
+    private suspend fun onServer(ch: ChannelEntity, r: RecordingEntity, res: Int, args: List<Any>, quiet: Boolean): Boolean? {
+        val s = server ?: return null
+        return try {
+            if (s.record(r, ch) == null) null else true.also { if (!quiet) prompt.value = Prompt.Notice(r.title, res = res, args = args) }
+        } catch (e: ServerRecordError) { if (!quiet) prompt.value = Prompt.Notice(r.title, res = e.resId); false }
     }
 
     /** A programme already shown, saved from catch-up now (#103). Uses a connection like Record now. */
@@ -100,21 +111,38 @@ class RecordingRepository(
     suspend fun schedule(ch: ChannelEntity, displayName: String, p: GuideProgramme, quiet: Boolean = false) {
         val s = settings()
         val new = row(ch, displayName, s, p.title, p.desc, maxOf(p.start - s.startEarlyMin * MIN, now()), p.stop + s.endLateMin * MIN, p.start)
-        val (r, changed) = trimBackToBack(new, dao.onChannel(ch.id, listOf(RecStatus.SCHEDULED, RecStatus.RECORDING)))
+        if (onServer(ch, new, R.string.vod_rec_notice_scheduled, listOf(p.title, dayDate(p.start), clockTime(p.start)), quiet) != null) return
+        val (r, changed) = trimBackToBack(new, dao.onChannel(ch.id, listOf(RecStatus.SCHEDULED, RecStatus.RECORDING)).filter { it.serverId == null })
         changed.forEach { dao.update(it) }
         arm(r.copy(id = dao.insert(r)))
         if (!quiet) prompt.value = Prompt.Notice("Scheduled ${p.title}, ${dayDate(p.start)} ${clockTime(p.start)}", res = R.string.vod_rec_notice_scheduled, args = listOf(p.title, dayDate(p.start), clockTime(p.start)))
     }
 
     /** A scheduled recording: forgotten (row and alarms). */
-    suspend fun cancel(id: Long) { disarm(id); dao.get(id)?.let { onCancelled(it) }; dao.delete(id) }
+    suspend fun cancel(id: Long) {
+        val r = dao.get(id)
+        if (r?.serverId != null) { removeOnServer(r); return }
+        disarm(id); r?.let { onCancelled(it) }; dao.delete(id)
+    }
+
+    private suspend fun removeOnServer(r: RecordingEntity) {
+        try { server?.remove(r) ?: dao.delete(r.id) } catch (e: ServerRecordError) { prompt.value = Prompt.Notice(r.title, res = e.resId) }
+    }
 
     /** A running recording: the service stops it and keeps what was saved. */
-    fun stop(id: Long) = stopService(id)
+    fun stop(id: Long) {
+        if (id in running.value) { stopService(id); return }
+        scope.launch {
+            val r = dao.get(id)
+            if (r?.serverId == null) { stopService(id); return@launch }
+            try { server?.stop(r) } catch (e: ServerRecordError) { prompt.value = Prompt.Notice(r.title, res = e.resId) }
+        }
+    }
 
     /** A finished one: its file (via [deleteFile]) and row. Running ones are stopped first by the UI (Stop recording). */
     suspend fun delete(id: Long, deleteFile: suspend (RecordingEntity) -> Unit) {
         val r = dao.get(id) ?: return
+        if (r.serverId != null) return removeOnServer(r) // its location is the server's, not a file here
         if (r.status == RecStatus.SCHEDULED) return cancel(id)
         if (r.location != null) runCatching { deleteFile(r) }
         dao.delete(id)
@@ -199,7 +227,7 @@ class RecordingRepository(
 
     /** Recording switched off: scheduled ones are forgotten, running ones stop and keep what they saved. */
     suspend fun turnOff() {
-        dao.withStatus(RecStatus.SCHEDULED).forEach { cancel(it.id) }
+        dao.withStatus(RecStatus.SCHEDULED).filter { it.serverId == null }.forEach { cancel(it.id) } // the server's own go on
         running.value.keys.forEach(stopService)
     }
 

@@ -4,8 +4,9 @@ import dev.blune.tellie.data.repo.GuideProgramme
 import java.text.Normalizer
 
 /** Record every showing of a title on one channel (series), or anything with some text in its title or description (keyword). */
-data class RecordingRule(val keyword: Boolean, val text: String, val channelId: Long? = null) {
-    fun encode() = "${if (keyword) "K" else "S"}\t${channelId ?: ""}\t$text"
+/** [server] = kept as a series rule on a Dispatcharr server, which makes its recordings: never scheduled on this box. */
+data class RecordingRule(val keyword: Boolean, val text: String, val channelId: Long? = null, val server: Boolean = false) {
+    fun encode() = "${if (server) "D" else if (keyword) "K" else "S"}\t${channelId ?: ""}\t$text"
 
     fun matches(channel: Long, title: String, desc: String?): Boolean {
         val wanted = normaliseTitle(text)
@@ -16,7 +17,7 @@ data class RecordingRule(val keyword: Boolean, val text: String, val channelId: 
 
     companion object {
         fun decode(s: String): RecordingRule? = s.split('\t', limit = 3).takeIf { it.size == 3 && it[2].isNotBlank() }
-            ?.let { (kind, channel, text) -> RecordingRule(kind == "K", text, channel.toLongOrNull()) }
+            ?.let { (kind, channel, text) -> RecordingRule(kind == "K", text, channel.toLongOrNull(), kind == "D") }
     }
 }
 

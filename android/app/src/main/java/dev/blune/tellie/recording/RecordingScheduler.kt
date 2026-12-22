@@ -12,7 +12,8 @@ data class Rearm(val arm: List<RecordingEntity>, val startNow: List<RecordingEnt
                  val orphaned: List<RecordingEntity>)
 
 /** [running]: ids a live job is recording; a RECORDING row without one was cut off by the app closing. */
-fun planOnRearm(rows: List<RecordingEntity>, now: Long, running: Set<Long>): Rearm {
+fun planOnRearm(all: List<RecordingEntity>, now: Long, running: Set<Long>): Rearm {
+    val rows = all.filter { it.serverId == null } // the server records its own whether or not this box is on
     val scheduled = rows.filter { it.status == RecStatus.SCHEDULED }
     return Rearm(
         arm = scheduled.filter { it.scheduledStart > now },

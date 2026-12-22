@@ -15,7 +15,7 @@ private const val MOST_AT_ONCE = 50
 /** Schedules what the recording rules find in the next seven days of guide; returns how many were new. */
 suspend fun applyRecordingRules(c: AppContainer): Int = running.withLock {
     val s = c.settings.settings.first()
-    val rules = s.recordingRules.mapNotNull(RecordingRule::decode)
+    val rules = s.recordingRules.mapNotNull(RecordingRule::decode).filterNot { it.server }
     if (!s.recordingOn || rules.isEmpty()) return 0
     val now = System.currentTimeMillis()
     val ids = rules.mapNotNullTo(HashSet()) { it.channelId }
@@ -39,4 +39,28 @@ suspend fun applyRecordingRules(c: AppContainer): Int = running.withLock {
         c.recordings.schedule(ch, ch.displayName(strip), programme, quiet = true)
     }
     plan.size
+}
+
+/** Keeps a new rule: a series picked on a Dispatcharr channel is the server's to watch for. Returns how many it scheduled. */
+suspend fun addRecordingRule(c: AppContainer, rule: RecordingRule): Int {
+    val ch = rule.channelId?.takeIf { !rule.keyword }?.let { c.db.channelDao().get(it) }
+    val onServer = ch != null && c.serverRecorder.seriesRule(ch, rule.text)
+    c.settings.update { it.copy(recordingRules = it.recordingRules + rule.copy(server = onServer).encode()) }
+    if (!onServer) return applyRecordingRules(c)
+    c.serverRecorder.syncAll()
+    return c.db.recordingDao().serverRows().count { it.providerId == ch!!.providerId && it.status == RecStatus.SCHEDULED && normaliseTitle(it.title) == normaliseTitle(rule.text) }
+}
+
+/** Removes a rule as it is stored, on the server too when it is kept there. */
+suspend fun removeRecordingRule(c: AppContainer, stored: String) {
+    val rule = RecordingRule.decode(stored)
+    if (rule?.server == true) {
+        val ch = rule.channelId?.let { c.db.channelDao().get(it) }
+        try { if (ch != null) c.serverRecorder.removeSeriesRule(ch, rule.text) } catch (e: ServerRecordError) {
+            c.recordings.prompt.value = Prompt.Notice(rule.text, res = e.resId)
+            return
+        }
+    }
+    c.settings.update { it.copy(recordingRules = it.recordingRules - stored) }
+    if (rule?.server == true) c.serverRecorder.syncAll()
 }
