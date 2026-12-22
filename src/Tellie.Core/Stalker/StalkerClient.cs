@@ -123,12 +123,14 @@ public sealed class StalkerClient
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _endpoint, _token;
 
-    public string Base { get; }
+    /// <summary>Where the portal is: the typed address, or where that one forwards to.</summary>
+    public string Base { get; private set; }
     public string Agent { get; }
+    private readonly string _typed;
 
     public StalkerClient(HttpClient http, string portalUrl, StalkerLogin login, string? userAgent)
     {
-        _http = http; _login = login; Base = StalkerAddress.Base(portalUrl);
+        _http = http; _login = login; _typed = (portalUrl ?? "").Trim(); Base = StalkerAddress.Base(portalUrl!);
         Agent = string.IsNullOrWhiteSpace(userAgent) ? MagAgent : userAgent;
     }
 
@@ -171,9 +173,46 @@ public sealed class StalkerClient
         finally { _gate.Release(); }
     }
 
+    private sealed class NoPortal(string message) : Exception(message);
+
     private async Task<(string Endpoint, string Token)> HandshakeAsync(CancellationToken ct)
     {
         if (!Uri.TryCreate(Base, UriKind.Absolute, out _)) throw new StalkerException("Enter the portal address, for example http://portal.example.com/c/");
+        try { return await HandshakeAtAsync(ct).ConfigureAwait(false); }
+        catch (NoPortal none)
+        {
+            if (await ForwardedToAsync(ct).ConfigureAwait(false) is not { } to) throw new StalkerException(none.Message);
+            Base = to;
+            try { return await HandshakeAtAsync(ct).ConfigureAwait(false); }
+            catch (NoPortal again) { throw new StalkerException(again.Message); }
+        }
+    }
+
+    /// <summary>
+    /// The portal root a web forwarder sends the typed address to, when that is somewhere else: forwarders answer every path
+    /// with the real portal's start page, so only its final address tells where the portal is.
+    /// </summary>
+    private async Task<string?> ForwardedToAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, _typed);
+            req.Headers.TryAddWithoutValidation("User-Agent", Agent);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(RequestTimeout);
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            if (resp.RequestMessage?.RequestUri is not { } end) return null;
+            var page = end.GetLeftPart(UriPartial.Path);
+            if (end.Segments.Length > 0 && end.Segments[^1].Contains('.')) page = page[..(page.LastIndexOf('/') + 1)]; // index.html and the like
+            var to = StalkerAddress.Base(page);
+            return string.Equals(to, Base, StringComparison.OrdinalIgnoreCase) ? null : to;
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or UriFormatException) { return null; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+    }
+
+    private async Task<(string Endpoint, string Token)> HandshakeAtAsync(CancellationToken ct)
+    {
         Exception? last = null;
         foreach (var path in new[] { "/portal.php", "/server/load.php", "/stalker_portal/server/load.php" })
         {
@@ -189,7 +228,7 @@ public sealed class StalkerClient
         }
         throw last is HttpRequestException { StatusCode: null } net
             ? new StalkerException("Couldn't reach the portal: " + net.Message)
-            : new StalkerException("No Stalker portal found at " + Base);
+            : new NoPortal("No Stalker portal found at " + Base);
     }
 
     private async Task ProfileAsync(string ep, string tok, CancellationToken ct)
@@ -206,11 +245,16 @@ public sealed class StalkerClient
                 ("device_id", id), ("device_id2", _login.DeviceId2 ?? id), ("signature", ""), ("auth_second_step", "1"), ("hw_version", "1.7-BD-00"), ("not_valid_token", "0"),
             }, ReadJs, ct).ConfigureAwait(false);
         }
-        catch (Expired) { throw new StalkerException("The portal didn't accept this MAC address."); }
-        if (js.ValueKind != JsonValueKind.Object) throw new StalkerException("The portal didn't accept this MAC address.");
+        catch (Expired) { throw new StalkerException("The portal didn't accept this MAC address." + IdsHint()); }
+        if (js.ValueKind != JsonValueKind.Object) throw new StalkerException("The portal didn't accept this MAC address." + IdsHint());
         var message = Field(js, "block_msg") ?? (Field(js, "id") == null ? Field(js, "msg") : null);
-        if (message != null) throw new StalkerException("Portal: " + message);
+        if (message == null) return;
+        message = Regex.Replace(Regex.Replace(message, "<[^>]*>", " "), @"\s+", " ").Trim();
+        throw new StalkerException("Portal: " + (_login.Serial == null ? message.TrimEnd('.') + "." + IdsHint() : message));
     }
+
+    /// <summary>Added to a refusal when no serial number was typed: many portals tie the MAC address to one.</summary>
+    private string IdsHint() => _login.Serial != null ? "" : " Many portals also need the box's serial number and device ID: add them to the playlist.";
 
     private static Task<JsonElement> ReadJs(HttpContent body, CancellationToken ct) => ReadJsCore(body, ct);
 
@@ -379,9 +423,19 @@ public sealed class StalkerClient
         }
         catch (HttpRequestException) { }
         var fallback = CmdUrl(link.Cmd) is { } u && !u.Contains("localhost", StringComparison.OrdinalIgnoreCase) ? u : null; // some portals' cmd already is the stream
-        return CmdUrl(js.ValueKind == JsonValueKind.Object ? Field(js, "cmd") : null) ?? fallback
+        var given = CmdUrl(js.ValueKind == JsonValueKind.Object ? Field(js, "cmd") : null);
+        return (given != null ? WithStreamId(given, link.Cmd) : null) ?? fallback
             ?? throw new StalkerException("The portal didn't give a stream link for this item.");
     }
+
+    /// <summary>
+    /// Some portals' create_link answers with the stream number left out (…live.php?mac=…&amp;stream=&amp;…), which their own
+    /// server then refuses (HTTP 405): the number is in the channel's cmd.
+    /// </summary>
+    public static string WithStreamId(string url, string cmd) =>
+        Regex.Match(cmd, @"[?&]stream=([^&\s]+)") is { Success: true } id
+            ? Regex.Replace(url, @"([?&]stream=)(?=&|$)", m => m.Groups[1].Value + id.Groups[1].Value)
+            : url;
 
     // ---- reading helpers ----------------------------------------------------------------------------------------
 

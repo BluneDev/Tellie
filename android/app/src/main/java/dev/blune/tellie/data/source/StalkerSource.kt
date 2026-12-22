@@ -85,13 +85,14 @@ private const val MAG_AGENT = "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit
 
 /** One portal session: finds the endpoint, handshakes, and handshakes again once when the token stops working. */
 class StalkerClient(
-    portalUrl: String,
+    private val portalUrl: String,
     private val login: StalkerLogin,
     private val http: OkHttpClient,
     userAgent: String?,
     private val json: Json = Json { ignoreUnknownKeys = true; isLenient = true },
 ) {
-    val base = portalBase(portalUrl)
+    /** Where the portal is: the typed address, or where that one forwards to. */
+    @Volatile var base = portalBase(portalUrl); private set
     val agent = userAgent ?: MAG_AGENT
     private val mutex = Mutex()
     private var endpoint: String? = null
@@ -123,6 +124,27 @@ class StalkerClient(
 
     private suspend fun handshake(): Pair<String, String> {
         if (base.toHttpUrlOrNull() == null) throw StalkerException("Enter the portal address, e.g. http://portal.example.com/c/", R.string.set_b_st_enter_address)
+        return try { handshakeAt(base) } catch (e: StalkerException) {
+            if (e.resId != R.string.set_b_st_none_found) throw e
+            val to = forwardedTo() ?: throw e
+            base = to
+            handshakeAt(to)
+        }
+    }
+
+    /**
+     * The portal root a web forwarder sends [portalUrl] to, when that is somewhere else: forwarders answer every path with
+     * the real portal's start page, so only its final address tells where the portal is.
+     */
+    private suspend fun forwardedTo(): String? = withContext(Dispatchers.IO) {
+        try {
+            val end = http.newCall(Request.Builder().url(portalUrl.trim()).header("User-Agent", agent).build()).execute().use { it.request.url }
+            val page = end.newBuilder().query(null).fragment(null).apply { if ('.' in end.pathSegments.last()) setPathSegment(end.pathSize - 1, "") }.build()
+            portalBase(page.toString()).takeIf { it != base }
+        } catch (e: IOException) { null } catch (e: IllegalArgumentException) { null }
+    }
+
+    private suspend fun handshakeAt(base: String): Pair<String, String> {
         var last: Exception? = null
         for (path in listOf("/portal.php", "/server/load.php", "/stalker_portal/server/load.php")) {
             val ep = base + path
@@ -144,7 +166,11 @@ class StalkerClient(
                 "device_id" to id, "device_id2" to (login.deviceId2 ?: id), "signature" to "", "auth_second_step" to "1", "hw_version" to "1.7-BD-00", "not_valid_token" to "0"))
         } catch (e: Expired) { throw StalkerException("The portal didn't accept this MAC address", R.string.set_b_st_mac) }
         val o = js as? JsonObject ?: throw StalkerException("The portal didn't accept this MAC address", R.string.set_b_st_mac)
-        (o.str("block_msg") ?: o.str("msg").takeIf { o.str("id") == null })?.let { throw StalkerException("Portal: $it", R.string.set_b_st_portal_says, listOf(it)) }
+        (o.str("block_msg") ?: o.str("msg").takeIf { o.str("id") == null })?.let { raw ->
+            val said = raw.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
+            // Refused with no serial number typed: many portals tie the MAC address to one.
+            throw StalkerException("Portal: $said", if (login.serial.isNullOrBlank()) R.string.set_b_st_portal_says_ids else R.string.set_b_st_portal_says, listOf(said))
+        }
     }
 
     private suspend fun request(ep: String, tok: String?, params: List<Pair<String, String>>): JsonElement = request(ep, tok, params, ::readJs)
@@ -229,7 +255,7 @@ class StalkerClient(
                 "forced_storage" to "undefined", "disable_ad" to "0", "download" to "0")
         } catch (e: StalkerException) { throw e } catch (e: IOException) { null }
         val fallback = cmdUrl(link.cmd)?.takeIf { "localhost" !in it } // some portals' cmd is already the stream
-        return cmdUrl((js as? JsonObject)?.str("cmd")) ?: fallback ?: throw StalkerException("The portal didn't give a stream link for this item", R.string.set_b_st_no_link)
+        return cmdUrl((js as? JsonObject)?.str("cmd"))?.let { withStreamId(it, link.cmd) } ?: fallback ?: throw StalkerException("The portal didn't give a stream link for this item", R.string.set_b_st_no_link)
     }
 }
 
@@ -402,6 +428,13 @@ class StalkerSource(
     }
 
     override fun epgUrls() = emptyList<String>() // Stalker has no XMLTV link; users add one in TV guide settings
+}
+
+/** Some portals' create_link answers with the stream number left out (`…&stream=&…`), which their server then refuses
+ *  (HTTP 405): the number is in the channel's own [cmd]. */
+internal fun withStreamId(url: String, cmd: String): String {
+    val id = Regex("[?&]stream=([^&\\s]+)").find(cmd)?.groupValues?.get(1) ?: return url
+    return Regex("([?&]stream=)(?=&|$)").replace(url) { it.groupValues[1] + id }
 }
 
 /** Resolves saved `stalker://` links at play or record time, keeping one portal session per playlist. */

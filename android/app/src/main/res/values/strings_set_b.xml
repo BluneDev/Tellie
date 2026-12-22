@@ -334,6 +334,7 @@
     <string name="set_b_st_none_found">No Stalker portal found at %1$s</string>
     <string name="set_b_st_mac">The portal didn\'t accept this MAC address</string>
     <string name="set_b_st_portal_says">Portal: %1$s</string>
+    <string name="set_b_st_portal_says_ids">Portal: %1$s. Many portals also need the box\'s serial number and device ID: add them to the playlist.</string>
     <string name="set_b_st_no_link">The portal didn\'t give a stream link for this item</string>
     <string name="set_b_st_removed">This playlist was removed</string>
     <string name="set_b_xt_request_failed">Xtream request failed: HTTP %1$d %2$s</string>

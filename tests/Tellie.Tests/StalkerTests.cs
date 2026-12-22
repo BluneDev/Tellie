@@ -203,12 +203,43 @@ public class StalkerPortalTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
     }
 
+    /// <summary>A web forwarder: every address on it ends up on the real portal's start page.</summary>
+    private sealed class Forwarder : HttpMessageHandler
+    {
+        public readonly Portal Real = new();
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            if (req.RequestUri!.Host != "go.example.com") return new HttpMessageInvoker(Real, disposeHandler: false).SendAsync(req, ct);
+            // What following the redirect leaves behind: the answer, and the address it finally came from.
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("<html>portal</html>"), RequestMessage = new HttpRequestMessage(HttpMethod.Get, "http://real.example.com:8080/c/index.html?x=1") });
+        }
+    }
+
+    [Fact]
+    public async Task A_portal_behind_a_forwarding_address_is_found()
+    {
+        var web = new Forwarder();
+        var client = new StalkerClient(new HttpClient(web), "http://go.example.com/tv", new StalkerLogin("00:1A:79:AA:BB:CC"), null);
+        await client.CallAsync(default, ("type", "itv"), ("action", "get_genres"));
+        Assert.Equal("http://real.example.com:8080", client.Base);
+        Assert.Equal(1, web.Real.Handshakes);
+    }
+
+    [Theory]
+    [InlineData("http://h/play/live.php?mac=m&stream=&extension=ts", "ffmpeg http://localhost/play/live.php?stream=4521&extension=ts", "http://h/play/live.php?mac=m&stream=4521&extension=ts")]
+    [InlineData("http://h/live.php?stream=", "ffmpeg http://x/ch?stream=7", "http://h/live.php?stream=7")]
+    [InlineData("http://h/live.php?stream=9&a=1", "ffmpeg http://x/ch?stream=7", "http://h/live.php?stream=9&a=1")]
+    [InlineData("http://h/live.php?stream=", "ffmpeg http://x/ch/101", "http://h/live.php?stream=")]
+    public void A_stream_number_the_portal_left_out_comes_from_the_channel(string given, string cmd, string expected) =>
+        Assert.Equal(expected, StalkerClient.WithStreamId(given, cmd));
+
     [Fact]
     public async Task A_portal_message_in_the_profile_is_shown()
     {
         var client = new StalkerClient(new HttpClient(new Blocked()), "http://portal.example.com", new StalkerLogin("00:1A:79:AA:BB:CC"), null);
         var e = await Assert.ThrowsAsync<StalkerException>(() => client.CallAsync(default, ("type", "itv"), ("action", "get_genres")));
-        Assert.Equal("Portal: Account suspended", e.Message);
+        Assert.StartsWith("Portal: Account suspended. Many portals also need the box's serial number and device ID", e.Message);
     }
 
     private sealed class Blocked : HttpMessageHandler
