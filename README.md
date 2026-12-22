@@ -109,7 +109,14 @@ modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own 
 still being tested: releases are tagged `android-vX.Y.Z` and the file is `tellie-tv.apk`. See `android/README.md` to build it.
 
 ## Linux
-A Linux version (`src/Tellie.App.Linux`, Avalonia) is in development. It is not released: there is no download until it looks and works as well as the Windows app.
+A Linux version (`src/Tellie.App.Linux`, Avalonia) is in development. It is not a finished release yet: it has had little testing on real Linux desktops, and may not look or work as well as the Windows app.
+
+To try the test build, download [Tellie-x86_64.AppImage (0.1.0-test5)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test5/Tellie-x86_64.AppImage), then:
+
+    chmod +x Tellie-x86_64.AppImage
+    ./Tellie-x86_64.AppImage
+
+VLC is inside it, so there is nothing else to install. It needs X11 or XWayland (KDE and GNOME have it).
 
 ## Build
 Requires the .NET 10 SDK on Windows 10/11.
