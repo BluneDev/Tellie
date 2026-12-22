@@ -111,7 +111,7 @@ still being tested: releases are tagged `android-vX.Y.Z` and the file is `tellie
 ## Linux
 A Linux version (`src/Tellie.App.Linux`, Avalonia) is in development. It is not a finished release yet: it has had little testing on real Linux desktops, and may not look or work as well as the Windows app.
 
-To try the test build, download [Tellie-x86_64.AppImage (0.1.0-test5)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test5/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
+To try the test build, download [Tellie-x86_64.AppImage (0.1.0-test6)](https://github.com/BluneDev/Tellie/releases/download/linux-v0.1.0-test6/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
 
 If nothing happens, or it says you don't have permission, allow it to run: right-click it, choose Properties, and tick the option to make it executable (under Permissions). Or in a terminal, in the folder where you saved it:
 
