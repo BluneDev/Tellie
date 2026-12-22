@@ -46,7 +46,7 @@ Pick the download for your system.
 
 **TV guide** (Blue)
 
-<img src="screenshots/guide.jpg" alt="TV guide with a live channel playing above it" width="100%">
+<img src="screenshots/guide-2.jpg" alt="TV guide with a live channel playing above it" width="100%">
 
 **Player** (Red)
 
@@ -58,19 +58,19 @@ Pick the download for your system.
 
 **Movies** (Ocean)
 
-<img src="screenshots/movies.jpg" alt="Film posters, with the film being watched playing on at the top right" width="100%">
+<img src="screenshots/movies-2.jpg" alt="Film posters, with the film being watched playing on at the top right" width="100%">
 
 **Film page** (Black)
 
-<img src="screenshots/film.jpg" alt="A film's page with its story, cast, resume button and more like it" width="100%">
+<img src="screenshots/film-2.jpg" alt="A film's page with its story, cast, resume button and more like it" width="100%">
 
 **Series** (Green)
 
-<img src="screenshots/series.jpg" alt="Series posters in rows, with the chosen one's details above" width="100%">
+<img src="screenshots/series-2.jpg" alt="Series posters in rows, with the chosen one's details above" width="100%">
 
 **Episodes** (Midnight)
 
-<img src="screenshots/episodes.jpg" alt="A series' page with its seasons and episodes" width="100%">
+<img src="screenshots/episodes-2.jpg" alt="A series' page with its seasons and episodes" width="100%">
 
 **Recordings** (Slate)
 
