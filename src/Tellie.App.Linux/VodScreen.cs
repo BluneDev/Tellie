@@ -42,6 +42,10 @@ public sealed class VodScreen : Panel, ITvPage
     private string? _backdropShown;
     private readonly Border _backdropSide = new(), _backdropBottom = new();
     private readonly Panel _browse = new(), _detail = new() { IsVisible = false }, _rail = new() { IsVisible = false };
+    // A film or an episode that was backed out of plays on top right, as live TV does in the guide.
+    private readonly Panel _preview = new() { Width = 464, Height = 261, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), IsVisible = false };
+    private readonly TextBlock _previewKind = new() { FontSize = 10, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+    private PlaybackService? _playback;
     private readonly Button _sizePill, _sortPill, _categoryPill, _resumePill, _backPill, _detailBack;
     private readonly TextBox _search = new() { FontSize = 13, CornerRadius = new CornerRadius(13), Padding = new Thickness(28, 2, 10, 2), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBlock _searchHint = Tv.Muted("", 13);
@@ -84,6 +88,7 @@ public sealed class VodScreen : Panel, ITvPage
         _backdrop.Children.Add(_backdropImage); _backdrop.Children.Add(_backdropSide); _backdrop.Children.Add(_backdropBottom);
         _backdrop.ClipToBounds = true;
         Children.Add(_backdrop);
+        BuildPreview();
 
         Button Pill(Action click, Thickness margin)
         {
@@ -289,7 +294,58 @@ public sealed class VodScreen : Panel, ITvPage
         var label = _vm.ResumeLabel ?? "";
         _resumePill.Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
         ToolTip.SetTip(_resumePill, label);
-        _resumePill.IsVisible = label.Length > 0;
+        _resumePill.IsVisible = label.Length > 0 && _playback?.IsOnDemand != true; // it would lie over the picture of what is playing
+    }
+
+    internal bool PreviewShown => _preview.IsVisible;
+
+    private void BuildPreview()
+    {
+        _playback = Service<PlaybackService>();
+        if (_playback == null || Service<Tellie.Playback.PlayerService>() is not { } engine) return;
+
+        static LinearGradientBrush Fade(RelativePoint to, double clear, double solid, bool fromClear)
+        {
+            var b = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = to };
+            b.GradientStops.Add(new GradientStop(fromClear ? Colors.Transparent : Colors.Black, fromClear ? clear : solid));
+            b.GradientStops.Add(new GradientStop(fromClear ? Colors.Black : Colors.Transparent, fromClear ? solid : clear));
+            return b;
+        }
+        var right = new RelativePoint(1, 0, RelativeUnit.Relative);
+        var bottom = new Border { Child = new VideoImage(engine), OpacityMask = Fade(new RelativePoint(0, 1, RelativeUnit.Relative), 1, 0.6, false) };
+        var side = new Border { Child = bottom, OpacityMask = Fade(right, 0, 0.45, true) };
+        var shade = new Avalonia.Controls.Shapes.Rectangle { Height = 96, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, OpacityMask = Fade(right, 0, 0.45, true) };
+        shade.Brush(Avalonia.Controls.Shapes.Shape.FillProperty, "TvTopShade");
+
+        var icon = new Avalonia.Controls.Shapes.Path { Width = 8, Height = 8, Stretch = Stretch.Uniform, Fill = Brushes.White, Data = Geometry.Parse(Icons.Stop) };
+        var stop = new Border { Width = 18, Height = 14, Margin = new Thickness(5, 0, -3, 0), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Child = icon };
+        ToolTip.SetTip(stop, "Stop");
+        stop.PointerReleased += (_, e) => { e.Handled = true; _playback.Stop(); }; // handled: the picture below opens full screen
+        var badge = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 100, 30, 0),
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 3), Background = new SolidColorBrush(Color.Parse("#99000000")), Child = Tv.Row(_previewKind, stop),
+        };
+        _preview.Children.Add(side); _preview.Children.Add(shade); _preview.Children.Add(badge);
+        _preview.PointerReleased += (_, e) => { if (!e.Handled) Service<IPlayerHost>()?.ShowFull(); };
+        Children.Add(_preview);
+
+        void Changed(NowPlaying? now) => Ui.Post(ShowPlaying);
+        AttachedToVisualTree += (_, _) => { _playback.NowPlayingChanged += Changed; ShowPlaying(); };
+        DetachedFromVisualTree += (_, _) => _playback.NowPlayingChanged -= Changed;
+    }
+
+    /// <summary>The picture top right while a film or an episode plays on; the rows then start below it.</summary>
+    private void ShowPlaying()
+    {
+        var playing = _playback?.IsOnDemand == true;
+        _preview.IsVisible = playing;
+        _backdrop.IsVisible = !playing;
+        _previewKind.Text = _playback?.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES";
+        _listArea.Margin = new Thickness(42, playing ? 240 : 188, 0, 0); // the first heading lies over the picture's faded foot
+        ShowResume();
+        PadRows();
+        FillVisibleRows();
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------

@@ -46,7 +46,7 @@ public sealed class LiveScreen : Panel, ITvPage
     private readonly LogoImage _heroLogo = new() { DecodeWidth = 200 };
     private readonly TextBlock _heroTitle = new() { FontSize = 31, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly WrapPanel _heroMeta = new() { Margin = new Thickness(0, 2, 0, 0), MinHeight = 17 };
-    private readonly TextBlock _heroText = new() { FontSize = 14, LineHeight = 19, MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
+    private readonly TextBlock _heroText = new() { FontSize = 14, LineHeight = 19, MinHeight = 38, MaxLines = 2, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
     private readonly Panel _progressTrack = new() { Width = 210, Height = 2.5, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 9, 0, 0) };
     private readonly Rectangle _progressFill = new() { HorizontalAlignment = HorizontalAlignment.Left };
 
@@ -106,6 +106,8 @@ public sealed class LiveScreen : Panel, ITvPage
         _hint.VerticalAlignment = VerticalAlignment.Center; _hint.Margin = new Thickness(8, 0, 0, 0);
         _categoryLine.Children.Add(_categoryPill); _categoryLine.Children.Add(_hint);
         Children.Add(_categoryLine);
+        _hero.SizeChanged += (_, _) => PlaceCategoryLine();
+        _categoryLine.SizeChanged += (_, _) => PlaceCategoryLine();
 
         _guide.Margin = new Thickness(24, 240, 0, 12);
         Children.Add(_guide);
@@ -209,12 +211,22 @@ public sealed class LiveScreen : Panel, ITvPage
         var top = Math.Clamp(height - 12 - 25 - settings.GuideRows * GuideControl.RowPitch, 236, Math.Max(236, height - 12 - 25 - 4 * GuideControl.RowPitch));
         ArrangePicture(settings.ModernLayout, top);
         _guide.Margin = new Thickness(24, top, 0, 12);
-        _categoryLine.Margin = new Thickness(24, top - 20, 0, 0);
+        PlaceCategoryLine();
         _empty.Margin = new Thickness(24, top + 40, 24, 0);
         _guide.InvalidateVisual();
     }
 
     /// <summary>The picture: flush and faded into the background as in the original, or (trial look) a rounded card clear of the text.</summary>
+    /// <summary>The category and its hint sit midway between the progress line above and the guide's day below, so the two gaps match.</summary>
+    private void PlaceCategoryLine()
+    {
+        var above = _hero.Margin.Top + _hero.Bounds.Height;   // the progress line is the last thing in it
+        var below = _guide.Margin.Top + 8;                    // where the letters of "Today" begin
+        var line = _categoryLine.Bounds.Height;
+        var y = _hero.Bounds.Height > 0 && line > 0 ? Math.Round((above + below - line) / 2) : _guide.Margin.Top - 20;
+        if (_categoryLine.Margin.Top != y) _categoryLine.Margin = new Thickness(24, y, 0, 0);
+    }
+
     private void ArrangePicture(bool card, double guideTop)
     {
         var high = card ? Math.Max(150, guideTop - 48) : 300;

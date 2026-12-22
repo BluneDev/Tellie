@@ -65,6 +65,17 @@ public class Shots
         window.CaptureRenderedFrame()?.Save(Path.Combine(folder, "shots", "linux-more.png"));
         Overlay.CloseAll();
         services.GetRequiredService<Tellie.App.Services.PlaybackService>().Stop();
+
+        // A film backed out of, playing on top right of the Movies page.
+        var film = (await services.GetRequiredService<Tellie.Data.CatalogueRepository>().GetMoviesAsync(null, null, Tellie.Data.CatalogueRepository.VodSortKey.Playlist)).First();
+        vm.Selected = vm.Pages.First(p => p.Key == "movies");
+        await services.GetRequiredService<Tellie.App.Services.PlaybackService>().PlayMovieAsync(film, resume: false);
+        vm.ShowFull();
+        await Settle();
+        vm.Player.CloseCommand.Execute(null);
+        await Settle();
+        window.CaptureRenderedFrame()?.Save(Path.Combine(folder, "shots", "linux-vod-playing.png"));
+        services.GetRequiredService<Tellie.App.Services.PlaybackService>().Stop();
         window.Close();
 
         // The lock screen and the parental page, with a PIN set.

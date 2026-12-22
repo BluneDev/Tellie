@@ -766,10 +766,13 @@ public class KeepPlayingTests
         Assert.Equal("The Long Film", playback.Current?.Title);
         Assert.NotNull(window.StopButton);
         Assert.True(window.StopButton!.IsVisible);
+        var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+        Assert.True(movies.PreviewShown); // and the picture is top right on the page
         window.StopButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.Null(playback.Current);
         Assert.False(window.StopButton.IsVisible);
+        Assert.False(movies.PreviewShown);
         window.Close();
     }
 
