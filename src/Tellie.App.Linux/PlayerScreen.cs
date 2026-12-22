@@ -33,6 +33,8 @@ public sealed partial class PlayerScreen : Panel
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(15) };
     private DispatcherTimer? _bufferWait;
     private bool _shown, _active;
+    private readonly TextBlock _statsBody = new() { FontSize = 12 };
+    private readonly Border _statsPanel = new() { Background = Fill("#B0000000"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9), Margin = new Thickness(16, 70, 16, 16), IsVisible = false, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     private Point _lastPointer;
     private int _cardTicket, _infoTicket;
     private Button? _playButton, _muteButton, _recordButton, _liveButton;
@@ -204,6 +206,8 @@ public sealed partial class PlayerScreen : Panel
         Children.Add(_chrome);
         Children.Add(_zap);
         Children.Add(BuildScorePanel());
+        _statsPanel.Child = _statsBody;
+        Children.Add(_statsPanel);
         Children.Add(middle);
         Children.Add(BuildVolumePanel());
     }
@@ -216,6 +220,7 @@ public sealed partial class PlayerScreen : Panel
     public void Activate()
     {
         _active = true;
+        ShowStats();
         _refresh.Start();
         ApplyScoreboard();
         _zap.IsVisible = false;
@@ -225,6 +230,7 @@ public sealed partial class PlayerScreen : Panel
     public void Deactivate()
     {
         _active = false;
+        ShowStats();
         _refresh.Stop(); _hide.Stop(); _zapHide.Stop();
         ApplyScoreboard(); // _active is off, so this hides it and stops its updates
         _shown = false;
@@ -325,6 +331,7 @@ public sealed partial class PlayerScreen : Panel
                 _messageText.Text = _vm.Message;
                 _messagePanel.IsVisible = _vm.Message.Length > 0;
                 break;
+            case nameof(PlayerViewModel.StatsText): ShowStats(); break;
             case nameof(PlayerViewModel.IsBuffering): ShowBuffering(_vm.IsBuffering); break;
             case nameof(PlayerViewModel.PositionMs) or nameof(PlayerViewModel.LengthMs) or nameof(PlayerViewModel.CanSeek): if (_shown) UpdatePosition(); break;
             case nameof(PlayerViewModel.IsPaused) or nameof(PlayerViewModel.Muted) or nameof(PlayerViewModel.Volume) or nameof(PlayerViewModel.IsRecording) or nameof(PlayerViewModel.IsBehindLive):
@@ -545,6 +552,7 @@ public sealed partial class PlayerScreen : Panel
             new("Picture shape", Sub: AspectEntries),
             new(_vm.SleepLabel is { } left ? $"Sleep timer ({left})" : "Sleep timer", Sub: SleepEntries),
         };
+        entries.Add(new MenuEntry(_vm.StatsOn ? "Hide stats" : "Show stats", () => _vm.ToggleStats()));
         if (_vm.Playback.Sources.Count > 1) entries.Insert(0, new MenuEntry("Source", Sub: SourceEntries));
         if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
             entries.Add(new MenuEntry(RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent));
@@ -559,6 +567,12 @@ public sealed partial class PlayerScreen : Panel
         _bufferWait = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _bufferWait.Tick += (_, _) => { _bufferWait?.Stop(); if (_vm.IsBuffering) _buffering.IsVisible = true; };
         _bufferWait.Start();
+    }
+
+    private void ShowStats()
+    {
+        _statsBody.Text = _vm.StatsText;
+        _statsPanel.IsVisible = _active && _vm.StatsText.Length > 0;
     }
 
     private IReadOnlyList<MenuEntry> SourceEntries()

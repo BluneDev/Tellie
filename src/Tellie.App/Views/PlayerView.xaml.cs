@@ -65,6 +65,7 @@ public partial class PlayerView : UserControl
     public void Activate()
     {
         _active = true;
+        ShowStats();
         _refresh.Start();
         ApplyScoreboard();
         Zap.Visibility = Visibility.Collapsed;
@@ -74,6 +75,7 @@ public partial class PlayerView : UserControl
     public void Deactivate()
     {
         _active = false;
+        ShowStats();
         _refresh.Stop(); _hide.Stop(); _zapHide.Stop();
         ApplyScoreboard(); // _active is off, so this hides it and stops its updates
         _shown = false;
@@ -171,6 +173,7 @@ public partial class PlayerView : UserControl
                 MessageText.Text = _vm!.Message;
                 MessagePanel.Visibility = _vm.Message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 break;
+            case nameof(PlayerViewModel.StatsText): ShowStats(); break;
             case nameof(PlayerViewModel.IsBuffering): ShowBuffering(_vm!.IsBuffering); break;
             case nameof(PlayerViewModel.PositionMs) or nameof(PlayerViewModel.LengthMs) or nameof(PlayerViewModel.CanSeek): if (_shown) UpdatePosition(); break;
             case nameof(PlayerViewModel.IsPaused) or nameof(PlayerViewModel.Muted) or nameof(PlayerViewModel.IsRecording) or nameof(PlayerViewModel.IsBehindLive): RefreshButtons(); if (_vm!.IsPaused && _active) Show(); break;
@@ -483,6 +486,7 @@ public partial class PlayerView : UserControl
             new("Picture shape", Sub: AspectEntries),
             new(_vm.SleepLabel is { } left ? $"Sleep timer ({left})" : "Sleep timer", Sub: SleepEntries),
         };
+        entries.Add(new MenuEntry(_vm.StatsOn ? "Hide stats" : "Show stats", () => _vm?.ToggleStats()));
         if (_vm.Playback.Sources.Count > 1) entries.Insert(0, new MenuEntry("Source", Sub: SourceEntries));
         if (_vm.Playback.Current?.Kind == PlaybackKind.Live)
             entries.Add(new MenuEntry(RecentOn ? "Hide recent channels" : "Show recent channels", ToggleRecent));
@@ -499,6 +503,12 @@ public partial class PlayerView : UserControl
         _bufferWait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _bufferWait.Tick += (_, _) => { _bufferWait?.Stop(); if (_vm?.IsBuffering == true) Buffering.Visibility = Visibility.Visible; };
         _bufferWait.Start();
+    }
+
+    private void ShowStats()
+    {
+        StatsBody.Text = _vm?.StatsText ?? "";
+        StatsPanel.Visibility = _active && StatsBody.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private List<MenuEntry> SourceEntries()

@@ -356,6 +356,32 @@ public sealed class PlayerService : IDisposable
         catch (Exception ex) { _log?.LogDebug(ex, "Statistics not available"); return (0, 0); }
     }
 
+    /// <summary>What is playing, for the player's Stats panel. The bitrate is what is being read, so it is there even when the stream states none.</summary>
+    public IReadOnlyList<string> Stats()
+    {
+        var lines = new List<string>();
+        try
+        {
+            using var media = Player?.Media;
+            if (media == null) return lines;
+            foreach (var t in media.Tracks)
+            {
+                var codec = media.CodecDescription(t.TrackType, t.Codec);
+                if (t.TrackType == TrackType.Video && t.Data.Video is { Width: > 0 } v)
+                    lines.Add($"Video {v.Width}x{v.Height} {codec}" + (v.FrameRateNum > 0 && v.FrameRateDen > 0 ? $" {(double)v.FrameRateNum / v.FrameRateDen:0.##} fps" : ""));
+                else if (t.TrackType == TrackType.Audio)
+                    lines.Add($"Audio {codec} {t.Data.Audio.Channels} ch {t.Data.Audio.Rate} Hz");
+                if (t.Bitrate > 0) lines.Add($"{(t.TrackType == TrackType.Video ? "Video" : "Audio")} bitrate {t.Bitrate / 1_000_000.0:0.0} Mbit/s");
+            }
+            var s = media.Statistics;
+            // VLC counts the input rate in thousands of bytes a second.
+            lines.Add($"Measured bitrate {s.InputBitrate * 8:0.0} Mbit/s");
+            lines.Add($"Frames shown {s.DisplayedPictures}, dropped {s.LostPictures}");
+        }
+        catch (Exception ex) { _log?.LogDebug(ex, "Statistics not available"); }
+        return lines;
+    }
+
     /// <summary>Width over height of the playing picture, allowing for non-square pixels. Null until known.</summary>
     public double? SourceAspect()
     {

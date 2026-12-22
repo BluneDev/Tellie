@@ -311,6 +311,8 @@ class PlayerManager(private val context: Context) {
     /** #139 Stats for geeks (the live player's menu): shown over full screen until the app closes or it's turned off. */
     val showStats = MutableStateFlow(false)
 
+    private val rx = ArrayDeque<Pair<Long, Long>>() // (when, bytes this app had received), for the measured bitrate
+
     /** #139: what the stats panel shows, read every second. Technical terms, so English like other players' panels. */
     fun stats(): List<String> {
         val p = player
@@ -318,9 +320,17 @@ class PlayerManager(private val context: Context) {
         val a = p.audioFormat
         fun mime(f: Format) = f.sampleMimeType?.substringAfter('/').orEmpty() + (f.codecs?.let { " ($it)" } ?: "")
         fun mbit(bps: Long) = "%.1f Mbit/s".format(java.util.Locale.ROOT, bps / 1_000_000.0)
+        // Live streams rarely state a bitrate, so what the app receives is measured (over the last few seconds).
+        val received = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (rx.isNotEmpty() && now - rx.last().first > 3_000) rx.clear() // the panel was off a while
+        rx.add(now to received)
+        while (rx.size > 1 && now - rx.first().first > 8_000) rx.removeFirst()
+        val measured = rx.first().let { (at, bytes) -> if (now > at && bytes >= 0) (received - bytes) * 8_000 / (now - at) else null }
         return listOfNotNull(
             v?.let { "Video ${it.width}x${it.height} ${mime(it)}" + (it.frameRate.takeIf { r -> r > 0 } ?: measuredFps)?.let { r -> " %.2f fps".format(java.util.Locale.ROOT, r) }.orEmpty() },
             v?.bitrate?.takeIf { it > 0 }?.let { "Video bitrate ${mbit(it.toLong())}" },
+            measured?.takeIf { (v?.bitrate ?: 0) <= 0 }?.let { "Measured bitrate ${mbit(it)}" },
             videoDecoderName?.takeIf { v != null }?.let { "Video decoder $it" },
             p.videoDecoderCounters?.takeIf { v != null }?.let { "Frames shown ${it.renderedOutputBufferCount}, dropped ${it.droppedBufferCount}" },
             a?.let { "Audio ${mime(it)} ${it.channelCount} ch ${it.sampleRate} Hz" },

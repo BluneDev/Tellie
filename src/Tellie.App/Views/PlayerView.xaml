@@ -145,6 +145,11 @@
             </Viewbox>
         </Border>
 
+        <Border x:Name="StatsPanel" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                Margin="16,70,16,16" Padding="12,9" CornerRadius="8" Background="#B0000000">
+            <TextBlock x:Name="StatsBody" FontSize="12"/>
+        </Border>
+
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
             <Border x:Name="MessagePanel" c:Motion.Appear="True" Background="#B0000000" CornerRadius="10" Padding="18,9" Visibility="Collapsed">
                 <TextBlock x:Name="MessageText" FontSize="20" FontWeight="SemiBold"/>

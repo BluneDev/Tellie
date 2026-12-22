@@ -61,6 +61,20 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] private bool _muted;
     [ObservableProperty] private bool _isRecording;
     [ObservableProperty] private bool _canGoBack;
+    /// <summary>The Stats panel's lines; empty while it is off.</summary>
+    [ObservableProperty] private string _statsText = "";
+
+    private readonly UiTimer _statsTick = new() { Interval = TimeSpan.FromSeconds(1) };
+    public bool StatsOn { get; private set; }
+
+    public void ToggleStats()
+    {
+        StatsOn = !StatsOn;
+        if (StatsOn) { _statsTick.Start(); ReadStats(); }
+        else { _statsTick.Stop(); StatsText = ""; }
+    }
+
+    private void ReadStats() => StatsText = Engine.Stats() is { Count: > 0 } lines ? string.Join("\n", lines) : "Nothing playing";
 
     /// <summary>Raised when the user asks to leave (back button / Escape outside fullscreen).</summary>
     public event Action? CloseRequested;
@@ -69,6 +83,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     public PlayerViewModel(PlaybackService play, EpgRepository epg, SettingsStore settings, RecordingService recordings, StatusService status)
     {
         _sleepTick.Tick += (_, _) => { if (_sleep.Warn()) _status.Info("Sleep timer: TV stops in a minute"); if (!_sleep.Poll()) return; _sleepTick.Stop(); _play.Stop(); CloseRequested?.Invoke(); Flash("Sleep timer: stopped"); };
+        _statsTick.Tick += (_, _) => ReadStats();
         _play = play; _epg = epg; _settings = settings; _recordings = recordings; _status = status;
         _volume = settings.Current.Volume;
         _play.NowPlayingChanged += OnNowPlaying;
