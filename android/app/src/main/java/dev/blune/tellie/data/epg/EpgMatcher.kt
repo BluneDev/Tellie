@@ -23,6 +23,24 @@ fun effectiveOffsetMinutes(channel: ChannelEntity, source: EpgSourceEntity): Int
  * exact tvg-id across sources by priority → normalised name equality across sources by priority.
  * Auto links are rewritten on every run.
  */
+/**
+ * A name's words for matching shortened ones: camel case split ("SkySp" → sky sp), country, brackets and quality tags dropped
+ * as for logos (a playlist's trailing country too, [playlist]); null for fewer than two.
+ */
+internal fun matchWords(name: String, playlist: Boolean): List<String>? =
+    dev.blune.tellie.data.logos.logoKey(name.replace(CAMEL, " "), dropCountry = playlist)?.key?.split('-')?.filter { it.isNotEmpty() }?.takeIf { it.size >= 2 }
+private val CAMEL = Regex("(?<=[a-z])(?=[A-Z])") // ASCII: channel names' camel case ("SkySp")
+
+/**
+ * Guides shorten words ("SkySp Action" for Sky Sports Action): as many words, the first the same, and each other the start of
+ * its counterpart (2+ letters); numbers only equal, so "Sky Sports 1" never takes "Sky Sports 10".
+ */
+internal fun wordsFit(a: List<String>, b: List<String>): Boolean = a.size == b.size && a[0] == b[0] && a.indices.all { i ->
+    val x = a[i]
+    val y = b[i]
+    x == y || x.none(Char::isDigit) && y.none(Char::isDigit) && minOf(x.length, y.length) >= 2 && (x.startsWith(y) || y.startsWith(x))
+}
+
 class EpgMatcher(
     private val db: AppDatabase,
     /** Guide source and borrowing settings; read on each rematch so every caller follows them. */
@@ -55,6 +73,7 @@ class EpgMatcher(
             val rows = epg.channels(s.id)
             ids += s.id to rows.mapTo(HashSet()) { it.xmltvId }
             val index = NameIndex(s.id)
+            index.rows = rows.map { it.xmltvId to it.displayName }
             for (r in rows) {
                 index.exact.putIfAbsent(EpgImporter.simpleNormalise(r.displayName), r.xmltvId)
                 index.ruled.getOrPut(normaliser.normalise(r.displayName)) { ArrayList() } +=
@@ -80,6 +99,8 @@ class EpgMatcher(
                 for (n in names) byName(c, keys, n)?.let { yield(it) }
                 // Last: a one-letter spelling difference ("Sky Cinema Premier" / "Premiere", #19), only after every exact key.
                 keys.compact?.let { k -> for (n in names) n.near.find(k)?.let { yield(EpgLinkEntity(c.id, n.sourceId, it, manual = false)) } }
+                // And shortened words ("SkySp Action").
+                matchWords(c.name, playlist = true)?.let { w -> for (n in names) n.shortFit(w)?.let { yield(EpgLinkEntity(c.id, n.sourceId, it, manual = false)) } }
             }
             var first: EpgLinkEntity? = null
             for (l in candidates) {
@@ -115,6 +136,15 @@ class EpgMatcher(
         val compact = HashMap<String, String>()
         /** Built on first use: most channels match before it. */
         val near by lazy { dev.blune.tellie.data.logos.NearKeys(compact) }
+        var rows: List<Pair<String, String>> = emptyList()
+        /** Shortened words, by first word and word count; built only if some channel matches nothing else. */
+        private val short by lazy {
+            rows.mapNotNull { (id, name) -> matchWords(name, playlist = false)?.let { it to id } }.groupBy { it.first[0] to it.first.size }
+        }
+
+        /** The guide channel whose shortened words fit, when all that fit are one name. */
+        fun shortFit(words: List<String>): String? =
+            short[words[0] to words.size]?.filter { wordsFit(it.first, words) }?.takeIf { f -> f.distinctBy { it.first }.size == 1 }?.first()?.second
     }
 
     /**

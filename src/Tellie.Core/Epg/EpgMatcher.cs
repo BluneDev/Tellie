@@ -9,7 +9,8 @@ public sealed record EpgLink(long ChannelId, long SourceId, string XmltvId, bool
 /// Links channels to guide channels. Per channel, in order of source priority:
 /// 1. the channel's EPG id / tvg-id equals an XMLTV channel id (case-insensitive),
 /// 2. the normalised channel name equals a normalised XMLTV display name,
-/// 3. the same after expanding the short forms guides use (see <see cref="GuideNames"/>).
+/// 3. the same after expanding the short forms guides use (see <see cref="GuideNames"/>),
+/// 4. the same number of words, each the start of its counterpart, when only one name fits.
 /// Channels still without a guide may borrow the link of a sibling with the same normalised name (HD/SD copies).
 /// A Pluto TV stream also offers the channel id in its address. Among equally good names, an entry that lists programmes wins.
 /// </summary>
@@ -49,6 +50,11 @@ public static partial class EpgMatcher
             if (key.Length > 0) (byLooseName.TryGetValue(key, out var l3) ? l3 : byLooseName[key] = new()).Add(e);
         }
 
+        // Built only if some channel matches nothing else.
+        var byFirstWord = new Lazy<ILookup<(string, int), (string[] Words, EpgChannel Channel)>>(() => usable
+            .Select(e => (Words: GuideNames.Words(e.DisplayName), Channel: e)).Where(x => x.Words != null)
+            .ToLookup(x => (x.Words![0], x.Words.Length), x => (x.Words!, x.Channel)));
+
         var links = new Dictionary<long, EpgLink>();
         foreach (var ch in channels)
         {
@@ -71,6 +77,12 @@ public static partial class EpgMatcher
                     .Concat(GuideNames.Candidates(ch.Name).Select(k => Best(byLooseName.GetValueOrDefault(k))))
                     .FirstOrDefault(e => e is { NoProgrammes: false });
                 if (named != null) hit = named;
+            }
+            // Last: shortened words, and only when every guide channel that fits is the same name.
+            if (hit == null && GuideNames.Words(ch.Name) is { } words)
+            {
+                var fits = byFirstWord.Value[(words[0], words.Length)].Where(x => GuideNames.WordsFit(x.Words, words)).ToList();
+                if (fits.Count > 0 && fits.Select(x => string.Join(' ', x.Words)).Distinct().Count() == 1) hit = Best(fits.Select(x => x.Channel).ToList());
             }
             if (hit != null) links[ch.Id] = new EpgLink(ch.Id, hit.SourceId, hit.XmltvId, false);
         }

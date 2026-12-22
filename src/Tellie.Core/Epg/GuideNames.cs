@@ -10,6 +10,35 @@ public static partial class GuideNames
 {
     [GeneratedRegex(@"(?<=\p{L}{4})hd\b")] private static partial Regex JoinedHd();
     [GeneratedRegex(@"\buk\b")] private static partial Regex Country();
+    [GeneratedRegex(@"(?<=[a-z])(?=[A-Z])")] private static partial Regex CamelCase(); // "SkySp" → "Sky Sp"
+    [GeneratedRegex(@"[\(\[\{][^\)\]\}]*[\)\]\}]")] private static partial Regex Bracketed();
+    [GeneratedRegex(@"[^\p{L}\p{Nd}]+")] private static partial Regex NonWord();
+
+    /// <summary>A name's words for matching shortened ones: camel case split, brackets, quality tags and the country dropped. Null for fewer than two.</summary>
+    public static string[]? Words(string name)
+    {
+        var plain = Bracketed().Replace(NameNormaliser.StripSymbols(CamelCase().Replace(name, " ").Replace("&", " and ").Replace("+", " plus ")), " ");
+        var words = NonWord().Replace(plain.ToLowerInvariant(), " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(NameNormaliser.Normalise).Where(w => w.Length > 0 && w != "uk").ToArray(); // a quality tag alone normalises to nothing
+        return words.Length >= 2 ? words : null;
+    }
+
+    /// <summary>
+    /// Guides shorten words ("SkySp Action" for Sky Sports Action): as many words, the first the same, and each other the start
+    /// of its counterpart (2+ letters). Numbers only equal, so "Sky Sports 1" never takes "Sky Sports 10".
+    /// </summary>
+    public static bool WordsFit(IReadOnlyList<string> a, IReadOnlyList<string> b)
+    {
+        if (a.Count != b.Count || a[0] != b[0]) return false;
+        for (var i = 0; i < a.Count; i++)
+        {
+            var (x, y) = (a[i], b[i]);
+            if (x == y) continue;
+            if (x.Any(char.IsDigit) || y.Any(char.IsDigit) || Math.Min(x.Length, y.Length) < 2
+                || !(x.StartsWith(y, StringComparison.Ordinal) || y.StartsWith(x, StringComparison.Ordinal))) return false;
+        }
+        return true;
+    }
 
     private static readonly (Regex From, string To)[] Everywhere = Rules(("skysp", "sky sports "), ("fball", "football"), ("netwrk", "network"), ("chnl", "channel"),
         // "TNT Sport 1" in a playlist, "TNT Sports 1 HD" in the guide.

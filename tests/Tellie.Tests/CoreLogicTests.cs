@@ -494,3 +494,19 @@ public class CatchUpTests
         Assert.Contains("2025-03-01:21-00", Tellie.Core.Xtream.CatchUp.Build(p, ch, Start, Stop, Now));
     }
 }
+
+public class ShortenedGuideNameTests
+{
+    private static EpgChannel Guide(long source, string id, string name) => new() { SourceId = source, XmltvId = id, DisplayName = name, NormalisedName = NameNormaliser.Normalise(name) };
+
+    [Fact]
+    public void A_shortened_guide_name_is_found_when_only_one_fits()
+    {
+        var channels = new[] { new Channel { Id = 1, Name = "Sky Sports Action HD" }, new Channel { Id = 2, Name = "Sky Sports 1" }, new Channel { Id = 3, Name = "Sky Cinema Comedy" } };
+        var guide = new[] { Guide(1, "act", "SkySp Action"), Guide(1, "ten", "SkySp 10"), Guide(1, "c1", "SkyCi Comedy"), Guide(1, "c2", "SkyCi Comet") };
+        var links = EpgMatcher.Match(channels, new long[] { 1 }, guide);
+        Assert.Equal("act", Assert.Single(links, l => l.ChannelId == 1).XmltvId);
+        Assert.DoesNotContain(links, l => l.ChannelId == 2);   // 1 is not the start of 10 as a number
+        Assert.Equal("c1", Assert.Single(links, l => l.ChannelId == 3).XmltvId);
+    }
+}
