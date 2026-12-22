@@ -39,30 +39,32 @@ Tellie comes as two separate apps, each with its own releases page.
 
 ## Screenshots
 
-**TV guide**
+Each one is in a different theme.
 
-<img src="screenshots/guide.jpg" alt="TV guide with six channels" width="100%">
+**TV guide** (Sunburst)
 
-**Player**
+<img src="screenshots/guide.jpg" alt="TV guide with a live channel playing above it" width="100%">
+
+**Player** (Red)
 
 <img src="screenshots/player.jpg" alt="Player controls over a film" width="100%">
 
-**SportsHub**
+**SportsHub** (Blue)
 
-<img src="screenshots/sports.jpg" alt="SportsHub home with a followed team, its next game, featured games and the league table" width="100%">
+<img src="screenshots/sports.jpg" alt="SportsHub home with a followed team, its next game, the games coming up and the league table" width="100%">
 
-**Movies**
+**Movies** (Ocean)
 
-<img src="screenshots/movies.jpg" alt="Film posters" width="100%">
+<img src="screenshots/movies.jpg" alt="Film posters, with the film being watched playing on at the top right" width="100%">
 
-**Themes**
+**Themes** (White)
 
 <img src="screenshots/themes.jpg" alt="Theme picker" width="100%">
 
-<sub>The channels and listings shown are made up. SportsHub shows real fixtures and club badges, which belong to their
-owners, as they come from ESPN. Films are the Blender Foundation's open movies:
+<sub>The channels, listings and most of the films shown are made up. SportsHub shows real fixtures and club badges, which belong to their
+owners, as they come from ESPN. The real films are the Blender Foundation's open movies:
 <i>Big Buck Bunny</i> and <i>Sintel</i> (CC BY 3.0, blender.org), <i>Tears of Steel</i> (CC BY 3.0, mango.blender.org) and
-<i>Elephants Dream</i> (CC BY 2.5, orange.blender.org). Frames are cropped, and the posters are made from them.</sub>
+<i>Elephants Dream</i> (CC BY 2.5, orange.blender.org). Frames are cropped, and their posters are made from them.</sub>
 
 ## Install
 You need a 64-bit Windows 10 or 11 PC, a reasonably current graphics driver and an internet connection. There is
