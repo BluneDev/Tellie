@@ -51,6 +51,7 @@ public static class LinuxServices
         s.AddSingleton<MaintenanceService>();
         s.AddSingleton(p => new Tellie.Core.Sync.SyncStateFile(Path.Combine(AppPaths.Root, "sync.dat"), p.GetRequiredService<ICredentialProtector>()));
         s.AddSingleton<SyncService>();
+        s.AddSingleton<TmdbRepository>(); s.AddSingleton<TmdbService>();
         s.AddSingleton<ShellViewModel>(p => new ShellViewModel(Pages(p), p.GetRequiredService<PlayerViewModel>(), p.GetRequiredService<StatusService>(), p.GetRequiredService<SettingsStore>(), p.GetRequiredService<ChannelIndex>(), p.GetRequiredService<ParentalService>()));
         s.AddSingleton<IPlayerHost>(p => p.GetRequiredService<ShellViewModel>());
         return s.BuildServiceProvider();

@@ -6,6 +6,7 @@ using Tellie.App.Services;
 using Tellie.Core.Channels;
 using Tellie.Core.Models;
 using Tellie.Core.Settings;
+using Tellie.Core.Tmdb;
 using Tellie.Data;
 using Tellie.Data.Services;
 
@@ -20,6 +21,8 @@ public sealed partial class VodItem : ObservableObject
     public string Name => Model is Movie m ? m.Name : ((Series)Model).Name;
     public string? Poster => Model is Movie m ? m.Poster : ((Series)Model).Poster;
     public int? Year => Model is Movie m ? TitleYear.Resolve(m.Year, m.Name) : TitleYear.Resolve(((Series)Model).Year, ((Series)Model).Name);
+    /// <summary>TMDB's score when ratings are on and it knows the title.</summary>
+    public double? Tmdb { get; set; }
     public double? Rating => Model is Movie m ? m.Rating : ((Series)Model).Rating;
     public string YearText => Year?.ToString() ?? "";
     public string RatingText => Rating is > 0 ? Rating.Value.ToString("0.0") : "";
@@ -54,6 +57,8 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     private readonly SettingsStore _settings;
     private readonly StatusService _status;
     private readonly IPlayerHost _host;
+    private readonly TmdbService _tmdb;
+    private string _tmdbShown = "";
     private List<VodItem> _all = new();
     private int _shown;
     private int _ticket;
@@ -78,6 +83,8 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     [ObservableProperty] private string _resumeText = "";
     /// <summary>The playlist the open title is from, when more than one is on; otherwise null.</summary>
     public string? DetailPlaylist { get; private set; }
+    /// <summary>The open title's TMDB score, when ratings are on and it is known.</summary>
+    public double? DetailScore { get; private set; }
     [ObservableProperty] private bool _detailFavourite;
 
     public string Title => _kind == Kind.Movie ? "Movies" : "Series";
@@ -86,8 +93,12 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     public bool IsSeries => _kind == Kind.Series;
 
     public VodViewModel(Kind kind, CatalogueRepository cat, UserDataRepository user, ProviderCache providers, PlaylistSyncService sync, PlaybackService play,
-        ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host)
+        ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host, TmdbService tmdb)
     {
+        _tmdb = tmdb;
+        _tmdbShown = TmdbChoices(settings.Current);
+        _tmdb.Changed += () => Ui.Post(() => _ = AddGenresAsync());
+        settings.Changed += s => { if (TmdbChoices(s) != _tmdbShown) { _tmdbShown = TmdbChoices(s); Ui.Post(() => _ = LoadCategoriesAsync()); } };
         _kind = kind; _cat = cat; _user = user; _providers = providers; _sync = sync; _play = play; _parental = parental; _settings = settings; _status = status; _host = host;
         _play.NowPlayingChanged += np => { if (np == null) Ui.Post(() => _ = RefreshProgressAsync()); };
         _ = LoadCategoriesAsync();
@@ -230,7 +241,65 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 Categories.Add(new CategoryItem { Key = "c" + c.Id, Prefix = prefix, Name = prefix + c.DisplayName, Icon = c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
             }
         NoContent = provs.Count == 0 || Categories.Count <= 3;
+        // At the top: what is popular this week. Then the genres, above the playlists' own categories.
+        if (!NoContent && _tmdb.TrendingOn) Categories.Insert(1, new CategoryItem { Key = "trending", Name = "Trending", Icon = "↗" });
         SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
+        await AddGenresAsync();
+        if (keep != null && SelectedCategory?.Key != keep && Categories.FirstOrDefault(c => c.Key == keep) is { } kept) SelectedCategory = kept;
+        _tmdb.Kick();
+    }
+
+    private static string TmdbChoices(AppSettings s) => $"{s.TmdbKey}|{s.TmdbRatings}|{s.TmdbGenres}|{s.TmdbTrending}";
+
+    /// <summary>Adds the genre categories that have something in them and are not listed yet; what is on screen stays.</summary>
+    private async Task AddGenresAsync()
+    {
+        if (!_tmdb.GenresOn || NoContent) return;
+        var present = await Task.Run(async () =>
+        {
+            await _tmdb.LoadAsync();
+            var ids = new HashSet<int>();
+            foreach (var title in await EverythingAsync()) ids.UnionWith(_tmdb.Genres(_kind, title.Name, title.Year));
+            return ids;
+        });
+        var at = Categories.ToList().FindIndex(c => c.Key == "all") + 1;
+        if (at == 0) return;
+        foreach (var (id, name) in _kind == Kind.Movie ? TmdbGenres.Films : TmdbGenres.Series)
+        {
+            if (!present.Contains(id)) continue;
+            var key = "genre:" + id;
+            if (Categories.Any(c => c.Key == key)) at = Categories.ToList().FindIndex(c => c.Key == key) + 1;
+            else Categories.Insert(at++, new CategoryItem { Key = key, Name = name, Icon = "◆" });
+        }
+    }
+
+    private sealed record Named(object Model, string Name, int? Year);
+
+    private async Task<List<Named>> EverythingAsync() => _kind == Kind.Movie
+        ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: int.MaxValue)).Select(m => new Named(m, m.Name, m.Year)).ToList()
+        : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: int.MaxValue)).Select(s => new Named(s, s.Name, s.Year)).ToList();
+
+    /// <summary>The titles of Trending or of a genre, newest added first (Trending: most popular first), each once.</summary>
+    private async Task<List<object>> FromTmdbAsync(string key)
+    {
+        await _tmdb.LoadAsync();
+        var trending = key == "trending" ? await _tmdb.TrendingAsync(_kind) : null;
+        return await Task.Run(async () =>
+        {
+            var all = await EverythingAsync();
+            IEnumerable<Named> found;
+            if (trending != null) found = TmdbService.Trending(trending, all, t => (t.Name, t.Year));
+            else { var genre = int.Parse(key["genre:".Length..]); found = all.Where(t => _tmdb.Genres(_kind, t.Name, t.Year).Contains(genre)); }
+            var once = new HashSet<string>();
+            return found.Where(t => once.Add(TitleYear.Key(t.Name, t.Year))).Take(5000).Select(t => t.Model).ToList();
+        });
+    }
+
+    private VodItem Item(object model, bool favourite)
+    {
+        var item = new VodItem(model, favourite);
+        item.Tmdb = _tmdb.Score(_kind, item.Name, item.Year);
+        return item;
     }
 
     partial void OnSelectedCategoryChanged(CategoryItem? value) { if (value != null) _ = LoadItemsAsync(value); }
@@ -238,7 +307,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     // (the first 5000 of "All series" left out most titles). Favourites and Continue Watching are short and are filtered here.
     partial void OnFilterChanged(string value)
     {
-        if (SelectedCategory is { Key: not ("fav" or "continue" or "recent") and not ['f', 'a', 'v', ':', ..] } cat) _ = LoadItemsAsync(cat);
+        if (SelectedCategory is { Key: not ("fav" or "continue" or "recent" or "trending") and not ['f', 'a', 'v', ':', ..] and not ['g', 'e', 'n', 'r', 'e', ':', ..] } cat) _ = LoadItemsAsync(cat);
         else Rebuild();
     }
 
@@ -276,9 +345,11 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
             case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
             case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
             case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort)).Cast<object>()); break;
+            case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
             default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>()); break;
         }
-        return list.Select(m => { var id = m is Movie mm ? mm.Id : ((Series)m).Id; return new VodItem(m, favs.Contains(id)) { Progress = progress.GetValueOrDefault(id) }; }).ToList();
+        await _tmdb.LoadAsync();
+        return list.Select(m => { var id = m is Movie mm ? mm.Id : ((Series)m).Id; var item = Item(m, favs.Contains(id)); item.Progress = progress.GetValueOrDefault(id); return item; }).ToList();
     }
 
     /// <summary>False when a locked category may not be listed yet (no PIN prompt).</summary>
@@ -349,10 +420,12 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
                 case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
                 case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort, name: Filter)).Cast<object>()); break;
+                case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
                 default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>()); break;
             }
             if (ticket != _ticket) return;
-            _all = list.Select(m => new VodItem(m, favs.Contains(m is Movie mm ? mm.Id : ((Series)m).Id))).ToList();
+            await _tmdb.LoadAsync();
+            _all = list.Select(m => Item(m, favs.Contains(m is Movie mm ? mm.Id : ((Series)m).Id))).ToList();
             EmptyText = _all.Count == 0 ? cat.Key switch { "continue" => "Nothing to continue yet.", "recent" => "Nothing added yet.", "fav" => "No favourites yet.", _ => "Nothing here." } : "";
             Rebuild();
             if (cat.Key == "continue") _ = FillProgressAsync(_all);
@@ -398,8 +471,15 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         if (item == null) return;
         Selected = item; DetailOpen = true; DetailLoading = true; Movie = null; Series = null; Episodes.Clear(); Seasons.Clear(); ResumeText = "";
         DetailFavourite = item.IsFavourite;
+        DetailScore = item.Tmdb;
         try
         {
+            if (_tmdb.RatingsOn && DetailScore == null)
+            {
+                using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                await _tmdb.LookUpAsync(_kind, item.Name, item.Year, soon.Token);
+                DetailScore = item.Tmdb = _tmdb.Score(_kind, item.Name, item.Year);
+            }
             var on = (await _providers.AllAsync()).Where(p => p.Enabled).ToList();
             DetailPlaylist = on.Count > 1 ? on.FirstOrDefault(p => p.Id == item.ProviderId)?.Name : null;
             if (item.Model is Movie m)

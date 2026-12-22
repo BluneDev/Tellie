@@ -101,6 +101,12 @@ public sealed class AppSettings
     public bool AutoGuideCategories { get; set; }
     /// <summary>Movies and Series show a row of what was added to the playlists last.</summary>
     public bool ShowRecentlyAdded { get; set; } = true;
+    /// <summary>The user's own TMDB key, protected as logins are; never written to backups.</summary>
+    public string? TmdbKey { get; set; }
+    public bool TmdbRatings { get; set; }
+    /// <summary>Genre categories on Movies and Series, from TMDB.</summary>
+    public bool TmdbGenres { get; set; }
+    public bool TmdbTrending { get; set; } = true;
     /// <summary>The row of recently watched channels over the picture while live TV plays.</summary>
     public bool PlayerRecent { get; set; } = true;
 

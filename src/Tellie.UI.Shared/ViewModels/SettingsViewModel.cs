@@ -97,11 +97,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string DataFolder => AppPaths.Root;
     public string LogFolder => AppPaths.LogDir;
 
+    private readonly TmdbService _tmdb;
     public SettingsViewModel(SettingsStore store, ParentalService parental, EpgService epgSvc, LogoService logos, BackupService backup, PlaylistSyncService sync, ProviderCache providers,
-        ChannelIndex index, CatalogueRepository cat, EpgRepository epg, RecordingRepository recRepo, StatusService status, HttpClient http, UserDataRepository user, ILogger<SettingsViewModel>? log = null)
+        ChannelIndex index, CatalogueRepository cat, EpgRepository epg, RecordingRepository recRepo, StatusService status, HttpClient http, UserDataRepository user, TmdbService tmdb, ILogger<SettingsViewModel>? log = null)
     {
         _store = store; _parental = parental; _epgSvc = epgSvc; _logos = logos; _backup = backup; _sync = sync; _providers = providers; _index = index;
-        _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _http = http; _user = user; _log = log;
+        _cat = cat; _epg = epg; _recRepo = recRepo; _status = status; _http = http; _user = user; _tmdb = tmdb; _log = log;
         foreach (var t in ThemeCatalogue.All)
         {
             // A colour theme's tile shows what the screen will look like, not the base colours behind it.
@@ -266,6 +267,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     public int SkipSecondsCatchUp { get => Tellie.Core.Models.SkipSteps.For(S.SkipSecondsCatchUp, S.SkipSeconds); set => Set(s => s.SkipSecondsCatchUp = value); }
     public int SkipSecondsLive { get => Tellie.Core.Models.SkipSteps.For(S.SkipSecondsLive, S.SkipSeconds); set => Set(s => s.SkipSecondsLive = value); }
     public bool ShowRecentlyAdded { get => S.ShowRecentlyAdded; set => Set(s => s.ShowRecentlyAdded = value); }
+    public bool HasTmdbKey => _tmdb.HasKey;
+    /// <summary>Empty takes the key away.</summary>
+    public void SetTmdbKey(string key) => _tmdb.SetKey(key);
+    public bool TmdbRatings { get => S.TmdbRatings; set { Set(s => s.TmdbRatings = value); _tmdb.Kick(); } }
+    public bool TmdbGenres { get => S.TmdbGenres; set { Set(s => s.TmdbGenres = value); _tmdb.Kick(); } }
+    public bool TmdbTrending { get => S.TmdbTrending; set => Set(s => s.TmdbTrending = value); }
     public bool WrapChannelList { get => S.WrapChannelList; set => Set(s => s.WrapChannelList = value); }
     public bool HoldBackFullScreen { get => S.HoldBackFullScreen; set => Set(s => s.HoldBackFullScreen = value); }
     public bool ReminderSwitchesChannel { get => S.ReminderSwitchesChannel; set => Set(s => s.ReminderSwitchesChannel = value); }
@@ -538,7 +545,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Copies every setting except the ones that belong to this PC or must stay private (PIN, last channel).</summary>
     private void ApplyBackupSettings(AppSettings from)
     {
-        var skip = new HashSet<string> { nameof(AppSettings.PinHash), nameof(AppSettings.WordHash), nameof(AppSettings.ParentalOn), nameof(AppSettings.LastLiveChannelId), nameof(AppSettings.RecordFolder) };
+        var skip = new HashSet<string> { nameof(AppSettings.PinHash), nameof(AppSettings.WordHash), nameof(AppSettings.ParentalOn), nameof(AppSettings.LastLiveChannelId), nameof(AppSettings.RecordFolder), nameof(AppSettings.TmdbKey) };
         _store.Update(to =>
         {
             foreach (var p in typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))

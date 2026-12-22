@@ -171,7 +171,7 @@ public sealed class VodScreen : Panel, ITvPage
             if (_focused?.Model is not Movie m) return;
             var item = _focused;
             var full = await _vm.DetailAsync(m);
-            if (ReferenceEquals(item, _focused)) ShowHero(full.Name, TitleYear.Resolve(full.Year, full.Name), full.Rating, full.Genre, full.DurationSecs, full.Plot, full.Backdrop ?? full.Poster);
+            if (ReferenceEquals(item, _focused)) ShowHero(full.Name, TitleYear.Resolve(full.Year, full.Name), full.Rating, full.Genre, full.DurationSecs, full.Plot, full.Backdrop ?? full.Poster, item.Tmdb);
         };
 
         var downloads = Service<DownloadService>();
@@ -497,6 +497,13 @@ public sealed class VodScreen : Panel, ITvPage
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(7),
         });
         box.Children.Add(LogoImage.For(item.Poster, 240, Stretch.UniformToFill));
+        if (item.Tmdb is > 0)
+            box.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 1),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4),
+                Child = new TextBlock { Text = item.Tmdb.Value.ToString("0.0"), FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = Brushes.White },
+            });
         if (item.Progress > 0)
         {
             var bar = new Panel { Height = 3, VerticalAlignment = VerticalAlignment.Bottom };
@@ -588,21 +595,21 @@ public sealed class VodScreen : Panel, ITvPage
     {
         if (ReferenceEquals(item, _focused)) return;
         _focused = item;
-        if (item.Model is Movie m) ShowHero(m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, m.Backdrop ?? m.Poster);
-        else if (item.Model is Series s) ShowHero(s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, s.Backdrop ?? s.Poster);
+        if (item.Model is Movie m) ShowHero(m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, m.Backdrop ?? m.Poster, item.Tmdb);
+        else if (item.Model is Series s) ShowHero(s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, s.Backdrop ?? s.Poster, item.Tmdb);
         _detailDelay.Stop(); _detailDelay.Start();
     }
 
-    private void ShowHero(string name, int? year, double? rating, string? genre, int? seconds, string? plot, string? backdrop)
+    private void ShowHero(string name, int? year, double? rating, string? genre, int? seconds, string? plot, string? backdrop, double? tmdb = null)
     {
         _hero.Children.Clear();
-        AddHeading(_hero, name, year, rating, genre, seconds, plot, titleLines: 1, compact: true);
+        AddHeading(_hero, name, year, rating, genre, seconds, plot, titleLines: 1, compact: true, tmdb: tmdb);
         Backdrop(backdrop);
     }
 
     private static string? With(string? fact, string? playlist) => playlist == null ? fact : fact == null ? playlist : $"{fact} · {playlist}";
 
-    private static void AddHeading(Panel into, string name, int? year, double? rating, string? genre, int? seconds, string? plot, int titleLines, string? extra = null, bool compact = false)
+    private static void AddHeading(Panel into, string name, int? year, double? rating, string? genre, int? seconds, string? plot, int titleLines, string? extra = null, bool compact = false, double? tmdb = null)
     {
         into.Children.Add(new TextBlock
         {
@@ -623,7 +630,8 @@ public sealed class VodScreen : Panel, ITvPage
         if (year != null) Add(year.ToString()!);
         if (extra != null) Add(extra);
         if (seconds is > 0) Add(seconds >= 3600 ? $"{seconds / 3600}h {seconds % 3600 / 60}m" : $"{seconds / 60}m");
-        if (rating is > 0) Tag($"★ {rating:0.0}");
+        if (tmdb is > 0) Tag($"TMDB {tmdb:0.0}");
+        else if (rating is > 0) Tag($"★ {rating:0.0}");
         if (!string.IsNullOrWhiteSpace(genre)) Add(genre.Replace(", ", " · "));
         into.Children.Add(meta);
         if (!string.IsNullOrWhiteSpace(plot))
@@ -687,7 +695,7 @@ public sealed class VodScreen : Panel, ITvPage
 
         if (_vm.Movie is { } m && !_vm.IsSeries)
         {
-            AddHeading(_detailHead, m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2, extra: _vm.DetailPlaylist);
+            AddHeading(_detailHead, m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2, extra: _vm.DetailPlaylist, tmdb: _vm.DetailScore);
             Backdrop(m.Backdrop ?? m.Poster);
             var credits = string.Join("  ·  ", new[] { m.Director == null ? null : "Director: " + m.Director, m.Cast == null ? null : "Cast: " + m.Cast }.Where(x => !string.IsNullOrWhiteSpace(x)));
             if (credits.Length > 0) _detailHead.Children.Add(Tv.Muted(credits, 10.5).With(margin: new Thickness(0, 9, 0, 0)));
@@ -716,7 +724,7 @@ public sealed class VodScreen : Panel, ITvPage
         else if (_vm.Series is { } s)
         {
             var seasons = _vm.Seasons.Count;
-            AddHeading(_detailHead, s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: With(seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons", _vm.DetailPlaylist));
+            AddHeading(_detailHead, s.Name, TitleYear.Resolve(s.Year, s.Name), s.Rating, s.Genre, null, s.Plot, titleLines: 2, extra: With(seasons == 0 ? null : seasons == 1 ? "1 season" : $"{seasons} seasons", _vm.DetailPlaylist), tmdb: _vm.DetailScore);
             Backdrop(s.Backdrop ?? s.Poster);
             var next = _vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = _vm.ContinueSeriesCommand.ExecuteAsync(null));

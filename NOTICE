@@ -31,3 +31,6 @@ Outside services the program can contact when you turn the matching feature on
   tv-logo/tv-logos channel logos), your own playlist providers, Stalker portals and
   Jellyfin or Emby servers (only after you add one).
 This program supplies no channels, streams or other content.
+
+TMDB
+This product uses the TMDB API but is not endorsed or certified by TMDB (https://www.themoviedb.org).

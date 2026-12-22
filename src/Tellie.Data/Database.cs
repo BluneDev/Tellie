@@ -181,5 +181,11 @@ public sealed class Database
         """,
         // 7: the age rating of what was recorded, so playing it can ask for the PIN
         "ALTER TABLE recording ADD COLUMN ageRating INTEGER;",
+        // 8: what TMDB said about each film and series, by title so that a playlist refresh keeps it
+        """
+        CREATE TABLE tmdb(
+          kind INTEGER NOT NULL, title TEXT NOT NULL, year INTEGER NOT NULL, tmdbId INTEGER NOT NULL, rating REAL NOT NULL, genres TEXT NOT NULL,
+          checkedAt INTEGER NOT NULL, PRIMARY KEY(kind, title, year));
+        """,
     };
 }

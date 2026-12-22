@@ -169,6 +169,7 @@ public partial class App : Application
         s.AddSingleton<MaintenanceService>();
         s.AddSingleton(p => new Tellie.Core.Sync.SyncStateFile(System.IO.Path.Combine(AppPaths.Root, "sync.dat"), p.GetRequiredService<ICredentialProtector>()));
         s.AddSingleton<SyncService>();
+        s.AddSingleton<TmdbRepository>(); s.AddSingleton<TmdbService>();
         s.AddSingleton<UpdateService>();
         s.AddSingleton<AppLifecycle>();
 

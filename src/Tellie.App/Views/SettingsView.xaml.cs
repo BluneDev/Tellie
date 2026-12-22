@@ -308,6 +308,19 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Genres", "Adds All sports, All news, All kids and more to Live TV, each gathering the playlist's categories with that in the name", vm.AutoGuideCategories, v => vm.AutoGuideCategories = v);
                 Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
                 Toggle("Favourites For Each Playlist", "With several playlists, also list the favourites of each one on its own", vm.FavouritesPerPlaylist, v => vm.FavouritesPerPlaylist = v);
+                Heading("Scores and Genres from TMDB");
+                Note("With your own free key from themoviedb.org, film and series titles are looked up there, not on your provider. Titles from hidden, locked and adult categories are never sent. This product uses the TMDB API but is not endorsed or certified by TMDB.");
+                Row("Your TMDB Key", "An API key, or the longer read access token. Leave empty to take it away", Tv.Text(vm.HasTmdbKey ? "Set" : "Not set", 14), () =>
+                {
+                    var answer = Dialogs.Prompt("Your TMDB Key", "Paste the key from themoviedb.org, Settings, API", "");
+                    if (answer != null) { vm.SetTmdbKey(answer); Queue(); }
+                });
+                if (vm.HasTmdbKey)
+                {
+                    Toggle("TMDB Ratings", "Show each title's TMDB score on its poster and page", vm.TmdbRatings, v => vm.TmdbRatings = v);
+                    Toggle("Genre Categories", "Add Horror, Action, Comedy and more to Movies and Series, filled from every playlist in use", vm.TmdbGenres, v => vm.TmdbGenres = v);
+                    Toggle("Trending", "This week's most popular on TMDB that your playlists have, at the top of Movies and Series", vm.TmdbTrending, v => vm.TmdbTrending = v);
+                }
                 Heading("Channels");
                 Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
                 Toggle("Channel Numbers", "Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);

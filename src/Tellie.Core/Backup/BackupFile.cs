@@ -33,7 +33,7 @@ public sealed class BackupFile
     {
         // Secrets are removed from the settings copy, whatever the caller passed in.
         var s = b.Settings.Clone();
-        s.PinHash = null; s.WordHash = null; s.LastLiveChannelId = null;
+        s.PinHash = null; s.WordHash = null; s.LastLiveChannelId = null; s.TmdbKey = null;
         var copy = new BackupFile { Version = b.Version, Playlists = b.Playlists, Settings = s, Schedules = b.Schedules };
         return JsonSerializer.Serialize(copy, Json);
     }
