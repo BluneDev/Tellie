@@ -4,6 +4,9 @@ using Avalonia.Headless;
 using Tellie.App.Linux;
 
 [assembly: AvaloniaTestApplication(typeof(Tellie.Linux.Tests.TestAppBuilder))]
+// One screen thread for the whole run, as the app has. With one per test, a clock left running by an earlier test's window
+// updated it on a background thread, which took the whole test run down.
+[assembly: Avalonia.Headless.AvaloniaTestIsolation(Avalonia.Headless.AvaloniaTestIsolationLevel.PerAssembly)]
 
 namespace Tellie.Linux.Tests;
 

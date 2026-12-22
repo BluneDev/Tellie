@@ -61,9 +61,15 @@ public class ShellWindowTests
     private static (MainWindow Window, ShellViewModel Vm, SettingsStore Settings) Open()
     {
         var services = LinuxServices.Build();
+        // The settings are shared by the run: a channel another test watched would start playing by itself here.
+        services.GetRequiredService<SettingsStore>().Update(s => s.LastLiveChannelId = null);
+        Overlay.CloseAll(); // one left open by another test takes the keys first
         var vm = services.GetRequiredService<ShellViewModel>();
         var w = new MainWindow(vm, services.GetRequiredService<PlayerService>(), services);
         w.Show();
+        // Focus is shared by the whole run: left in an earlier test's text box, Back would mean "delete a character".
+        w.Focusable = true;
+        w.Focus();
         return (w, vm, services.GetRequiredService<SettingsStore>());
     }
 
@@ -162,7 +168,7 @@ public class ShellWindowTests
         Assert.Equal(PlayerMode.Full, vm.Mode);
         var e = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key };
         w.RaiseEvent(e);
-        Assert.True(e.Handled);
+        Assert.True(e.Handled, $"not handled: pop-up open {Overlay.IsOpen}, locked {vm.Lock.Locked}");
         Assert.Equal(PlayerMode.Hidden, vm.Mode);
     }
     [AvaloniaFact]
@@ -503,7 +509,7 @@ public class VodScreenTests
     {
         var (screen, vm, tag) = await OpenAsync(Kind.Series);
         await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
-        Assert.Contains("Harbour Lights " + tag, AllText(screen));
+        await Until(() => AllText(screen).Contains("Harbour Lights " + tag)); // drawn a moment after the list is read
         await vm.Open(vm.Items.First(i => i.Name.EndsWith(tag)));
         await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "◀ Back"));
     }
