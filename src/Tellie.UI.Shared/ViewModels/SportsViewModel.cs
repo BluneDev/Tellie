@@ -186,10 +186,10 @@ public sealed partial class SportsViewModel : ObservableObject
     }
 
     /// <summary>Competitions with a table worth showing; cups, tours and fight nights have none.</summary>
-    public static bool HasTable(League l) => l.Key is not ("soccer/eng.fa" or "soccer/eng.league_cup" or "tennis/atp" or "tennis/wta" or "mma/ufc" or "golf/pga");
+    public static bool HasTable(League l) => l.Key is not ("soccer/eng.fa" or "soccer/eng.league_cup" or "soccer/bra.copa_do_brazil" or "tennis/atp" or "tennis/wta" or "mma/ufc" or "golf/pga");
 
     private static readonly string[] DomesticFootball =
-        { "soccer/eng.1", "soccer/eng.2", "soccer/eng.3", "soccer/eng.4", "soccer/eng.5", "soccer/sco.1", "soccer/sco.2", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/usa.1" };
+        { "soccer/eng.1", "soccer/eng.2", "soccer/eng.3", "soccer/eng.4", "soccer/eng.5", "soccer/sco.1", "soccer/sco.2", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/usa.1", "soccer/bra.1", "soccer/bra.2" };
 
     /// <summary>The league a team plays in week to week, found by looking for it in the tables.</summary>
     private async Task<(League? League, List<StandingRow> Table)> HomeLeagueAsync(string team, string? nextLeague, League? from)

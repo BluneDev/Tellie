@@ -57,6 +57,8 @@ public sealed class EspnClient
         new("soccer/ita.1", "Serie A", "Football"), new("soccer/fra.1", "Ligue 1", "Football"),
         new("soccer/uefa.champions", "Champions League", "Football"), new("soccer/uefa.europa", "Europa League", "Football"),
         new("soccer/usa.1", "MLS", "Football"),
+        new("soccer/bra.1", "Brasileirão", "Football"), new("soccer/bra.2", "Brasileirão Série B", "Football"),
+        new("soccer/bra.copa_do_brazil", "Copa do Brasil", "Football"),
         new("soccer/eng.3", "League One", "Football"), new("soccer/eng.4", "League Two", "Football"),
         new("soccer/eng.5", "National League", "Football"), new("soccer/eng.league_cup", "League Cup", "Football"),
         new("soccer/sco.2", "Scottish Championship", "Football"),
