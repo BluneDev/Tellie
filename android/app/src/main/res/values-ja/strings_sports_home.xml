@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sports_home">マイスポーツ</string>
+    <string name="sports_upcoming">今後の試合</string>
+    <string name="sports_find_team">チームを検索</string>
+    <string name="sports_competitions">大会</string>
+    <string name="sports_sport_label">スポーツ</string>
+    <string name="sports_next_game">次の試合</string>
+    <string name="sports_featured">注目の試合</string>
+    <string name="sports_stat_position">順位</string>
+    <string name="sports_stat_points">勝点</string>
+    <string name="sports_stat_wdl">勝-分-敗</string>
+    <string name="sports_stat_goals">得点</string>
+    <string name="sports_stat_diff">得失点差</string>
+    <string name="sports_place_in">%2$s %1$s</string>
+    <string name="sports_follow_hint">「チームを検索」でチームをフォローすると、ここに表示されます。</string>
+    <string name="sports_no_upcoming">今後 1 週間に試合はありません。</string>
+</resources>

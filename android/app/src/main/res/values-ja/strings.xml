@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tellie</string>
+    <string name="crash_title">Tellie は起動中に停止しました。下の詳細をコピーして GitHub の Issue に貼り付けてください。</string>
+    <string name="crash_copy">コピー</string>
+    <string name="crash_open_anyway">このまま開く</string>
+</resources>
