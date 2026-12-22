@@ -271,6 +271,53 @@ public class GuideControlTests
     }
 }
 
+/// <summary>The guide as it is used: inside the window, which sees every key before the guide does.</summary>
+public class GuideInTheWindowTests
+{
+    [AvaloniaFact]
+    public async Task The_arrows_move_about_the_guide_in_the_window()
+    {
+        var services = LinuxServices.Build();
+        var providers = services.GetRequiredService<Tellie.Data.ProviderRepository>();
+        var id = await providers.SaveAsync(new Provider { Name = "Arrows " + Guid.NewGuid().ToString("N")[..6], Url = "http://h" });
+        await services.GetRequiredService<Tellie.Data.CatalogueRepository>().SaveCatalogueAsync(id, new Tellie.Data.CatalogueData
+            { Kinds = { Kind.Live }, Channels = Enumerable.Range(1, 5).Select(i => new Channel { ProviderId = id, RemoteId = "c" + i, Name = "Arrow " + i, StreamUrl = "http://h/" + i }).ToList() });
+        var vm = services.GetRequiredService<ShellViewModel>();
+        var window = new MainWindow(vm, services.GetRequiredService<PlayerService>(), services) { Width = 1280, Height = 720 };
+        window.Show();
+        try
+        {
+            vm.Selected = vm.Pages.First(p => p.Key == "live");
+            var guide = ((LiveScreen)window.CurrentPage!).Guide;
+            for (var i = 0; i < 400 && guide.Navigator.Channels.Count < 5; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+            guide.Focus();
+            Dispatcher.UIThread.RunJobs();
+            void Press(Key key)
+            {
+                guide.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+                guide.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key });
+                Dispatcher.UIThread.RunJobs();
+            }
+            var start = guide.Navigator.Row;
+            Press(Key.Down);
+            Assert.Equal(start + 1, guide.Navigator.Row);
+            Press(Key.Down);
+            Assert.Equal(start + 2, guide.Navigator.Row);
+            Press(Key.Up);
+            Assert.Equal(start + 1, guide.Navigator.Row);
+            var time = guide.Navigator.CursorTime;
+            Press(Key.Right);
+            Assert.True(guide.Navigator.CursorTime > time, "Right did not move the cursor on in time");
+            Assert.True(guide.IsFocused);
+        }
+        finally
+        {
+            window.Close();
+            await providers.DeleteAsync(id);
+        }
+    }
+}
+
 public class PlayerScreenTests
 {
     private static (PlayerScreen Player, PlayerViewModel Vm) Open()

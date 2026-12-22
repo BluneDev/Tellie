@@ -494,7 +494,9 @@ public partial class MainWindow : Window
         if (CurrentPage?.HandleKey(key, mods) == true) { e.Handled = true; return; }
         if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(KeyMap.ToUi(key), KeyMap.ToUi(mods))) { e.Handled = true; return; }
         // The arrows the screen did not take move the highlight; past the edge nearest the tabs, to the tabs.
-        if (mods == KeyModifiers.None && key is Key.Left or Key.Right or Key.Up or Key.Down && CurrentPage is Control page)
+        // Not while the guide has them: it moves its own cursor, and this runs before it hears the key.
+        if (mods == KeyModifiers.None && key is Key.Left or Key.Right or Key.Up or Key.Down && CurrentPage is Control page
+            && FocusManager?.GetFocusedElement() is not GuideControl)
         {
             if (!Tv.HasFocusWithin(page)) CurrentPage.FocusDefault();
             else if (!Tv.Move(page, key) && key == (_settings.Current.ModernLayout ? Key.Left : Key.Up)) GoToNav();
