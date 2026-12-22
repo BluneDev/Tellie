@@ -244,14 +244,28 @@ public partial class ShellWindow : Window
         return view;
     }
 
-    /// <summary>Once Tellie is up and idle, builds Movies and Series in the background, so the first switch to them has its rows ready.</summary>
+    /// <summary>
+    /// Once Tellie is up and idle, makes Movies and Series and lays them out unseen, so the first switch to them is as quick as any
+    /// other. One page at a time: each waits for the last to be done with. They are reloaded with the rest when a playlist updates.
+    /// </summary>
     private bool _preloaded;
-    private void PreloadPages() =>
-        Dispatcher.BeginInvoke(() =>
+    private void PreloadPages()
+    {
+        var waiting = new Queue<NavItem>(_vm.Pages.Where(p => p.Key is "movies" or "series"));
+        void Next()
         {
-            foreach (var model in _vm.Pages.Select(p => p.Instance).OfType<VodViewModel>().ToList())
-                if (model != _vm.CurrentPage) ViewFor(model);
-        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            if (!waiting.TryDequeue(out var page)) return;
+            page.Instance ??= page.Create();
+            var view = ViewFor(page.Instance);
+            if (!_pages.Children.Contains(view))
+            {
+                view.Visibility = Visibility.Hidden; // hidden, unlike collapsed, is measured and filled
+                _pages.Children.Add(view);
+            }
+            Dispatcher.BeginInvoke(Next, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+        Dispatcher.BeginInvoke(Next, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
 
     private void ShowPage()
     {
@@ -268,7 +282,12 @@ public partial class ShellWindow : Window
         _pageView = view;
         view.Visibility = Visibility.Visible;
         // Coming back to a page that stayed in the window: its Loaded code (re-reading what was watched, the sort order...) is run again.
-        if (revisit) view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent, view));
+        if (revisit)
+        {
+            // A preloaded page is already loaded: let go first, so that nothing is taken twice.
+            view.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent, view));
+            view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent, view));
+        }
         SetClock();
         ShowWatching();
         foreach (var (key, tab) in _tabs) Tv.SetSelected(tab, key == _vm.Selected?.Key);

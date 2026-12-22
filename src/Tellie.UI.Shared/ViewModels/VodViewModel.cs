@@ -221,9 +221,20 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         _status.Info($"Hidden: {item.Name}. Settings → Channels & Categories brings it back.");
     }
 
+    private int _categoryTicket;
+
     private async Task LoadCategoriesAsync()
     {
-        var provs = (await _providers.AllAsync()).Where(p => p.Enabled && p.Loads(_kind)).ToList();
+        var ticket = ++_categoryTicket;
+        // SQLite answers on the thread that asks: asked off the screen's thread, so that nothing on screen waits.
+        var (provs, listed) = await Task.Run(async () =>
+        {
+            var on = (await _providers.AllAsync()).Where(p => p.Enabled && p.Loads(_kind)).ToList();
+            var categories = new Dictionary<long, IReadOnlyList<Category>>();
+            foreach (var p in on) categories[p.Id] = (await _cat.GetCategoriesAsync(p.Id, _kind)).ToList();
+            return (on, categories);
+        });
+        if (ticket != _categoryTicket) return; // a later load has taken over: two must not add to one list
         var keep = SelectedCategory?.Key;
         Categories.Clear();
         Categories.Add(new CategoryItem { Key = "continue", Name = "Continue watching", Icon = "▶" });
@@ -235,7 +246,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         // A Jellyfin library is named as such only where it sits beside categories that are not Jellyfin's; on its own the name says enough.
         var kinds = provs.Select(p => p.Type).ToList();
         foreach (var p in provs)
-            foreach (var c in await _cat.GetCategoriesAsync(p.Id, _kind)) // already in your order
+            foreach (var c in listed[p.Id]) // already in your order
             {
                 var prefix = CategoryLabels.JellyfinPrefix(p.Type, kinds);
                 Categories.Add(new CategoryItem { Key = "c" + c.Id, Prefix = prefix, Name = prefix + c.DisplayName, Icon = c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
@@ -324,6 +335,13 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     /// <summary>The titles of one category, favourites or continue watching, for a row or the grid.</summary>
     public async Task<List<VodItem>> QueryAsync(CategoryItem cat)
     {
+        var (list, favs, progress) = await Task.Run(() => TitlesAsync(cat));
+        await _tmdb.LoadAsync();
+        return list.Select(m => { var id = m is Movie mm ? mm.Id : ((Series)m).Id; var item = Item(m, favs.Contains(id)); item.Progress = progress.GetValueOrDefault(id); return item; }).ToList();
+    }
+
+    private async Task<(List<object> Titles, HashSet<long> Favourites, Dictionary<long, double> Progress)> TitlesAsync(CategoryItem cat)
+    {
         var favs = await _user.GetFavouriteIdsAsync(_kind);
         var list = new List<object>();
         var progress = new Dictionary<long, double>();
@@ -348,8 +366,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
             case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
             default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>()); break;
         }
-        await _tmdb.LoadAsync();
-        return list.Select(m => { var id = m is Movie mm ? mm.Id : ((Series)m).Id; var item = Item(m, favs.Contains(id)); item.Progress = progress.GetValueOrDefault(id); return item; }).ToList();
+        return (list, favs.ToHashSet(), progress);
     }
 
     /// <summary>False when a locked category may not be listed yet (no PIN prompt).</summary>
@@ -405,24 +422,29 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
             if (cat.Category != null && await _parental.NeedsPinAsync(cat.Category) && !_parental.RequestUnlock($"\"{cat.Name}\" is locked."))
             { _all = new(); Rebuild(); EmptyText = "This category is locked."; return; }
             if (cat.Category != null) _ = FillAsync(cat);
-            var favs = await _user.GetFavouriteIdsAsync(_kind);
-            var list = new List<object>();
-            switch (cat.Key)
+            var filter = Filter;
+            var (favs, list) = await Task.Run(async () =>
             {
-                case "continue":
-                    foreach (var pr in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
-                    {
-                        object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(pr.ItemId) : await _cat.GetSeriesByIdAsync(pr.ItemId);
-                        if (m != null && !list.Any(x => TitleKey(x) == TitleKey(m))) list.Add(m);
-                    }
-                    break;
-                case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): { var pid = long.Parse(fk[4..]); list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(pid)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(pid)).Cast<object>()); break; }
-                case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
-                case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
-                case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort, name: Filter)).Cast<object>()); break;
-                case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
-                default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort, name: Filter)).Cast<object>()); break;
-            }
+                var favourites = await _user.GetFavouriteIdsAsync(_kind);
+                var list = new List<object>();
+                switch (cat.Key)
+                {
+                    case "continue":
+                        foreach (var pr in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
+                        {
+                            object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(pr.ItemId) : await _cat.GetSeriesByIdAsync(pr.ItemId);
+                            if (m != null && !list.Any(x => TitleKey(x) == TitleKey(m))) list.Add(m);
+                        }
+                        break;
+                    case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): { var pid = long.Parse(fk[4..]); list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(pid)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(pid)).Cast<object>()); break; }
+                    case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
+                    case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
+                    case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort, name: filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort, name: filter)).Cast<object>()); break;
+                    case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
+                    default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort, name: filter)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort, name: filter)).Cast<object>()); break;
+                }
+                return (favourites, list);
+            });
             if (ticket != _ticket) return;
             await _tmdb.LoadAsync();
             _all = list.Select(m => Item(m, favs.Contains(m is Movie mm ? mm.Id : ((Series)m).Id))).ToList();
