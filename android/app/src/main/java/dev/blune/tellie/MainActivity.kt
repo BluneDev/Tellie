@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
                         else -> when (rootBack(top, menuFocused, exitHint, settings.confirmExit)) {
                             RootBack.FOCUS_MENU -> runCatching { menuFocus.requestFocus() }
                             RootBack.SHOW_HINT -> exitHint = true
-                            RootBack.EXIT -> finish()
+                            RootBack.EXIT -> finishAndRemoveTask() // closed fully: it leaves Recents too
                         }
                     }
                 }
