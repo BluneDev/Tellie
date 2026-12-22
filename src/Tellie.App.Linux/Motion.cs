@@ -12,7 +12,7 @@ public static class Motion
     /// <summary>Off for tests and screenshots, which look at the screen at once.</summary>
     public static bool Enabled { get; set; } = true;
 
-    public const int Standard = 320;
+    public const int Standard = 420;
 
     private static readonly ConditionalWeakTable<Control, object> Leaving = new();
 
@@ -34,6 +34,15 @@ public static class Motion
             Dispatcher.UIThread.Post(() => c.Opacity = 1, DispatcherPriority.Background);
         }
         else c.Opacity = 1;
+    }
+
+    /// <summary>Fades in something that turns up after the screen around it, such as a picture that had to be fetched.</summary>
+    public static void Arrive(Control c)
+    {
+        if (!Enabled) return;
+        Prepare(c);
+        var hold = c.Transitions; c.Transitions = null; c.Opacity = 0; c.Transitions = hold;
+        Dispatcher.UIThread.Post(() => c.Opacity = 1, DispatcherPriority.Background);
     }
 
     /// <summary>Fades an element away, then takes it off the screen.</summary>

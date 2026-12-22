@@ -129,9 +129,8 @@ public partial class LiveTvView : UserControl, ITvPage
         Guide.ChannelColumn = GuideColumn.For(settings.NameWidth);
         Guide.WrapRows = settings.WrapChannelList;
         Guide.Rows = settings.GuideRows;
-        var height = ActualHeight > 0 ? ActualHeight : 540;
         // A big Interface Size leaves little height: the lower limit wins, so the guide is short rather than the screen failing to open.
-        var top = Math.Clamp(height - 12 - 25 - settings.GuideRows * GuideGrid.RowPitch, 236, Math.Max(236, height - 12 - 25 - 4 * GuideGrid.RowPitch));
+        var top = PictureCard.GuideTop(settings.GuideRows, ActualHeight);
         ArrangePicture(settings.ModernLayout, top);
         Guide.Modern = settings.ModernLayout;
         Guide.Margin = new Thickness(24, top, 0, 12);
@@ -155,7 +154,7 @@ public partial class LiveTvView : UserControl, ITvPage
         Picture.Feather = !card;
         Picture.Corner = card ? 12 : 0;
         // Below the window buttons and above the guide, 16:9.
-        var high = card ? Math.Max(150, guideTop - 48) : 300;
+        var high = card ? PictureCard.Size(Service<SettingsStore>().Current.GuideRows, ActualHeight).Height : 300;
         Preview.Width = card ? Math.Round(high * 16 / 9) : 530;
         Preview.Height = high;
         Preview.Margin = card ? new Thickness(0, 38, 14, 0) : new Thickness(0);

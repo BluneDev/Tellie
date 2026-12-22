@@ -16,7 +16,7 @@ public static class Motion
     public static bool Enabled => SystemParameters.ClientAreaAnimation;
 
     // Every movement takes the same time, so the app moves as one thing. (The focus highlight appearing is shorter, so keys feel instant.)
-    public const int Standard = 320;
+    public const int Standard = 420;
     public const int Quick = Standard, Entrance = Standard; // kept as names for what each is for
 
     public static IEasingFunction Ease { get; } = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -142,6 +142,13 @@ public static class Motion
             element.Visibility = Visibility.Collapsed;
         };
         element.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    /// <summary>Fades in something that turns up after the screen around it, such as a picture that had to be fetched.</summary>
+    public static void Arrive(UIElement element)
+    {
+        if (!Enabled || !element.IsVisible || IsArriving(element)) return;
+        FadeIn(element, 0, Entrance);
     }
 
     /// <summary>A short fade through, for content that has just been replaced.</summary>

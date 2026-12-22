@@ -208,8 +208,7 @@ public sealed class LiveScreen : Panel, ITvPage
         _guide.WrapRows = settings.WrapChannelList;
         _guide.Rows = settings.GuideRows;
         _guide.Modern = settings.ModernLayout;
-        var height = Bounds.Height > 0 ? Bounds.Height : 540;
-        var top = Math.Clamp(height - 12 - 25 - settings.GuideRows * GuideControl.RowPitch, 236, Math.Max(236, height - 12 - 25 - 4 * GuideControl.RowPitch));
+        var top = PictureCard.GuideTop(settings.GuideRows, Bounds.Height);
         ArrangePicture(settings.ModernLayout, top);
         _guide.Margin = new Thickness(24, top, 0, 12);
         PlaceCategoryLine();

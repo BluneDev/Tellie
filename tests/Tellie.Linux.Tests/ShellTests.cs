@@ -522,6 +522,28 @@ public class VodScreenTests
     }
 
     [AvaloniaFact]
+    public async Task More_like_this_stays_put_while_the_movie_page_refreshes()
+    {
+        var (screen, vm, tag) = await OpenAsync(Kind.Movie);
+        await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
+        await vm.Open(vm.Items.First(i => i.Name.EndsWith(tag)));
+        await Until(() => AllText(screen).Contains("More like this"));
+        var row = screen.DetailBottom.Children.ToList();
+
+        await vm.ToggleFavouriteCommand.ExecuteAsync(null);
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "★  Favourited"));
+        await Task.Delay(300); Dispatcher.UIThread.RunJobs();
+        Assert.Equal(row, screen.DetailBottom.Children.ToList()); // the very same controls: nothing was taken away and redrawn
+
+        // Left behind, the favourite and the window upset the tests that run after this one.
+        await vm.ToggleFavouriteCommand.ExecuteAsync(null);
+        vm.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        ((Window)TopLevel.GetTopLevel(screen)!).Close(); Dispatcher.UIThread.RunJobs();
+        var providers = LinuxServices.Build().GetRequiredService<Tellie.Data.ProviderRepository>();
+        await providers.DeleteAsync((await providers.ListAsync()).First(p => p.Name == "P" + tag).Id); // the tests share the database
+    }
+
+    [AvaloniaFact]
     public async Task A_series_shows_its_seasons_and_episodes_once_opened()
     {
         var (screen, vm, tag) = await OpenAsync(Kind.Series);
@@ -919,6 +941,42 @@ public class KeepPlayingTests
         Assert.False(window.StopButton.IsVisible);
         Assert.False(movies.PreviewShown);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task In_the_alternative_view_a_film_plays_on_in_the_same_box_as_live_TV()
+    {
+        var store = LinuxServices.Build().GetRequiredService<SettingsStore>();
+        store.Update(s => (s.ModernLayout, s.GuideRows) = (true, 4)); // four guide rows make the box its widest
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        try
+        {
+            vm.Selected = vm.Pages.First(p => p.Key == "movies");
+            vm.ShowFull(); Dispatcher.UIThread.RunJobs();
+            vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+            Assert.True(movies.PreviewShown);
+            var (width, height) = Tellie.Core.Settings.PictureCard.Size(store.Current.GuideRows, movies.Bounds.Height);
+            Assert.Equal((width, height), (movies.PreviewBox.Width, movies.PreviewBox.Height));
+            Assert.Equal(new Avalonia.Thickness(0, 38, 14, 0), movies.PreviewBox.Margin);
+            Assert.True(movies.Pills.Margin.Top >= 38 + height, "Size, Sort and Category are under the picture, not behind it");
+
+            // A title's own page: its buttons must not end up behind the box either.
+            var vod = Assert.IsType<VodViewModel>(movies.ViewModel);
+            await vod.Open(new VodItem(new Movie { Id = 3, Name = "Another Film", Plot = "A story.", StreamUrl = "http://127.0.0.1:9/a.mp4" }, false));
+            for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            var buttons = movies.DetailHead.GetVisualDescendantsOf<Button>().ToList();
+            Assert.True(buttons.Count >= 3);
+            var boxLeft = Avalonia.VisualExtensions.TranslatePoint(movies.PreviewBox, default, movies)!.Value.X;
+            foreach (var b in buttons)
+                Assert.True(Avalonia.VisualExtensions.TranslatePoint(b, new Avalonia.Point(b.Bounds.Width, 0), movies)!.Value.X <= boxLeft, $"{b.Content} is behind the picture");
+        }
+        finally
+        {
+            store.Update(s => (s.ModernLayout, s.GuideRows) = (false, 7));
+            playback.Stop(); window.Close();
+        }
     }
 
     [AvaloniaFact]

@@ -56,7 +56,9 @@ public sealed class LogoImage : Image
         if (_resting || string.IsNullOrWhiteSpace(address)) return;
         if (TryGet(address, DecodeWidth, out var hit)) { Source = hit; return; }
         var img = await LoadAsync(address, DecodeWidth);
-        if (ticket == _ticket) Source = img; // not scrolled away or changed while waiting
+        if (ticket != _ticket) return; // scrolled away or changed while waiting
+        Source = img;
+        if (img != null) Motion.Arrive(this);
     }
 
     /// <summary>True when the picture (or the fact that it cannot be loaded) is already known.</summary>

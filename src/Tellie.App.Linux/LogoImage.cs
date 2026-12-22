@@ -43,6 +43,11 @@ public sealed class LogoImage : Image
         if (_resting || string.IsNullOrWhiteSpace(address)) return;
         if (LogoCache.TryGet(address, DecodeWidth, out var hit)) { Source = hit; return; }
         var image = await LogoCache.LoadAsync(address, DecodeWidth);
-        Dispatcher.UIThread.Post(() => { if (ticket == _ticket) Source = image; }); // not scrolled away or changed while waiting
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ticket != _ticket) return; // scrolled away or changed while waiting
+            Source = image;
+            if (image != null) Motion.Arrive(this);
+        });
     }
 }

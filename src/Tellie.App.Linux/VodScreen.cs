@@ -31,6 +31,8 @@ public sealed class VodScreen : Panel, ITvPage
     private CategoryItem? _picked;                 // a category chosen from the rail; null = rows of all of them
     private readonly List<Row> _rows = new();
     private int _rowTicket, _rebuild, _detailTicket;
+    private long? _moreFor;   // the title whose "More like this" has been looked up
+    private Control? _more;   // and the row itself, kept while that page is open: rebuilt at every refresh, it blinked
     private bool _gridDirty, _detailQueued, _focusFirst;
     private readonly DispatcherTimer _detailDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private VodItem? _focused;
@@ -46,6 +48,10 @@ public sealed class VodScreen : Panel, ITvPage
     private readonly TextBlock _previewKind = new() { FontSize = 10, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
     private PlaybackService? _playback;
     private readonly Button _sizePill, _sortPill, _categoryPill, _resumePill, _backPill, _detailBack;
+    private readonly StackPanel _pills;
+    private Border? _pictureSide, _pictureBottom;
+    private Control? _pictureShade;
+    private IBrush? _sideFade, _bottomFade;
     private readonly TextBox _search = new() { FontSize = 13, CornerRadius = new CornerRadius(13), Padding = new Thickness(28, 2, 10, 2), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBlock _searchHint = Tv.Muted("", 13);
     private readonly StackPanel _hero = new() { Width = 410, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(50, 92, 0, 0) };
@@ -105,6 +111,7 @@ public sealed class VodScreen : Panel, ITvPage
         var pills = Tv.Row(Label("Size"), _sizePill, Label("Sort"), _sortPill, Label("Category"), _categoryPill);
         pills.HorizontalAlignment = HorizontalAlignment.Right; pills.VerticalAlignment = VerticalAlignment.Top; pills.Margin = new Thickness(0, 66, 50, 0);
         _browse.Children.Add(pills);
+        _pills = pills;
 
         _resumePill = Tv.Button("resume", "", () => _ = _vm.ResumeLastAsync());
         _resumePill.Padding = new Thickness(12, 5); _resumePill.Margin = new Thickness(0, 104, 50, 0); _resumePill.MaxWidth = 360; _resumePill.IsVisible = false;
@@ -172,7 +179,7 @@ public sealed class VodScreen : Panel, ITvPage
         HoldReorder.Attach(_railItems,
             line => (line as Button)?.Tag is CategoryItem { Category: { } c } ? c.ProviderId.ToString() : null,
             () => _ = _vm.ReorderCategoriesAsync(_railItems.Children.OfType<Button>().Select(b => b.Tag).OfType<CategoryItem>().Where(c => c.Category != null).ToList()));
-        SizeChanged += (_, _) => { PadRows(); FillVisibleRows(); };
+        SizeChanged += (_, _) => { ArrangePicture(); PadRows(); FillVisibleRows(); };
         _detailDelay.Tick += async (_, _) =>
         {
             _detailDelay.Stop();
@@ -300,6 +307,10 @@ public sealed class VodScreen : Panel, ITvPage
     }
 
     internal bool PreviewShown => _preview.IsVisible;
+    internal Control PreviewBox => _preview;
+    internal Control Pills => _pills;
+    internal Panel DetailBottom => _detailBottom;
+    internal Panel DetailHead => _detailHead;
     internal bool PreviewBadgeShown => _previewBadge?.IsVisible == true;
     internal VodViewModel ViewModel => _vm;
     private Border? _previewBadge;
@@ -317,9 +328,11 @@ public sealed class VodScreen : Panel, ITvPage
             return b;
         }
         var right = new RelativePoint(1, 0, RelativeUnit.Relative);
-        var bottom = new Border { Child = new VideoImage(engine), OpacityMask = Fade(new RelativePoint(0, 1, RelativeUnit.Relative), 1, 0.6, false) };
-        var side = new Border { Child = bottom, OpacityMask = Fade(right, 0, 0.45, true) };
-        var shade = new Avalonia.Controls.Shapes.Rectangle { Height = 96, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, OpacityMask = Fade(right, 0, 0.45, true) };
+        _bottomFade = Fade(new RelativePoint(0, 1, RelativeUnit.Relative), 1, 0.6, false);
+        _sideFade = Fade(right, 0, 0.45, true);
+        var bottom = _pictureBottom = new Border { Child = new VideoImage(engine), OpacityMask = _bottomFade };
+        var side = _pictureSide = new Border { Child = bottom, OpacityMask = _sideFade };
+        var shade = _pictureShade = new Avalonia.Controls.Shapes.Rectangle { Height = 96, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, OpacityMask = Fade(right, 0, 0.45, true) };
         shade.Brush(Avalonia.Controls.Shapes.Shape.FillProperty, "TvTopShade");
 
         var icon = new Avalonia.Controls.Shapes.Path { Width = 8, Height = 8, Stretch = Stretch.Uniform, Fill = Brushes.White, Data = Geometry.Parse(Icons.Stop) };
@@ -351,10 +364,51 @@ public sealed class VodScreen : Panel, ITvPage
         _backdrop.IsVisible = !playing;
         _previewKind.Text = _playback?.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES";
         ShowPreviewBadge();
-        _listArea.Margin = new Thickness(42, playing ? 240 : 188, 0, 0); // the first heading lies over the picture's faded foot
+        ArrangePicture();
         ShowResume();
         PadRows();
         FillVisibleRows();
+    }
+
+    private WrapPanel? _detailButtons;
+    private double _buttonRoom = double.PositiveInfinity; // where a solid picture box starts, when one is showing
+
+    /// <summary>The buttons run past the text's 430, but not behind the picture box: there they wrap.</summary>
+    private void FitDetailButtons()
+    {
+        if (_detailButtons == null) return;
+        var room = Math.Min(730, Math.Max(200, _buttonRoom - 50 - 12));
+        _detailButtons.Margin = new Thickness(0, 16, 430 - room, 0);
+    }
+
+    /// <summary>The picture: flush and faded as in the original, or in the Alternative UI the same rounded box as on Live.</summary>
+    private void ArrangePicture()
+    {
+        var settings = Service<SettingsStore>()?.Current;
+        var playing = _playback?.IsOnDemand == true;
+        var card = settings?.ModernLayout == true;
+        var (width, height) = card ? PictureCard.Size(settings!.GuideRows, Bounds.Height) : (464, 261);
+        _preview.Width = width;
+        _preview.Height = height;
+        _preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : default;
+        _preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, width, height), PictureCard.Corner, PictureCard.Corner) : null;
+        if (_pictureSide != null)
+        {
+            _pictureSide.OpacityMask = card ? null : _sideFade;
+            _pictureBottom!.OpacityMask = card ? null : _bottomFade;
+            _pictureShade!.IsVisible = !card;
+        }
+        if (_previewBadge != null) _previewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 100, 30, 0);
+
+        // The box is solid, so what stood over the faded picture moves below it.
+        var boxed = playing && card;
+        var under = PictureCard.Top + height;
+        _pills.Margin = boxed ? new Thickness(0, under + 6, PictureCard.Right, 0) : new Thickness(0, 66, 50, 0);
+        _hero.Width = boxed && Bounds.Width > 0 ? Math.Clamp(Bounds.Width - width - PictureCard.Right - 24 - 16, 360, 410) : 410;
+        _buttonRoom = boxed && Bounds.Width > 0 ? Bounds.Width - width - PictureCard.Right : double.PositiveInfinity;
+        FitDetailButtons();
+        // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
+        _listArea.Margin = new Thickness(42, !playing ? 188 : boxed ? Math.Max(188, under + (_gridScroll.IsVisible ? 34 : 6)) : 240, 0, 0);
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------
@@ -583,6 +637,7 @@ public sealed class VodScreen : Panel, ITvPage
         var grid = GridMode;
         _rowScroll.IsVisible = !grid;
         _gridScroll.IsVisible = grid;
+        ArrangePicture();
         _backPill.IsVisible = _picked != null;
         _empty.Text = _vm.NoContent ? $"There are no {Noun} in your playlists."
             : grid && _vm.Items.Count == 0 && !_vm.Loading ? _picked != null && _vm.EmptyText.Length > 0 ? _vm.EmptyText : "No matches" : "";
@@ -690,6 +745,7 @@ public sealed class VodScreen : Panel, ITvPage
 
     private void HideDetail()
     {
+        (_moreFor, _more) = (null, null);
         _detail.IsVisible = false;
         _browse.IsVisible = true;
         _detailHead.Children.Clear(); _detailBottom.Children.Clear(); _download = null;
@@ -713,16 +769,29 @@ public sealed class VodScreen : Panel, ITvPage
         var watched = await _vm.IsMovieWatchedAsync();
         if (ticket != _detailTicket) return;
 
+        var film = _vm.Movie != null && !_vm.IsSeries;
+        if (film && _moreFor != item.Id)
+        {
+            var category = _vm.CategoryOf(item);
+            var more = category == null ? new() : (await _vm.QueryAsync(category)).Where(x => x.Id != item.Id).Take(20).ToList();
+            if (ticket != _detailTicket) return;
+            _moreFor = item.Id;
+            _more = more.Count == 0 ? null : MoreLikeThis(more);
+        }
+        var block = film && _moreFor == item.Id ? _more : null;
+        var kept = block != null && _detailBottom.Children.Count == 1 && ReferenceEquals(_detailBottom.Children[0], block);
+
         var had = Tv.HasFocusWithin(_detail);
         var focusedLabel = (Focus_ as Button)?.Content as string;
         _detailHead.Children.Clear();
         _download = null;
-        _detailBottom.Children.Clear();
+        if (!kept) _detailBottom.Children.Clear();
         Button? primary = null;
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, -300, 0) };   // wider than the text above
+        var buttons = _detailButtons = new WrapPanel { Orientation = Orientation.Horizontal };   // wider than the text above
+        FitDetailButtons();
         Button Add(string label, Action click)
         {
-            var b = Tv.Button("btn", label, click, new Thickness(0, 0, 8, 0));
+            var b = Tv.Button("btn", label, click, new Thickness(0, 0, 8, 6));
             buttons.Children.Add(b);
             primary ??= b;
             return b;
@@ -743,19 +812,7 @@ public sealed class VodScreen : Panel, ITvPage
             Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
             _detailHead.Children.Add(buttons);
 
-            var category = _vm.CategoryOf(item);
-            if (category != null)
-            {
-                var more = (await _vm.QueryAsync(category)).Where(x => x.Id != item.Id).Take(20).ToList();
-                if (ticket != _detailTicket) return;
-                if (more.Count > 0)
-                {
-                    _detailBottom.Children.Add(Tv.Text("More like this", 14, FontWeight.SemiBold));
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 6, 40, 4) };
-                    foreach (var other in more) { var p = Poster(other); p.Margin = new Thickness(3, 4, 3, 4); row.Children.Add(p); }
-                    _detailBottom.Children.Add(Scroller(row, sideways: true));
-                }
-            }
+            if (block != null && !kept) _detailBottom.Children.Add(block);
         }
         else if (_vm.Series is { } s)
         {
@@ -790,8 +847,20 @@ public sealed class VodScreen : Panel, ITvPage
 
         // Keep the focus where it was through a refresh; otherwise it starts on Play.
         if (_detailBack.IsFocused) return;
+        if (kept && Tv.HasFocusWithin(block)) return; // still on a poster that was left where it was
         if (!had) Tv.FocusLater(primary);
         else Tv.FocusLater(buttons.Children.OfType<Button>().Concat(_detailBottom.GetLogicalButtons()).FirstOrDefault(b => (b.Content as string) == focusedLabel) ?? primary);
+    }
+
+    private Control MoreLikeThis(List<VodItem> more)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 6, 40, 4) };
+        foreach (var other in more) { var p = Poster(other); p.Margin = new Thickness(3, 4, 3, 4); row.Children.Add(p); }
+        var block = new StackPanel { IsVisible = false };
+        block.Children.Add(Tv.Text("More like this", 14, FontWeight.SemiBold));
+        block.Children.Add(Scroller(row, sideways: true));
+        Motion.Reveal(block); // it arrives after the page, so it fades in rather than popping
+        return block;
     }
 
     private async Task MarkMovieAsync(bool watched) { await _vm.SetMovieWatchedAsync(watched); QueueDetail(); }

@@ -27,7 +27,7 @@
         <!-- A film or an episode that was backed out of plays on here, as live TV does in the guide. -->
         <Grid x:Name="Preview" Width="464" Height="261" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" Background="Transparent" Cursor="Hand">
             <c:VideoSurface x:Name="Picture"/>
-            <Rectangle Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False">
+            <Rectangle x:Name="PreviewShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False">
                 <Rectangle.OpacityMask>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                         <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#FF000000" Offset="0.45"/>
@@ -46,7 +46,7 @@
         </Grid>
 
         <Grid x:Name="Browse" c:Motion.Appear="True">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,66,50,0">
+            <StackPanel x:Name="Pills" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,66,50,0">
                 <TextBlock Text="Size" FontSize="11" Foreground="{DynamicResource TvMuted}" VerticalAlignment="Center"/>
                 <Button x:Name="SizePill" Style="{StaticResource TvItem}" c:Tv.Radius="10" Padding="8,3" Margin="4,0,16,0"
                         FontSize="11" FontWeight="Medium" Background="{DynamicResource TvWash}"/>
