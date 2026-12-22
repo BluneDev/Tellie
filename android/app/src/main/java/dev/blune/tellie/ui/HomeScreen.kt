@@ -17,11 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +41,11 @@ import dev.blune.tellie.data.catalogue.displayName
 import dev.blune.tellie.data.db.ChannelEntity
 import dev.blune.tellie.data.logos.shownLogo
 import dev.blune.tellie.data.model.Kind
+import dev.blune.tellie.data.repo.GuideProgramme
 import dev.blune.tellie.data.repo.GuideRepository
+import dev.blune.tellie.data.settings.evening
+import dev.blune.tellie.data.settings.homeRowOrder
+import dev.blune.tellie.data.settings.startingIn
 import dev.blune.tellie.data.sports.Game
 import dev.blune.tellie.data.sports.GameState
 import dev.blune.tellie.ui.live.LiveViewModel
@@ -78,41 +85,90 @@ fun HomeScreen(vod: VodViewModel, live: LiveViewModel, sports: SportsViewModel, 
             .filter { it.state == GameState.IN || it.state == GameState.PRE && java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == LocalDate.now() }
             .take(20)
     }
-    val empty = carryOn.isEmpty() && favourites.isEmpty() && recents.isEmpty() && today.isEmpty()
+    // Starting Soon and Tonight, from the guide of the favourite and recent channels.
+    val theirs = remember(favourites, recents) { (favourites + recents.take(20)).distinctBy { it.id } }
+    val later by produceState(emptyList<Pair<ChannelEntity, GuideProgramme>>() to emptyList<Pair<ChannelEntity, GuideProgramme>>(), theirs) {
+        if (theirs.isEmpty()) { value = emptyList<Pair<ChannelEntity, GuideProgramme>>() to emptyList(); return@produceState }
+        val guide = GuideRepository(c.db)
+        val now = System.currentTimeMillis()
+        val (from, until) = evening(now)
+        val progs = theirs.groupBy { it.providerId }.flatMap { (provider, list) -> guide.programmes(provider, list, now, maxOf(until, now + HOUR)).entries }.associate { it.key to it.value }
+        value = startingIn(progs, theirs, now + 1, now + HOUR) to startingIn(progs, theirs, maxOf(from, now + HOUR), until)
+    }
+    var asked by remember { mutableStateOf<Pair<ChannelEntity, GuideProgramme>?>(null) }
+
+    fun keys(row: String): List<String> = when (row) {
+        "continue" -> carryOn.take(20).map { "v${it.kind}${it.id}" }
+        "sport" -> today.map { "g${it.id}" }
+        "favourites" -> favourites.map { "f${it.id}" }
+        "soon" -> later.first.map { "s${it.first.id}" }
+        "tonight" -> later.second.map { "t${it.first.id}" }
+        else -> recents.take(20).map { "r${it.id}" }
+    }
+    // Only the rows switched on that have something in them, in the order wanted.
+    val shown = homeRowOrder(settings.homeRows).filter { it !in settings.hiddenHomeRows && keys(it).isNotEmpty() }
     // The highlight starts on the card last opened, else on the first one.
-    val first = carryOn.firstOrNull()?.let { "v${it.kind}${it.id}" } ?: today.firstOrNull()?.let { "g${it.id}" }
-        ?: favourites.firstOrNull()?.let { "f${it.id}" } ?: recents.firstOrNull()?.let { "r${it.id}" }
-    val all = carryOn.map { "v${it.kind}${it.id}" } + today.map { "g${it.id}" } + favourites.map { "f${it.id}" } + recents.map { "r${it.id}" }
+    val all = shown.flatMap(::keys)
+    val first = all.firstOrNull()
     val target = lastCard?.takeIf { it in all } ?: first
     val focus = remember { FocusRequester() }
     fun on(key: String): Modifier = if (key == target) Modifier.focusRequester(focus) else Modifier
-    LaunchedEffect(first != null) { if (first != null) { withFrameNanos { }; runCatching { focus.requestFocus() } } }
+    // Sport arrives from the internet, perhaps above the rest: until a key is pressed the page stays at its top row.
+    var moved by remember { mutableStateOf(false) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(first) {
+        if (first != null && !moved) {
+            if (lastCard == null) list.scrollToItem(0)
+            withFrameNanos { }
+            runCatching { focus.requestFocus() }
+        }
+    }
 
-    Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
-        LazyColumn(Modifier.fillMaxSize().padding(top = 70.dp), contentPadding = PaddingValues(bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (empty) item { Text(stringResource(R.string.v13_home_empty), fontSize = 15.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(start = 50.dp, top = 20.dp)) }
-            if (carryOn.isNotEmpty()) item("continue") {
-                HomeRow(stringResource(R.string.v13_home_continue)) {
-                    items(carryOn.take(20), key = { "${it.kind}${it.id}" }) { item ->
-                        val key = "v${item.kind}${item.id}"
-                        Poster(item, on(key), caption = true, progress = progressFraction(item, rows), height = 150.dp, onFocused = {}) { lastCard = key; onOpen(item) }
+    @Composable
+    fun Later(title: String, prefix: String, cards: List<Pair<ChannelEntity, GuideProgramme>>) = HomeRow(title) {
+        items(cards, key = { it.first.id }) { (ch, p) ->
+            HomeCard(p.title, "${clockTime(p.start)} · ${ch.displayName(strip)}", null, shownLogo(ch, settings.logoOrder), on("$prefix${ch.id}")) { lastCard = "$prefix${ch.id}"; asked = ch to p }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg).onPreviewKeyEvent { moved = true; false }) {
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(top = 70.dp), contentPadding = PaddingValues(bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (shown.isEmpty()) item { Text(stringResource(R.string.v13_home_empty), fontSize = 15.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(start = 50.dp, top = 20.dp)) }
+            shown.forEach { row ->
+                item(row) {
+                    when (row) {
+                        "continue" -> HomeRow(stringResource(R.string.v13_home_continue)) {
+                            items(carryOn.take(20), key = { "${it.kind}${it.id}" }) { item ->
+                                val key = "v${item.kind}${item.id}"
+                                Poster(item, on(key), caption = true, progress = progressFraction(item, rows), height = 150.dp, onFocused = {}) { lastCard = key; onOpen(item) }
+                            }
+                        }
+                        "sport" -> HomeRow(stringResource(R.string.v13_home_sport)) {
+                            items(today, key = { it.id }) { g ->
+                                HomeCard("${g.home.name} v ${g.away.name}", if (g.state == GameState.IN) g.detail.ifEmpty { "Live" } else clockTime(g.start), g.league.name, modifier = on("g${g.id}")) { lastCard = "g${g.id}"; onGame(g) }
+                            }
+                        }
+                        "favourites" -> ChannelRow(stringResource(R.string.v13_home_favourites), favourites, strip, settings, "f", ::on, onChannel)
+                        "soon" -> Later(stringResource(R.string.v13_home_soon), "s", later.first)
+                        "tonight" -> Later(stringResource(R.string.v13_home_tonight), "t", later.second)
+                        else -> ChannelRow(stringResource(R.string.v13_home_recent), recents.take(20), strip, settings, "r", ::on, onChannel)
                     }
                 }
             }
-            if (today.isNotEmpty()) item("sport") {
-                HomeRow(stringResource(R.string.v13_home_sport)) {
-                    items(today, key = { it.id }) { g ->
-                        HomeCard("${g.home.name} v ${g.away.name}", if (g.state == GameState.IN) g.detail.ifEmpty { "Live" } else clockTime(g.start), g.league.name, modifier = on("g${g.id}")) { lastCard = "g${g.id}"; onGame(g) }
-                    }
-                }
-            }
-            if (favourites.isNotEmpty()) item("favourites") { ChannelRow(stringResource(R.string.v13_home_favourites), favourites, strip, settings, "f", ::on, onChannel) }
-            if (recents.isNotEmpty()) item("recent") { ChannelRow(stringResource(R.string.v13_home_recent), recents.take(20), strip, settings, "r", ::on, onChannel) }
         }
         Box(Modifier.padding(start = 24.dp, top = 22.dp)) { nav() }
     }
+    // A programme still to come: what can be done with it.
+    asked?.let { (ch, p) ->
+        MenuFrame(p.title, onDismiss = { asked = null }) { firstItem ->
+            MenuItem(stringResource(R.string.live_menu_remind), Modifier.focusRequester(firstItem)) { live.remind(ch, p); asked = null }
+            MenuItem(stringResource(R.string.live_menu_record), Modifier) { live.schedule(ch, p); asked = null }
+            MenuItem(stringResource(R.string.v13_home_watch_channel, ch.displayName(strip)), Modifier) { asked = null; onChannel(ch) }
+        }
+    }
 }
 
+private const val HOUR = 3_600_000L
 @Composable
 private fun HomeRow(title: String, cards: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column {

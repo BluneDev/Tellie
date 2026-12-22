@@ -49,6 +49,11 @@
     <string name="v13_home_favourites">Favourite channels</string>
     <string name="v13_home_recent">Recently watched</string>
     <string name="v13_home_sport">Sport today</string>
+    <string name="v13_home_soon">Starting soon</string>
+    <string name="v13_home_tonight">Tonight</string>
+    <string name="v13_home_watch_channel">Watch %1$s now</string>
+    <string name="v13_home_row_place">Where this row comes on the Home page</string>
+    <string name="v13_home_row_number">Row %1$d</string>
     <string name="v13_home_empty">Nothing here yet. Watch something, or add channels to Favourites.</string>
     <string name="v13_home_page">Home page</string>
     <string name="v13_home_page_expl">The first tab: what you were watching, your channels and today\'s sport. Off: the app opens on Live</string>

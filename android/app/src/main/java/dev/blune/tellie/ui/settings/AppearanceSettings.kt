@@ -198,6 +198,20 @@ fun AppearanceRows(vm: SettingsViewModel, first: FocusRequester, openers: Map<Ch
 @Composable
 private fun TopMenuRows(s: AppSettings, vm: SettingsViewModel) {
     SwitchRow(stringResource(R.string.v13_home_page), stringResource(R.string.v13_home_page_expl), s.homePage) { on -> vm.update { it.copy(homePage = on) } }
+    // The Home page's rows: each one's place from the top, or off.
+    val order = dev.blune.tellie.data.settings.homeRowOrder(s.homeRows)
+    val titles = mapOf("continue" to R.string.v13_home_continue, "sport" to R.string.v13_home_sport, "favourites" to R.string.v13_home_favourites,
+        "soon" to R.string.v13_home_soon, "tonight" to R.string.v13_home_tonight, "recent" to R.string.v13_home_recent)
+    val places = stringResource(R.string.v13_home_row_place)
+    if (s.homePage) order.forEachIndexed { i, key ->
+        ChoiceRow(stringResource(titles.getValue(key)), places, (0..order.size).toList(), if (key in s.hiddenHomeRows) 0 else i + 1,
+            { p -> if (p == 0) stringResource(R.string.set_b_off) else stringResource(R.string.v13_home_row_number, p) }) { place ->
+            vm.update {
+                if (place == 0) it.copy(hiddenHomeRows = it.hiddenHomeRows + key)
+                else it.copy(hiddenHomeRows = it.hiddenHomeRows - key, homeRows = dev.blune.tellie.data.settings.moveHomeRow(it.homeRows, key, place))
+            }
+        }
+    }
     var renaming by remember { mutableStateOf<dev.blune.tellie.ui.Tab?>(null) }
     val names = dev.blune.tellie.ui.tabNames(s)
     for (tab in listOf(dev.blune.tellie.ui.Tab.MOVIES, dev.blune.tellie.ui.Tab.SERIES, dev.blune.tellie.ui.Tab.SPORTS, dev.blune.tellie.ui.Tab.RECORDINGS, dev.blune.tellie.ui.Tab.SEARCH)) {

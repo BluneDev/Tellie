@@ -279,6 +279,9 @@ data class AppSettings(
     val recordButtons: Boolean = true,
     /** The Home tab, and whether the app opens there when it isn't going back to the last channel. */
     val homePage: Boolean = true,
+    /** The Home page's rows in the order wanted ([homeRowOrder]), and those switched off. */
+    val homeRows: String = "",
+    val hiddenHomeRows: Set<String> = emptySet(),
     /** Tabs taken off the top menu, and names given to them as "MOVIES=Films". */
     val hiddenTabs: Set<String> = emptySet(),
     val tabNames: Set<String> = emptySet(),
