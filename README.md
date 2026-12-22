@@ -5,6 +5,8 @@
 <p align="center"><strong>Live TV, films, series and sport on Windows and Android TV, now with an early Linux build.</strong><br>
 Free and open source, with no ads, accounts or tracking.</p>
 
+<p align="center"><strong>Join <a href="https://www.reddit.com/r/TellieTV">r/TellieTV</a></strong> on Reddit for news, help and feedback.</p>
+
 <p align="center">
   <a href="https://github.com/BluneDev/Tellie/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/BluneDev/Tellie?label=release&color=007ec6"></a>
   <a href="https://github.com/BluneDev/Tellie/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/BluneDev/Tellie/total?label=downloads&color=2ea44f"></a>
