@@ -74,7 +74,7 @@ public partial class MainWindow : Window
         Rescale(); ShowPage(); ShowToast(); ApplyMode();
         Opened += (_, _) =>
         {
-            _vm.Selected ??= _vm.Pages.FirstOrDefault(p => p.Key == "live") ?? _vm.Pages.FirstOrDefault();
+            _vm.Selected ??= _vm.Pages.FirstOrDefault(p => p.Key == _vm.StartPage) ?? _vm.Pages.FirstOrDefault();
             Rescale();
             FocusPage();
             ShowLock();
@@ -124,9 +124,9 @@ public partial class MainWindow : Window
         Nav.Children.Add(_home);
         foreach (var item in _vm.Pages)
         {
-            if (item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
+            if (!s.TabShown(item.Key) || item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
             var icon = Tv.Icon(item.Icon, side ? 17 : 14);
-            var label = Tv.Text(item.Title, side ? 9 : 12, FontWeight.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0), v: VerticalAlignment.Center);
+            var label = Tv.Text(s.TabName(item.Key, item.Title), side ? 9 : 12, FontWeight.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0), v: VerticalAlignment.Center);
             if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
             // Search is just the magnifying glass.
             Control content = item.Key == "search" ? icon : side ? Tv.Column(icon, label) : Tv.Row(icon, label);
@@ -236,6 +236,7 @@ public partial class MainWindow : Window
             LiveTvViewModel live => new LiveScreen(live, _services),
             SettingsViewModel settings => new SettingsScreen(settings, _services),
             VodViewModel vod => new VodScreen(vod, _services),
+            HomeViewModel home => new HomeScreen(home),
             SearchViewModel search => new SearchScreen(search),
             RecordingsViewModel rec => new RecordingsScreen(rec, _services),
             SportsViewModel sports => new SportsScreen(sports, _engine),

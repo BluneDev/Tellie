@@ -63,7 +63,7 @@ public partial class ShellWindow : Window
         Activated += (_, _) => { if (vm.Lock.Locked && !_lock.IsKeyboardFocusWithin) _lock.FocusPad(); };
         vm.Lock.Changed += ShowLock;
         Closed += (_, _) => ClosePopOut();
-        vm.Selected = vm.Pages.FirstOrDefault(p => p.Key == "live") ?? vm.Pages.FirstOrDefault();
+        vm.Selected = vm.Pages.FirstOrDefault(p => p.Key == vm.StartPage) ?? vm.Pages.FirstOrDefault();
         ShowLock();
     }
 
@@ -129,9 +129,9 @@ public partial class ShellWindow : Window
         Nav.Children.Add(_home);
         foreach (var item in _vm.Pages)
         {
-            if (item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
+            if (!s.TabShown(item.Key) || item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
             var icon = Tv.Icon(item.Icon, side ? 17 : 14);
-            var label = Tv.Text(item.Title, side ? 9 : 12, FontWeights.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0));
+            var label = Tv.Text(s.TabName(item.Key, item.Title), side ? 9 : 12, FontWeights.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0));
             if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
             // Search is just the magnifying glass.
             var content = item.Key == "search" ? (UIElement)icon : side ? Tv.Column(icon, label) : Tv.Row(icon, label);
@@ -230,6 +230,7 @@ public partial class ShellWindow : Window
         {
             LiveTvViewModel => new LiveTvView(),
             VodViewModel => new VodView(),
+            HomeViewModel => new HomeView(),
             SearchViewModel => new SearchView(),
             RecordingsViewModel => new RecordingsView(),
             SportsViewModel => new SportsView(),

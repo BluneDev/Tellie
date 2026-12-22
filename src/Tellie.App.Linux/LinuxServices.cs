@@ -47,7 +47,7 @@ public static class LinuxServices
         s.AddSingleton<PlayerService>(p => { PlayerService.AudioPassthrough = p.GetRequiredService<SettingsStore>().Current.AudioPassthrough; return new PlayerService(p.GetService<ILogger<PlayerService>>()); });
         s.AddSingleton<PlaybackService>();
         s.AddSingleton<PlayerViewModel>();
-        s.AddSingleton<PlaylistsViewModel>(); s.AddSingleton<LiveTvViewModel>(); s.AddSingleton<SearchViewModel>(); s.AddSingleton<RecordingsViewModel>(); s.AddSingleton<SportsViewModel>(); s.AddSingleton<SettingsViewModel>();
+        s.AddSingleton<PlaylistsViewModel>(); s.AddSingleton<LiveTvViewModel>(); s.AddSingleton<SearchViewModel>(); s.AddSingleton<RecordingsViewModel>(); s.AddSingleton<SportsViewModel>(); s.AddSingleton<SettingsViewModel>(); s.AddSingleton<HomeViewModel>();
         s.AddSingleton<MaintenanceService>();
         s.AddSingleton(p => new Tellie.Core.Sync.SyncStateFile(Path.Combine(AppPaths.Root, "sync.dat"), p.GetRequiredService<ICredentialProtector>()));
         s.AddSingleton<SyncService>();
@@ -58,6 +58,18 @@ public static class LinuxServices
 
     private static IEnumerable<NavItem> Pages(IServiceProvider p)
     {
+        yield return new NavItem("home", "Home", Icons.Home, () =>
+        {
+            var vm = p.GetRequiredService<HomeViewModel>();
+            var host = p.GetRequiredService<IPlayerHost>();
+            vm.OpenVod += (k, id) =>
+            {
+                var key = k == Kind.Movie ? "movies" : "series";
+                host.Navigate(key);
+                if (p.GetRequiredService<ShellViewModel>().Pages.First(x => x.Key == key).Instance is VodViewModel v) _ = v.OpenByIdAsync(id);
+            };
+            return vm;
+        });
         yield return new NavItem("live", "Live", Icons.Live, () => p.GetRequiredService<LiveTvViewModel>());
         yield return new NavItem("movies", "Movies", Icons.Movies, () => ActivatorUtilities.CreateInstance<VodViewModel>(p, Kind.Movie));
         yield return new NavItem("series", "Series", Icons.Series, () => ActivatorUtilities.CreateInstance<VodViewModel>(p, Kind.Series));

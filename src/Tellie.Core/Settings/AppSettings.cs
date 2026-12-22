@@ -87,6 +87,13 @@ public sealed class AppSettings
     public bool TrayHintShown { get; set; }
     public bool StopPlaybackInTray { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
+    /// <summary>The Home page: the first tab, and where the app opens unless it goes back to the last channel.</summary>
+    public bool HomePage { get; set; } = true;
+    /// <summary>Tabs taken off the top menu, by key ("movies"), and names given to them.</summary>
+    public List<string> HiddenTabs { get; set; } = new();
+    public Dictionary<string, string> TabNames { get; set; } = new();
+    public bool TabShown(string key) => key switch { "live" or "settings" => true, "home" => HomePage, _ => !HiddenTabs.Contains(key) };
+    public string TabName(string key, string usual) => TabNames.TryGetValue(key, out var own) && own.Length > 0 ? own : usual;
     /// <summary>All sports, All news and so on in the guide, picked from category names.</summary>
     public bool AutoGuideCategories { get; set; }
     /// <summary>Movies and Series show a row of what was added to the playlists last.</summary>

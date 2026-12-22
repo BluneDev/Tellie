@@ -104,6 +104,9 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
         Mode = PlayerMode.Hidden; // sound carries on
     }
 
+    /// <summary>Where the app opens: Home, unless it is switched off or there is a last channel to go back to.</summary>
+    public string StartPage => _settings.Current is { HomePage: true } s && !(s.LastChannelOnStart && s.LastLiveChannelId != null) ? "home" : "live";
+
     public void Navigate(string key)
     {
         // The guide is part of the Live screen and playlists are part of Settings, as in the original.

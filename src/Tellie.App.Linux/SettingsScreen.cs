@@ -476,6 +476,13 @@ public sealed class SettingsScreen : Panel, ITvPage
                     Toggle("Dark Variant", "A dark version of this theme", vm.ThemeDark, v => vm.ThemeDark = v);
                 Heading("Layout");
                 Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 80, 90, 100, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
+                Toggle("Home Page", "The first tab: what you were watching, your channels and today's sport. Off: the app opens on Live", vm.HomePage, v => vm.HomePage = v);
+                Heading("Top Menu");
+                foreach (var (key, usual) in new[] { ("movies", "Movies"), ("series", "Series"), ("sports", "SportsHub"), ("recordings", "Recordings"), ("search", "Search") })
+                    Toggle(vm.TabName(key, usual), "Show this in the top menu", vm.TabShown(key), v => vm.ShowTab(key, v));
+                foreach (var (key, usual) in new[] { ("home", "Home"), ("live", "Live"), ("movies", "Movies"), ("series", "Series"), ("sports", "SportsHub"), ("recordings", "Recordings"), ("settings", "Settings") })
+                    Ask("Rename " + usual, "The name shown in the top menu. Leave empty for the usual one", vm.TabName(key, ""), v => vm.RenameTab(key, v));
+                Heading("Menu Style");
                 Toggle("Alternative UI", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
                 Toggle("Settings in the Category List", "Move Settings out of the menu bar into the guide's category list (click the logo). Turn off to have it in the menu bar", vm.SettingsInCategoryList, v => vm.SettingsInCategoryList = v);
                 Heading("Clock");

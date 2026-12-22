@@ -135,6 +135,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     public PlayerClockCorner PlayerClockCorner { get => S.PlayerClockCorner; set => Set(s => s.PlayerClockCorner = value); }
     public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
     public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
+    public bool HomePage { get => S.HomePage; set => Set(s => s.HomePage = value); }
+    public bool TabShown(string key) => S.TabShown(key);
+    public void ShowTab(string key, bool show) => Set(s => { s.HiddenTabs.Remove(key); if (!show) s.HiddenTabs.Add(key); });
+    public string TabName(string key, string usual) => S.TabName(key, usual);
+    /// <summary>An empty name puts the usual one back.</summary>
+    public void RenameTab(string key, string name) => Set(s => { if (name.Trim().Length == 0) s.TabNames.Remove(key); else s.TabNames[key] = name.Trim(); });
     public bool AutoGuideCategories { get => S.AutoGuideCategories; set => Set(s => s.AutoGuideCategories = value); }
     public bool PlayerRecent { get => S.PlayerRecent; set => Set(s => s.PlayerRecent = value); }
     public bool ScoreboardButton { get => S.ScoreboardButton; set => Set(s => s.ScoreboardButton = value); }
