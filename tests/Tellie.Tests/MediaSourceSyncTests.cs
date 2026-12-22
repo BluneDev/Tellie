@@ -219,8 +219,9 @@ public class MediaSourceSyncTests
         Assert.False(running.IsCompleted);
 
         await sync.CancelAsync(id).WaitAsync(TimeSpan.FromSeconds(10));
+        // Cancel returns once the update has let go of the database; its task can be a moment behind.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.WaitAsync(TimeSpan.FromSeconds(1)));
         Assert.True(running.IsCompleted);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
 
         await f.Providers.DeleteAsync(id);
         Assert.Null(await f.Providers.GetAsync(id));
