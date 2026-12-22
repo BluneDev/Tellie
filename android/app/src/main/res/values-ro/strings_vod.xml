@@ -205,4 +205,8 @@
     <string name="vod_external_none">Nicio aplicație de pe acest dispozitiv nu poate reda acest conținut</string>
     <string name="vod_skip_intro">Sari peste intro</string>
     <string name="vod_next_episode">Episodul următor</string>
+    <string name="vod_kept_movie">FILM</string>
+    <string name="vod_kept_series">SERIAL</string>
+    <string name="vod_kept_full">Ecran complet</string>
+    <string name="vod_kept_stop">Oprire</string>
 </resources>

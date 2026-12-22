@@ -764,6 +764,9 @@ class PlayerManager(private val context: Context) {
     /** #65: the stream [toBackground] saved isn't wanted back (Multi-Watch closed by picking another channel). */
     fun forgetResume() { resume = null }
 
+    /** What was playing has reached its end. */
+    fun ended(): Boolean = player.playbackState == Player.STATE_ENDED
+
     /** A film, an episode or a recording is playing (not live TV). */
     val isVodPlaying: Boolean get() = vod && player.playbackState != Player.STATE_IDLE
 

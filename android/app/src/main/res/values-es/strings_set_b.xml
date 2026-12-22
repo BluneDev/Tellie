@@ -479,4 +479,6 @@
     <string name="set_b_lock_now_expl">Pedir el PIN otra vez de inmediato.</string>
     <string name="set_b_locked_title">Tellie está bloqueado</string>
     <string name="set_b_lock_wait">Demasiados PIN incorrectos. Inténtalo de nuevo en %1$d segundos.</string>
+    <string name="set_b_keep_playing">Seguir reproduciendo películas y series</string>
+    <string name="set_b_keep_playing_expl">Al volver atrás siguen sonando, como la TV en directo, con un botón Detener</string>
 </resources>

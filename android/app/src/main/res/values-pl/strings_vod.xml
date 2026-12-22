@@ -207,4 +207,8 @@
     <string name="vod_external_none">Żadna aplikacja na tym urządzeniu nie może tego odtworzyć</string>
     <string name="vod_skip_intro">Pomiń czołówkę</string>
     <string name="vod_next_episode">Następny odcinek</string>
+    <string name="vod_kept_movie">FILM</string>
+    <string name="vod_kept_series">SERIAL</string>
+    <string name="vod_kept_full">Pełny ekran</string>
+    <string name="vod_kept_stop">Stop</string>
 </resources>

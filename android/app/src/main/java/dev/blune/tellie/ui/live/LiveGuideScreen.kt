@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,10 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         val img = backdrop?.sharp ?: backgroundBitmap(colors, this, size, Offset.Zero, size)
         onDrawBehind { drawImage(img) }
     }) {
+        // Stopping a film kept in the corner takes its last frame away too.
+        val filmKept = dev.blune.tellie.ui.vod.LocalKeptPicture.current != null
+        var hadFilm by remember { mutableStateOf(filmKept) }
+        LaunchedEffect(filmKept) { if (hadFilm && !filmKept && vm.player.playingUrl.value == null) state.previewing = false; hadFilm = filmKept }
         Preview(vm, visible = state.previewing, screen = screen,
             edge = if (boxed) PreviewEdge.RIM else PreviewEdge.FADE, // rounded like the rest of the glass themes
             // Boxed: a smaller framed preview clear of the description panel; top and height match the hero panel,

@@ -131,6 +131,7 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             }
             onDrawBehind { drawImage(left); drawImage(bottom) }
         })
+        dev.blune.tellie.ui.vod.LocalKeptPicture.current?.let { dev.blune.tellie.ui.vod.KeptControls(it, Modifier.align(Alignment.TopEnd).padding(top = liveTop, end = liveEnd)) }
         // Not over catch-up (#140: it keeps playing here after Back).
         if (vm.previewingId.collectAsState().value != null && vm.settings.collectAsState().value.showLiveBadge) Row(
             Modifier.align(Alignment.TopEnd).padding(top = liveTop, end = liveEnd).clip(RoundedCornerShape(10.dp)) // below the menu row's Cloudflare ping (it sat over it)

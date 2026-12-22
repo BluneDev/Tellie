@@ -479,4 +479,6 @@
     <string name="set_b_lock_now_expl">Redemander le code PIN immédiatement.</string>
     <string name="set_b_locked_title">Tellie est verrouillé</string>
     <string name="set_b_lock_wait">Trop de codes PIN incorrects. Réessayez dans %1$d secondes.</string>
+    <string name="set_b_keep_playing">Laisser les films et séries continuer</string>
+    <string name="set_b_keep_playing_expl">Retour les laisse jouer, comme la TV en direct, avec un bouton Arrêter</string>
 </resources>

@@ -224,4 +224,8 @@
     <string name="vod_external_none">Asnjë aplikacion në këtë pajisje nuk mund ta luajë këtë</string>
     <string name="vod_skip_intro">Kapërce hyrjen</string>
     <string name="vod_next_episode">Episodi tjetër</string>
+    <string name="vod_kept_movie">FILM</string>
+    <string name="vod_kept_series">SERIAL</string>
+    <string name="vod_kept_full">Ekran i plotë</string>
+    <string name="vod_kept_stop">Ndalo</string>
 </resources>

@@ -257,8 +257,16 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(settings.recordingOn) { if (!settings.recordingOn && tab == Tab.RECORDINGS) selectTab(Tab.LIVE) }
                 LaunchedEffect(settings.sportsTab) { if (!settings.sportsTab && tab == Tab.SPORTS) selectTab(Tab.LIVE) }
                 LaunchedEffect(settings.vodTabs) { if (!settings.vodTabs && (tab == Tab.MOVIES || tab == Tab.SERIES)) selectTab(Tab.LIVE) }
+                val keptVod by app.keptVod.collectAsState()
+                val nowPlaying by app.player.playingUrl.collectAsState()
+                val kept = keptVod?.takeIf { it.url == nowPlaying }?.let { dev.blune.tellie.ui.vod.KeptPicture(app.player, it.kind, app::watchKept, app::stopKept) }
                 Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { e ->
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
+                    // The remote's Stop key ends a film left playing.
+                    if (e.key == Key.MediaStop && kept != null && app.stack.value.last() !is Screen.Player) {
+                        if (e.type == KeyEventType.KeyDown) app.stopKept()
+                        return@onPreviewKeyEvent true
+                    }
                     if (e.key != Key.Back) return@onPreviewKeyEvent false
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> { backHold[0] = 1; false }
@@ -276,7 +284,10 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.runtime.LaunchedEffect(live) { live.openCatchUp.collect { app.playFullScreen(it, live = false) } }
                     androidx.compose.runtime.LaunchedEffect(vod) {
                         app.player.ended.collect { url ->
-                            if ((app.stack.value.last() as? Screen.Player)?.live != false) return@collect
+                            if ((app.stack.value.last() as? Screen.Player)?.live != false) {
+                                if (url == app.keptVod.value?.url) app.stopKept() // a kept film that reached its end
+                                return@collect
+                            }
                             vod.playNext(url)?.let { (item, ep) -> app.retitlePlayer(getString(dev.blune.tellie.R.string.vod_episode_title, item.name, ep.season, ep.number)) }
                         }
                     }
@@ -296,7 +307,7 @@ class MainActivity : ComponentActivity() {
                         dev.blune.tellie.ui.MultiWatchScreen(multi, live, settings.multiPip, onPip = app::setMultiPip, onMain = app::makeMultiMain, onFull = { ch -> app.leaveMulti(); searchChannel(ch) }, onRemove = app::removeFromMulti, onAdd = app::pickForMulti, tilePlayer = { id -> app.tilePlayer(id, live::tilePlayer) })
                     }
                     val screens = @androidx.compose.runtime.Composable {
-                    CompositionLocalProvider(dev.blune.tellie.ui.live.LocalHoldPreview provides (leaving != null)) { when (top) {
+                    CompositionLocalProvider(dev.blune.tellie.ui.live.LocalHoldPreview provides (leaving != null), dev.blune.tellie.ui.vod.LocalKeptPicture provides kept) { when (top) {
                         Screen.Loading -> Unit
                         is Screen.Setup -> Box(Modifier.sportsBackground()) { ProviderFormScreen(app, settingsVm, top.editId) }
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
@@ -311,6 +322,8 @@ class MainActivity : ComponentActivity() {
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
                             // Network shares (smb://) need the app's own player.
                             if (settings.externalPlayer && !url.startsWith("smb://")) vod.play(url, top.item, episode, startMs, external = title)
+                            // Resume on the title already playing in the corner: just bring it up, without starting it again.
+                            else if (startMs > 0 && url == app.keptVod.value?.url && url == app.player.playingUrl.value) app.watchKept()
                             // The live preview's last picture showed until the movie loaded (Celestial Q keeps the preview playing).
                             else { live.player.stop(); vod.play(url, top.item, episode, startMs); app.playFullScreen(title, live = false) }
                         }, onOpen = app::open)

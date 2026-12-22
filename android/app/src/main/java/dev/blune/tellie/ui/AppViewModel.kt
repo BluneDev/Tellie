@@ -46,14 +46,17 @@ sealed interface Screen {
     data object Vod : Screen
     data object Search : Screen
     data class Detail(val item: VodItem) : Screen
-    /** [recordingId]: a recording is playing; its position is saved on Back. */
-    data class Player(val title: String, val live: Boolean, val recordingId: Long? = null) : Screen
+    /** [recordingId]: a recording is playing; its position is saved on Back. [kept]: a film or episode brought back full screen from the small picture. */
+    data class Player(val title: String, val live: Boolean, val recordingId: Long? = null, val kept: Kind? = null) : Screen
     data object Recordings : Screen
     data object Sports : Screen
     data class SportsMatch(val game: dev.blune.tellie.data.sports.Game) : Screen
     /** #65: up to four live channels at once (AppViewModel.multi). */
     data object MultiWatch : Screen
 }
+
+/** A film or an episode left playing after Back: shown small, top right, until it is stopped or something else plays. */
+data class KeptVod(val url: String, val title: String, val kind: Kind)
 
 enum class RootBack { FOCUS_MENU, SHOW_HINT, EXIT }
 
@@ -97,6 +100,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val stack = MutableStateFlow<List<Screen>>(listOf(Screen.Loading))
     val tab = MutableStateFlow(Tab.LIVE)
+    val keptVod = MutableStateFlow<KeptVod?>(null)
+    private val keptShowing get() = keptVod.value?.let { it.url == player.playingUrl.value } == true
     val form = MutableStateFlow(FormState())
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     /** Set once at launch when the app opens full screen on the last channel; the activity hands it to LiveViewModel. */
@@ -155,8 +160,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun selectTab(t: Tab) {
         if (pickingMulti && t != Tab.LIVE) { pickingMulti = false; dropTiles() } // gave up adding: the hidden tiles stop
         if (t == Tab.SETTINGS) { push(Screen.Settings()); return }
-        // The live preview shouldn't keep playing behind Movies/Series; Celestial Q shows it in its left column on every page (Sky Q).
-        if (t != Tab.LIVE) player.stop()
+        // The live preview shouldn't keep playing behind other pages; a kept film stays in its corner on Movies and Series.
+        if (t != Tab.LIVE && !((t == Tab.MOVIES || t == Tab.SERIES) && keptShowing)) player.stop()
         tab.value = t
         stack.value = listOf(when (t) { Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod })
     }
@@ -175,7 +180,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Gamestation: an XMB Settings item opens Settings on that group. */
     fun openSettings(group: dev.blune.tellie.ui.settings.SettingsGroup) = push(Screen.Settings(group))
 
-    fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live))
+    fun playFullScreen(title: String, live: Boolean, kept: Kind? = null) = push(Screen.Player(title, live, kept = kept))
+
+    /** The small picture's Full screen. */
+    fun watchKept() { keptVod.value?.takeIf { keptShowing }?.let { playFullScreen(it.title, live = false, kept = it.kind) } }
+
+    /** The small picture's Stop. */
+    fun stopKept() { if (keptShowing) player.stop(); keptVod.value = null }
 
     /** #71: the next episode took over the full-screen player. */
     fun retitlePlayer(title: String) { (stack.value.last() as? Screen.Player)?.let { stack.value = stack.value.dropLast(1) + it.copy(title = title) } }
@@ -277,8 +288,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         // #140: catch-up opened from the guide carries on in the preview until something else is picked.
         val keepCatchUp = top is Screen.Player && !top.live && top.recordingId == null && stack.value.getOrNull(stack.value.size - 2) == Screen.Live
-        if (top is Screen.Player && !top.live && !keepCatchUp) player.stop()
+        // A film or an episode plays on behind the pages it was opened from, as live TV does behind the guide.
+        var keep = false
+        if (top is Screen.Player && !top.live && top.recordingId == null && settings.value.keepPlayingVod) {
+            val kind = (stack.value.getOrNull(stack.value.size - 2) as? Screen.Detail)?.item?.kind ?: top.kept
+            val url = player.playingUrl.value
+            if (kind != null && url != null && player.isVodPlaying && !player.ended()) {
+                keptVod.value = KeptVod(url, top.title, kind)
+                keep = true
+                player.beforeStop() // the place is saved, as when it stops
+            }
+        }
+        if (top is Screen.Player && !top.live && !keepCatchUp && !keep) player.stop()
         stack.value = stack.value.dropLast(1)
+        // Search has no small picture.
+        if (top is Screen.Detail && stack.value.last() == Screen.Search && keptShowing) stopKept()
         if (top == Screen.MultiWatch) { dropTiles(); player.toForeground() } // the stream it paused
         // A channel played from search: there is no preview to return to.
         if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()

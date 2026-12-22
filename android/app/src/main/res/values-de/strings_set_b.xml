@@ -479,4 +479,6 @@
     <string name="set_b_lock_now_expl">Sofort wieder nach der PIN fragen.</string>
     <string name="set_b_locked_title">Tellie ist gesperrt</string>
     <string name="set_b_lock_wait">Zu viele falsche PINs. Erneut versuchen in %1$d Sekunden.</string>
+    <string name="set_b_keep_playing">Filme und Serien weiterlaufen lassen</string>
+    <string name="set_b_keep_playing_expl">Nach Zurück laufen sie wie das Live-TV weiter, mit einer Stopp-Taste</string>
 </resources>

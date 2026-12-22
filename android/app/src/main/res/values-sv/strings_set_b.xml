@@ -479,4 +479,6 @@
     <string name="set_b_lock_now_expl">Fråga efter PIN-koden igen direkt.</string>
     <string name="set_b_locked_title">Tellie är låst</string>
     <string name="set_b_lock_wait">För många felaktiga PIN-koder. Försök igen om %1$d sekunder.</string>
+    <string name="set_b_keep_playing">Låt filmer och serier fortsätta</string>
+    <string name="set_b_keep_playing_expl">Efter Tillbaka spelar de vidare, som direktsänd TV, med en stoppknapp</string>
 </resources>

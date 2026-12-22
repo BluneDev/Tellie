@@ -213,4 +213,8 @@
     <string name="vod_external_none">Keine App auf diesem Gerät kann das abspielen</string>
     <string name="vod_skip_intro">Intro überspringen</string>
     <string name="vod_next_episode">Nächste Folge</string>
+    <string name="vod_kept_movie">FILM</string>
+    <string name="vod_kept_series">SERIE</string>
+    <string name="vod_kept_full">Vollbild</string>
+    <string name="vod_kept_stop">Stopp</string>
 </resources>

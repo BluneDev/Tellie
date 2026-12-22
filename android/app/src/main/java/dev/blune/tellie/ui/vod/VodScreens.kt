@@ -172,8 +172,12 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         LaunchedEffect(Unit) { if (wantFirst.value) { withFrameNanos { }; runCatching { firstItem.requestFocus(); wantFirst.value = false; vm.reopen = null } } }
     }
 
+    val kept = LocalKeptPicture.current
+    val keptFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
-        Backdrop(focused?.let { details[it.detailKey]?.backdrop ?: it.poster })
+        // A film left playing takes the backdrop's place; drawn first, so the menu and the pills lie over it.
+        if (kept == null) Backdrop(focused?.let { details[it.detailKey]?.backdrop ?: it.poster })
+        else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(455.dp, 256.dp), keptFocus)
         Box(Modifier.padding(start = 24.dp, top = 22.dp)) { nav() }
         // On the search bar's line: the nav's clock and ping take the top right.
         Row(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 50.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -193,7 +197,9 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             stringResource(R.string.vod_search_in, gridCat?.name ?: stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series)),
             Modifier.padding(start = 50.dp, top = 62.dp).width(410.dp),
             // Right opens the category rail (#44): nothing to the bar's right takes focus, so Right went nowhere.
-            onSide = { if (it > 0) railOpen = true else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left) })
+            // With a film playing in the corner, Right goes to its buttons instead.
+            onSide = { if (it < 0) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left)
+                else if (kept == null || runCatching { keptFocus.requestFocus() }.isFailure) railOpen = true })
         focused?.let { Hero(it, details[it.detailKey], Modifier.padding(start = 50.dp, top = 100.dp).width(410.dp), titleLines = 1) }
 
         val openRail = { railOpen = true }
@@ -515,8 +521,10 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     vm.learnedHeights.collectAsState().value // recompose when a height is learned
     val resolution = (d?.height ?: vm.learnedHeight(item))?.let { dev.blune.tellie.player.resolutionLabel(it) }
 
+    val kept = LocalKeptPicture.current
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
-        Backdrop(d?.backdrop ?: item.poster)
+        if (kept == null) Backdrop(d?.backdrop ?: item.poster)
+        else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(368.dp, 207.dp))
         if (item.kind == Kind.MOVIE) {
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, resolution = resolution)

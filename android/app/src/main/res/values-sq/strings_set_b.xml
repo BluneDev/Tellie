@@ -479,4 +479,6 @@
     <string name="set_b_lock_now_expl">Kërko sërish PIN-in menjëherë.</string>
     <string name="set_b_locked_title">Tellie është i kyçur</string>
     <string name="set_b_lock_wait">Shumë PIN të gabuar. Provoni sërish pas %1$d sekondash.</string>
+    <string name="set_b_keep_playing">Vazhdo filmat dhe serialet</string>
+    <string name="set_b_keep_playing_expl">Pas Kthehu vazhdojnë të luajnë, si TV-ja direkte, me një buton Ndalo</string>
 </resources>

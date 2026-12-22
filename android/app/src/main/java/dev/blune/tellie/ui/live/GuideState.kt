@@ -104,10 +104,13 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
                 else GuidePos(vm.focused.value?.id, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         }
     }
+    // A film left playing stays in the picture until another channel is moved to.
+    val holdFilm = remember { booleanArrayOf(vm.player.isVodPlaying) }
     // Autoplay on: preview after focus has rested ~700ms (spec §4.1), so scrolling doesn't thrash the stream.
     LaunchedEffect(focused?.id, autoplay) {
         if (!autoplay || !previews) return@LaunchedEffect
         val ch = focused ?: return@LaunchedEffect
+        if (holdFilm[0]) { holdFilm[0] = false; return@LaunchedEffect }
         delay(700)
         vm.preview(ch, ask = false)
         state.previewing = true

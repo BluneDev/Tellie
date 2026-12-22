@@ -479,4 +479,6 @@
     <string name="set_b_lock_now_expl">Meteen weer om de pincode vragen.</string>
     <string name="set_b_locked_title">Tellie is vergrendeld</string>
     <string name="set_b_lock_wait">Te veel onjuiste pincodes. Probeer het over %1$d seconden opnieuw.</string>
+    <string name="set_b_keep_playing">Films en series laten doorspelen</string>
+    <string name="set_b_keep_playing_expl">Na Terug spelen ze door, zoals live-tv, met een stopknop</string>
 </resources>

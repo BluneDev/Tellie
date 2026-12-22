@@ -226,4 +226,8 @@
     <string name="vod_external_none">No app on this device can play this</string>
     <string name="vod_skip_intro">Skip intro</string>
     <string name="vod_next_episode">Next episode</string>
+    <string name="vod_kept_movie">MOVIE</string>
+    <string name="vod_kept_series">SERIES</string>
+    <string name="vod_kept_full">Full screen</string>
+    <string name="vod_kept_stop">Stop</string>
 </resources>

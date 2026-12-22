@@ -483,4 +483,6 @@
     <string name="set_b_lock_now_expl">Ask for the PIN again straight away.</string>
     <string name="set_b_locked_title">Tellie is locked</string>
     <string name="set_b_lock_wait">Too many wrong PINs. Try again in %1$d seconds.</string>
+    <string name="set_b_keep_playing">Keep Movies and Series Playing</string>
+    <string name="set_b_keep_playing_expl">Back leaves them playing, as live TV does, with a Stop button</string>
 </resources>
