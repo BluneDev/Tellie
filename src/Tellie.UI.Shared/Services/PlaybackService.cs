@@ -49,8 +49,8 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     private (long Channel, long Source)? _chosen;               // the source picked by hand, kept until the channel changes
     private int _altIndex;
     private int _retries;
-    private bool _pictureCame;
-    private int _pictureReloads;         // of the channel on now, so a stream with no picture to give is not reloaded for ever           // whether the source last asked for ever played
+    private bool _pictureCame;           // whether the source last asked for ever played
+    private int _pictureReloads;         // of the channel on now, so a stream with no picture to give is not reloaded for ever
     private readonly Dictionary<long, DateTime> _failed = new(); // merged channels' sources that could not play, and when
     private long _lastSaved;
     private long _seenAt, _seenLength;    // where the film or episode on now had got to
