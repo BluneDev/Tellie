@@ -99,6 +99,8 @@ public sealed class PlayerService : IDisposable
             // For automated checks. Muting instead would be remembered by Windows for the next time the app is opened.
             if (Environment.GetEnvironmentVariable("TELLIE_SILENT") == "1") options.Add("--no-audio");
             _vlc = new LibVLC(options.ToArray());
+            // The name the desktop's sound mixer shows. The second part is what LibVLC calls itself to a server anyway.
+            if (OperatingSystem.IsLinux()) { var v = _vlc.Version.Split(' ')[0]; _vlc.SetUserAgent("Tellie", $"VLC/{v} LibVLC/{v}"); }
             _vlc.Log += OnEngineLog;
             Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };
             Player.Playing += (_, _) => Set(PlayerState.Playing);

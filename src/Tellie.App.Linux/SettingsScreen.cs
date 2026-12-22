@@ -533,6 +533,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Heading("Starting");
                 Toggle("Open Maximised", "The window fills the screen, keeping the taskbar. F11 is full screen", vm.StartMaximised, v => vm.StartMaximised = v);
                 Toggle("Start Minimised", "Open on the taskbar without showing the window", vm.StartMinimisedToTray, v => vm.StartMinimisedToTray = v);
+                Toggle("Start With the Computer", "Open Tellie when you log in", LinuxDesktop.StartsWithComputer, LinuxDesktop.SetStartWithComputer);
                 Heading("Updates");
                 Toggle("Check for Updates", "Installed copies look on GitHub at start and update the next time they open", vm.CheckForUpdates, v => vm.CheckForUpdates = v);
                 break;

@@ -13,9 +13,10 @@ V=/usr/lib/x86_64-linux-gnu
 cp -r $V/vlc/plugins "$AD/usr/lib/vlc/plugins"
 rm -rf "$AD"/usr/lib/vlc/plugins/{lua,gui,visualization}
 rm -f "$AD/usr/lib/vlc/plugins/plugins.dat"
-# Every shared library the VLC core and its plugins need, except the ones a desktop always has (C library, X, GL, Wayland).
+# Every shared library the VLC core and its plugins need, except the ones a desktop always has (C library, X, GL, Wayland,
+# and fonts: an older bundled fontconfig cannot read the settings of a newer system).
 # libdrm and libXfixes stay in: VLC's H.264 decoder needs both.
-EXCLUDE='^(libc|libm|libdl|libpthread|librt|libresolv|libutil|ld-linux.*|libX11|libxcb|libGL|libGLX|libGLdispatch|libEGL|libgbm|libwayland-.*|libgcc_s|libstdc\+\+|linux-vdso.*)\.so'
+EXCLUDE='^(libfontconfig|libfreetype|libharfbuzz|libexpat|libc|libm|libdl|libpthread|librt|libresolv|libutil|ld-linux.*|libX11|libxcb|libGL|libGLX|libGLdispatch|libEGL|libgbm|libwayland-.*|libgcc_s|libstdc\+\+|linux-vdso.*)\.so'
 { ldd $V/libvlc.so.5 $V/libvlccore.so.9; find "$AD/usr/lib/vlc/plugins" -name '*.so' -exec ldd {} +; } 2>/dev/null \
   | awk '/=> \//{print $3}' | sort -u | while read -r lib; do
       b=$(basename "$lib"); [[ "$b" =~ $EXCLUDE ]] && continue; cp -n "$lib" "$AD/usr/lib/"

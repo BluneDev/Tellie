@@ -33,14 +33,14 @@ jobs:
       - name: Publish and package
         run: |
           VERSION="${GITHUB_REF_NAME#linux-v}"
-          dotnet publish src/Tellie.App.Linux -c Release -r linux-x64 --self-contained -p:Version="${VERSION%%-*}" -o artifacts/linux/publish
+          dotnet publish src/Tellie.App.Linux -c Release -r linux-x64 --self-contained -p:Version="$VERSION" -o artifacts/linux/publish
           bash packaging/linux/build-appimage.sh artifacts/linux/publish artifacts/linux/Tellie-x86_64.AppImage
 
       - name: Create the GitHub pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          intro=$'**Download `Tellie-x86_64.AppImage`**, then `chmod +x Tellie-x86_64.AppImage` and run it. VLC is inside; nothing else to install. Needs X11 or XWayland (KDE and GNOME have it).\n\nThis is the Linux app, a test build: SportsHub and some settings groups are not there yet.'
+          intro=$'**Download `Tellie-x86_64.AppImage`**, then `chmod +x Tellie-x86_64.AppImage` and run it. VLC is inside; nothing else to install. Needs X11 or XWayland (KDE and GNOME have it).'
           gh release create "${{ github.ref_name }}" artifacts/linux/Tellie-x86_64.AppImage --title "Tellie for Linux ${{ github.ref_name }}" --notes "$intro" --generate-notes --latest=false --prerelease
 
           # One address that always gives the newest Linux build (releases/latest would give a Windows release):

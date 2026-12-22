@@ -1097,7 +1097,7 @@ public sealed class SportsScreen : Panel, ITvPage
             _skipChanged = false;
             order = now;
         }
-        HoldReorder.Attach(side, line => Of(line) != null ? "league" : null, Save);
+        HoldReorder.Attach(side, line => Of(line) != null ? "league" : null, Save, atOnce: true);
         foreach (var (pill, league) in pills.Where(p => p.League != null))
             pill.KeyDown += (_, e) =>
             {
@@ -1116,7 +1116,7 @@ public sealed class SportsScreen : Panel, ITvPage
 
     private static TextBlock ReorderHint()
     {
-        var hint = Tv.Muted("Hold and drag to reorder, or press Ctrl+↑ / Ctrl+↓", 11);
+        var hint = Tv.Muted("Drag to reorder, or press Ctrl+↑ / Ctrl+↓", 11);
         hint.TextWrapping = TextWrapping.Wrap;
         hint.Margin = new Thickness(4, 10, 0, 0);
         return hint;

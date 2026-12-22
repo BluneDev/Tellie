@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 
 using Tellie.App.Infrastructure;
 using Tellie.Core.Models;
@@ -35,8 +34,6 @@ public sealed class RecordingService : IDisposable
 
     public event Action? Changed;
 
-    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint flags);
-    private const uint EsContinuous = 0x80000000, EsSystemRequired = 0x00000001;
 
     public RecordingService(RecordingRepository repo, RecordingRuleRepository rules, CatalogueRepository cat, EpgRepository epg, ProviderCache providers, ChannelIndex channels,
         SettingsStore settings, StatusService status, HttpClient http, StreamLinks links, ILogger<RecordingService>? log = null)
@@ -274,12 +271,12 @@ public sealed class RecordingService : IDisposable
 
     private async void UpdateAwake()
     {
-        if (!_settings.Current.KeepAwake) { SetThreadExecutionState(EsContinuous); return; }
+        if (!_settings.Current.KeepAwake) { StayAwake.Set(false); return; }
         try
         {
             var soon = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
             var need = !_running.IsEmpty || (await _repo.WithStatusAsync(RecStatus.Scheduled)).Any(r => r.ScheduledStart <= soon);
-            SetThreadExecutionState(need ? EsContinuous | EsSystemRequired : EsContinuous);
+            StayAwake.Set(need);
         }
         catch (Exception ex) { _log?.LogDebug(ex, "Keep-awake update failed"); }
     }
@@ -288,6 +285,6 @@ public sealed class RecordingService : IDisposable
     {
         _timer.Stop();
         foreach (var c in _running.Values) c.Cancel();
-        SetThreadExecutionState(EsContinuous);
+        StayAwake.Set(false);
     }
 }

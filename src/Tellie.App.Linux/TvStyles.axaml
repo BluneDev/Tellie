@@ -126,12 +126,12 @@
         <Grid Width="22" Background="Transparent">
           <Track Name="PART_Track" Orientation="Vertical" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value, Mode=TwoWay}">
             <Track.DecreaseButton>
-              <RepeatButton Name="PART_DecreaseButton" Focusable="False" Background="White">
+              <RepeatButton Name="PART_DecreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="0" MinHeight="0" Padding="0" Background="White">
                 <RepeatButton.Template><ControlTemplate><Panel Background="Transparent"><Border Width="6" CornerRadius="3" Background="{TemplateBinding Background}" HorizontalAlignment="Center"/></Panel></ControlTemplate></RepeatButton.Template>
               </RepeatButton>
             </Track.DecreaseButton>
             <Track.IncreaseButton>
-              <RepeatButton Name="PART_IncreaseButton" Focusable="False" Background="#55FFFFFF">
+              <RepeatButton Name="PART_IncreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="0" MinHeight="0" Padding="0" Background="#55FFFFFF">
                 <RepeatButton.Template><ControlTemplate><Panel Background="Transparent"><Border Width="6" CornerRadius="3" Background="{TemplateBinding Background}" HorizontalAlignment="Center"/></Panel></ControlTemplate></RepeatButton.Template>
               </RepeatButton>
             </Track.IncreaseButton>

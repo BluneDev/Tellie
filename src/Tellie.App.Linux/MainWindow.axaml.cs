@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         InstallFrame();
         vm.PropertyChanged += OnVmChanged;
         vm.Player.PropertyChanged += OnPlayerChanged;
+        DragScroll.Install(this);
         vm.Player.FullscreenChanged += on => { WindowState = on ? WindowState.FullScreen : WindowState.Normal; CaptionButtons.IsVisible = !on; };
         services.GetRequiredService<PlaybackService>().NowPlayingChanged += _ => Ui.Post(ShowWatching);
         _settings.Changed += _ => Ui.Post(() => { BuildNav(); Rescale(); ShowPage(); });
@@ -363,6 +364,39 @@ public partial class MainWindow : Window
         _video = new VideoImage(_engine) { Focusable = false };
         VideoSnapshot.Take = _video.Snapshot;
         VideoHost.Children.Add(_video);
+    }
+
+    // ---- Closing and coming back ------------------------------------------------------------------------------
+
+    /// <summary>Set when the app is really exiting, so nothing asks again.</summary>
+    public bool ReallyClose { get; set; }
+
+    /// <summary>False keeps the window: it has been put away, or a question is being asked first.</summary>
+    public Func<bool>? ConfirmClose { get; set; }
+
+    private WindowState _before = WindowState.Normal;
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        // Logging out or shutting down is never held up.
+        var asked = e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown);
+        if (!ReallyClose && asked && ConfirmClose != null && !ConfirmClose()) e.Cancel = true;
+        base.OnClosing(e);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && change.GetOldValue<WindowState>() is var was && was != WindowState.Minimized && change.GetNewValue<WindowState>() == WindowState.Minimized)
+            _before = was;
+    }
+
+    /// <summary>Shows the window again, as big as it was before it was minimised.</summary>
+    public void BringBack()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = _before;
+        Activate();
     }
 
     // ---- Window frame: no system title bar, the same small buttons as Windows ------------------------------------

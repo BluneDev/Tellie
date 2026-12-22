@@ -1,5 +1,13 @@
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
+# Tellie puts this back for the programs it starts, which must not be given the libraries bundled here.
+export TELLIE_SYSTEM_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export VLC_PLUGIN_PATH="$HERE/usr/lib/vlc/plugins"
+# The bundled OpenSSL looks for the trusted certificates where Ubuntu keeps them; other systems keep them elsewhere.
+if [ -z "${SSL_CERT_FILE:-}" ] && [ ! -d /usr/lib/ssl/certs ]; then
+  for f in /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/ssl/certs/ca-certificates.crt /etc/ssl/cert.pem; do
+    if [ -f "$f" ]; then export SSL_CERT_FILE="$f"; break; fi
+  done
+fi
 exec "$HERE/usr/app/Tellie" "$@"
