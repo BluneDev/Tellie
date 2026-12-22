@@ -303,6 +303,14 @@ data class AppSettings(
     val smbPassword: String = "",
     /** #133: the user's OpenSubtitles/SubDL API key. Encrypted, not backed up (like smbPassword). */
     val onlineSubsKey: String = "",
+    /** The user's own TMDB key. Encrypted, not backed up. */
+    val tmdbKey: String = "",
+    val tmdbRatings: Boolean = false,
+    /** Genre categories on Movies and Series, from TMDB. */
+    val tmdbGenres: Boolean = false,
+    val tmdbTrending: Boolean = true,
+    /** Genres and Trending are filled from every playlist in use, not only the one on screen. */
+    val tmdbAllPlaylists: Boolean = true,
     /** Live full screen: Left/Right zaps (Left = previous) instead of Up/Down. */
     val zapLeftRight: Boolean = false,
     /** Arrow actions full screen (#21), as [encodeDpadKeys] writes them; "" = every arrow DEFAULT. */

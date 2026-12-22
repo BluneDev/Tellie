@@ -695,3 +695,23 @@ abstract class ReminderDao {
     @Query("DELETE FROM reminder WHERE channelId = :channelId AND programmeStart = :start") abstract suspend fun delete(channelId: Long, start: Long)
     @Delete abstract suspend fun delete(rows: List<ReminderEntity>)
 }
+
+/** A film or series of a playlist, as much as matching it with TMDB needs. */
+data class VodName(val id: Long, val name: String, val year: Int?, val category: String?, val locked: Boolean)
+
+@Dao
+abstract class TmdbDao {
+    @Query("SELECT * FROM tmdb") abstract suspend fun all(): List<TmdbEntity>
+    @Upsert abstract suspend fun upsert(row: TmdbEntity)
+
+    /** The films of [providerIds] outside hidden categories, newest added first. */
+    @Query("""SELECT m.id, m.name, m.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM movie m
+              LEFT JOIN category c ON c.id = m.categoryId WHERE m.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0
+              ORDER BY m.addedAt DESC, m.id DESC""")
+    abstract suspend fun films(providerIds: List<Long>): List<VodName>
+
+    @Query("""SELECT s.id, s.name, s.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM series s
+              LEFT JOIN category c ON c.id = s.categoryId WHERE s.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0
+              ORDER BY s.addedAt DESC, s.id DESC""")
+    abstract suspend fun series(providerIds: List<Long>): List<VodName>
+}

@@ -385,7 +385,9 @@ class BackupRepository(
     private fun loginName(p: ProviderEntity) = if (p.type == ProviderType.M3U) m3uLogin(p.url)?.username else p.username
 
     suspend fun restoreSettings(s: BSettings) {
-        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword) }
+        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword,
+            // a backup holds neither the key nor what was chosen with it
+            tmdbKey = it.tmdbKey, tmdbRatings = it.tmdbRatings, tmdbGenres = it.tmdbGenres, tmdbTrending = it.tmdbTrending, tmdbAllPlaylists = it.tmdbAllPlaylists) }
         // Merging follows the restored settings; a mirror skips the playlist sync that would have run it (#22).
         val m = settings.settings.first()
         val opts = dev.blune.tellie.data.repo.MergeOptions(m.mergeChannels, m.mergeAcross, m.mergeBy == dev.blune.tellie.data.settings.MergeBy.RESOLUTION)

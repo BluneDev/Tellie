@@ -316,6 +316,10 @@ data class FavouriteEntity(
     @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
 )
 
+/** What TMDB said about a film or series, by cleaned title so that a playlist refresh keeps it. [tmdbId] 0: not found; [year] 0: none known. */
+@Entity(tableName = "tmdb", primaryKeys = ["kind", "title", "year"])
+data class TmdbEntity(val kind: Kind, val title: String, val year: Int, val tmdbId: Int, val rating: Double, val genres: String, val checkedAt: Long)
+
 /** Where a movie or episode was left. [itemId] is the local row id of the movie or the series; [episode] is the
  *  episode's remoteId ("" for a movie): episodes are fetched on demand and have no local row. */
 @Entity(tableName = "progress", primaryKeys = ["providerId", "kind", "itemId", "episode"])

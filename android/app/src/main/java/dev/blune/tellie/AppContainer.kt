@@ -107,6 +107,7 @@ class AppContainer(context: Context) {
     val logoPack: LogoPackRepository by lazy { LogoPackRepository(db, logoDir) }
     val settings: SettingsRepository by lazy { SettingsRepository(prefs) }
     val parental by lazy { dev.blune.tellie.data.parental.ParentalGate(settings) }
+    val tmdb by lazy { dev.blune.tellie.data.tmdb.TmdbRepository(db, settings, http, background) }
     val epgImporter: EpgImporter by lazy { EpgImporter(db, http, XmltvParser()) }
     val epgMatcher: EpgMatcher by lazy { EpgMatcher(db, settings = { settings.settings.first() }, ownUrls = { providerRepository.playlistGuideUrls(it) }) }
     val epgShare: EpgShareSources by lazy {

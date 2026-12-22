@@ -182,6 +182,11 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val smbUser = stringPreferencesKey("smb_user")
     private val smbPassword = stringPreferencesKey("smb_password")
     private val onlineSubsKey = stringPreferencesKey("online_subs_key")
+    private val tmdbKey = stringPreferencesKey("tmdb_key")
+    private val tmdbRatings = booleanPreferencesKey("tmdb_ratings")
+    private val tmdbGenres = booleanPreferencesKey("tmdb_genres")
+    private val tmdbTrending = booleanPreferencesKey("tmdb_trending")
+    private val tmdbAllPlaylists = booleanPreferencesKey("tmdb_all_playlists")
 
     val settings: Flow<AppSettings> = prefs.data.map { p -> p.toSettings().also { dev.blune.tellie.data.catalogue.NameCase.on = it.capitaliseNames } }.distinctUntilChanged()
 
@@ -315,6 +320,11 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             smbUser = this[smbUser] ?: "",
             smbPassword = dev.blune.tellie.data.security.Secrets.decrypt(this[smbPassword]) ?: "",
             onlineSubsKey = dev.blune.tellie.data.security.Secrets.decrypt(this[onlineSubsKey]) ?: "",
+            tmdbKey = dev.blune.tellie.data.security.Secrets.decrypt(this[tmdbKey]) ?: "",
+            tmdbRatings = this[tmdbRatings] ?: d.tmdbRatings,
+            tmdbGenres = this[tmdbGenres] ?: d.tmdbGenres,
+            tmdbTrending = this[tmdbTrending] ?: d.tmdbTrending,
+            tmdbAllPlaylists = this[tmdbAllPlaylists] ?: d.tmdbAllPlaylists,
         ).clamped()
     }
 
@@ -443,6 +453,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         if (dev.blune.tellie.data.security.Secrets.decrypt(this[onlineSubsKey]).orEmpty() != s.onlineSubsKey) {
             this[onlineSubsKey] = dev.blune.tellie.data.security.Secrets.encrypt(s.onlineSubsKey).orEmpty()
         }
+        if (dev.blune.tellie.data.security.Secrets.decrypt(this[tmdbKey]).orEmpty() != s.tmdbKey) {
+            this[tmdbKey] = dev.blune.tellie.data.security.Secrets.encrypt(s.tmdbKey).orEmpty()
+        }
+        this[tmdbRatings] = s.tmdbRatings; this[tmdbGenres] = s.tmdbGenres; this[tmdbTrending] = s.tmdbTrending; this[tmdbAllPlaylists] = s.tmdbAllPlaylists
     }
 
     private companion object {

@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import dev.blune.tellie.data.parental.parentalLocked
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.takeWhile
@@ -130,7 +131,53 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             .distinctBy { dev.blune.tellie.recording.normaliseTitle(it.name) to it.year }
     }
 
-    val categories: StateFlow<List<RailCategory>> = combine(providerId, kind) { p, k -> p to k }
+    // --- TMDB (the user's own key): scores on posters, Trending and genre categories ---
+
+    private data class TmdbChoice(val ratings: Boolean, val genres: Boolean, val trending: Boolean, val all: Boolean, val key: String)
+    private val tmdbChoice = c.settings.settings.map { s ->
+        val has = s.tmdbKey.isNotEmpty()
+        TmdbChoice(has && s.tmdbRatings, has && s.tmdbGenres, has && s.tmdbTrending, s.tmdbAllPlaylists, s.tmdbKey)
+    }.distinctUntilChanged()
+
+    private val ratingsOn: StateFlow<Boolean> = tmdbChoice.map { it.ratings }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Changes when a poster's score may have: ratings switched, or more looked up. */
+    val scores = combine(ratingsOn, c.tmdb.version) { on, v -> if (on) v else -1 }
+    fun score(item: VodItem): Double? = if (ratingsOn.value) c.tmdb.score(item.kind, item.name, item.year) else null
+
+    /** Trending and the genres that have something in them, each with what it holds. */
+    private data class Extra(val kind: Kind, val categories: List<Pair<RailCategory, List<Long>>>)
+
+    private val extra: StateFlow<Extra?> = combine(providerId, kind, tmdbChoice, c.tmdb.version, c.search.version) { p, k, choice, _, _ -> Triple(p, k, choice) }
+        .mapLatest { (p, k, choice) ->
+            if (!(choice.ratings || choice.genres || choice.trending)) return@mapLatest Extra(k, emptyList())
+            val inUse = c.providerRepository.inUse(p, k).ifEmpty { listOf(p) }
+            c.tmdb.load()
+            c.tmdb.kick((inUse + c.providerRepository.inUse(p, if (k == Kind.MOVIE) Kind.SERIES else Kind.MOVIE)).distinct())
+            if (!(choice.genres || choice.trending)) return@mapLatest Extra(k, emptyList())
+            val ids = if (choice.all) inUse else listOf(p)
+            var rows = if (k == Kind.MOVIE) c.db.tmdbDao().films(ids) else c.db.tmdbDao().series(ids)
+            val adult = dev.blune.tellie.data.parental.AdultFilter
+            if (adult.hide.value) rows = rows.filterNot { adult.isAdultTitle(it.name) || adult.isAdultCategory(it.category.orEmpty()) }
+            fun category(id: Long, name: String, holds: List<Long>) = RailCategory(CategoryEntity(id, p, k, "", name), holds.size) to holds
+            val list = mutableListOf<Pair<RailCategory, List<Long>>>()
+            if (choice.trending) {
+                val found = dev.blune.tellie.data.tmdb.trendingIn(c.tmdb.trending(k), rows) { it.name to titleYear(it.year, it.name) }.map { it.id }
+                if (found.isNotEmpty()) list += category(TRENDING_ID, app.getString(R.string.v13_tmdb_trending), found)
+            }
+            if (choice.genres) {
+                val once = rows.distinctBy { dev.blune.tellie.recording.normaliseTitle(it.name) to titleYear(it.year, it.name) }
+                val byGenre = HashMap<Int, MutableList<Long>>()
+                once.forEach { r -> c.tmdb.genres(k, r.name, titleYear(r.year, r.name)).forEach { byGenre.getOrPut(it) { mutableListOf() }.add(r.id) } }
+                (if (k == Kind.MOVIE) dev.blune.tellie.data.tmdb.FILM_GENRES else dev.blune.tellie.data.tmdb.SERIES_GENRES).forEach { (genre, name) ->
+                    byGenre[genre]?.let { list += category(genreCategory(genre), name, it) }
+                }
+            }
+            Extra(k, list)
+        }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val ownCategories: kotlinx.coroutines.flow.Flow<List<RailCategory>> = combine(providerId, kind) { p, k -> p to k }
         .flatMapLatest { (p, k) ->
             val counts = if (k == Kind.MOVIE) c.db.movieDao().observeCounts(p) else c.db.seriesDao().observeCounts(p)
             combine(c.db.categoryDao().observeVisible(p, k).hideAdult(), counts, categoryStrip, continueWatching) { cats, n, strip, cont ->
@@ -139,7 +186,14 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 listOfNotNull(cont.takeIf { it.isNotEmpty() }?.let { RailCategory(CategoryEntity(CONTINUE_ID, p, k, "", app.getString(R.string.vod_continue_watching)), it.size) }) +
                     cats.map { RailCategory(it.cleaned(strip), byId[it.id] ?: 0) }.filter { it.count > 0 }
             }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        }
+
+    /** Continue watching, then TMDB's Trending and genres, then the playlist's own. */
+    val categories: StateFlow<List<RailCategory>> = combine(ownCategories, extra) { own, more ->
+        val added = more?.takeIf { e -> own.firstOrNull()?.category?.kind == e.kind }?.categories?.map { it.first }.orEmpty()
+        val lead = own.takeWhile { it.category.id == CONTINUE_ID }
+        lead + added + own.drop(lead.size)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Recently added row: the newest titles of this playlist, over the shown (not hidden, not adult) categories. Empty when the setting is off. */
     val recentlyAdded: StateFlow<List<VodItem>> = combine(providerId, kind, c.settings.settings.map { it.showRecentlyAdded }.distinctUntilChanged()) { p, k, on -> Triple(p, k, on) }
@@ -189,7 +243,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private val filled = MutableStateFlow(0)
     val grid: StateFlow<List<VodItem>> = combine(gridCategory, allOneList, categories, filled) { cat, one, cats, _ -> Triple(cat, one, cats) }
         .flatMapLatest { (cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else kotlinx.coroutines.flow.flow {
-            emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: if (one) inCategories(cats.map { it.category.id } - CONTINUE_ID) else emptyList())
+            emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: if (one) inCategories(cats.map { it.category.id }.filter { it > 0 }) else emptyList())
         } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -200,6 +254,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         val p = provider.value ?: return@vodMatches emptyList()
         // All searches every playlist in use (this one's matches first); a category, only its own playlist.
         if (cat == null) inUse(k).flatMap { c.search.inCategory(it, k, null, q) }
+        else if (cat < 0 && cat != CONTINUE_ID) dev.blune.tellie.data.search.queryWords(q).let { words -> inCategory(cat, GRID_LIMIT).filter { i -> words.all { i.name.contains(it, ignoreCase = true) } } }
         else c.search.inCategory(gridCategory.value?.takeIf { it.id == cat }?.providerId ?: p.id, k, cat.takeIf { it != CONTINUE_ID }, q)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -221,6 +276,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         // A Stalker category was imported as its first page: opening it fetches the rest (not cancelled by moving on; it is saved either way).
         viewModelScope.launch {
             gridCategory.filterNotNull().collect { cat ->
+                if (cat.id < 0) return@collect
                 launch {
                     try { if (c.providerRepository.fillCategory(cat)) filled.value++ }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -247,6 +303,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     suspend fun inCategory(categoryId: Long, limit: Int = ROW_LIMIT): List<VodItem> {
         if (categoryId == CONTINUE_ID) return continueWatching.value.take(limit)
+        if (categoryId < 0) return items(kind.value, extra.value?.categories?.firstOrNull { it.first.category.id == categoryId }?.second.orEmpty().take(limit))
         val sort = c.settings.settings.first().vodSort.name // Settings › Movies & Series › Sort by
         return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategory(categoryId, limit, sort).map { it.item() }.untagged()
         else c.db.seriesDao().inCategory(categoryId, limit, sort).map { it.item() }.untagged()
@@ -266,6 +323,9 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         else c.db.seriesDao().byIds(ids).associate { it.id to it.item() }
         return ids.mapNotNull { byId[it] }
     }
+
+    /** Asks TMDB about a title on its page, if it has not been asked yet. */
+    fun lookUpScore(item: VodItem) { viewModelScope.launch { c.tmdb.lookUp(item.kind, item.name, item.year) } }
 
     /** Loads plot/backdrop/episodes once per item; failures are logged and leave the hero without them. */
     fun loadDetail(item: VodItem) {
@@ -434,6 +494,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         const val GRID_LIMIT = 600
         /** The Continue watching pseudo-category (not a row in the category table). */
         const val CONTINUE_ID = -2L
+        const val TRENDING_ID = -3L
+        fun genreCategory(genre: Int) = -(1000L + genre)
     }
 }
 

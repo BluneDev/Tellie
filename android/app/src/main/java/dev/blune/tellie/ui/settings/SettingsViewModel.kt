@@ -78,6 +78,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch { c.settings.update(change) } }
+    fun setTmdbKey(key: String) { c.tmdb.keyChanged(); update { it.copy(tmdbKey = key) } }
 
     // --- Recording (Settings › Playback › Recording) ---
     fun recordingOff() { viewModelScope.launch { c.settings.update { it.copy(recordingOn = false) }; c.recordings.turnOff() } }

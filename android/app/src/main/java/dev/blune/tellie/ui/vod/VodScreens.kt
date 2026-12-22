@@ -113,12 +113,25 @@ private fun rememberRailLeft(openRail: () -> Unit): (androidx.compose.ui.input.k
 }
 
 /** Movies/Series home (mockup 02 screen 1): backdrop + hero for the focused item, rows per category, ← opens the rail. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+/** A title's TMDB score, when ratings are on and it is known. */
+private val LocalTmdbScore = androidx.compose.runtime.compositionLocalOf<(VodItem) -> Double?> { { null } }
+
 @Composable
+private fun WithScores(vm: VodViewModel, content: @Composable () -> Unit) {
+    val scored by vm.scores.collectAsState(-1)
+    val score = remember(scored) { { item: VodItem -> vm.score(item) } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalTmdbScore provides score, content = content)
+}
+
 /** [twoRows]: Appearance › Movies & Series rows = 2 rows (smaller posters). [onUsePlaylist]: a category of another
  *  playlist was picked in the rail; switch to that playlist. */
+@Composable
 fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodItem) -> Unit, twoRows: Boolean = false,
-                  onUsePlaylist: (CategoryEntity) -> Unit = {}) {
+                  onUsePlaylist: (CategoryEntity) -> Unit = {}) = WithScores(vm) { VodHome(vm, nav, onOpen, twoRows, onUsePlaylist) }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodItem) -> Unit, twoRows: Boolean, onUsePlaylist: (CategoryEntity) -> Unit) {
     val kind by vm.kind.collectAsState()
     val cats by vm.categories.collectAsState()
     val favs by vm.favourites.collectAsState()
@@ -252,7 +265,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                     itemsIndexed(cats, key = { _, c -> c.category.id }) { i, rc ->
                         val cont = rc.category.id == VodViewModel.CONTINUE_ID
                         val items by if (cont) vm.continueWatching.collectAsState()
-                            else produceState<List<VodItem>?>(null, rc.category.id) { value = vm.inCategory(rc.category.id) }
+                            else produceState<List<VodItem>?>(null, rc.category.id, rc.count) { value = vm.inCategory(rc.category.id) }
                         val rows by vm.progress.collectAsState()
                         PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && i == 0 && favs.isEmpty() && recent.isEmpty() }, vm, onOpen, openRail, claim,
                             progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
@@ -358,6 +371,10 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
             if (item != null) {
                 Text(item.name, fontSize = 11.sp * dev.blune.tellie.ui.LocalVodTitleScale.current, lineHeight = 13.sp * dev.blune.tellie.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = ink, maxLines = 3, modifier = Modifier.padding(7.dp))
                 if (item.poster != null) AsyncImage(item.poster, item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                LocalTmdbScore.current(item)?.let {
+                    Text("%.1f".format(it), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
+                }
                 if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(ink.copy(alpha = 0.40f))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(LocalTheme.current.colors.accent))
                 }
@@ -382,12 +399,14 @@ fun Backdrop(url: String?) {
 @Composable
 private fun Meta(item: VodItem, d: VodDetail?, extra: String? = null, resolution: String? = null) {
     // Facts separated by a dot with room either side, the rating as a small outlined tag: one cramped straight line read poorly.
+    val tmdb = LocalTmdbScore.current(item)
     val facts = buildList {
         item.year?.let { add("text" to it.toString()) }
         extra?.let { add("text" to it) }
         resolution?.let { add("resolution" to it) }
         d?.durationSecs?.takeIf { it > 0 }?.let { add("text" to duration(it * 1000L)) }
-        item.rating?.takeIf { it > 0 }?.let { add("rating" to "★ ${"%.1f".format(it)}") }
+        if (tmdb != null) add("rating" to "TMDB ${"%.1f".format(tmdb)}")
+        else item.rating?.takeIf { it > 0 }?.let { add("rating" to "★ ${"%.1f".format(it)}") }
         d?.genre?.let { add("genre" to it.replace(", ", " · ")) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 11.dp)) {
@@ -426,7 +445,7 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
                     others: List<dev.blune.tellie.data.repo.OtherPlaylist>, expanded: Set<Long>, onToggle: (Long) -> Unit, onPickOther: (CategoryEntity) -> Unit,
                     activeTitle: String?, /** Celestial Q: in its left column, under the column's own heading. */ inColumn: Boolean = false) {
     var open by remember { mutableStateOf(true) }
-    val (lead, own) = (listOf<RailCategory?>(null) + cats).partition { it == null || it.category.id == VodViewModel.CONTINUE_ID }
+    val (lead, own) = (listOf<RailCategory?>(null) + cats).partition { it == null || it.category.id < 0 }
     fun key(rc: RailCategory?) = "v${rc?.category?.id ?: -1L}"
     val shownOwn = if (open || activeTitle == null) own else emptyList()
     // Hold Up/Down jumps by section: the top rows, this playlist, then each other playlist, as on the Live rail.
@@ -451,7 +470,7 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
         fun CatRow(rc: RailCategory?, nested: Boolean) {
             // Right picks, as on the Live rail; unhandled it moved focus behind the rail and left the rail open.
             FocusBox(onClick = { onPick(rc?.category) }, modifier = (if (key(rc) == selectedKey) Modifier.focusRequester(focus) else Modifier).then(railKeys.track(key(rc)))
-                .then(rc?.category?.takeIf { it.id != VodViewModel.CONTINUE_ID }?.let { c -> Modifier.onLongOk { onLongPress(c) } } ?: Modifier)
+                .then(rc?.category?.takeIf { it.id > 0 }?.let { c -> Modifier.onLongOk { onLongPress(c) } } ?: Modifier)
                 .onPreviewKeyEvent { e -> if (e.railSide(Key.DirectionRight, sides)) { onPick(rc?.category); true } else false }) { f ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) ink else Color.Transparent)
                     .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp)) {
@@ -497,8 +516,12 @@ internal fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Uni
 
 /** Movie detail (mockup 02 screen 3) and series detail with season tabs and episode cards (screen 2). */
 @Composable
+fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onOpen: (VodItem) -> Unit) =
+    WithScores(vm) { VodDetail(vm, item, onPlay, onOpen) }
+
+@Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onOpen: (VodItem) -> Unit) {
+private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onOpen: (VodItem) -> Unit) {
     val details by vm.details.collectAsState()
     val favs by vm.favourites.collectAsState()
     val recent by vm.recentlyAdded.collectAsState()
@@ -508,6 +531,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     fun episodeTitle(ep: Episode) = context.getString(R.string.vod_episode_title, item.name, ep.season, ep.number)
     val play = remember { FocusRequester() }
     val playlist = vm.playlistNames.collectAsState().value[item.providerId]
+    LaunchedEffect(item.id) { vm.lookUpScore(item) }
     LaunchedEffect(item.id) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
     // #41 Stremio: Choose source lists every link the add-ons give (Play keeps taking the first); (title, episode, start, links).
     var sources by remember { mutableStateOf<SourcePick?>(null) }
