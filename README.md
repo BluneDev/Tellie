@@ -66,10 +66,9 @@ Each one is in a different theme.
 
 <img src="screenshots/themes.jpg" alt="Theme picker" width="100%">
 
-<sub>The channels, listings and most of the films shown are made up. SportsHub shows real fixtures and club badges, which belong to their
-owners, as they come from ESPN. The real films are the Blender Foundation's open movies:
-<i>Big Buck Bunny</i> and <i>Sintel</i> (CC BY 3.0, blender.org), <i>Tears of Steel</i> (CC BY 3.0, mango.blender.org) and
-<i>Elephants Dream</i> (CC BY 2.5, orange.blender.org). Frames are cropped, and their posters are made from them.</sub>
+<sub>The channels, listings and films shown are made up. The pictures in them are free stock photos from
+<a href="https://www.pexels.com">Pexels</a>; the people in them have no connection with Tellie. SportsHub shows real fixtures and
+club badges, which belong to their owners, as they come from ESPN.</sub>
 
 ## Install
 You need a 64-bit Windows 10 or 11 PC, a reasonably current graphics driver and an internet connection. There is
