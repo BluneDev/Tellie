@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Tellie.App.Infrastructure;
@@ -30,5 +31,20 @@ public static class Program
         Environment.SetEnvironmentVariable("LD_LIBRARY_PATH", system.Length > 0 ? system : null);
         Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", null);
         Environment.SetEnvironmentVariable("TELLIE_SYSTEM_LIBRARY_PATH", null);
+        // The lines above change .NET's own copy, which only the programs .NET starts are given. The video library starts
+        // some itself (the system's proxy helper), and they see the real environment, so it is changed as well. Where
+        // Tellie looks for its own libraries was settled when it was started, and VLC still needs to be told its plugins.
+        try
+        {
+            if (system.Length > 0) setenv("LD_LIBRARY_PATH", system, 1);
+            else unsetenv("LD_LIBRARY_PATH");
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { } // another C library: as before
     }
+
+    [DllImport("libc.so.6")]
+    private static extern int setenv(string name, string value, int overwrite);
+
+    [DllImport("libc.so.6")]
+    private static extern int unsetenv(string name);
 }
