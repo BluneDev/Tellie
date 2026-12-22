@@ -128,6 +128,13 @@ public sealed class VodScreen : Panel, ITvPage
         _rowScroll = Scroller(_rowStack);
         _gridScroll = Scroller(_posterGrid);
         _gridScroll.IsVisible = false;
+        // The next page of titles as the end comes near: the wheel and dragging move no focus to ask for it.
+        _gridScroll.ScrollChanged += (_, _) =>
+        {
+            TrimGrid();
+            if (!_gridDirty && _gridScroll.Offset.Y > 0 && _gridScroll.Offset.Y + _gridScroll.Viewport.Height > _gridScroll.Extent.Height - 600 && _vm!.CanShowMore)
+                _vm.ShowMoreCommand.Execute(null);
+        };
         _empty.Margin = new Thickness(8, 4, 0, 0); _empty.HorizontalAlignment = HorizontalAlignment.Left; _empty.VerticalAlignment = VerticalAlignment.Top; _empty.IsHitTestVisible = false;
         _listArea.Children.Add(_rowScroll); _listArea.Children.Add(_gridScroll); _listArea.Children.Add(_empty);
         _browse.Children.Add(_listArea);
@@ -466,6 +473,32 @@ public sealed class VodScreen : Panel, ITvPage
         if (_rows.Count == 0) return;
         var first = (int)(_rowScroll.Offset.Y / _size.RowHeight);
         FillRows(first - 1, first + 4);
+        TrimRows(first);
+    }
+
+    // Posters keep their pictures only near what is on screen: every row and page drawn stays in place, and hundreds of
+    // decoded pictures were more than a gigabyte after scrolling down a long list.
+    private void TrimRows(int first)
+    {
+        for (var i = 0; i < _rows.Count; i++)
+            foreach (var poster in _rows[i].Posters.Children) Pictures(poster, i >= first - 4 && i <= first + 8);
+    }
+
+    private void TrimGrid()
+    {
+        var height = (double)_posterGrid.ItemHeight;
+        if (!(height > 0)) return;
+        var columns = Math.Max(1, _size.Columns);
+        var from = ((int)(_gridScroll.Offset.Y / height) - 6) * columns;
+        var to = ((int)((_gridScroll.Offset.Y + _gridScroll.Viewport.Height) / height) + 7) * columns;
+        for (var i = 0; i < _posterGrid.Children.Count; i++) Pictures(_posterGrid.Children[i], i >= from && i < to);
+    }
+
+    private static void Pictures(Control poster, bool show)
+    {
+        if (poster is not Button { Content: Border { Child: Panel box } }) return;
+        foreach (var image in box.Children.OfType<LogoImage>())
+            if (show) image.Wake(); else image.Rest();
     }
 
     private async void FillRows(int first, int last)
@@ -580,6 +613,7 @@ public sealed class VodScreen : Panel, ITvPage
             poster.GotFocus += (_, _) => { if (index > _vm.Items.Count - 30 && _vm.CanShowMore) _vm.ShowMoreCommand.Execute(null); };
             _posterGrid.Children.Add(poster);
         }
+        TrimGrid();
         if (!_focusFirst || _posterGrid.Children.Count == 0) return;
         _focusFirst = false;
         // Not if the user has moved somewhere else in the meantime.

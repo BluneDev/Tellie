@@ -1,3 +1,4 @@
+using Tellie.App.Infrastructure;
 using System.Collections.Concurrent;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,17 +9,17 @@ namespace Tellie.App.Linux;
 /// <summary>Channel logos for drawing: looked up at once when known, otherwise fetched (and cached on disk) in the background.</summary>
 public static class LogoCache
 {
-    private static readonly ConcurrentDictionary<string, Bitmap?> Memory = new();
+    private static readonly PictureStore<Bitmap> Memory = new(b => (long)b.PixelSize.Width * b.PixelSize.Height * 4);
     private static readonly ConcurrentDictionary<string, Task<Bitmap?>> Loading = new();
     private static readonly SemaphoreSlim Gate = new(8);
 
     /// <summary>True when the picture (or the fact that it cannot be had) is already known.</summary>
-    public static bool TryGet(string address, int width, out Bitmap? image) => Memory.TryGetValue(address + "|" + width, out image);
+    public static bool TryGet(string address, int width, out Bitmap? image) => Memory.TryGet(address + "|" + width, out image);
 
     public static Task<Bitmap?> LoadAsync(string address, int width)
     {
         var key = address + "|" + width;
-        if (Memory.TryGetValue(key, out var hit)) return Task.FromResult(hit);
+        if (Memory.TryGet(key, out var hit)) return Task.FromResult(hit);
         return Loading.GetOrAdd(key, _ => Fetch(address, width, key));
     }
 
@@ -40,8 +41,7 @@ public static class LogoCache
             finally { Gate.Release(); }
         }
         catch { img = null; }
-        if (Memory.Count > 1500) Memory.Clear();
-        Memory[key] = img;
+        Memory.Add(key, img);
         Loading.TryRemove(key, out _);
         return img;
     }

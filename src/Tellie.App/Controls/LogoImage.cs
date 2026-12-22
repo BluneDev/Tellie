@@ -1,3 +1,4 @@
+using Tellie.App.Infrastructure;
 using System.Collections.Concurrent;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,7 +12,7 @@ namespace Tellie.App.Controls;
 /// <summary>An image that loads from a web address or file in the background, caches it on disk and in memory, and never blocks scrolling.</summary>
 public sealed class LogoImage : Image
 {
-    private static readonly ConcurrentDictionary<string, ImageSource?> Memory = new();
+    private static readonly PictureStore<ImageSource> Memory = new(i => i is BitmapSource b ? (long)b.PixelWidth * b.PixelHeight * 4 : 0);
     private static readonly ConcurrentDictionary<string, Task<ImageSource?>> Loading = new();
     private static readonly SemaphoreSlim Gate = new(8);
 
@@ -29,25 +30,42 @@ public sealed class LogoImage : Image
         new() { DecodeWidth = decodeWidth, Address = address, Stretch = stretch };
 
     private int _ticket;
+    private bool _resting;
+
+    /// <summary>Lets the bitmap go while this is far off screen: a long list of posters would otherwise hold hundreds of MB.</summary>
+    public void Rest()
+    {
+        if (_resting) return;
+        _resting = true;
+        _ticket++; // anything still loading is no longer wanted
+        Source = null;
+    }
+
+    public void Wake()
+    {
+        if (!_resting) return;
+        _resting = false;
+        Load();
+    }
 
     private async void Load()
     {
         var address = Address;
         var ticket = ++_ticket;
         Source = null;
-        if (string.IsNullOrWhiteSpace(address)) return;
+        if (_resting || string.IsNullOrWhiteSpace(address)) return;
         if (TryGet(address, DecodeWidth, out var hit)) { Source = hit; return; }
         var img = await LoadAsync(address, DecodeWidth);
         if (ticket == _ticket) Source = img; // not scrolled away or changed while waiting
     }
 
     /// <summary>True when the picture (or the fact that it cannot be loaded) is already known.</summary>
-    public static bool TryGet(string address, int width, out ImageSource? image) => Memory.TryGetValue(address + "|" + width, out image);
+    public static bool TryGet(string address, int width, out ImageSource? image) => Memory.TryGet(address + "|" + width, out image);
 
     public static Task<ImageSource?> LoadAsync(string address, int width)
     {
         var key = address + "|" + width;
-        if (Memory.TryGetValue(key, out var hit)) return Task.FromResult(hit);
+        if (Memory.TryGet(key, out var hit)) return Task.FromResult(hit);
         return Loading.GetOrAdd(key, _ => Fetch(address, width, key));
     }
 
@@ -69,8 +87,7 @@ public sealed class LogoImage : Image
             finally { Gate.Release(); }
         }
         catch { img = null; }
-        if (Memory.Count > 1500) Memory.Clear();
-        Memory[key] = img;
+        Memory.Add(key, img);
         Loading.TryRemove(key, out _);
         return img;
     }

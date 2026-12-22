@@ -515,6 +515,72 @@ public class VodScreenTests
     }
 
     [AvaloniaFact]
+    public async Task Scrolling_to_the_end_of_a_long_category_brings_more_titles()
+    {
+        var services = LinuxServices.Build();
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var providers = services.GetRequiredService<Tellie.Data.ProviderRepository>();
+        var pid = await providers.SaveAsync(new Provider { Name = "P" + tag, Url = "http://h" });
+        await services.GetRequiredService<Tellie.Data.CatalogueRepository>().AddVodAsync(pid,
+            new[] { new Category { RemoteId = "1", Name = "Long " + tag, Kind = Kind.Movie } },
+            Enumerable.Range(0, 400).Select(i => new Movie { RemoteId = "m" + i, Name = $"Title {i:000} {tag}", CategoryRemoteId = "1" }).ToArray(),
+            Array.Empty<Series>());
+        var vm = ActivatorUtilities.CreateInstance<VodViewModel>(services, Kind.Movie);
+        await vm.ReloadAsync();
+        var screen = new VodScreen(vm);
+        new Window { Content = screen, Width = 1280, Height = 760 }.Show();
+
+        Button? all = null;
+        await Until(() => (all = screen.GetVisualDescendantsOf<Button>().FirstOrDefault(b => ToolTip.GetTip(b) as string == "Show every title in Long " + tag)) != null);
+        all!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        ScrollViewer? grid = null;
+        await Until(() => (grid = screen.GetVisualDescendantsOf<ScrollViewer>().FirstOrDefault(s => s.IsEffectivelyVisible && s.Content is WrapPanel)) != null
+                          && grid.Extent.Height > grid.Viewport.Height);
+        var first = vm.Items.Count;
+        Assert.True(first < 400, "the whole category came at once, so there is nothing to check");
+
+        grid!.Offset = new Avalonia.Vector(0, grid.Extent.Height); // as the wheel or a drag would, with no poster focused
+        await Until(() => vm.Items.Count > first);
+        await providers.DeleteAsync(pid); // the tests share the database: 400 titles would push other tests' off the first page
+    }
+
+    [AvaloniaFact]
+    public async Task Posters_far_off_screen_let_their_pictures_go_and_take_them_back()
+    {
+        var services = LinuxServices.Build();
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var picture = Path.Combine(Path.GetTempPath(), $"poster-{tag}.png");
+        using (var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(20, 30))) bitmap.Save(picture);
+        var providers = services.GetRequiredService<Tellie.Data.ProviderRepository>();
+        var pid = await providers.SaveAsync(new Provider { Name = "P" + tag, Url = "http://h" });
+        await services.GetRequiredService<Tellie.Data.CatalogueRepository>().AddVodAsync(pid,
+            new[] { new Category { RemoteId = "1", Name = "Tall " + tag, Kind = Kind.Movie } },
+            Enumerable.Range(0, 140).Select(i => new Movie { RemoteId = "m" + i, Name = $"Tile {i:000} {tag}", CategoryRemoteId = "1", Poster = picture }).ToArray(),
+            Array.Empty<Series>());
+        var vm = ActivatorUtilities.CreateInstance<VodViewModel>(services, Kind.Movie);
+        await vm.ReloadAsync();
+        var screen = new VodScreen(vm);
+        new Window { Content = screen, Width = 1280, Height = 760 }.Show();
+
+        Button? all = null;
+        await Until(() => (all = screen.GetVisualDescendantsOf<Button>().FirstOrDefault(b => ToolTip.GetTip(b) as string == "Show every title in Tall " + tag)) != null);
+        all!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        ScrollViewer? grid = null;
+        await Until(() => (grid = screen.GetVisualDescendantsOf<ScrollViewer>().FirstOrDefault(s => s.IsEffectivelyVisible && s.Content is WrapPanel)) != null
+                          && grid.Extent.Height > grid.Viewport.Height * 3);
+        LogoImage First() => ((WrapPanel)grid!.Content!).Children[0].GetVisualDescendantsOf<LogoImage>().First();
+        await Until(() => First().Source != null);
+
+        grid!.Offset = new Avalonia.Vector(0, grid.Extent.Height);
+        await Until(() => First().Source == null);
+        grid.Offset = default;
+        await Until(() => First().Source != null);
+
+        await providers.DeleteAsync(pid);
+        File.Delete(picture);
+    }
+
+    [AvaloniaFact]
     public async Task The_filter_box_narrows_the_titles()
     {
         var (screen, vm, tag) = await OpenAsync(Kind.Movie);
