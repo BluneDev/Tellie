@@ -90,7 +90,7 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
     }
     SwitchRow(stringResource(R.string.set_a_multi_line), stringResource(R.string.set_a_multi_line_expl), s.multiLineGuide, Modifier) { on -> vm.update { it.copy(multiLineGuide = on) } }
     SettingsHeading(R.string.set_h_channel_names)
-    SwitchRow(stringResource(R.string.set_a_wide_names), stringResource(R.string.set_a_wide_names_expl), s.wideGuideNames) { on -> vm.update { it.copy(wideGuideNames = on) } }
+    ChoiceRow(stringResource(R.string.set_a_wide_names), stringResource(R.string.set_a_wide_names_expl), dev.blune.tellie.data.settings.ChannelNameWidth.entries, s.channelNameWidth, { stringResource(it.labelRes) }, default = AppSettings().channelNameWidth, onPick = { v -> vm.update { it.copy(channelNameWidth = v) } })
     SwitchRow(stringResource(R.string.set_a_mark_playing), stringResource(R.string.set_a_mark_playing_expl), s.markPlaying) { on -> vm.update { it.copy(markPlaying = on) } }
     SettingsHeading(R.string.set_h_playlist_name)
     SwitchRow(stringResource(R.string.set_a_playlist_guide), stringResource(R.string.set_a_playlist_guide_expl), s.playlistInGuide) { on -> vm.update { it.copy(playlistInGuide = on) } }

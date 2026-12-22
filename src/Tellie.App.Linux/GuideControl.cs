@@ -17,7 +17,8 @@ namespace Tellie.App.Linux;
 /// </summary>
 public sealed class GuideControl : Control
 {
-    private const double ChannelCol = 290, DpPerMin = 5.9, HeaderHeight = 29, HeaderGap = 4;
+    private double ChannelCol => ChannelColumn;
+    private const double DpPerMin = 5.9, HeaderHeight = 29, HeaderGap = 4;
     public const double RowPitch = 38;
 
     private static readonly IBrush OnAir = new SolidColorBrush(Color.FromRgb(0x1E, 0x8E, 0x5A));
@@ -52,6 +53,8 @@ public sealed class GuideControl : Control
     public IReadOnlyList<RecordedSpan> Recordings { get; set; } = Array.Empty<RecordedSpan>();
     public bool WrapRows { get => Navigator.WrapRows; set => Navigator.WrapRows = value; }
     public bool ShowNumbers { get; set; } = true;
+    /// <summary>The width of the channel column, from the Channel Name Width setting.</summary>
+    public double ChannelColumn { get; set; } = 290;
     /// <summary>The number of rows asked for; they share the height there is.</summary>
     public int Rows { get; set; } = 7;
     /// <summary>The Alternative UI: rounder, borderless cells and a coloured now line.</summary>

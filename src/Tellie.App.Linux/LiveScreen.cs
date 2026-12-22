@@ -204,6 +204,7 @@ public sealed class LiveScreen : Panel, ITvPage
     {
         var settings = Service<SettingsStore>().Current;
         _guide.ShowNumbers = settings.ShowChannelNumbers;
+        _guide.ChannelColumn = GuideColumn.For(settings.NameWidth);
         _guide.WrapRows = settings.WrapChannelList;
         _guide.Rows = settings.GuideRows;
         _guide.Modern = settings.ModernLayout;

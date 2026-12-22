@@ -126,6 +126,7 @@ public partial class LiveTvView : UserControl, ITvPage
     {
         var settings = Service<SettingsStore>().Current;
         Guide.ShowNumbers = settings.ShowChannelNumbers;
+        Guide.ChannelColumn = GuideColumn.For(settings.NameWidth);
         Guide.WrapRows = settings.WrapChannelList;
         Guide.Rows = settings.GuideRows;
         var height = ActualHeight > 0 ? ActualHeight : 540;

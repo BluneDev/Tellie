@@ -17,7 +17,8 @@ namespace Tellie.App.Controls;
 public sealed class GuideGrid : FrameworkElement
 {
     // Wider than the original's 195: provider names such as "UK: SKY SPORTS MAIN EVENT SD" were cut off.
-    private const double ChannelCol = 290, DpPerMin = 5.9, HeaderHeight = 29, HeaderGap = 4; // the last HeaderGap of the header is empty space, which keeps the first row off the line under the times
+    private double ChannelCol => ChannelColumn;
+    private const double DpPerMin = 5.9, HeaderHeight = 29, HeaderGap = 4; // the last HeaderGap of the header is empty space, which keeps the first row off the line under the times
     public const double RowPitch = 38;
 
     private IReadOnlyList<ChannelItem> _channels = Array.Empty<ChannelItem>();
@@ -42,6 +43,8 @@ public sealed class GuideGrid : FrameworkElement
     /// <summary>Every recording that could mark a programme: scheduled, running, or kept.</summary>
     public IReadOnlyList<RecordedSpan> Recordings { get; set; } = Array.Empty<RecordedSpan>();
     public bool ShowNumbers { get; set; } = true;
+    /// <summary>The width of the channel column, from the Channel Name Width setting.</summary>
+    public double ChannelColumn { get; set; } = 290;
     /// <summary>The Alternative UI: rounder, borderless cells, progress through the current programme, a coloured now line.</summary>
     public bool Modern { get; set; }
     public int Rows { get; set; } = 7;

@@ -31,7 +31,7 @@ class SettingsRepositoryTest {
     @Test fun updateRoundTripsEveryField() = runTest {
         val s = AppSettings(ThemeId.OCEAN, true, AudioDecoder.HARDWARE, false, false, true, 24, true, false, 14, 0, 42L, true)
             .copy(logoSize = LogoSize.LARGE, multiPip = true, timeshiftMinutes = 30, subtitlesOn = true, subtitleLanguage = "fr", zapLeftRight = true, backToFullScreen = true, showChannelNumbers = false, themeDark = true, clock24h = false, playerClock = PlayerClock.LIVE, liveSubtitlesOn = true, headerSize = HeaderSize.SMALL, previewFade = false, vodTwoRows = true,
-                showDate = false, themeLooks = mapOf("CELESTIAL_GLASS" to "TEAL;true;7;MEDIUM;false"), guidesOff = setOf("https://g/ie1.xml.gz"), wideGuideNames = true, dpadKeys = "LEFT=GUIDE")
+                showDate = false, themeLooks = mapOf("CELESTIAL_GLASS" to "TEAL;true;7;MEDIUM;false"), guidesOff = setOf("https://g/ie1.xml.gz"), channelNameWidth = ChannelNameWidth.LARGE, dpadKeys = "LEFT=GUIDE")
         repo.update { s }
         assertEquals(s, repo.settings.first())
     }
@@ -73,7 +73,7 @@ class SettingsRepositoryTest {
         assertEquals(HeaderSize.MEDIUM, t.headerSize)
         assertEquals(ThemeColour.TEAL, t.themeColour)
         assertEquals(8, t.guideRows)
-        assertEquals(AppSettings().copy(confirmExit = false), t.copy(confirmExit = false, wideGuideNames = true).resetAppearance())
+        assertEquals(AppSettings().copy(confirmExit = false), t.copy(confirmExit = false, channelNameWidth = dev.blune.tellie.data.settings.ChannelNameWidth.XLARGE).resetAppearance())
     }
 
     @Test fun channelsInGuideFollowsHeaderSize() {

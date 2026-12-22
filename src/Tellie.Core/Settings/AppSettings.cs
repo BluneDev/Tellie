@@ -10,6 +10,7 @@ public enum ThemeId
 }
 
 public enum ThemeColour { Default, Purple, Teal, Green, Red, Graphite, Custom }
+public enum ChannelNameWidth { Small, Medium, Large, XLarge }
 public enum VideoAspect { Auto, Wide16x9, Standard4x3, Fill }
 public enum LogoKind { Playlist, OpenSource, Pack, Epg }
 public enum GuideKind { Playlist, User, OpenSource }
@@ -33,7 +34,8 @@ public sealed class AppSettings
     public string CustomColours { get; set; } = "";
     public int GuideRows { get; set; } = 7;
     public bool ShowChannelNumbers { get; set; } = true;
-    public bool WideGuideNames { get; set; }
+    /// <summary>How much of the guide the channel names get.</summary>
+    public ChannelNameWidth NameWidth { get; set; } = ChannelNameWidth.Medium;
     public bool MarkPlaying { get; set; }
     public bool Clock24h { get; set; } = true;
     public bool ShowClock { get; set; } = true;

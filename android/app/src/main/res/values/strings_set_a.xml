@@ -106,8 +106,8 @@
     <string name="set_a_interface_size_expl">Make text and buttons bigger or smaller</string>
     <string name="set_a_interface_normal">Normal</string>
     <string name="set_a_multi_line">Multi-Line Names</string>
-    <string name="set_a_wide_names">Wide Channel Names</string>
-    <string name="set_a_wide_names_expl">Twice as much room for channel names in the guide, with less for the programmes. Tellie and Liquid Glass also show the channel name beside its logo at the top</string>
+    <string name="set_a_wide_names">Channel Name Width</string>
+    <string name="set_a_wide_names_expl">How much of the guide the channel names get. Large and X-Large also show the name beside the logo at the top</string>
     <string name="set_a_multi_line_expl">Let channel names and programme titles wrap onto 2 lines in the guide. In Tellie and Liquid Glass this needs taller rows: 5 channels in the guide (or 6 in Tellie)</string>
     <string name="set_a_reset_appearance">Reset Appearance</string>
     <string name="set_a_reset_appearance_confirm">Press OK again to put every Appearance setting back to its default</string>

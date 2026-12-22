@@ -176,6 +176,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool CapitaliseNames { get => S.CapitaliseNames; set => Set(s => s.CapitaliseNames = value); }
     public bool HideHeaderChannels { get => S.HideHeaderChannels; set => Set(s => s.HideHeaderChannels = value); }
     public VodSort VodSort { get => S.VodSort; set => Set(s => s.VodSort = value); }
+    public ChannelNameWidth NameWidth { get => S.NameWidth; set => Set(s => s.NameWidth = value); }
     public PosterSize PosterSize { get => S.PosterSize; set => Set(s => s.PosterSize = value); }
     public int PlaylistUpdateHours { get => S.PlaylistUpdateHours; set => Set(s => s.PlaylistUpdateHours = value); }
 
