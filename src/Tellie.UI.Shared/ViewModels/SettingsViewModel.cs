@@ -135,6 +135,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public PlayerClockCorner PlayerClockCorner { get => S.PlayerClockCorner; set => Set(s => s.PlayerClockCorner = value); }
     public bool Clock24h { get => S.Clock24h; set => Set(s => s.Clock24h = value); }
     public bool ShowRecent { get => S.ShowRecent; set => Set(s => s.ShowRecent = value); }
+    public bool AutoGuideCategories { get => S.AutoGuideCategories; set => Set(s => s.AutoGuideCategories = value); }
     public bool PlayerRecent { get => S.PlayerRecent; set => Set(s => s.PlayerRecent = value); }
     public bool ScoreboardButton { get => S.ScoreboardButton; set => Set(s => s.ScoreboardButton = value); }
     public string ScoreboardSide { get => S.ScoreboardSide; set => Set(s => s.ScoreboardSide = value); }

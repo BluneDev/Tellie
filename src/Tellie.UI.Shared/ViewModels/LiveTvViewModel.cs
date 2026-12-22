@@ -102,6 +102,8 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         _cat = cat; _epg = epg; _user = user; _recRepo = recRepo; _providers = providers; _index = index; _play = play; Player = player;
         _recordings = recordings; _parental = parental; _settings = settings; _status = status; _host = host;
         _play.NowPlayingChanged += np => Ui.Post(() => MarkPlaying(np));
+        var automatic = _settings.Current.AutoGuideCategories;
+        _settings.Changed += s => { if (s.AutoGuideCategories != automatic) { automatic = s.AutoGuideCategories; Ui.Post(() => _ = ReloadAsync()); } };
         _ = LoadCategoriesAsync(first: true);
     }
 
@@ -121,6 +123,16 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             if (_settings.Current.FavouritesPerPlaylist && provs.Count > 1) foreach (var fp in provs) Categories.Add(new CategoryItem { Key = "fav:" + fp.Id, Name = "Favourites · " + fp.Name, Icon = "★" });
             if (_settings.Current.ShowRecent) Categories.Add(new CategoryItem { Key = "recent", Name = "Recently watched", Icon = "🕘" });
             Categories.Add(new CategoryItem { Key = "all", Name = "All channels", Icon = "▦" });
+            if (_settings.Current.AutoGuideCategories)
+            {
+                var every = await AllShownAsync();
+                var names = await CategoryNamesAsync();
+                foreach (var auto in AutoCategories.Names)
+                {
+                    var n = every.Count(c => IsIn(auto, c, names));
+                    if (n > 0) Categories.Add(new CategoryItem { Key = "auto:" + auto, Name = auto, Icon = "✦", Count = n });
+                }
+            }
             var multi = provs.Count > 1;
             foreach (var p in provs)
             {
@@ -183,6 +195,19 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         _status.Info($"Hidden: {item.Name}. Settings → Channels & Categories brings it back.");
     }
 
+    /// <summary>Every channel the guide may show: none that are hidden, merged away, or in a hidden category.</summary>
+    private async Task<List<Channel>> AllShownAsync()
+    {
+        var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
+        return (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null && !(c.CategoryId is long id && off.Contains(id))).ToList();
+    }
+
+    private async Task<Dictionary<long, string>> CategoryNamesAsync() =>
+        (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).ToDictionary(c => c.Id, c => c.Name);
+
+    private static bool IsIn(string auto, Channel c, Dictionary<long, string> categories) =>
+        AutoCategories.Matches(auto, c.Name, c.CategoryId is long id && categories.TryGetValue(id, out var name) ? name : null);
+
     private async Task LoadChannelsAsync(CategoryItem cat)
     {
         var ticket = ++_loadTicket;
@@ -196,10 +221,10 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
                 case "fav": list = await _user.GetFavouriteChannelsAsync(); break;
                 case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): list = await _user.GetFavouriteChannelsAsync(long.Parse(fk[4..])); break;
                 case "recent": list = await _user.GetRecentChannelsAsync(); break;
-                case "all":
-                    var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
-                    list = (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null && !(c.CategoryId is long id && off.Contains(id))).ToList();
-                    list = ChannelRules.Sort(list, SortBy.Playlist).ToList(); break;
+                case "all": list = ChannelRules.Sort(await AllShownAsync(), SortBy.Playlist).ToList(); break;
+                case string ak when ak.StartsWith("auto:", StringComparison.Ordinal):
+                    var names = await CategoryNamesAsync();
+                    list = ChannelRules.Sort((await AllShownAsync()).Where(c => IsIn(ak[5..], c, names)).ToList(), SortBy.Playlist).ToList(); break;
                 default:
                     if (cat.Group != null) list = await _user.GetGroupChannelsAsync(cat.Group.Id);
                     else { list = await _cat.GetChannelsAsync(cat.Category!.Id); list = ChannelRules.Sort(list, cat.Category.SortBy).ToList(); }
