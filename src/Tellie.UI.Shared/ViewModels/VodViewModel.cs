@@ -59,6 +59,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     private readonly StatusService _status;
     private readonly IPlayerHost _host;
     private readonly TmdbService _tmdb;
+    private readonly MediaServerSync? _media;
     private string _tmdbShown = "";
     private List<VodItem> _all = new();
     private int _shown;
@@ -94,8 +95,10 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     public bool IsSeries => _kind == Kind.Series;
 
     public VodViewModel(Kind kind, CatalogueRepository cat, UserDataRepository user, ProviderCache providers, PlaylistSyncService sync, PlaybackService play,
-        ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host, TmdbService tmdb)
+        ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host, TmdbService tmdb, MediaServerSync? media = null)
     {
+        _media = media;
+        if (media != null) media.Changed += () => Ui.Post(() => _ = MarkedAsync()); // a Jellyfin or Emby server had places of its own
         _tmdb = tmdb;
         _tmdbShown = TmdbChoices(settings.Current);
         _tmdb.Changed += () => Ui.Post(() => _ = AddGenresAsync());
@@ -107,7 +110,12 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     }
 
     public Task HistoryChangedAsync() => RefreshProgressAsync();
-    public async Task ReloadAsync() { await LoadCategoriesAsync(); await RefreshProgressAsync(); }
+    public async Task ReloadAsync()
+    {
+        await LoadCategoriesAsync();
+        _ = _media?.ImportResumeAsync(force: true); // the library may only just have arrived
+        await RefreshProgressAsync();
+    }
 
     /// <summary>Right-click on a category: takes it off the list.</summary>
     // ---- Resuming -------------------------------------------------------------------------------------------------
@@ -119,6 +127,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     /// <summary>Reads again what is part watched, for the page and for the title that is open.</summary>
     public async Task RefreshProgressAsync()
     {
+        _ = _media?.ImportResumeAsync(); // asks each server at most every five minutes; Changed brings us back here
         // The database work runs off the UI thread: done on it, switching to this page waited for it every time.
         var found = await Task.Run(async () =>
         {
@@ -399,7 +408,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         await MarkedAsync();
     }
 
-    /// <summary>A title was marked on its page: Continue watching is out of date.</summary>
+    /// <summary>A title was marked on its page, or a server sent places: Continue watching is out of date.</summary>
     public event Action? ContinueChanged;
 
     private async Task MarkedAsync()

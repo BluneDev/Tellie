@@ -145,6 +145,28 @@ public sealed class UserDataRepository
             """, new { p.ProviderId, Kind = (int)p.Kind, p.ItemId, p.Episode, p.PositionMs, p.DurationMs, p.Completed, now = Now });
     }
 
+    /// <summary>A media server's part-watched titles, matched to the library by the server's ids. A place of ours that is newer
+    /// stays. True when anything changed.</summary>
+    public async Task<bool> MergeResumeAsync(long providerId, IReadOnlyList<Tellie.Core.Jellyfin.JellyfinResume> points)
+    {
+        if (points.Count == 0) return false;
+        await using var c = await _db.OpenAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        var changed = 0;
+        foreach (var r in points)
+        {
+            var table = r.Kind == Kind.Movie ? "movie" : "series";
+            changed += await c.ExecuteAsync($"""
+                INSERT INTO progress(providerId,kind,itemId,episode,positionMs,durationMs,updatedAt,completed)
+                SELECT @providerId,@kind,id,@episode,@position,@duration,@at,0 FROM {table} WHERE providerId=@providerId AND remoteId=@item LIMIT 1
+                ON CONFLICT(providerId,kind,itemId,episode) DO UPDATE SET positionMs=excluded.positionMs, durationMs=excluded.durationMs, updatedAt=excluded.updatedAt, completed=0
+                WHERE excluded.updatedAt > progress.updatedAt
+                """, new { providerId, kind = (int)r.Kind, item = r.ItemRemoteId, episode = r.EpisodeRemoteId, position = r.PositionMs, duration = r.DurationMs, at = r.UpdatedAt }, tx);
+        }
+        await tx.CommitAsync();
+        return changed > 0;
+    }
+
     public async Task<Progress?> GetProgressAsync(long providerId, Kind kind, long itemId, string episode = "")
     {
         await using var c = await _db.OpenAsync();

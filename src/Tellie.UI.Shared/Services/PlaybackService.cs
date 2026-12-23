@@ -68,8 +68,10 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     public event Action? TracksChanged;
 
     public PlaybackService(PlayerService engine, ProviderCache providers, ChannelIndex channels, CatalogueRepository cat, UserDataRepository user,
-        ParentalService parental, RecordingService recordings, SettingsStore settings, StatusService status, StreamLinks links, EpgRepository epg, ILogger<PlaybackService>? log = null)
+        ParentalService parental, RecordingService recordings, SettingsStore settings, StatusService status, StreamLinks links, EpgRepository epg, ILogger<PlaybackService>? log = null,
+        MediaServerSync? media = null)
     {
+        _media = media;
         Engine = engine; _providers = providers; _channels = channels; _cat = cat; _user = user; _parental = parental;
         _recordings = recordings; _settings = settings; _status = status; _links = links; _epg = epg; _log = log;
         EngineError = engine.Initialise();
@@ -522,10 +524,14 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         Time?.Invoke(pos, len);
         if (Current is not { Kind: PlaybackKind.Movie or PlaybackKind.Episode }) return;
         if (pos > 0) (_seenAt, _seenLength) = (pos, len);
-        if (Environment.TickCount64 - _lastSaved > 10_000) SaveProgress();
+        if (Environment.TickCount64 - _lastSaved > 10_000) SaveProgress(periodic: true);
     }
 
-    private void SaveProgress()
+    private readonly MediaServerSync? _media;
+    private long _lastTold;
+
+    /// <param name="periodic">One of the saves made as it plays, not one for leaving it.</param>
+    private void SaveProgress(bool periodic = false)
     {
         var np = Current;
         if (np is not { Kind: PlaybackKind.Movie or PlaybackKind.Episode }) return;
@@ -534,7 +540,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         // neither may overwrite a place already kept.
         if (pos <= 10_000) return;
         _lastSaved = Environment.TickCount64;
-        _ = SaveProgressAsync(np, pos, len, completed: len > 0 && pos >= len * 0.95);
+        _ = SaveProgressAsync(np, pos, len, completed: len > 0 && pos >= len * 0.95, periodic);
     }
 
     /// <summary>A title was marked watched or unwatched on its page.</summary>
@@ -547,10 +553,16 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     // Marked watched while it plays on: its place is no longer kept, or the next save would take the mark off again.
     private readonly HashSet<(long, Kind, long, string)> _marked = new();
 
-    internal Task SaveProgressAsync(NowPlaying np, long pos, long len, bool completed)
+    internal Task SaveProgressAsync(NowPlaying np, long pos, long len, bool completed, bool periodic = false)
     {
         var kind = np.Kind == PlaybackKind.Movie ? Kind.Movie : Kind.Series;
         if (!completed && _marked.Contains((np.ProviderId, kind, np.ItemId, np.Episode))) return Task.CompletedTask;
+        // A media server hears at once on leaving a title, and every half minute while it plays.
+        if (_media != null && (!periodic || Environment.TickCount64 - _lastTold > 30_000))
+        {
+            _lastTold = Environment.TickCount64;
+            _ = _media.ReportAsync(np.ProviderId, kind, np.ItemId, np.Episode, pos, completed);
+        }
         return _user.SaveProgressAsync(new Progress
         {
             ProviderId = np.ProviderId, Kind = kind, ItemId = np.ItemId, Episode = np.Episode,

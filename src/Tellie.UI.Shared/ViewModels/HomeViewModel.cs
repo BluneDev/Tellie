@@ -28,10 +28,13 @@ public sealed class HomeViewModel : IReloadable, IHistoryAware
     private readonly RecordingService _recordings;
     private readonly StatusService _status;
     private int _ticket;
+    private readonly Tellie.Data.Services.MediaServerSync? _media;
 
     public HomeViewModel(UserDataRepository user, CatalogueRepository cat, EpgRepository epg, PlaybackService play, IPlayerHost host, SportsViewModel sports, SettingsStore settings,
-        RecordingService recordings, StatusService status)
+        RecordingService recordings, StatusService status, Tellie.Data.Services.MediaServerSync? media = null)
     {
+        _media = media;
+        if (media != null) media.Changed += () => Ui.Post(() => { if (_ticket > 0) _ = ReloadAsync(); });
         _user = user; _cat = cat; _epg = epg; _play = play; _host = host; _sports = sports; _settings = settings; _recordings = recordings; _status = status;
         // Stopping what was on leaves a new place to carry on from.
         _play.NowPlayingChanged += np => { if (np == null && Loaded) Ui.Post(() => _ = ReloadAsync()); };
@@ -47,6 +50,7 @@ public sealed class HomeViewModel : IReloadable, IHistoryAware
     public async Task ReloadAsync()
     {
         var ticket = ++_ticket;
+        _ = _media?.ImportResumeAsync();
         var rows = await Task.Run(OwnRowsAsync); // off the UI thread, which draws the page meanwhile
         if (ticket != _ticket) return;
         Show(rows);
