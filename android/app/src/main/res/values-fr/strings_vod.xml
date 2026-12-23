@@ -77,7 +77,7 @@
     <string name="vod_favourites_row">★ Favoris</string>
     <string name="vod_categories_header">CATÉGORIES</string>
     <string name="vod_director">Réalisateur : %1$s</string>
-    <string name="vod_cast">Distribution : %1$s</string>
+    <string name="vod_cast_title">Distribution</string>
     <string name="vod_btn_resume_from">"▶  Reprendre à %1$s"</string>
     <string name="vod_btn_from_start">"↺  Depuis le début"</string>
     <string name="vod_btn_play">"▶  Lire"</string>

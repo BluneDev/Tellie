@@ -270,6 +270,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     data class Reopen(val kind: Kind, val gridId: Long?, val row: Any?, val index: Int, val listIndex: Int, val listOffset: Int)
     var reopen: Reopen? = null
     val details = MutableStateFlow<Map<Pair<Kind, Long>, VodDetail>>(emptyMap())
+    /** Titles whose details have been asked for and answered, with something or not. */
+    val detailsDone = MutableStateFlow<Set<Pair<Kind, Long>>>(emptySet())
 
     init {
         viewModelScope.launch { clearQueryOnScopeChange(searchScope, query) }
@@ -331,18 +333,22 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     fun loadDetail(item: VodItem) {
         if (details.value.containsKey(item.detailKey)) return
         viewModelScope.launch {
-            val p = providerOf(item) ?: return@launch
-            // M3U has no movie details, and asking would download and hold the whole playlist; Stalker has no detail call.
-            if (item.kind == Kind.MOVIE && p.type != ProviderType.XTREAM && !p.type.mediaServer) return@launch
-            runCatching {
-                if (item.kind == Kind.MOVIE) source(p).movieDetail(item.remoteId).let {
-                    VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
-                } else source(p).seriesDetail(item.remoteId).let {
-                    val strip = dev.blune.tellie.data.catalogue.parseStripList(p.nameStrip)
-                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes.map { e -> e.copy(title = dev.blune.tellie.data.catalogue.cleanTitle(e.title, strip)) })
-                }
-            }.onSuccess { d -> details.value = details.value + (item.detailKey to d) }
-                .onFailure { Log.w("IptvVod", "Detail failed for ${item.name}", it) }
+            try {
+                val p = providerOf(item) ?: return@launch
+                // M3U has no movie details, and asking would download and hold the whole playlist; Stalker has no detail call.
+                if (item.kind == Kind.MOVIE && p.type != ProviderType.XTREAM && !p.type.mediaServer) return@launch
+                runCatching {
+                    if (item.kind == Kind.MOVIE) source(p).movieDetail(item.remoteId).let {
+                        VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
+                    } else source(p).seriesDetail(item.remoteId).let {
+                        val strip = dev.blune.tellie.data.catalogue.parseStripList(p.nameStrip)
+                        VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes.map { e -> e.copy(title = dev.blune.tellie.data.catalogue.cleanTitle(e.title, strip)) })
+                    }
+                }.onSuccess { d -> details.value = details.value + (item.detailKey to d) }
+                    .onFailure { Log.w("IptvVod", "Detail failed for ${item.name}", it) }
+            } finally {
+                detailsDone.value += item.detailKey
+            }
         }
     }
 

@@ -77,7 +77,7 @@
     <string name="vod_favourites_row">★ Të preferuarat</string>
     <string name="vod_categories_header">KATEGORITË</string>
     <string name="vod_director">Regjisor: %1$s</string>
-    <string name="vod_cast">Aktorë: %1$s</string>
+    <string name="vod_cast_title">Aktorë</string>
     <string name="vod_btn_resume_from">"▶  Vazhdo nga %1$s"</string>
     <string name="vod_btn_from_start">"↺  Nga fillimi"</string>
     <string name="vod_btn_play">"▶  Luaj"</string>

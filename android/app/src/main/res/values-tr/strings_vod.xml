@@ -71,7 +71,7 @@
     <string name="vod_favourites_row">★ Favoriler</string>
     <string name="vod_categories_header">KATEGORİLER</string>
     <string name="vod_director">Yönetmen: %1$s</string>
-    <string name="vod_cast">Oyuncular: %1$s</string>
+    <string name="vod_cast_title">Oyuncular</string>
     <string name="vod_btn_resume_from">"▶  %1$s konumundan devam et"</string>
     <string name="vod_btn_from_start">"↺  Baştan"</string>
     <string name="vod_btn_play">"▶  Oynat"</string>

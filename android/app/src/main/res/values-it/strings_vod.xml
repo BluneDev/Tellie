@@ -71,7 +71,7 @@
     <string name="vod_favourites_row">★ Preferiti</string>
     <string name="vod_categories_header">CATEGORIE</string>
     <string name="vod_director">Regia: %1$s</string>
-    <string name="vod_cast">Cast: %1$s</string>
+    <string name="vod_cast_title">Cast</string>
     <string name="vod_btn_resume_from">"▶  Riprendi da %1$s"</string>
     <string name="vod_btn_from_start">"↺  Dall\'inizio"</string>
     <string name="vod_btn_play">"▶  Riproduci"</string>

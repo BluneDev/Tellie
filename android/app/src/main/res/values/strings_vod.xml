@@ -78,7 +78,7 @@
     <string name="vod_see_all">See all</string>
     <string name="vod_categories_header">CATEGORIES</string>
     <string name="vod_director">Director: %1$s</string>
-    <string name="vod_cast">Cast: %1$s</string>
+    <string name="vod_cast_title">Cast</string>
     <string name="vod_btn_resume_from">"▶  Resume from %1$s"</string>
     <string name="vod_btn_from_start">"↺  From start"</string>
     <string name="vod_btn_play">"▶  Play"</string>

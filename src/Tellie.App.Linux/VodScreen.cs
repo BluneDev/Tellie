@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using Tellie.Core.Vod;
 using Tellie.App.Controls;
 using Tellie.App.Infrastructure;
 using Tellie.App.Services;
@@ -31,7 +32,7 @@ public sealed class VodScreen : Panel, ITvPage
     private CategoryItem? _picked;                 // a category chosen from the rail; null = rows of all of them
     private readonly List<Row> _rows = new();
     private int _rowTicket, _rebuild, _detailTicket;
-    private long? _moreFor;   // the title whose "More like this" has been looked up
+    private (long Id, string Cast)? _moreFor; // the film whose cast or "More like this" row has been made
     private Control? _more;   // and the row itself, kept while that page is open: rebuilt at every refresh, it blinked
     private bool _gridDirty, _detailQueued, _focusFirst;
     private readonly DispatcherTimer _detailDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
@@ -797,15 +798,23 @@ public sealed class VodScreen : Panel, ITvPage
         if (ticket != _detailTicket) return;
 
         var film = _vm.Movie != null && !_vm.IsSeries;
-        if (film && _moreFor != item.Id)
+        // Who is in it, or more of its category when the provider names nobody. Not until that is known, or one would flash up.
+        var names = film ? CastList.Names(_vm.Movie!.Cast) : Array.Empty<string>();
+        (long Id, string Cast) under = (item.Id, string.Join(",", names));
+        if (film && (names.Count > 0 || !_vm.DetailLoading) && _moreFor != under)
         {
-            var category = _vm.CategoryOf(item);
-            var more = category == null ? new() : (await _vm.QueryAsync(category)).Where(x => x.Id != item.Id).Take(20).ToList();
-            if (ticket != _detailTicket) return;
-            _moreFor = item.Id;
-            _more = more.Count == 0 ? null : MoreLikeThis(more);
+            Control? built = null;
+            if (names.Count > 0) built = CastRow(names);
+            else
+            {
+                var category = _vm.CategoryOf(item);
+                var more = category == null ? new() : (await _vm.QueryAsync(category)).Where(x => x.Id != item.Id).Take(20).ToList();
+                if (ticket != _detailTicket) return;
+                if (more.Count > 0) built = MoreLikeThis(more);
+            }
+            (_moreFor, _more) = (under, built);
         }
-        var block = film && _moreFor == item.Id ? _more : null;
+        var block = film && _moreFor == under ? _more : null;
         var kept = block != null && _detailBottom.Children.Count == 1 && ReferenceEquals(_detailBottom.Children[0], block);
 
         var had = Tv.HasFocusWithin(_detail);
@@ -829,8 +838,7 @@ public sealed class VodScreen : Panel, ITvPage
         {
             AddHeading(_detailHead, m.Name, TitleYear.Resolve(m.Year, m.Name), m.Rating, m.Genre, m.DurationSecs, m.Plot, titleLines: 2, extra: _vm.DetailPlaylist, tmdb: _vm.DetailScore);
             Backdrop(m.Backdrop ?? m.Poster);
-            var credits = string.Join("  ·  ", new[] { m.Director == null ? null : "Director: " + m.Director, m.Cast == null ? null : "Cast: " + m.Cast }.Where(x => !string.IsNullOrWhiteSpace(x)));
-            if (credits.Length > 0) _detailHead.Children.Add(Tv.Muted(credits, 10.5).With(margin: new Thickness(0, 9, 0, 0)));
+            if (!string.IsNullOrWhiteSpace(m.Director)) _detailHead.Children.Add(Tv.Muted("Director: " + m.Director, 10.5).With(margin: new Thickness(0, 9, 0, 0)));
             var resume = _vm.ResumeText.Length > 0;
             Add(resume ? "▶  " + _vm.ResumeText : "▶  Play", () => _ = _vm.PlayMovieCommand.ExecuteAsync(null));
             if (resume) Add("From start", () => _ = _vm.PlayMovieFromStartCommand.ExecuteAsync(null));
@@ -878,6 +886,30 @@ public sealed class VodScreen : Panel, ITvPage
         if (kept && Tv.HasFocusWithin(block)) return; // still on a poster that was left where it was
         if (!had) Tv.FocusLater(primary);
         else Tv.FocusLater(buttons.Children.OfType<Button>().Concat(_detailBottom.GetLogicalButtons()).FirstOrDefault(b => (b.Content as string) == focusedLabel) ?? primary);
+    }
+
+    /// <summary>Who is in the film. Nothing to press, and it wraps rather than scrolls, so no key has to reach it.</summary>
+    private Control CastRow(IReadOnlyList<string> names)
+    {
+        var people = new WrapPanel { Margin = new Thickness(0, 10, 40, 4) };
+        foreach (var name in names)
+        {
+            var initials = Tv.Text(CastList.Initials(name), 11, FontWeight.SemiBold);
+            initials.HorizontalAlignment = HorizontalAlignment.Center; initials.VerticalAlignment = VerticalAlignment.Center;
+            var circle = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Child = initials };
+            circle.Bind(Border.BackgroundProperty, circle.GetResourceObservable("TvWash"));
+            var label = Tv.Text(name, 11.5);
+            label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(8, 0, 18, 0);
+            var person = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            person.Children.Add(circle);
+            person.Children.Add(label);
+            people.Children.Add(person);
+        }
+        var block = new StackPanel();
+        block.Children.Add(Tv.Text("Cast", 14, FontWeight.SemiBold));
+        block.Children.Add(people);
+        Motion.Reveal(block);
+        return block;
     }
 
     private Control MoreLikeThis(List<VodItem> more)

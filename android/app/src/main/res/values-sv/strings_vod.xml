@@ -71,7 +71,7 @@
     <string name="vod_favourites_row">★ Favoriter</string>
     <string name="vod_categories_header">KATEGORIER</string>
     <string name="vod_director">Regi: %1$s</string>
-    <string name="vod_cast">Skådespelare: %1$s</string>
+    <string name="vod_cast_title">Skådespelare</string>
     <string name="vod_btn_resume_from">"▶  Fortsätt från %1$s"</string>
     <string name="vod_btn_from_start">"↺  Från början"</string>
     <string name="vod_btn_play">"▶  Spela upp"</string>

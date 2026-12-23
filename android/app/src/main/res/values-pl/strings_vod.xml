@@ -66,7 +66,7 @@
     <string name="vod_favourites_row">★ Ulubione</string>
     <string name="vod_categories_header">KATEGORIE</string>
     <string name="vod_director">Reżyseria: %1$s</string>
-    <string name="vod_cast">Obsada: %1$s</string>
+    <string name="vod_cast_title">Obsada</string>
     <string name="vod_btn_resume_from">"▶  Wznów od %1$s"</string>
     <string name="vod_btn_from_start">"↺  Od początku"</string>
     <string name="vod_btn_play">"▶  Odtwórz"</string>

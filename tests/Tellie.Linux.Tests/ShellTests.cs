@@ -594,6 +594,28 @@ public class VodScreenTests
     }
 
     [AvaloniaFact]
+    public async Task A_movie_page_shows_who_is_in_it_in_place_of_more_like_this()
+    {
+        var (screen, vm, tag) = await OpenAsync(Kind.Movie);
+        await Until(() => vm.Items.Any(i => i.Name.EndsWith(tag)));
+        var item = vm.Items.First(i => i.Name.EndsWith(tag));
+        ((Tellie.Core.Models.Movie)item.Model).Cast = "Ann Shore, Bo Lee";
+        await vm.Open(item);
+        await Until(() => AllText(screen).Contains("Bo Lee"));
+        await Task.Delay(300); Dispatcher.UIThread.RunJobs();
+        var text = AllText(screen);
+        Assert.Contains("Ann Shore", text);
+        Assert.Contains("AS", text);
+        Assert.DoesNotContain("More like this", text);
+        Assert.DoesNotContain("Cast:", text); // not said twice
+
+        vm.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        ((Window)TopLevel.GetTopLevel(screen)!).Close(); Dispatcher.UIThread.RunJobs();
+        var providers = LinuxServices.Build().GetRequiredService<Tellie.Data.ProviderRepository>();
+        await providers.DeleteAsync((await providers.ListAsync()).First(p => p.Name == "P" + tag).Id); // the tests share the database
+    }
+
+    [AvaloniaFact]
     public async Task A_series_shows_its_seasons_and_episodes_once_opened()
     {
         var (screen, vm, tag) = await OpenAsync(Kind.Series);

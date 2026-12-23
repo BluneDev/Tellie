@@ -1,5 +1,7 @@
 package dev.blune.tellie.ui.vod
 
+import dev.blune.tellie.data.catalogue.castNames
+import dev.blune.tellie.data.catalogue.initials
 import dev.blune.tellie.ui.theme.onInk
 import dev.blune.tellie.ui.theme.ink
 import dev.blune.tellie.ui.live.marquee
@@ -16,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -560,8 +563,8 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
         if (item.kind == Kind.MOVIE) {
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, extra = playlist, resolution = resolution)
-                listOfNotNull(d?.director?.let { stringResource(R.string.vod_director, it) }, d?.cast?.let { stringResource(R.string.vod_cast, it) }).takeIf { it.isNotEmpty() }?.let {
-                    Text(it.joinToString("  ·  "), fontSize = 10.5.sp, color = LocalTheme.current.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
+                d?.director?.takeIf { it.isNotBlank() }?.let {
+                    Text(stringResource(R.string.vod_director, it), fontSize = 10.5.sp, color = LocalTheme.current.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
@@ -573,17 +576,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                     if (marking) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                 }
             }
-            item.categoryId?.let { catId ->
-                val more by produceState(emptyList<VodItem>(), catId) { value = vm.inCategory(catId).filter { it.id != item.id } }
-                // Bottom-anchored inside the TV-safe area; padding leaves room for the focused poster's scale and outline.
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 50.dp, bottom = 20.dp)) {
-                    Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(bottom = 2.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 50.dp, top = 6.dp, bottom = 6.dp),
-                        modifier = Modifier.offset(x = (-8).dp)) {
-                        items(more, key = { it.id }) { m -> Poster(m, onFocused = {}, onClick = { onOpen(m) }) }
-                    }
-                }
-            }
+            FilmFooter(vm, item, d, onOpen, Modifier.align(Alignment.BottomStart).padding(start = 50.dp, bottom = 20.dp))
         } else {
             val eps = d?.episodes.orEmpty()
             val seasons = eps.map { it.season }.distinct().sorted()
@@ -676,6 +669,43 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
 }
 
 private class SourcePick(val title: String, val episode: String, val startMs: Long, val links: List<Pair<String, String>>)
+
+/**
+ * Under a film: who is in it, or more of its category when the playlist names nobody.
+ * Neither is drawn until that is known, so one never flashes up before the other.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FilmFooter(vm: VodViewModel, item: VodItem, d: VodDetail?, onOpen: (VodItem) -> Unit, modifier: Modifier) {
+    val done by vm.detailsDone.collectAsState()
+    val ink = LocalTheme.current.colors.text
+    val names = castNames(d?.cast)
+    if (names.isNotEmpty()) {
+        Column(modifier.padding(end = 50.dp)) {
+            Text(stringResource(R.string.vod_cast_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(bottom = 10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (name in names) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).background(ink.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                        Text(initials(name), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                    }
+                    Text(name, fontSize = 11.5.sp, color = ink, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+        return
+    }
+    val catId = item.categoryId ?: return
+    if (d == null && item.detailKey !in done) return
+    val more by produceState(emptyList<VodItem>(), catId) { value = vm.inCategory(catId).filter { it.id != item.id } }
+    // Bottom-anchored inside the TV-safe area; padding leaves room for the focused poster's scale and outline.
+    Column(modifier) {
+        Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(bottom = 2.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 50.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.offset(x = (-8).dp)) {
+            items(more, key = { it.id }) { m -> Poster(m, onFocused = {}, onClick = { onOpen(m) }) }
+        }
+    }
+}
 
 @Composable
 private fun Chip(text: String, modifier: Modifier) {
