@@ -219,6 +219,8 @@ class CatalogueSync(
         }
         val existing = dao.byRemoteIds(providerId, kind).associateBy { it.remoteId }
         val language = keepLanguage()
+        // Nothing is new on a first download.
+        val hideNew = existing.isNotEmpty() && db.providerDao().get(providerId)?.hideNewCategories == true
         var nextOrder = (existing.values.maxOfOrNull { it.sortOrder } ?: -1) + 1
         var newlyHidden = 0
         val unique = incoming.distinctBy { it.remoteId }
@@ -232,7 +234,7 @@ class CatalogueSync(
                 e.copy(name = c.name, country = country, hidden = e.hidden || nowForeign)
             } ?: run {
                 val country = detectCountry(c.name)
-                val hidden = hideRules.any { it.containsMatchIn(c.name) } || (language != null && !matchesLanguage(country, language))
+                val hidden = hideNew || hideRules.any { it.containsMatchIn(c.name) } || (language != null && !matchesLanguage(country, language))
                 if (hidden) newlyHidden++
                 CategoryEntity(providerId = providerId, kind = kind, remoteId = c.remoteId, name = c.name,
                     sortOrder = nextOrder++, hidden = hidden, country = country)

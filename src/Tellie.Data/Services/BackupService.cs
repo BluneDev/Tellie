@@ -19,10 +19,10 @@ public sealed class BackupService
 
     public BackupService(Database db, ProviderRepository providers, SettingsStore settings) { _db = db; _providers = providers; _settings = settings; }
 
-    public async Task<BackupFile> BuildAsync(CancellationToken ct = default) => await BuildAsync(await _providers.ListAsync(ct), ct);
+    public async Task<BackupFile> BuildAsync(CancellationToken ct = default, bool includeLogins = false) => await BuildAsync(await _providers.ListAsync(ct), ct, includeLogins: includeLogins);
 
     /// <summary>The backup of exactly these playlists, in this order (sync pairs each with its login by position).</summary>
-    public async Task<BackupFile> BuildAsync(IReadOnlyList<Provider> providers, CancellationToken ct = default, bool forAndroid = false)
+    public async Task<BackupFile> BuildAsync(IReadOnlyList<Provider> providers, CancellationToken ct = default, bool forAndroid = false, bool includeLogins = false)
     {
         var file = new BackupFile { Settings = _settings.Current.Clone() };
         await using var c = await _db.OpenAsync(ct);
@@ -32,18 +32,21 @@ public sealed class BackupService
             {
                 Name = p.Name, Type = p.Type.ToString(), UserAgent = p.UserAgent, StreamFormat = p.StreamFormat.ToString(),
                 NameStrip = p.NameStrip, CategoryStrip = p.CategoryStrip, ContentOff = p.ContentOff, Enabled = p.Enabled, MergeOn = p.MergeOn,
-                CatchUpOffsetMinutes = p.CatchUpOffsetMinutes,
+                CatchUpOffsetMinutes = p.CatchUpOffsetMinutes, HideNewCategories = p.HideNewCategories,
                 // Xtream: the server address only. M3U: the address with username=/password= replaced by tokens.
                 Url = p.Type == ProviderType.Xtream ? Tellie.Core.Xtream.XtreamClient.NormaliseBase(p.Url) : UrlLogin.Strip(p.Url),
             };
             var id = new { id = p.Id };
             b.EpgSources = (await c.QueryAsync<EpgRow>(
-                "SELECT url AS Url, name AS Name, priority AS Priority, offsetMinutes AS OffsetMinutes FROM epg_source WHERE providerId=@id AND origin<>'PLAYLIST'", id))
+                "SELECT url AS Url, name AS Name, priority AS Priority, offsetMinutes AS OffsetMinutes FROM epg_source WHERE providerId=@id AND origin='USER'", id))
                 .Select(x => new BEpgSource(UrlLogin.Strip(x.Url), x.Name, x.Priority, x.OffsetMinutes)).ToList();
             b.Categories = (await c.QueryAsync<CatRow>(
-                "SELECT kind AS Kind, remoteId AS RemoteId, hidden AS Hidden, sortOrder AS SortOrder, pinned AS Pinned, sortBy AS SortBy, parentalLock AS ParentalLock, userOrder AS UserOrder, customName AS CustomName FROM category WHERE providerId=@id", id))
-                .Where(x => x.Hidden || x.Pinned || x.ParentalLock || x.SortBy != 0 || x.UserOrder != null || x.CustomName != null)
-                .Select(x => new BCategory(((Kind)x.Kind).ToString(), x.RemoteId, x.Hidden, x.SortOrder, x.Pinned, ((SortBy)x.SortBy).ToString(), x.ParentalLock, x.UserOrder, x.CustomName)).ToList();
+                "SELECT kind AS Kind, remoteId AS RemoteId, hidden AS Hidden, sortOrder AS SortOrder, pinned AS Pinned, sortBy AS SortBy, parentalLock AS ParentalLock, userOrder AS UserOrder, customName AS CustomName FROM category WHERE providerId=@id ORDER BY kind, userOrder IS NULL, userOrder, sortOrder, name", id))
+                // Another box gets every category, so that what was undone here is undone there, numbered as they are shown here.
+                .Where(x => forAndroid || x.Hidden || x.Pinned || x.ParentalLock || x.SortBy != 0 || x.UserOrder != null || x.CustomName != null)
+                .GroupBy(x => x.Kind)
+                .SelectMany(g => g.Select((x, i) => new BCategory(((Kind)x.Kind).ToString(), x.RemoteId, x.Hidden, forAndroid ? i : x.SortOrder, x.Pinned, ((SortBy)x.SortBy).ToString(), x.ParentalLock, x.UserOrder, x.CustomName)))
+                .ToList();
             foreach (var g in await c.QueryAsync<CustomGroup>("SELECT * FROM custom_group WHERE providerId=@id ORDER BY sortOrder", id))
             {
                 var members = await c.QueryAsync<string>("SELECT ch.remoteId FROM custom_group_channel m JOIN channel ch ON ch.id=m.channelId WHERE m.groupId=@g ORDER BY m.sortOrder", new { g = g.Id });
@@ -79,7 +82,14 @@ public sealed class BackupService
                 // Ids here can be addresses with the login in them, which no backup may hold. Android knows a channel by its address only.
                 var (user, pass) = UrlLogin.Of(p.Url);
                 var address = forAndroid ? await AddressesAsync(c, p.Id) : new();
-                b.MapIds(x => UrlLogin.HideIn(address.GetValueOrDefault(x, x), user, pass), x => UrlLogin.HideIn(forAndroid ? x.Split('|')[0] : x, user, pass));
+                b.MapIds(x => UrlLogin.HideIn(address.GetValueOrDefault(x, x), user, pass), x => UrlLogin.HideIn(forAndroid && !x.StartsWith("series:") ? x.Split('|')[0] : x, user, pass)); // a show's name may hold a "|"
+            }
+            if (includeLogins)
+            {
+                // An M3U's login lives inside its address.
+                var (user, pass) = p.Type == ProviderType.M3u ? UrlLogin.Of(p.Url) : (p.Username, p.Password);
+                b.Username = string.IsNullOrEmpty(user) ? null : user;
+                b.Password = string.IsNullOrEmpty(pass) ? null : pass;
             }
             file.Playlists.Add(b);
         }
@@ -107,18 +117,18 @@ public sealed class BackupService
     private sealed class NumRow { public string Channel { get; set; } = ""; public int Number { get; set; } }
     private sealed class EditRow { public string RemoteId { get; set; } = ""; public string? Name { get; set; } public int? Off { get; set; } public string? Logo { get; set; } }
 
-    public async Task SaveToFileAsync(string path, CancellationToken ct = default)
+    public async Task SaveToFileAsync(string path, CancellationToken ct = default, bool includeLogins = false)
     {
-        var json = BackupFile.Encode(await BuildAsync(ct));
+        var json = BackupFile.Encode(await BuildAsync(ct, includeLogins));
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         await File.WriteAllTextAsync(path, json, ct);
     }
 
-    /// <summary>Writes the backup in the Android app's format: playlists only, no logins, and the Android box keeps its own settings. Returns the playlists that cannot go (Jellyfin, Emby).</summary>
-    public async Task<List<string>> SaveForAndroidAsync(string path, CancellationToken ct = default)
+    /// <summary>Writes the backup in the Android app's format: playlists only, logins only when asked for, and the Android box keeps its own settings. Returns the playlists that cannot go (Jellyfin, Emby).</summary>
+    public async Task<List<string>> SaveForAndroidAsync(string path, CancellationToken ct = default, bool includeLogins = false)
     {
         var skipped = new List<string>();
-        var json = Tellie.Core.Sync.SyncConverter.ToAndroidBackupJson(await BuildAsync(await _providers.ListAsync(ct), ct, forAndroid: true), skipped);
+        var json = Tellie.Core.Sync.SyncConverter.ToAndroidBackupJson(await BuildAsync(await _providers.ListAsync(ct), ct, forAndroid: true, includeLogins), skipped);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         await File.WriteAllTextAsync(path, json, ct);
         return skipped;
@@ -135,13 +145,14 @@ public sealed class BackupService
             Name = b.Name, Type = type, Url = url, Username = type is not (ProviderType.M3u or ProviderType.Dispatcharr) ? username : null, Password = type is ProviderType.Xtream or ProviderType.Jellyfin or ProviderType.Emby or ProviderType.Dispatcharr ? password : null,
             UserAgent = b.UserAgent, StreamFormat = Enum.TryParse<StreamFormat>(b.StreamFormat, out var f) ? f : StreamFormat.Ts,
             NameStrip = b.NameStrip, CategoryStrip = b.CategoryStrip, ContentOff = b.ContentOff, Enabled = b.Enabled, MergeOn = b.MergeOn,
-            CatchUpOffsetMinutes = b.CatchUpOffsetMinutes, EpgUrls = string.Join('\n', b.EpgSources.Select(e => UrlLogin.Fill(e.Url, username ?? "", password ?? ""))),
+            CatchUpOffsetMinutes = b.CatchUpOffsetMinutes, HideNewCategories = b.HideNewCategories, EpgUrls = string.Join('\n', b.EpgSources.Select(e => UrlLogin.Fill(e.Url, username ?? "", password ?? ""))),
         };
         return await _providers.SaveAsync(p, ct);
     }
 
     /// <summary>Step 2: categories, groups, favourites, progress and per-channel edits, matched by remote id.</summary>
-    public async Task ApplyUserDataAsync(long providerId, BPlaylist b, CancellationToken ct = default)
+    /// <param name="replace">What the playlist already has is dropped first, so that it ends up as <paramref name="b"/> says (sync).</param>
+    public async Task ApplyUserDataAsync(long providerId, BPlaylist b, CancellationToken ct = default, bool replace = false)
     {
         await using var c = await _db.OpenAsync(ct);
         if (await _providers.GetAsync(providerId, ct) is { Type: ProviderType.M3u } own)
@@ -154,6 +165,21 @@ public sealed class BackupService
         }
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
         var pid = new { providerId };
+
+        if (replace)
+        {
+            // With Hide New Categories on, one the master has not seen yet stays as it arrived here: switched off.
+            await c.ExecuteAsync("""
+                UPDATE category SET hidden=CASE WHEN (SELECT hideNewCategories FROM provider WHERE id=@providerId)=1 THEN hidden ELSE 0 END,
+                  pinned=0, parentalLock=0, sortBy=0, userOrder=NULL, customName=NULL WHERE providerId=@providerId
+                """, pid, tx);
+            // A logo that is a file on this PC never came from the other box, so it stays.
+            await c.ExecuteAsync("""
+                UPDATE channel SET hidden=0, parentalLock=0, customName=NULL, customNumber=NULL, epgOffsetMinutes=NULL, sortOrder=NULL,
+                  customLogo=CASE WHEN customLogo LIKE 'http%' THEN NULL ELSE customLogo END WHERE providerId=@providerId
+                """, pid, tx);
+            await c.ExecuteAsync("DELETE FROM favourite WHERE providerId=@providerId", pid, tx);
+        }
 
         foreach (var cat in b.Categories)
         {

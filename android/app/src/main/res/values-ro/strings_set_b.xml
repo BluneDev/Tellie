@@ -146,6 +146,8 @@
     <string name="set_b_pair">Asociază</string>
     <string name="set_b_paired">Asociat cu %1$s</string>
     <string name="set_b_wrong_code">Cod greșit sau expirat: alege din nou aparatul</string>
+    <string name="set_b_lists_from">Listele vin de la %1$s; modificați-le acolo</string>
+    <string name="set_b_pair_replaces">Asocierea înlocuiește listele, canalele ascunse și favoritele acestui dispozitiv cu cele ale dispozitivului principal. Listele pe care acesta nu le are sunt eliminate.</string>
     <string name="set_b_sync_now">Sincronizează acum</string>
     <string name="set_b_sync_now_expl">Copiază acum playlisturile și setările master-ului</string>
     <string name="set_b_forget_master">Uită master-ul</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Elimini %1$s?</string>
     <string name="set_b_backup_now">Fă backup acum</string>
-    <string name="set_b_backup_now_expl">Salvează într-un fișier playlisturile, categoriile, favoritele și setările — datele de autentificare nu se salvează niciodată</string>
+    <string name="set_b_backup_now_expl">Salvează într-un fișier playlisturile, categoriile, favoritele și setările</string>
+    <string name="set_b_follow_q">Urmăriți %1$s?</string>
+    <string name="set_b_pair_was_master">Acest dispozitiv este acum cel principal. Cele care îl urmăresc vor fi uitate.</string>
+    <string name="set_b_pair_qr">Asociază un telefon prin cod QR</string>
+    <string name="set_b_pair_qr_expl">Scanați-l cu camera unui telefon cu Tellie; telefonul va cere apoi codul afișat aici</string>
+    <string name="set_b_include_logins">Include datele de autentificare</string>
+    <string name="set_b_include_logins_expl">Fișierul va conține parolele în formă lizibilă: oricine îl obține vă poate folosi conturile</string>
     <string name="set_b_backup_folder">Folder de backup</string>
     <string name="set_b_backup_folder_expl">Unde se salvează copiile; OK pentru a alege</string>
     <string name="set_b_downloads">Descărcări</string>

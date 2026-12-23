@@ -215,7 +215,7 @@ public sealed class PlaylistSyncService
             }
             if (p.Loads(Kind.Live)) { data.Kinds.Add(Kind.Live); data.Channels.AddRange(r.Channels); }
             if (p.Loads(Kind.Movie)) { data.Kinds.Add(Kind.Movie); data.Movies.AddRange(r.Movies); }
-            if (p.Loads(Kind.Series)) { data.Kinds.Add(Kind.Series); data.Series.AddRange(r.Series); }
+            if (p.Loads(Kind.Series)) { data.Kinds.Add(Kind.Series); data.Series.AddRange(r.Series); data.Episodes = r.Episodes; }
             data.Categories.AddRange(r.Categories.Where(c => data.Kinds.Contains(c.Kind)));
             if (server) guideUrls.Add(DispatcharrClient.GuideUrl(p.Url));
             else guideUrls.AddRange(r.EpgUrls.Select(UrlLogin.Strip));

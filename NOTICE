@@ -23,6 +23,7 @@ Third-party components
   Microsoft.Data.Sqlite (MIT)         https://github.com/dotnet/efcore
   Serilog               (Apache-2.0)  https://serilog.net
   Velopack              (MIT)         https://github.com/velopack/velopack
+  QRCoder               (MIT)         https://github.com/Shane32/QRCoder
 
 Outside services the program can contact when you turn the matching feature on
 (an installed copy checks GitHub for updates unless you turn that off):

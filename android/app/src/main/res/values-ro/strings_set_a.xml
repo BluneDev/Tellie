@@ -118,6 +118,8 @@
     <string name="set_a_edit_expl">Nume, URL, autentificare și user agent</string>
     <string name="set_a_use_playlist">Folosește acest playlist</string>
     <string name="set_a_use_playlist_on">Aplicația afișează acest playlist</string>
+    <string name="set_a_hide_new">Ascunde categoriile noi</string>
+    <string name="set_a_hide_new_expl">Categoriile adăugate de acum înainte de furnizor apar dezactivate</string>
     <string name="set_a_use_playlist_off">Afișează canalele, filmele și serialele acestui playlist</string>
     <string name="set_a_update_playlist">Actualizează playlistul acum</string>
     <string name="set_a_kind_live">TV live</string>

@@ -194,7 +194,7 @@ public partial class SettingsView : UserControl, ITvPage
     {
         var sync = Service<SyncService>();
         Heading("Sync with other boxes");
-        Note("Keep your playlists, categories, favourites, groups and watch progress the same on every box on this network, including the Tellie app on Android TV. One box is the master; the others follow it. Settings, your PIN and recordings stay on each box, and a follower never removes a playlist.");
+        Note("Keep your playlists, categories, favourites, groups and watch progress the same on every box on this network, including the Tellie app on Android TV. One box is the master; the others follow it. A follower is a copy of the master: what you change, hide or remove on the master is changed there too. Settings, your PIN and recordings stay on each box.");
         Choice("This Box Is", "Off, the master others copy from, or a follower that copies from one",
             new[] { ("Off", SyncRole.Off), ("Master", SyncRole.Master), ("Follower", SyncRole.Follower) }, sync.Role, r => sync.SetRole(r));
         if (sync.Status.Length > 0) Note(sync.Status);
@@ -206,6 +206,9 @@ public partial class SettingsView : UserControl, ITvPage
             Note("On the other box choose this PC (" + sync.DeviceName + ") to pair. It then asks for the six-digit code that appears here. Windows may ask to allow Tellie through its firewall the first time: allow it on private networks.");
             if (sync.OpenPairing is { } p) Note($"Code for {p.FollowerName}:   {p.Code}");
             if (sync.MyAddress is { } addr) Note("If the other box cannot find this PC, type this address on it: " + addr);
+            // A row, though it does nothing when pressed: the keys can reach it, which scrolls the whole code into view.
+            if (sync.PairLink is { } link)
+                Row("Pair a Phone by QR Code", "Scan it with the camera of an Android phone that has Tellie. It then asks for the code.", QrPicture(link), () => { }, "qr");
             Heading("Boxes that can take your lists");
             if (state.Followers.Count == 0) Note("None yet.");
             foreach (var f in state.Followers)
@@ -214,6 +217,7 @@ public partial class SettingsView : UserControl, ITvPage
         else if (state.Role == SyncRole.Follower)
         {
             Heading("Take lists from");
+            if (state.Masters.Count > 0) Note("Lists come from " + string.Join(" and ", state.Masters.Select(m => m.Name)) + "; change them there. Changes made on this PC are replaced.");
             foreach (var m in state.Masters)
             {
                 var last = m.LastSyncUtc == 0 ? "not yet" : DateTimeOffset.FromUnixTimeSeconds(m.LastSyncUtc).ToLocalTime().ToString("g");
@@ -223,6 +227,7 @@ public partial class SettingsView : UserControl, ITvPage
             Heading("Boxes found on the network");
             var paired = state.Masters.Select(m => m.ServiceName).ToHashSet();
             var found = sync.Found.Where(f => !paired.Contains(f.ServiceName)).ToList();
+            Note("Pairing replaces this PC's playlists, hidden channels and favourites with the master's. Playlists the master does not have are removed.");
             if (found.Count == 0) Note("Looking… Make sure the other box is set to Master on the same network.");
             foreach (var f in found)
                 Row("Pair with " + f.DisplayName, "Asks it to show a code, then you type the code here", null, () => _ = sync.PairAsync(f, () => Dialogs.Prompt("Pair with " + f.DisplayName, "Type the six-digit code shown on " + f.DisplayName, "", ok: "Pair")), "pair:" + f.ServiceName);
@@ -232,6 +237,21 @@ public partial class SettingsView : UserControl, ITvPage
                 if (!string.IsNullOrWhiteSpace(text)) _ = sync.PairByAddressAsync(text, () => Dialogs.Prompt("Pair", "Type the six-digit code shown on the master", "", ok: "Pair"));
             });
         }
+    }
+
+    private static Image QrPicture(string link)
+    {
+        var picture = new System.Windows.Media.Imaging.BitmapImage();
+        using (var bytes = new MemoryStream(PairQr.Png(link)))
+        {
+            picture.BeginInit();
+            picture.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            picture.StreamSource = bytes;
+            picture.EndInit();
+        }
+        var image = new Image { Source = picture, Width = 200, Height = 200, Margin = new Thickness(12, 4, 0, 4) };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor); // squares stay sharp
+        return image;
     }
 
     private void Choice<T>(string title, string description, IEnumerable<(string Label, T Value)> options, T current, Action<T> set)
@@ -536,9 +556,10 @@ public partial class SettingsView : UserControl, ITvPage
 
             case "backup":
                 Heading("Backup & Restore");
-                Note("A backup holds your playlists (without usernames or passwords), categories, favourites, custom groups, watch progress and settings. It never holds logins or your PIN. When you restore, you type the logins again.");
+                Note("A backup holds your playlists, categories, favourites, custom groups, watch progress and settings, never your PIN. Logins go in only when Include Logins is on; without them, you type them again when you restore.");
+                Row("Include Logins", "The file then holds your passwords in readable form: anyone who gets it can use your accounts", Tv.Switch(vm.IncludeLogins), () => vm.IncludeLogins = !vm.IncludeLogins);
                 Row("Save a Backup", "Write everything to a file", null, () => _ = vm.ExportCommand.ExecuteAsync(null));
-                Row("Save a Backup for Android TV", "The same lists in the format the Android app restores, with no logins and no settings", null, () => _ = vm.ExportAndroidCommand.ExecuteAsync(null));
+                Row("Save a Backup for Android TV", "The same lists in the format the Android app restores, with no settings", null, () => _ = vm.ExportAndroidCommand.ExecuteAsync(null));
                 Row("Restore from a Backup", "Add the playlists and settings from a file", null, () => _ = vm.ImportCommand.ExecuteAsync(null));
                 if (vm.BackupStatus.Length > 0) Note(vm.BackupStatus);
                 break;
@@ -591,6 +612,8 @@ public partial class SettingsView : UserControl, ITvPage
         if (!mediaServer) KindRow(item, "Channels", "Live channels from this playlist", Kind.Live);
         KindRow(item, "Films", "Films from this playlist", Kind.Movie);
         KindRow(item, "Series", "Series from this playlist", Kind.Series);
+        if (item.Provider.Type is not (ProviderType.Jellyfin or ProviderType.Emby))
+            Row("Hide New Categories", "Categories the provider adds from now on arrive switched off", Tv.Switch(item.Provider.HideNewCategories), () => _ = _lists.ToggleHideNewCommand.ExecuteAsync(item));
         Row("Remove", "Deletes it and everything loaded from it", null, () => _ = _lists.DeleteCommand.ExecuteAsync(item));
     }
 

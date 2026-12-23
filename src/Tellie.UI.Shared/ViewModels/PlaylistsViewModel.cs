@@ -279,6 +279,14 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         await ReloadAsync(); _index.Invalidate(); CatalogueChanged?.Invoke();
     }
 
+    [RelayCommand]
+    private async Task ToggleHideNew(PlaylistItem item)
+    {
+        item.Provider.HideNewCategories = !item.Provider.HideNewCategories;
+        await _repo.SaveAsync(item.Provider);
+        await ReloadAsync();
+    }
+
     /// <summary>Saves the words to remove and downloads the playlist again, which is when they are applied.</summary>
     [RelayCommand]
     private async Task ApplyStrips(PlaylistItem item)

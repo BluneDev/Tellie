@@ -72,6 +72,26 @@ fun typedMaster(text: String): FoundBox? {
     return port.toInt().takeIf { it in 1..65535 }?.let { FoundBox(at, host, it) }
 }
 
+/** What a main box's QR code holds: where it is and what it is called. The six-digit code is never in it. */
+fun pairLink(host: String, port: Int, name: String) = "tellie://pair?at=$host:$port&name=" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+
+/** Home networks, and the range VPNs such as Tailscale use. */
+private fun isHomeAddress(host: String): Boolean {
+    val n = host.split('.').map { it.toIntOrNull()?.takeIf { v -> v in 0..255 } ?: return false }.takeIf { it.size == 4 } ?: return false
+    return n[0] == 10 || n[0] == 192 && n[1] == 168 || n[0] == 172 && n[1] in 16..31 || n[0] == 100 && n[1] in 64..127
+}
+
+/** The main box a [pairLink] names, or null. Any web page can open such a link, so only an address on a home network is taken. */
+fun linkedMaster(link: String): FoundBox? = runCatching {
+    val uri = java.net.URI(link)
+    if (uri.scheme != "tellie" || uri.host != "pair") return null
+    val query = uri.rawQuery.orEmpty().split('&').mapNotNull { it.split('=', limit = 2).takeIf { p -> p.size == 2 }?.let { p -> p[0] to java.net.URLDecoder.decode(p[1], "UTF-8") } }.toMap()
+    val at = query["at"] ?: return null
+    val host = at.substringBeforeLast(':')
+    val port = at.substringAfterLast(':', "").toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+    if (isHomeAddress(host)) FoundBox(cleanName(query["name"], at), host, port) else null
+}.getOrNull()
+
 /** Android 14's advertiser wants names unique across service types, and a TV's own services already use its name. */
 private const val SERVICE_SUFFIX = " (Tellie)"
 private val stateJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -90,6 +110,8 @@ class SyncManager(
     private val stateKey = stringPreferencesKey("sync_state")
     val state: StateFlow<SyncState> = prefs.data.map { stored(it) }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, SyncState())
 
+    /** A main box whose QR code was just scanned, waiting for the person to say yes. */
+    val linked = MutableStateFlow<FoundBox?>(null)
     /** Master: the pairing whose code is on screen. */
     val pairing = MutableStateFlow<Pairing?>(null)
     /** Follower: the last pull's problem, null when it went fine. */
@@ -97,6 +119,8 @@ class SyncManager(
     val pulling = MutableStateFlow(false)
 
     private var server: Server? = null
+    /** Master: the port it listens on (another than [SYNC_PORT] when that one was taken). */
+    val serverPort: Int get() = server?.port ?: SYNC_PORT
     private val pullLock = Mutex()
     private val nsd get() = context.getSystemService(NsdManager::class.java)
     val boxName: String get() = android.provider.Settings.Global.getString(context.contentResolver, "device_name")
@@ -124,6 +148,19 @@ class SyncManager(
                 pullLock.withLock { current().master?.takeIf { current().role == SyncRole.FOLLOWER }?.let { shareHistory(it) } }
             }
         }
+    }
+
+    @Volatile private var sharedAt = 0L
+
+    /**
+     * Trades watch history with the master now: as a film or episode is left, so another box can carry on from it, and as
+     * a title page opens. [minGapMs] drops the request when one was made more recently than that.
+     */
+    suspend fun shareHistoryNow(minGapMs: Long = 0) {
+        val m = current().master?.takeIf { current().role == SyncRole.FOLLOWER } ?: return
+        if (System.currentTimeMillis() - sharedAt < minGapMs) return
+        sharedAt = System.currentTimeMillis()
+        pullLock.withLock { shareHistory(m) }
     }
 
     /** A follower's side: sends what is new here and takes in what the master answers. Quiet when it fails (or the master is older); tried again. */
@@ -170,6 +207,7 @@ class SyncManager(
     private inner class Server(val addr: InetAddress) {
         // The same port every time where possible: a box paired by typing the address has nothing else to find us by.
         private val socket = runCatching { ServerSocket(SYNC_PORT, 4, addr) }.getOrElse { ServerSocket(0, 4, addr) }
+        val port get() = socket.localPort
         private val reg = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) = Log.i(TAG, "Advertised as ${info.serviceName}").let { }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) = Log.w(TAG, "NSD register failed $code").let { }
@@ -303,7 +341,8 @@ class SyncManager(
         val (status, body) = runCatching { request(m.host, m.port, SyncPath.PAIR, mapOf("X-Name" to boxName, "X-Code" to code)) }.getOrNull() ?: return false
         if (status != 200) return false
         val (id, key) = String(body.first).split(' ').takeIf { it.size == 2 } ?: return false
-        edit { it.copy(master = MasterBox(m.name, m.host, m.port, id, Secrets.encrypt(key)!!)) }
+        // A box that was off or a main box becomes a follower here, only once the code was right.
+        edit { (if (it.role == SyncRole.FOLLOWER) it else SyncState(role = SyncRole.FOLLOWER)).copy(master = MasterBox(m.name, m.host, m.port, id, Secrets.encrypt(key)!!)) }
         problem.value = null
         if (pullNow) scope.launch { pull() }
         return true

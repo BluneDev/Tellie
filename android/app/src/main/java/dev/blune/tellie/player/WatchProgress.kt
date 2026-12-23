@@ -69,13 +69,14 @@ class HandMarks {
  * 30 s, so a crash or power cut loses little. Writes run on [scope] (the app's), so they finish after the screen is gone.
  */
 class WatchProgress(private val player: PlayerManager, private val dao: ProgressDao, private val scope: CoroutineScope,
-                    /** Also tells a media server (after the row is saved). */ private val report: suspend (ProgressEntity) -> Unit = {}) {
+                    /** Also tells a media server (after the row is saved). */ private val report: suspend (ProgressEntity) -> Unit = {},
+                    /** The title was left, its place saved: the main box hears of it at once. */ private val left: suspend () -> Unit = {}) {
     private data class Watching(val providerId: Long, val kind: Kind, val itemId: Long, val episode: String, val url: String)
     private var watching: Watching? = null
     private var ticker: Job? = null
     val marks = HandMarks()
 
-    init { player.beforeStop = ::save }
+    init { player.beforeStop = { save(leaving = true) } }
 
     /** Call right after starting [url] (main thread). [episode]: the episode's remoteId, "" for a movie. */
     fun start(providerId: Long, kind: Kind, itemId: Long, episode: String, url: String) {
@@ -85,8 +86,8 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
         ticker = scope.launch(Dispatchers.Main) { while (true) { delay(30_000); save() } }
     }
 
-    /** Main thread (reads the player). */
-    fun save() {
+    /** Main thread (reads the player). [leaving]: playback is stopping, not one of the saves made as it plays. */
+    fun save(leaving: Boolean = false) {
         val w = watching ?: return
         val now = player.playingUrl.value ?: return // stopped or in the background: nothing playing to read
         if (now != w.url) { watching = null; ticker?.cancel(); return } // something else plays now
@@ -97,6 +98,6 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
         if (!done && pos < MIN_PROGRESS_MS) return
         val row = ProgressEntity(w.providerId, w.kind, w.itemId, if (done) 0 else pos, dur, System.currentTimeMillis(), done, w.episode)
         if (marks.blocks(row)) return
-        scope.launch { dao.upsert(row); report(row) }
+        scope.launch { dao.upsert(row); if (leaving) scope.launch { left() }; report(row) }
     }
 }

@@ -19,7 +19,8 @@ public sealed record FoundMaster(string ServiceName, string DisplayName, IReadOn
 /// <summary>
 /// Sync between Tellie boxes on one network (the Android app speaks the same protocol): one box is the master and shows a code once;
 /// followers pair with it, then take its playlists at start, every six hours and on request. Playlists, categories, favourites, groups
-/// and watch progress travel (what is watched on either box reaches the other within a few minutes); settings, PIN and recordings stay on each box. A follower adds and updates playlists and never removes one.
+/// and watch progress travel (what is watched on either box reaches the other within a few minutes); settings, PIN and recordings stay on each box. A follower is a copy of its master:
+/// what is changed, undone or removed there is changed, undone or removed here, until the follower forgets it.
 /// </summary>
 public sealed class SyncService : IDisposable
 {
@@ -63,6 +64,9 @@ public sealed class SyncService : IDisposable
     public Pairing? OpenPairing => _server?.Pairing is { IsOpen: true } p ? p : null;
     /// <summary>"192.168.1.20:51234" for a follower to type when the master is not found by name.</summary>
     public string? MyAddress => _server == null ? null : $"{LocalAddresses().FirstOrDefault()?.ToString() ?? "this PC"}:{_server.Port}";
+
+    /// <summary>What a phone scans to fill that address in by itself; null when there is none to give.</summary>
+    public string? PairLink => MyAddress is { } a ? Core.Sync.PairLink.For(a, DeviceName) : null;
 
     public IReadOnlyList<FoundMaster> Found { get { lock (_gate) return _found.Values.OrderBy(f => f.DisplayName).ToList(); } }
 
@@ -261,7 +265,7 @@ public sealed class SyncService : IDisposable
             var (id, key) = await _client.PairAsync(master, code, DeviceName, ct);
             _file.Update(s =>
             {
-                s.Masters.RemoveAll(m => m.ServiceName == serviceName);
+                s.Masters.Clear(); // a box copies one master
                 s.Masters.Add(new PairedMaster { ServiceName = serviceName, Name = name, FollowerId = id, Key = SyncProtocol.ToHex(key), Address = address });
             });
             Say($"Paired with {name}. Taking its lists…");
@@ -302,13 +306,14 @@ public sealed class SyncService : IDisposable
 
             Say($"Taking lists from {m.Name}…");
             var got = SyncConverter.FromAndroid(snap);
-            var (added, updated, failed) = await ApplyAsync(got, ct, reload: repair);
+            // Pairings made before a box copied one master only may hold several: nothing is taken away for those.
+            var (added, updated, removed, failed) = await ApplyAsync(got, ct, reload: repair, exact: _file.Load().Masters.Count == 1);
             _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == serviceName); if (x != null) { x.Hash = failed.Count == 0 ? hash : null; x.Rev = ApplyRevision; x.LastSyncUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); } });
-            var text = $"From {m.Name}: {added} added, {updated} updated.";
+            var text = $"From {m.Name}: {added} added, {updated} updated{(removed > 0 ? $", {removed} removed" : "")}.";
             if (got.Skipped.Count > 0) text += $" Not used here: {string.Join(", ", got.Skipped)}.";
             if (failed.Count > 0) text += $" Could not load: {string.Join(", ", failed)}.";
             Say(text);
-            if (added + updated > 0) _status.Info(text);
+            if (added + updated + removed > 0) _status.Info(text);
         }
         catch (SyncException ex) { if (!quiet) { Say(ex.Message); _status.Error(ex.Message); } }
         finally { _pulling.Release(); }
@@ -322,6 +327,25 @@ public sealed class SyncService : IDisposable
     }
 
     // ---- Watch history, both ways -------------------------------------------------------------------------------------
+
+    private long _sharedAt = long.MinValue / 2;
+
+    /// <summary>
+    /// Trades watch history with the master now: as a film or episode is left, so another box can carry on from it, and as
+    /// a title page opens. <paramref name="minGap"/> drops the request when one was made more recently than that.
+    /// </summary>
+    public async Task ShareHistoryNowAsync(TimeSpan minGap = default, CancellationToken ct = default)
+    {
+        if (Role != SyncRole.Follower || Environment.TickCount64 - Interlocked.Read(ref _sharedAt) < (long)minGap.TotalMilliseconds) return;
+        Interlocked.Exchange(ref _sharedAt, Environment.TickCount64);
+        await _pulling.WaitAsync(ct);
+        try
+        {
+            foreach (var m in _file.Load().Masters.ToList())
+                if (await AddressOfAsync(m, ct) is { } at) await ShareHistoryAsync(m, at, ct);
+        }
+        finally { _pulling.Release(); }
+    }
 
     private async Task ShareHistoryWithAllAsync(CancellationToken ct = default)
     {
@@ -406,16 +430,19 @@ public sealed class SyncService : IDisposable
     };
 
     /// <summary>Goes up when a follower has to take everything again, to put right what an older version did with it.</summary>
-    private const int ApplyRevision = 1;
+    private const int ApplyRevision = 2;
 
     /// <summary>
-    /// Adds the playlists that are new here, brings the others in line and fetches their TV guides. Nothing is removed.
+    /// Adds the playlists that are new here, brings the others in line and fetches their TV guides.
     /// <paramref name="reload"/> downloads the lists of the ones already here again too.
+    /// <paramref name="exact"/> makes this box a copy: hidden, renamed and favourite things are replaced, not added to, and
+    /// playlists the master does not have go. Kinds it never sends (Jellyfin, Emby) stay.
     /// </summary>
-    internal async Task<(int Added, int Updated, List<string> Failed)> ApplyAsync(ReceivedSnapshot got, CancellationToken ct, bool reload = false)
+    internal async Task<(int Added, int Updated, int Removed, List<string> Failed)> ApplyAsync(ReceivedSnapshot got, CancellationToken ct, bool reload = false, bool exact = true)
     {
         var added = 0; var updated = 0; var failed = new List<string>(); var taken = new List<long>();
-        var mine = Match(await _repo.ListAsync(ct), got.Playlists);
+        var here = await _repo.ListAsync(ct);
+        var mine = Match(here, got.Playlists);
         foreach (var r in got.Playlists)
         {
             ct.ThrowIfCancellationRequested();
@@ -426,11 +453,11 @@ public sealed class SyncService : IDisposable
                 if (mine.TryGetValue(r, out var existing))
                 {
                     var (url, user, pass, guides) = (existing.Url, existing.Username, existing.Password, existing.EpgUrls);
-                    Update(existing, b, r);
+                    Update(existing, b, r, exact);
                     await _repo.SaveAsync(existing, ct);
                     if (reload || url != existing.Url || user != existing.Username || pass != existing.Password) await _playlistSync.SyncAsync(existing.Id, null, ct);
                     else if (guides != existing.EpgUrls) await AddGuidesAsync(existing);
-                    await _backup.ApplyUserDataAsync(existing.Id, b, ct);
+                    await _backup.ApplyUserDataAsync(existing.Id, b, ct, replace: exact);
                     taken.Add(existing.Id);
                     updated++;
                 }
@@ -446,6 +473,15 @@ public sealed class SyncService : IDisposable
             catch (Exception ex) when (!ct.IsCancellationRequested) // one playlist must not stop the rest
             { failed.Add($"{b.Name} ({ex.Message})"); }
         }
+        var removed = 0;
+        // Not on a master that sent nothing (it may only just have been set up), nor while something failed: a playlist that
+        // could not be taken must not cost the one here.
+        if (exact && got.Playlists.Count > 0 && failed.Count == 0)
+            foreach (var gone in here.Where(p => p.Type is ProviderType.Xtream or ProviderType.M3u or ProviderType.Stalker or ProviderType.Dispatcharr && !mine.ContainsValue(p)))
+            {
+                await _repo.DeleteAsync(gone.Id, ct);
+                removed++;
+            }
         await Ui.RunAsync(() => { _cache.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged(); });
 
         // The lists are up; now their guides, which would otherwise wait for the next round of upkeep.
@@ -457,7 +493,7 @@ public sealed class SyncService : IDisposable
             catch (Exception ex) when (!ct.IsCancellationRequested) { failed.Add($"a TV guide ({ex.Message})"); }
         }
         if (guidesCame) await Ui.RunAsync(() => { _index.Invalidate(); _index.NotifyGuideChanged(); });
-        return (added, updated, failed);
+        return (added, updated, removed, failed);
     }
 
     private async Task AddGuidesAsync(Provider p)
@@ -489,13 +525,13 @@ public sealed class SyncService : IDisposable
         return found;
     }
 
-    private static void Update(Provider p, BPlaylist b, ReceivedPlaylist r)
+    private static void Update(Provider p, BPlaylist b, ReceivedPlaylist r, bool exact)
     {
         p.Name = b.Name; p.UserAgent = b.UserAgent;
         p.StreamFormat = Enum.TryParse<StreamFormat>(b.StreamFormat, out var f) ? f : p.StreamFormat;
-        p.NameStrip = b.NameStrip; p.CategoryStrip = b.CategoryStrip; p.ContentOff = b.ContentOff; p.Enabled = b.Enabled; p.MergeOn = b.MergeOn; p.CatchUpOffsetMinutes = b.CatchUpOffsetMinutes;
-        // Guides added on the master join this box's own.
-        var guides = p.ExtraEpgUrls.ToList();
+        p.NameStrip = b.NameStrip; p.CategoryStrip = b.CategoryStrip; p.ContentOff = b.ContentOff; p.Enabled = b.Enabled; p.MergeOn = b.MergeOn; p.CatchUpOffsetMinutes = b.CatchUpOffsetMinutes; p.HideNewCategories = b.HideNewCategories;
+        // A copy has the master's guides and no others; otherwise they join this box's own.
+        var guides = exact ? new List<string>() : p.ExtraEpgUrls.ToList();
         guides.AddRange(b.EpgSources.Select(e => UrlLogin.Fill(e.Url, r.Username ?? "", r.Password ?? "")).Where(u => u != EpgService.PlutoGuideUrl && !guides.Contains(u)).Distinct());
         p.EpgUrls = string.Join('\n', guides);
         if (r.Username != null)

@@ -146,6 +146,8 @@
     <string name="set_b_pair">Associer</string>
     <string name="set_b_paired">Associé à %1$s</string>
     <string name="set_b_wrong_code">Code incorrect ou expiré : choisissez de nouveau le boîtier</string>
+    <string name="set_b_lists_from">Les listes viennent de %1$s ; modifiez-les là-bas</string>
+    <string name="set_b_pair_replaces">L’association remplace les listes, les chaînes masquées et les favoris de cet appareil par ceux du principal. Les listes absentes du principal sont supprimées.</string>
     <string name="set_b_sync_now">Synchroniser maintenant</string>
     <string name="set_b_sync_now_expl">Copier maintenant les playlists et réglages du maître</string>
     <string name="set_b_forget_master">Oublier le maître</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Retirer %1$s ?</string>
     <string name="set_b_backup_now">Sauvegarder maintenant</string>
-    <string name="set_b_backup_now_expl">Enregistre playlists, catégories, favoris et réglages dans un fichier — les identifiants ne sont jamais enregistrés</string>
+    <string name="set_b_backup_now_expl">Enregistre playlists, catégories, favoris et réglages dans un fichier</string>
+    <string name="set_b_follow_q">Suivre %1$s ?</string>
+    <string name="set_b_pair_was_master">Cet appareil est actuellement l’appareil principal. Ses suiveurs seront oubliés.</string>
+    <string name="set_b_pair_qr">Associer un téléphone par code QR</string>
+    <string name="set_b_pair_qr_expl">Scannez-le avec l’appareil photo d’un téléphone équipé de Tellie ; le téléphone demandera alors le code affiché ici</string>
+    <string name="set_b_include_logins">Inclure les identifiants</string>
+    <string name="set_b_include_logins_expl">Le fichier contiendra alors vos mots de passe en clair : quiconque l’obtient peut utiliser vos comptes</string>
     <string name="set_b_backup_folder">Dossier de sauvegarde</string>
     <string name="set_b_backup_folder_expl">Où les sauvegardes sont enregistrées ; OK pour choisir</string>
     <string name="set_b_downloads">Téléchargements</string>

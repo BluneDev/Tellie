@@ -37,9 +37,12 @@ class BackupRepository(
     private val settings: SettingsRepository,
     private val providers: ProviderRepository,
 ) {
-    suspend fun create(): Backup = Backup(
-        // shortcut: media servers (Plex, Jellyfin) aren't in file backups (a backup holds no logins, they have no form to ask for one); add them again after a restore.
-        playlists = db.providerDao().all().filter { !it.type.mediaServer }.map { export(it) },
+    suspend fun create(includeLogins: Boolean = false): Backup = Backup(
+        // shortcut: media servers (Plex, Jellyfin) aren't in file backups (they have no form to ask for a login); add them again after a restore.
+        playlists = db.providerDao().all().filter { !it.type.mediaServer }.map { p ->
+            val login = if (includeLogins) loginFor(p) else null
+            export(p).copy(username = login?.username?.takeIf { it.isNotEmpty() }, password = login?.password?.takeIf { it.isNotEmpty() })
+        },
         settings = BSettings.of(settings.settings.first()),
     )
 
@@ -76,7 +79,7 @@ class BackupRepository(
             channelEdits = chans.filter { it.customName != null || it.epgOffsetMinutes != null || webLogo(it.customLogo) != null }
                 .map { BChannelEdit(it.remoteId, it.customName, it.epgOffsetMinutes, webLogo(it.customLogo)) },
             guideLinks = guideLinks(p, own, login, remoteOf),
-            merges = chans.filter { !it.mergedAuto }.mapNotNull { c -> c.mergedInto?.let(remoteOf::get)?.let { BMerge(c.remoteId, it) } }, mergeOn = p.mergeOn, catchUpOffsetMinutes = p.catchUpOffsetMinutes,
+            merges = chans.filter { !it.mergedAuto }.mapNotNull { c -> c.mergedInto?.let(remoteOf::get)?.let { BMerge(c.remoteId, it) } }, mergeOn = p.mergeOn, catchUpOffsetMinutes = p.catchUpOffsetMinutes, hideNewCategories = p.hideNewCategories,
             progress = db.progressDao().all(p.id).let { rows ->
                 val movies = rows.filter { it.kind == Kind.MOVIE }.map { it.itemId }.distinct().chunked(900).flatMap { db.movieDao().byIds(it) }.associate { it.id to it.remoteId }
                 val series = rows.filter { it.kind == Kind.SERIES }.map { it.itemId }.distinct().chunked(900).flatMap { db.seriesDao().byIds(it) }.associate { it.id to it.remoteId }
@@ -106,7 +109,7 @@ class BackupRepository(
      * syncs, then applies categories, groups and favourites by remoteId. Throws what the sync throws.
      */
     suspend fun restorePlaylist(b: BPlaylist, username: String?, password: String?, onStage: (SyncStage) -> Unit = {}, onProgress: (String) -> Unit): RestoreResult =
-        put(b, username, password, mirror = false, onStage, onProgress).second
+        put(b, username, password, mirror = false, onStage, onProgress = onProgress).second
 
     /** Every playlist of [b] (one that needs a login and has none, here or in [logins] by index, is left out), then its settings. One that fails is named by [message]. */
     suspend fun restore(
@@ -117,7 +120,7 @@ class BackupRepository(
         var skipped = 0
         val failed = mutableListOf<String>()
         b.playlists.forEachIndexed { i, pl ->
-            val login = logins[i]
+            val login = logins[i] ?: savedLogin(pl) // typed now, else the one the backup carries
             if (needsLogin(pl) && login == null && !hasLogin(pl)) return@forEachIndexed
             onPlaylist(pl)
             try {
@@ -142,19 +145,23 @@ class BackupRepository(
         val active = providers.activeProviderId.first()
         return dev.blune.tellie.data.sync.SyncSnapshot(
             Backup(playlists = all.map { export(it) }, settings = BSettings.of(settings.settings.first())),
-            all.map { p ->
-                if (p.type == ProviderType.M3U) m3uLogin(p.url)?.let { dev.blune.tellie.data.sync.SLogin(it.username, it.password) }
-                else if (p.type == ProviderType.DISPATCHARR) p.password?.takeIf { it.isNotEmpty() }?.let { dev.blune.tellie.data.sync.SLogin("", it) }
-                else p.username?.let { dev.blune.tellie.data.sync.SLogin(it, p.password.orEmpty()) }
-            },
+            all.map { loginFor(it) },
             all.indexOfFirst { it.id == active }.takeIf { it >= 0 },
         )
     }
+
+    /** A playlist's login wherever it is kept: its own fields, inside an M3U's address, or Dispatcharr's key alone. */
+    private fun loginFor(p: ProviderEntity): dev.blune.tellie.data.sync.SLogin? =
+        if (p.type == ProviderType.M3U) m3uLogin(p.url)?.let { dev.blune.tellie.data.sync.SLogin(it.username, it.password) }
+        else if (p.type == ProviderType.DISPATCHARR) p.password?.takeIf { it.isNotEmpty() }?.let { dev.blune.tellie.data.sync.SLogin("", it) }
+        else p.username?.let { dev.blune.tellie.data.sync.SLogin(it, p.password.orEmpty()) }
 
     /**
      * Sync follower: makes this box match [s]. Playlists already here keep their catalogue (no re-download); their
      * favourites, groups and channel order are replaced, not merged; playlists [s] lacks are removed. A playlist that
      * can't be downloaded here (e.g. a localhost address) is left out and named in [MirrorResult.failed]; the rest go on.
+     * Nothing is removed while one fails, or for a master with no playlists. A Windows or Linux master (keepSettings)
+     * never sends media servers, so this box's own stay.
      */
     suspend fun mirror(s: dev.blune.tellie.data.sync.SyncSnapshot, onPlaylist: (BPlaylist) -> Unit = {}, onStage: (SyncStage) -> Unit = {}, onProgress: (String) -> Unit): MirrorResult {
         val before = db.providerDao().ids().toSet()
@@ -163,7 +170,7 @@ class BackupRepository(
         val wasActive = providers.activeProviderId.first()
         val ids = s.backup.playlists.mapIndexedNotNull { i, b ->
             onPlaylist(b)
-            try { s.logins.getOrNull(i).let { i to put(b, it?.username, it?.password, mirror = true, onStage, onProgress).first } }
+            try { s.logins.getOrNull(i).let { i to put(b, it?.username, it?.password, mirror = true, onStage, s.keepSettings, onProgress).first } }
             catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 failed += "${b.name} (${e.message ?: e::class.simpleName})"; null
@@ -172,7 +179,8 @@ class BackupRepository(
         val keep = ids.values
         // The playlist in use here is going: switch to the master's (else remove() would pick the first by name).
         if (wasActive !in keep) s.active?.let(ids::get)?.let { providers.setActive(it) }
-        db.providerDao().ids().filter { it !in keep }.forEach { providers.remove(it) }
+        if (failed.isEmpty() && s.backup.playlists.isNotEmpty())
+            db.providerDao().all().filter { it.id !in keep && !(s.keepSettings && it.type.mediaServer) }.forEach { providers.remove(it.id) }
         if (!s.keepSettings) restoreSettings(s.backup.settings)
         return MirrorResult(keep.filter { it !in before }, failed, guideInputs() != guideBefore)
     }
@@ -181,7 +189,7 @@ class BackupRepository(
     private suspend fun guideInputs(): List<Any> = settings.settings.first().let { listOf(it.guideOrder, it.borrowSiblingGuide, it.guidesOff) } +
         db.providerDao().ids().map { id -> id to db.epgDao().sources(id).map { it.url to it.priority }.sortedBy { it.first } }
 
-    private suspend fun put(b: BPlaylist, username: String?, password: String?, mirror: Boolean, onStage: (SyncStage) -> Unit, onProgress: (String) -> Unit): Pair<Long, RestoreResult> {
+    private suspend fun put(b: BPlaylist, username: String?, password: String?, mirror: Boolean, onStage: (SyncStage) -> Unit, desktop: Boolean = false, onProgress: (String) -> Unit): Pair<Long, RestoreResult> {
         val type = ProviderType.entries.find { it.name == b.type } ?: throw BackupException("Unknown playlist type ${b.type}")
         val format = StreamFormat.entries.find { it.name == b.streamFormat } ?: StreamFormat.TS
         val same = db.providerDao().all().filter { it.type == type && (it.url == b.url || m3uBackupUrl(it.url) == b.url) }
@@ -206,7 +214,8 @@ class BackupRepository(
         db.providerDao().setCategoryStrip(id, b.categoryStrip)
         db.providerDao().setContentOff(id, b.contentOff) // before the sync below, which follows it
         db.providerDao().setEnabled(id, b.enabled)
-        restoreEpgSources(id, b.epgSources)
+        db.providerDao().setHideNewCategories(id, b.hideNewCategories) // before the sync below, which follows it
+        restoreEpgSources(id, b.epgSources, keepOwn = desktop)
         if (!mirror || existing?.lastSync == null || existing.contentOff != b.contentOff) providers.syncNow(id, onStage, onProgress)
         return id to db.withTransaction {
             if (mirror) {
@@ -222,11 +231,13 @@ class BackupRepository(
     }
 
     /** Sources kept by URL keep their id (and imported guide); the rest are added or removed. epgshare01 ones are untouched. */
-    private suspend fun restoreEpgSources(id: Long, wanted: List<BEpgSource>) {
-        val own = providers.ownEpgUrls(db.providerDao().get(id)!!).iterator()
+    private suspend fun restoreEpgSources(id: Long, wanted: List<BEpgSource>, keepOwn: Boolean = false) {
+        val mine = providers.ownEpgUrls(db.providerDao().get(id)!!)
+        val own = mine.iterator()
         val resolved = wanted.sortedBy { it.priority }.mapNotNull { s -> (s.url ?: own.takeIf { it.hasNext() }?.next())?.let { it to s } }
         val current = db.epgDao().sources(id).filter { it.origin == ORIGIN_PLAYLIST }
-        current.filter { c -> resolved.none { it.first == c.url } }.forEach { providers.removeEpgSource(it.id) }
+        // [keepOwn]: a desktop box lists only the guides you added, so the playlist's own were never there to remove.
+        current.filter { c -> resolved.none { it.first == c.url } && !(keepOwn && c.url in mine) }.forEach { providers.removeEpgSource(it.id) }
         resolved.forEach { (url, s) ->
             val c = current.find { it.url == url }
             if (c != null) db.epgDao().updateSource(c.copy(name = s.name, priority = s.priority, offsetMinutes = s.offsetMinutes))

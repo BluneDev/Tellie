@@ -10,6 +10,8 @@ public sealed class CatalogueData
     public List<Channel> Channels { get; set; } = new();
     public List<Movie> Movies { get; set; } = new();
     public List<Series> Series { get; set; } = new();
+    /// <summary>Episodes that came with the catalogue (M3U), by their series' remote id; they replace what that series had.</summary>
+    public Dictionary<string, List<Episode>> Episodes { get; set; } = new();
     /// <summary>Kinds that were actually fetched. Content of other kinds is left alone.</summary>
     public HashSet<Kind> Kinds { get; set; } = new();
     /// <summary>
@@ -37,14 +39,19 @@ public sealed class CatalogueRepository
     {
         await using var c = await _db.OpenAsync(ct);
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
+        var moved = await MovedFromLiveAsync(c, tx, providerId, data); // asked before anything is replaced
 
         foreach (var kind in data.Kinds)
         {
             var cats = data.Categories.Where(x => x.Kind == kind).DistinctBy(x => x.RemoteId).ToList();
+            // Asked before the rows go in: on a first download there is nothing for them to be new against.
+            var hideNew = await c.ExecuteScalarAsync<bool>(
+                "SELECT COALESCE((SELECT hideNewCategories FROM provider WHERE id=@providerId),0)=1 AND EXISTS(SELECT 1 FROM category WHERE providerId=@providerId AND kind=@k)",
+                new { providerId, k = (int)kind }, tx);
             await c.ExecuteAsync("""
-                INSERT INTO category(providerId,kind,remoteId,name,sortOrder) VALUES(@ProviderId,@Kind,@RemoteId,@Name,@SortOrder)
+                INSERT INTO category(providerId,kind,remoteId,name,sortOrder,hidden) VALUES(@ProviderId,@Kind,@RemoteId,@Name,@SortOrder,@Hidden)
                 ON CONFLICT(providerId,kind,remoteId) DO UPDATE SET name=excluded.name, sortOrder=excluded.sortOrder
-                """, cats.Select(x => new { ProviderId = providerId, Kind = (int)kind, x.RemoteId, x.Name, x.SortOrder }), tx);
+                """, cats.Select(x => new { ProviderId = providerId, Kind = (int)kind, x.RemoteId, x.Name, x.SortOrder, Hidden = hideNew }), tx);
             await DeleteMissing(c, tx, "category", providerId, cats.Select(x => x.RemoteId), "kind=" + (int)kind);
         }
         var catIds = (await c.QueryAsync<Category>("SELECT * FROM category WHERE providerId=@providerId", new { providerId }, tx))
@@ -88,8 +95,10 @@ public sealed class CatalogueRepository
                   year=excluded.year, rating=excluded.rating, addedAt=excluded.addedAt,
                   backdrop=COALESCE(excluded.backdrop, backdrop), plot=COALESCE(excluded.plot, plot), genre=COALESCE(excluded.genre, genre)
                 """, ss.Select(x => new { ProviderId = providerId, CategoryId = Cat(Kind.Series, x.CategoryRemoteId), x.RemoteId, x.Name, x.Poster, x.Year, x.Rating, x.AddedAt, x.Backdrop, x.Plot, x.Genre }), tx);
+            if (data.Episodes.Count > 0) await SaveEpisodesAsync(c, tx, providerId, data.Episodes);
             if (!data.PartialVod) await DeleteMissing(c, tx, "series", providerId, ss.Select(x => x.RemoteId));
         }
+        if (moved.Count > 0) await CarryFromLiveAsync(c, tx, providerId, moved);
         await c.ExecuteAsync("UPDATE provider SET lastSync=@now WHERE id=@providerId", new { providerId, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, tx);
         await tx.CommitAsync(ct);
     }
@@ -129,6 +138,73 @@ public sealed class CatalogueRepository
         await c.ExecuteAsync($"DELETE FROM {table} WHERE providerId=@providerId", new { providerId }, tx);
         await c.ExecuteAsync("DELETE FROM category WHERE providerId=@providerId AND kind=@k", new { providerId, k = (int)kind }, tx);
         await tx.CommitAsync(ct);
+    }
+
+    // ---------- video files that were Live TV ----------
+
+    private sealed class LiveMarks
+    {
+        public string StreamUrl { get; set; } = ""; public bool Locked { get; set; } public long? AddedAt { get; set; } public int SortOrder { get; set; }
+        public bool Hidden { get; set; } public bool Pinned { get; set; } public bool GroupLocked { get; set; } public string? CustomName { get; set; }
+    }
+
+    private sealed record MovedEntry(Kind Kind, string Item, string? Group, bool NewGroup, LiveMarks Was);
+
+    /// <summary>
+    /// Earlier versions listed an M3U playlist's video files as Live TV. These are the channels that this download turns
+    /// into films and episodes, with what was marked on them. Once they have moved there is nothing left to find.
+    /// </summary>
+    private static async Task<List<MovedEntry>> MovedFromLiveAsync(SqliteConnection c, SqliteTransaction tx, long providerId, CatalogueData data)
+    {
+        var lands = new Dictionary<string, (Kind Kind, string Item, string? Group)>();
+        if (data.Kinds.Contains(Kind.Movie))
+            foreach (var m in data.Movies)
+                if (!string.IsNullOrEmpty(m.StreamUrl)) lands[m.StreamUrl] = (Kind.Movie, m.RemoteId, m.CategoryRemoteId);
+        if (data.Kinds.Contains(Kind.Series) && data.Episodes.Count > 0)
+        {
+            var groups = data.Series.DistinctBy(x => x.RemoteId).ToDictionary(x => x.RemoteId, x => x.CategoryRemoteId);
+            foreach (var (show, episodes) in data.Episodes)
+                foreach (var e in episodes)
+                    if (!string.IsNullOrEmpty(e.StreamUrl) && groups.TryGetValue(show, out var group)) lands[e.StreamUrl] = (Kind.Series, show, group);
+        }
+        foreach (var channel in data.Channels) lands.Remove(channel.StreamUrl); // still on Live TV
+        var found = new List<MovedEntry>();
+        if (lands.Count == 0) return found;
+
+        var there = (await c.QueryAsync<(long Kind, string RemoteId)>("SELECT kind, remoteId FROM category WHERE providerId=@providerId", new { providerId }, tx))
+            .Select(x => ((Kind)x.Kind, x.RemoteId)).ToHashSet();
+        var channels = await c.QueryAsync<LiveMarks>("""
+            SELECT ch.streamUrl AS StreamUrl, ch.parentalLock AS Locked, f.addedAt AS AddedAt, COALESCE(f.sortOrder,0) AS SortOrder,
+              COALESCE(g.hidden,0) AS Hidden, COALESCE(g.pinned,0) AS Pinned, COALESCE(g.parentalLock,0) AS GroupLocked, g.customName AS CustomName
+            FROM channel ch LEFT JOIN favourite f ON f.providerId=ch.providerId AND f.kind=@live AND f.itemId=ch.id
+              LEFT JOIN category g ON g.id=ch.categoryId
+            WHERE ch.providerId=@providerId
+            """, new { providerId, live = (int)Kind.Live }, tx);
+        foreach (var was in channels)
+            if (lands.TryGetValue(was.StreamUrl, out var to))
+                found.Add(new MovedEntry(to.Kind, to.Item, to.Group, to.Group != null && !there.Contains((to.Kind, to.Group)), was));
+        return found;
+    }
+
+    /// <summary>
+    /// A group made by the move takes what its Live TV group had. A film or show has no PIN lock of its own, so a locked
+    /// entry locks the group it lands in: nothing locked comes into view. (Films have no hidden mark of their own either.)
+    /// </summary>
+    private static async Task CarryFromLiveAsync(SqliteConnection c, SqliteTransaction tx, long providerId, List<MovedEntry> moved)
+    {
+        foreach (var g in moved.Where(x => x.Group != null).GroupBy(x => (x.Kind, x.Group)))
+        {
+            var args = new { providerId, kind = (int)g.Key.Kind, group = g.Key.Group, g.First().Was.Hidden, g.First().Was.Pinned, g.First().Was.CustomName };
+            if (g.First().NewGroup)
+                await c.ExecuteAsync("UPDATE category SET hidden=@Hidden, pinned=@Pinned, customName=@CustomName WHERE providerId=@providerId AND kind=@kind AND remoteId=@group", args, tx);
+            if (g.Any(x => x.Was.Locked || x.Was.GroupLocked))
+                await c.ExecuteAsync("UPDATE category SET parentalLock=1 WHERE providerId=@providerId AND kind=@kind AND remoteId=@group", args, tx);
+        }
+        foreach (var x in moved.Where(x => x.Was.AddedAt != null).OrderBy(x => x.Was.SortOrder))
+            await c.ExecuteAsync($"""
+                INSERT OR IGNORE INTO favourite(providerId,kind,itemId,addedAt,sortOrder)
+                SELECT providerId, @kind, id, @AddedAt, @SortOrder FROM {(x.Kind == Kind.Movie ? "movie" : "series")} WHERE providerId=@providerId AND remoteId=@item
+                """, new { providerId, kind = (int)x.Kind, item = x.Item, x.Was.AddedAt, x.Was.SortOrder }, tx);
     }
 
     private static async Task DeleteMissing(SqliteConnection c, SqliteTransaction tx, string table, long providerId, IEnumerable<string> keep, string? extra = null)
@@ -318,6 +394,33 @@ public sealed class CatalogueRepository
     {
         await using var c = await _db.OpenAsync();
         await c.ExecuteAsync("""UPDATE movie SET backdrop=@Backdrop, plot=@Plot, genre=@Genre, director=@Director, "cast"=@Cast, durationSecs=@DurationSecs, poster=COALESCE(poster,@Poster), year=COALESCE(year,@Year) WHERE id=@Id""", m);
+    }
+
+    private static async Task SaveEpisodesAsync(SqliteConnection c, SqliteTransaction tx, long providerId, Dictionary<string, List<Episode>> episodes)
+    {
+        var ids = (await c.QueryAsync<(string RemoteId, long Id)>("SELECT remoteId, id FROM series WHERE providerId=@providerId", new { providerId }, tx))
+            .ToDictionary(x => x.RemoteId, x => x.Id);
+        // Earlier versions saved every episode as a series of its own, known by its address: a favourite on one moves to its show.
+        var starred = (await c.QueryAsync<(long ItemId, string RemoteId)>(
+            "SELECT f.itemId, s.remoteId FROM favourite f JOIN series s ON s.id=f.itemId WHERE f.providerId=@providerId AND f.kind=@kind",
+            new { providerId, kind = (int)Kind.Series }, tx)).ToList();
+        if (starred.Count > 0)
+        {
+            var showOf = episodes.SelectMany(x => x.Value.Select(e => (Url: e.StreamUrl, Show: x.Key))).GroupBy(x => x.Url).ToDictionary(g => g.Key!, g => g.First().Show);
+            foreach (var (itemId, remoteId) in starred)
+                if (showOf.TryGetValue(remoteId, out var show) && ids.TryGetValue(show, out var to))
+                    await c.ExecuteAsync("UPDATE OR IGNORE favourite SET itemId=@to WHERE providerId=@providerId AND kind=@kind AND itemId=@itemId",
+                        new { to, providerId, kind = (int)Kind.Series, itemId }, tx);
+        }
+        foreach (var (show, list) in episodes)
+        {
+            if (!ids.TryGetValue(show, out var seriesId)) continue;
+            await c.ExecuteAsync("DELETE FROM episode WHERE seriesId=@seriesId", new { seriesId }, tx);
+            await c.ExecuteAsync("""
+                INSERT INTO episode(seriesId,remoteId,season,number,title,plot,thumb,durationSecs,streamUrl)
+                VALUES(@SeriesId,@RemoteId,@Season,@Number,@Title,@Plot,@Thumb,@DurationSecs,@StreamUrl)
+                """, list.Select(e => new { SeriesId = seriesId, e.RemoteId, e.Season, e.Number, e.Title, e.Plot, e.Thumb, e.DurationSecs, e.StreamUrl }), tx);
+        }
     }
 
     public async Task SaveSeriesDetailAsync(Series s, IReadOnlyList<Episode> episodes)

@@ -118,6 +118,8 @@
     <string name="set_a_edit_expl">Namn, URL, inloggning och user agent</string>
     <string name="set_a_use_playlist">Använd den här spellistan</string>
     <string name="set_a_use_playlist_on">Appen visar den här spellistan</string>
+    <string name="set_a_hide_new">Dölj nya kategorier</string>
+    <string name="set_a_hide_new_expl">Kategorier som leverantören lägger till från och med nu är avstängda</string>
     <string name="set_a_use_playlist_off">Visa den här spellistans kanaler, filmer och serier</string>
     <string name="set_a_update_playlist">Uppdatera spellistan nu</string>
     <string name="set_a_kind_live">Live-TV</string>

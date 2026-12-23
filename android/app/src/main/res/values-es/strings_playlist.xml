@@ -44,7 +44,7 @@
     <string name="pl_region_middle_east">Oriente Medio</string>
     <string name="pl_restore_backup">Restaurar copia</string>
     <string name="pl_sync_follower">Sincronizar como seguidor</string>
-    <string name="pl_restore_expl">Elige una copia de seguridad. Nunca guarda los datos de acceso, así que se te pedirán.</string>
+    <string name="pl_restore_expl">Elige una copia de seguridad. Se te pedirán los datos de acceso que no contenga.</string>
     <string name="pl_follow_expl">En el dispositivo que quieres copiar, abre Ajustes › Sistema › Sincronización y pon el rol en Maestro. Después elígelo aquí.</string>
     <string name="pl_restoring_title">Restaurando %1$s</string>
     <string name="pl_copying_title">Copiando %1$s</string>

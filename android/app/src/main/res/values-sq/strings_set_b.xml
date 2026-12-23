@@ -146,6 +146,8 @@
     <string name="set_b_pair">Çifto</string>
     <string name="set_b_paired">Çiftuar me %1$s</string>
     <string name="set_b_wrong_code">Kod i gabuar ose i skaduar: zgjidhni përsëri pajisjen</string>
+    <string name="set_b_lists_from">Listat vijnë nga %1$s; ndryshojini atje</string>
+    <string name="set_b_pair_replaces">Çiftimi zëvendëson listat, kanalet e fshehura dhe të preferuarat e kësaj pajisjeje me ato të kryesores. Listat që kryesorja nuk i ka hiqen.</string>
     <string name="set_b_sync_now">Sinkronizo tani</string>
     <string name="set_b_sync_now_expl">Kopjo tani listat dhe cilësimet e kryesores</string>
     <string name="set_b_forget_master">Harro kryesoren</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Të hiqet %1$s?</string>
     <string name="set_b_backup_now">Bëj kopje tani</string>
-    <string name="set_b_backup_now_expl">Ruan listat, kategoritë, të preferuarat dhe cilësimet në një skedar — të dhënat e hyrjes nuk ruhen kurrë</string>
+    <string name="set_b_backup_now_expl">Ruan listat, kategoritë, të preferuarat dhe cilësimet në një skedar</string>
+    <string name="set_b_follow_q">Të ndiqet %1$s?</string>
+    <string name="set_b_pair_was_master">Kjo pajisje tani është kryesorja. Ndjekësit e saj do të harrohen.</string>
+    <string name="set_b_pair_qr">Çifto një telefon me kod QR</string>
+    <string name="set_b_pair_qr_expl">Skanojeni me kamerën e një telefoni me Tellie; telefoni pastaj kërkon kodin e shfaqur këtu</string>
+    <string name="set_b_include_logins">Përfshi të dhënat e hyrjes</string>
+    <string name="set_b_include_logins_expl">Skedari do të mbajë fjalëkalimet në formë të lexueshme: kushdo që e merr mund të përdorë llogaritë tuaja</string>
     <string name="set_b_backup_folder">Dosja e kopjeve rezervë</string>
     <string name="set_b_backup_folder_expl">Ku ruhen kopjet rezervë; OK për të zgjedhur</string>
     <string name="set_b_downloads">Shkarkimet</string>

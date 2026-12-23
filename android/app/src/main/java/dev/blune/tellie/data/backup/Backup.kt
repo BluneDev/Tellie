@@ -25,7 +25,7 @@ class BackupException(message: String, @androidx.annotation.StringRes val resId:
     fun localized(context: android.content.Context): String = resId?.let { context.getString(it) } ?: message.orEmpty()
 }
 
-/** Backup file (spec §7). Never holds a username or password; enums are stored by name so unknown ones read as defaults. */
+/** Backup file (spec §7). Holds a username or password only when asked for; enums are stored by name so unknown ones read as defaults. */
 @Serializable
 data class Backup(val version: Int = BACKUP_VERSION, val playlists: List<BPlaylist>, val settings: BSettings,
     /** A file made by Tellie for Windows, which has no matching settings: restoring it leaves this box's settings as they are. */
@@ -68,6 +68,12 @@ data class BPlaylist(
     val catchUpOffsetMinutes: Int = 0,
     /** Guides picked or removed by hand per channel (older backups have none). */
     val guideLinks: List<BGuideLink> = emptyList(),
+    val hideNewCategories: Boolean = false,
+    /** The login, only in a backup made with Include Logins; [url] keeps its place-holders all the same. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class) @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val username: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class) @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val password: String? = null,
 )
 
 @Serializable
@@ -378,6 +384,9 @@ fun decodeBackup(s: String): Backup {
         throw BackupException("Not a readable backup file", R.string.set_b_backup_unreadable)
     }
 }
+
+/** The login the backup itself carries, as restore takes a typed one; null when it was made without. */
+fun savedLogin(p: BPlaylist): Pair<String, String>? = if (p.username == null && p.password == null) null else p.username.orEmpty() to p.password.orEmpty()
 
 /** Xtream and Stalker (MAC) always; M3U when its backed-up address had its login taken out. */
 fun needsLogin(p: BPlaylist) = p.type == dev.blune.tellie.data.db.ProviderType.XTREAM.name || p.type == dev.blune.tellie.data.db.ProviderType.STALKER.name ||

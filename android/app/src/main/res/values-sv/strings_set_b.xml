@@ -146,6 +146,8 @@
     <string name="set_b_pair">Para ihop</string>
     <string name="set_b_paired">Ihopparad med %1$s</string>
     <string name="set_b_wrong_code">Fel eller utgången kod: välj boxen igen</string>
+    <string name="set_b_lists_from">Listorna kommer från %1$s; ändra dem där</string>
+    <string name="set_b_pair_replaces">Parkopplingen ersätter den här enhetens spellistor, dolda kanaler och favoriter med huvudenhetens. Listor som huvudenheten inte har tas bort.</string>
     <string name="set_b_sync_now">Synka nu</string>
     <string name="set_b_sync_now_expl">Kopiera huvudboxens spellistor och inställningar nu</string>
     <string name="set_b_forget_master">Glöm huvudboxen</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Ta bort %1$s?</string>
     <string name="set_b_backup_now">Säkerhetskopiera nu</string>
-    <string name="set_b_backup_now_expl">Spara spellistor, kategorier, favoriter och inställningar i en fil — inloggningar sparas aldrig</string>
+    <string name="set_b_backup_now_expl">Spara spellistor, kategorier, favoriter och inställningar i en fil</string>
+    <string name="set_b_follow_q">Följa %1$s?</string>
+    <string name="set_b_pair_was_master">Den här enheten är huvudenhet nu. Dess följare glöms bort.</string>
+    <string name="set_b_pair_qr">Parkoppla en telefon med QR-kod</string>
+    <string name="set_b_pair_qr_expl">Skanna med kameran på en telefon med Tellie; telefonen frågar sedan efter koden som visas här</string>
+    <string name="set_b_include_logins">Ta med inloggningar</string>
+    <string name="set_b_include_logins_expl">Filen innehåller då dina lösenord i läsbar form: den som får den kan använda dina konton</string>
     <string name="set_b_backup_folder">Mapp för säkerhetskopior</string>
     <string name="set_b_backup_folder_expl">Dit säkerhetskopior sparas; OK för att välja</string>
     <string name="set_b_downloads">Nedladdningar</string>

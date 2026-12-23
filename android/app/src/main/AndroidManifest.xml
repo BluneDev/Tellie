@@ -61,6 +61,16 @@
             </intent-filter>
         </activity>
 
+        <!-- A main box's sync QR code, scanned with the phone's camera. -->
+        <activity android:name=".PairLinkActivity" android:exported="true" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tellie" android:host="pair" />
+            </intent-filter>
+        </activity>
+
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

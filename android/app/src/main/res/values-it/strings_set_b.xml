@@ -146,6 +146,8 @@
     <string name="set_b_pair">Associa</string>
     <string name="set_b_paired">Associato a %1$s</string>
     <string name="set_b_wrong_code">Codice errato o scaduto: scegli di nuovo il box</string>
+    <string name="set_b_lists_from">Le liste arrivano da %1$s; modificale lì</string>
+    <string name="set_b_pair_replaces">L’abbinamento sostituisce liste, canali nascosti e preferiti di questo dispositivo con quelli del principale. Le liste che il principale non ha vengono rimosse.</string>
     <string name="set_b_sync_now">Sincronizza ora</string>
     <string name="set_b_sync_now_expl">Copia ora playlist e impostazioni del master</string>
     <string name="set_b_forget_master">Dimentica master</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Rimuovere %1$s?</string>
     <string name="set_b_backup_now">Esegui backup ora</string>
-    <string name="set_b_backup_now_expl">Salva playlist, categorie, preferiti e impostazioni in un file: i login non vengono mai salvati</string>
+    <string name="set_b_backup_now_expl">Salva playlist, categorie, preferiti e impostazioni in un file</string>
+    <string name="set_b_follow_q">Seguire %1$s?</string>
+    <string name="set_b_pair_was_master">Questo dispositivo ora è quello principale. I dispositivi che lo seguono saranno dimenticati.</string>
+    <string name="set_b_pair_qr">Abbina un telefono con codice QR</string>
+    <string name="set_b_pair_qr_expl">Scansionalo con la fotocamera di un telefono con Tellie; il telefono chiederà il codice mostrato qui</string>
+    <string name="set_b_include_logins">Includi i login</string>
+    <string name="set_b_include_logins_expl">Il file conterrà le password in chiaro: chiunque lo ottenga può usare i tuoi account</string>
     <string name="set_b_backup_folder">Cartella dei backup</string>
     <string name="set_b_backup_folder_expl">Dove vengono salvati i backup; OK per scegliere</string>
     <string name="set_b_downloads">Download</string>

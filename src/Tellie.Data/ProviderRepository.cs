@@ -57,13 +57,13 @@ public sealed class ProviderRepository
             Username = p.Username == null ? null : _protector.Protect(p.Username),
             Password = p.Password == null ? null : _protector.Protect(p.Password),
             p.UserAgent, StreamFormat = (int)p.StreamFormat, p.EpgUrls, p.LastSync, p.NameStrip, p.CategoryStrip,
-            p.MaxConnections, p.ContentOff, p.Enabled, p.MergeOn, p.CatchUpOffsetMinutes,
+            p.MaxConnections, p.ContentOff, p.Enabled, p.MergeOn, p.CatchUpOffsetMinutes, p.HideNewCategories,
         };
         if (p.Id == 0)
         {
             p.Id = await c.ExecuteScalarAsync<long>("""
-                INSERT INTO provider(name,type,url,username,password,userAgent,streamFormat,epgUrls,lastSync,nameStrip,categoryStrip,maxConnections,contentOff,enabled,mergeOn,catchUpOffsetMinutes,position)
-                VALUES(@Name,@Type,@Url,@Username,@Password,@UserAgent,@StreamFormat,@EpgUrls,@LastSync,@NameStrip,@CategoryStrip,@MaxConnections,@ContentOff,@Enabled,@MergeOn,@CatchUpOffsetMinutes,(SELECT COALESCE(MAX(position),0)+1 FROM provider));
+                INSERT INTO provider(name,type,url,username,password,userAgent,streamFormat,epgUrls,lastSync,nameStrip,categoryStrip,maxConnections,contentOff,enabled,mergeOn,catchUpOffsetMinutes,hideNewCategories,position)
+                VALUES(@Name,@Type,@Url,@Username,@Password,@UserAgent,@StreamFormat,@EpgUrls,@LastSync,@NameStrip,@CategoryStrip,@MaxConnections,@ContentOff,@Enabled,@MergeOn,@CatchUpOffsetMinutes,@HideNewCategories,(SELECT COALESCE(MAX(position),0)+1 FROM provider));
                 SELECT last_insert_rowid();
                 """, args);
         }
@@ -72,7 +72,8 @@ public sealed class ProviderRepository
             await c.ExecuteAsync("""
                 UPDATE provider SET name=@Name,type=@Type,url=@Url,username=@Username,password=@Password,userAgent=@UserAgent,
                   streamFormat=@StreamFormat,epgUrls=@EpgUrls,lastSync=@LastSync,nameStrip=@NameStrip,categoryStrip=@CategoryStrip,
-                  maxConnections=@MaxConnections,contentOff=@ContentOff,enabled=@Enabled,mergeOn=@MergeOn,catchUpOffsetMinutes=@CatchUpOffsetMinutes
+                  maxConnections=@MaxConnections,contentOff=@ContentOff,enabled=@Enabled,mergeOn=@MergeOn,catchUpOffsetMinutes=@CatchUpOffsetMinutes,
+                  hideNewCategories=@HideNewCategories
                 WHERE id=@Id
                 """, args);
         }

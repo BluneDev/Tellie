@@ -146,6 +146,8 @@
     <string name="set_b_pair">ペアリング</string>
     <string name="set_b_paired">%1$s とペアリングしました</string>
     <string name="set_b_wrong_code">コードが違うか期限切れです。端末をもう一度選んでください</string>
+    <string name="set_b_lists_from">リストは%1$sから届きます。変更はそちらで行ってください</string>
+    <string name="set_b_pair_replaces">ペアリングすると、この端末のプレイリスト、非表示チャンネル、お気に入りはメイン端末のものに置き換わります。メイン端末にないプレイリストは削除されます。</string>
     <string name="set_b_sync_now">今すぐ同期</string>
     <string name="set_b_sync_now_expl">マスターのプレイリストと設定を今すぐコピーします</string>
     <string name="set_b_forget_master">マスターを解除</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">%1$s を削除しますか？</string>
     <string name="set_b_backup_now">今すぐバックアップ</string>
-    <string name="set_b_backup_now_expl">プレイリスト、カテゴリ、お気に入り、設定をファイルに保存します。ログイン情報は保存されません</string>
+    <string name="set_b_backup_now_expl">プレイリスト、カテゴリ、お気に入り、設定をファイルに保存します</string>
+    <string name="set_b_follow_q">%1$s に従いますか？</string>
+    <string name="set_b_pair_was_master">この端末は現在メインです。フォロワーの登録は削除されます。</string>
+    <string name="set_b_pair_qr">QRコードで電話をペアリング</string>
+    <string name="set_b_pair_qr_expl">Tellieを入れた電話のカメラで読み取ってください。電話にここで表示されるコードを入力します</string>
+    <string name="set_b_include_logins">ログイン情報を含める</string>
+    <string name="set_b_include_logins_expl">ファイルにパスワードが読める形で保存されます。ファイルを入手した人はアカウントを使えます</string>
     <string name="set_b_backup_folder">バックアップ先フォルダー</string>
     <string name="set_b_backup_folder_expl">バックアップの保存先。OK で選択</string>
     <string name="set_b_downloads">ダウンロード</string>

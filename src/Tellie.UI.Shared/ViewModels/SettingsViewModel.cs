@@ -459,6 +459,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // ---- Backup ----
+    /// <summary>Asked for each time: off again once a backup is saved.</summary>
+    [ObservableProperty] private bool _includeLogins;
+
+    private const string HoldsLogins = " It holds your passwords in readable form, so keep it to yourself: anyone who gets the file can use your accounts.";
+
     [RelayCommand]
     private async Task Export()
     {
@@ -466,8 +471,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (path == null) return;
         try
         {
-            await _backup.SaveToFileAsync(path);
-            BackupStatus = "Saved " + path + ". It contains your lists and settings but no logins or PIN.";
+            var logins = IncludeLogins;
+            await _backup.SaveToFileAsync(path, includeLogins: logins);
+            IncludeLogins = false;
+            BackupStatus = "Saved " + path + (logins ? ". It contains your lists, settings and logins, but not your PIN." + HoldsLogins : ". It contains your lists and settings but no logins or PIN.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupStatus = "Could not save: " + ex.Message; }
     }
@@ -479,8 +486,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (path == null) return;
         try
         {
-            var left = await _backup.SaveForAndroidAsync(path);
-            BackupStatus = "Saved " + path + ". Restore it in the Android app under Settings, Backup. It has your playlists, categories, favourites, groups and watch progress, but no logins and no settings, so the Android box keeps its own."
+            var logins = IncludeLogins;
+            var left = await _backup.SaveForAndroidAsync(path, includeLogins: logins);
+            IncludeLogins = false;
+            BackupStatus = "Saved " + path + ". Restore it in the Android app under Settings, Backup. It has your playlists, categories, favourites, groups and watch progress"
+                + (logins ? " and logins" : ", but no logins") + ", and no settings, so the Android box keeps its own." + (logins ? HoldsLogins : "")
                 + (left.Count > 0 ? " Left out, as Android cannot use them: " + string.Join(", ", left) + "." : "");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupStatus = "Could not save: " + ex.Message; }
@@ -507,13 +517,13 @@ public sealed partial class SettingsViewModel : ObservableObject
             else file = BackupFile.Decode(text);
         }
         catch (Exception ex) when (ex is BackupException or IOException) { BackupStatus = "That file cannot be restored: " + ex.Message; return; }
-        if (!Dialogs.Confirm("Restore backup", $"This backup has {file.Playlists.Count} playlist(s){(fromAndroid ? ", made by the Android app" : "")}. Restoring adds them{(fromAndroid ? " and leaves your settings as they are" : " and applies the settings")}. It asks for logins, because backups never contain them. Continue?", "Restore")) return;
+        if (!Dialogs.Confirm("Restore backup", $"This backup has {file.Playlists.Count} playlist(s){(fromAndroid ? ", made by the Android app" : "")}. Restoring adds them{(fromAndroid ? " and leaves your settings as they are" : " and applies the settings")}. {(file.Playlists.Any(p => p.NeedsLogin && !p.HasLogin) ? "It asks for the logins that are not in the file." : "It uses the logins saved in the file.")} Continue?", "Restore")) return;
 
         var restored = 0;
         foreach (var b in file.Playlists)
         {
-            string? user = null, pass = null;
-            if (b.NeedsLogin)
+            string? user = b.Username, pass = b.Password;
+            if (b.NeedsLogin && !b.HasLogin)
             {
                 var portal = b.Type == "Stalker";
                 user = Dialogs.Prompt($"Login for \"{b.Name}\"", portal ? "MAC address of your box (leave empty to skip this portal)" : "Username (leave empty to skip this playlist)", "");
@@ -523,7 +533,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             try
             {
                 BackupStatus = $"Restoring {b.Name}…";
-                if (b.Type is "Jellyfin" or "Emby")
+                if (b.Type is "Jellyfin" or "Emby" && !b.HasLogin) // a saved one is the sign-in token already
                 {
                     // Only the sign-in token is kept, so the typed password is traded for one here and not stored.
                     var client = StreamLinks.MediaClient(_http, b.Url, b.Type == "Emby");

@@ -118,6 +118,8 @@
     <string name="set_a_edit_expl">Nome, URL, login e user agent</string>
     <string name="set_a_use_playlist">Usa questa playlist</string>
     <string name="set_a_use_playlist_on">L\'app mostra questa playlist</string>
+    <string name="set_a_hide_new">Nascondi nuove categorie</string>
+    <string name="set_a_hide_new_expl">Le categorie che il fornitore aggiunge da ora in poi arrivano disattivate</string>
     <string name="set_a_use_playlist_off">Mostra canali, film e serie di questa playlist</string>
     <string name="set_a_update_playlist">Aggiorna playlist ora</string>
     <string name="set_a_kind_live">TV live</string>

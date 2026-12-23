@@ -146,6 +146,8 @@
     <string name="set_b_pair">Koppelen</string>
     <string name="set_b_paired">Gekoppeld met %1$s</string>
     <string name="set_b_wrong_code">Verkeerde of verlopen code: kies de box opnieuw</string>
+    <string name="set_b_lists_from">Lijsten komen van %1$s; wijzig ze daar</string>
+    <string name="set_b_pair_replaces">Koppelen vervangt de afspeellijsten, verborgen zenders en favorieten van dit apparaat door die van het hoofdapparaat. Lijsten die het hoofdapparaat niet heeft, worden verwijderd.</string>
     <string name="set_b_sync_now">Nu synchroniseren</string>
     <string name="set_b_sync_now_expl">Kopieer nu de playlists en instellingen van de master</string>
     <string name="set_b_forget_master">Master vergeten</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">%1$s verwijderen?</string>
     <string name="set_b_backup_now">Nu een back-up maken</string>
-    <string name="set_b_backup_now_expl">Sla playlists, categorieën, favorieten en instellingen op in een bestand — logins worden nooit opgeslagen</string>
+    <string name="set_b_backup_now_expl">Sla playlists, categorieën, favorieten en instellingen op in een bestand</string>
+    <string name="set_b_follow_q">%1$s volgen?</string>
+    <string name="set_b_pair_was_master">Dit apparaat is nu het hoofdapparaat. De volgers worden vergeten.</string>
+    <string name="set_b_pair_qr">Telefoon koppelen met QR-code</string>
+    <string name="set_b_pair_qr_expl">Scan met de camera van een telefoon met Tellie; de telefoon vraagt dan om de code die hier verschijnt</string>
+    <string name="set_b_include_logins">Logins meenemen</string>
+    <string name="set_b_include_logins_expl">Het bestand bevat dan je wachtwoorden leesbaar: wie het krijgt, kan je accounts gebruiken</string>
     <string name="set_b_backup_folder">Back-upmap</string>
     <string name="set_b_backup_folder_expl">Waar back-ups worden opgeslagen; OK om te kiezen</string>
     <string name="set_b_downloads">Downloads</string>

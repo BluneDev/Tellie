@@ -118,6 +118,8 @@
     <string name="set_a_edit_expl">Naam, URL, login en user agent</string>
     <string name="set_a_use_playlist">Deze playlist gebruiken</string>
     <string name="set_a_use_playlist_on">De app toont deze playlist</string>
+    <string name="set_a_hide_new">Nieuwe categorieën verbergen</string>
+    <string name="set_a_hide_new_expl">Categorieën die de aanbieder vanaf nu toevoegt, staan uit</string>
     <string name="set_a_use_playlist_off">Toon de zenders, films en series van deze playlist</string>
     <string name="set_a_update_playlist">Playlist nu bijwerken</string>
     <string name="set_a_kind_live">Live TV</string>

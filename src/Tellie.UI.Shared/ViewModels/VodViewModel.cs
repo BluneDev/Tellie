@@ -60,6 +60,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     private readonly IPlayerHost _host;
     private readonly TmdbService _tmdb;
     private readonly MediaServerSync? _media;
+    private readonly SyncService? _boxes;
     private string _tmdbShown = "";
     private List<VodItem> _all = new();
     private int _shown;
@@ -95,9 +96,10 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     public bool IsSeries => _kind == Kind.Series;
 
     public VodViewModel(Kind kind, CatalogueRepository cat, UserDataRepository user, ProviderCache providers, PlaylistSyncService sync, PlaybackService play,
-        ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host, TmdbService tmdb, MediaServerSync? media = null)
+        ParentalService parental, SettingsStore settings, StatusService status, IPlayerHost host, TmdbService tmdb, MediaServerSync? media = null, SyncService? boxes = null)
     {
         _media = media;
+        _boxes = boxes;
         if (media != null) media.Changed += () => Ui.Post(() => _ = MarkedAsync()); // a Jellyfin or Emby server had places of its own
         _tmdb = tmdb;
         _tmdbShown = TmdbChoices(settings.Current);
@@ -128,6 +130,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     public async Task RefreshProgressAsync()
     {
         _ = _media?.ImportResumeAsync(); // asks each server at most every five minutes; Changed brings us back here
+        _ = _boxes?.ShareHistoryNowAsync(TimeSpan.FromSeconds(15));
         // The database work runs off the UI thread: done on it, switching to this page waited for it every time.
         var found = await Task.Run(async () =>
         {
@@ -531,6 +534,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     {
         if (item == null) return;
         Selected = item; DetailOpen = true; DetailLoading = true; Movie = null; Series = null; Episodes.Clear(); Seasons.Clear(); ResumeText = "";
+        _ = _boxes?.ShareHistoryNowAsync(TimeSpan.FromSeconds(15)); // what was watched on another box; the page redraws when it lands
         DetailFavourite = item.IsFavourite;
         DetailScore = item.Tmdb;
         SetPeople(null);

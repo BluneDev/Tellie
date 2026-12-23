@@ -44,7 +44,7 @@
     <string name="pl_region_middle_east">中東</string>
     <string name="pl_restore_backup">バックアップを復元</string>
     <string name="pl_sync_follower">フォロワーとして同期</string>
-    <string name="pl_restore_expl">バックアップを選んでください。ログイン情報は保存されないため、入力を求められます。</string>
+    <string name="pl_restore_expl">バックアップを選んでください。含まれていないログイン情報は入力を求められます。</string>
     <string name="pl_follow_expl">コピー元の端末で「設定 › システム › 同期」を開き、役割を「マスター」にしてから、ここで選んでください。</string>
     <string name="pl_restoring_title">%1$s を復元中</string>
     <string name="pl_copying_title">%1$s をコピー中</string>

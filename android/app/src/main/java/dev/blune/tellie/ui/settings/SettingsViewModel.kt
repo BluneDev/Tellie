@@ -178,6 +178,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setEnabled(id: Long, on: Boolean) { viewModelScope.launch { c.db.providerDao().setEnabled(id, on) } }
+    fun setHideNewCategories(id: Long, on: Boolean) { viewModelScope.launch { c.db.providerDao().setHideNewCategories(id, on) } }
 
     fun updatePlaylist(id: Long) {
         if (!updating.add(id)) { again += id; return } // runs once more when this one ends, not two full syncs at once
@@ -450,11 +451,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val pendingRestore = MutableStateFlow<Backup?>(null)
     val restoreRunning = MutableStateFlow(false)
 
-    fun backUpNow() {
+    fun backUpNow(includeLogins: Boolean = false) {
         if (restoreRunning.value) return
         backupStatus.value = str(R.string.set_b_saving)
         viewModelScope.launch {
-            backupStatus.value = try { writeBackup(getApplication(), kotlinx.coroutines.withContext(Dispatchers.Default) { encodeBackup(c.backup.create()) }, settings.value.backupFolder) }
+            backupStatus.value = try { writeBackup(getApplication(), kotlinx.coroutines.withContext(Dispatchers.Default) { encodeBackup(c.backup.create(includeLogins)) }, settings.value.backupFolder) }
             catch (e: Exception) { str(R.string.set_b_backup_save_failed, e.message ?: e::class.simpleName ?: "") }
         }
     }

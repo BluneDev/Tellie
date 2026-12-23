@@ -146,6 +146,8 @@
     <string name="set_b_pair">Eşleştir</string>
     <string name="set_b_paired">%1$s ile eşleşti</string>
     <string name="set_b_wrong_code">Kod yanlış veya süresi dolmuş: kutuyu yeniden seçin</string>
+    <string name="set_b_lists_from">Listeler %1$s cihazından gelir; orada değiştirin</string>
+    <string name="set_b_pair_replaces">Eşleştirme bu cihazın oynatma listelerini, gizli kanallarını ve favorilerini ana cihazdakilerle değiştirir. Ana cihazda olmayan listeler kaldırılır.</string>
     <string name="set_b_sync_now">Şimdi eşitle</string>
     <string name="set_b_sync_now_expl">Ana kutunun listelerini ve ayarlarını şimdi kopyala</string>
     <string name="set_b_forget_master">Ana kutuyu unut</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">Tamam</string>
     <string name="set_b_remove_q">%1$s kaldırılsın mı?</string>
     <string name="set_b_backup_now">Şimdi yedekle</string>
-    <string name="set_b_backup_now_expl">Listeleri, kategorileri, favorileri ve ayarları bir dosyaya kaydet — giriş bilgileri asla kaydedilmez</string>
+    <string name="set_b_backup_now_expl">Listeleri, kategorileri, favorileri ve ayarları bir dosyaya kaydet</string>
+    <string name="set_b_follow_q">%1$s takip edilsin mi?</string>
+    <string name="set_b_pair_was_master">Bu cihaz şu anda ana cihaz. Takipçileri unutulacak.</string>
+    <string name="set_b_pair_qr">QR koduyla telefon eşleştir</string>
+    <string name="set_b_pair_qr_expl">Tellie yüklü bir telefonun kamerasıyla tarayın; telefon ardından burada gösterilen kodu ister</string>
+    <string name="set_b_include_logins">Giriş bilgilerini ekle</string>
+    <string name="set_b_include_logins_expl">Dosya parolalarınızı okunabilir biçimde içerir: dosyayı ele geçiren hesaplarınızı kullanabilir</string>
     <string name="set_b_backup_folder">Yedek klasörü</string>
     <string name="set_b_backup_folder_expl">Yedeklerin kaydedileceği yer; seçmek için OK</string>
     <string name="set_b_downloads">İndirilenler</string>

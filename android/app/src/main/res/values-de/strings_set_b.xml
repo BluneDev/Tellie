@@ -146,6 +146,8 @@
     <string name="set_b_pair">Koppeln</string>
     <string name="set_b_paired">Gekoppelt mit %1$s</string>
     <string name="set_b_wrong_code">Falscher oder abgelaufener Code: Box erneut wählen</string>
+    <string name="set_b_lists_from">Die Listen kommen von %1$s; ändere sie dort</string>
+    <string name="set_b_pair_replaces">Beim Koppeln werden Wiedergabelisten, ausgeblendete Sender und Favoriten dieses Geräts durch die des Hauptgeräts ersetzt. Listen, die das Hauptgerät nicht hat, werden entfernt.</string>
     <string name="set_b_sync_now">Jetzt synchronisieren</string>
     <string name="set_b_sync_now_expl">Playlists und Einstellungen des Masters jetzt kopieren</string>
     <string name="set_b_forget_master">Master vergessen</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">%1$s entfernen?</string>
     <string name="set_b_backup_now">Jetzt sichern</string>
-    <string name="set_b_backup_now_expl">Playlists, Kategorien, Favoriten und Einstellungen in einer Datei speichern – Logins werden nie gespeichert</string>
+    <string name="set_b_backup_now_expl">Playlists, Kategorien, Favoriten und Einstellungen in einer Datei speichern</string>
+    <string name="set_b_follow_q">%1$s folgen?</string>
+    <string name="set_b_pair_was_master">Diese Box ist derzeit eine Hauptbox. Ihre Folgeboxen werden vergessen.</string>
+    <string name="set_b_pair_qr">Telefon per QR-Code koppeln</string>
+    <string name="set_b_pair_qr_expl">Mit der Kamera eines Telefons mit Tellie scannen; das Telefon fragt dann nach dem hier gezeigten Code</string>
+    <string name="set_b_include_logins">Logins mitspeichern</string>
+    <string name="set_b_include_logins_expl">Die Datei enthält dann Ihre Passwörter lesbar: Wer sie bekommt, kann Ihre Konten nutzen</string>
     <string name="set_b_backup_folder">Backup-Ordner</string>
     <string name="set_b_backup_folder_expl">Wo Backups gespeichert werden; OK zum Wählen</string>
     <string name="set_b_downloads">Downloads</string>

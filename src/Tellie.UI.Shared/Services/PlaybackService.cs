@@ -69,8 +69,9 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     public PlaybackService(PlayerService engine, ProviderCache providers, ChannelIndex channels, CatalogueRepository cat, UserDataRepository user,
         ParentalService parental, RecordingService recordings, SettingsStore settings, StatusService status, StreamLinks links, EpgRepository epg, ILogger<PlaybackService>? log = null,
-        MediaServerSync? media = null)
+        MediaServerSync? media = null, SyncService? boxes = null)
     {
+        _boxes = boxes;
         _media = media;
         Engine = engine; _providers = providers; _channels = channels; _cat = cat; _user = user; _parental = parental;
         _recordings = recordings; _settings = settings; _status = status; _links = links; _epg = epg; _log = log;
@@ -528,6 +529,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     }
 
     private readonly MediaServerSync? _media;
+    private readonly SyncService? _boxes;
     private long _lastTold;
 
     /// <param name="periodic">One of the saves made as it plays, not one for leaving it.</param>
@@ -563,11 +565,19 @@ public sealed class PlaybackService : ObservableObject, IDisposable
             _lastTold = Environment.TickCount64;
             _ = _media.ReportAsync(np.ProviderId, kind, np.ItemId, np.Episode, pos, completed);
         }
-        return _user.SaveProgressAsync(new Progress
+        var saved = _user.SaveProgressAsync(new Progress
         {
             ProviderId = np.ProviderId, Kind = kind, ItemId = np.ItemId, Episode = np.Episode,
             PositionMs = completed ? 0 : pos, DurationMs = len, UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Completed = completed,
         });
+        // Leaving a title tells the main box at once; the waiting is for the save only, never for the network.
+        return periodic || _boxes == null ? saved : ThenTellBoxesAsync(saved);
+    }
+
+    private async Task ThenTellBoxesAsync(Task saved)
+    {
+        await saved;
+        _ = _boxes!.ShareHistoryNowAsync();
     }
 
     public void Stop()

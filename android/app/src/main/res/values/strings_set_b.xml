@@ -146,6 +146,8 @@
     <string name="set_b_pair">Pair</string>
     <string name="set_b_paired">Paired with %1$s</string>
     <string name="set_b_wrong_code">Wrong or expired code: choose the box again</string>
+    <string name="set_b_lists_from">Lists come from %1$s; change them there</string>
+    <string name="set_b_pair_replaces">Pairing replaces this box\'s playlists, hidden channels and favourites with the master\'s. Playlists the master doesn\'t have are removed.</string>
     <string name="set_b_sync_now">Sync Now</string>
     <string name="set_b_sync_now_expl">Copy the master\'s playlists and settings now</string>
     <string name="set_b_forget_master">Forget Master</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Remove %1$s?</string>
     <string name="set_b_backup_now">Back Up Now</string>
-    <string name="set_b_backup_now_expl">Save playlists, categories, favourites and settings to a file — logins are never saved</string>
+    <string name="set_b_backup_now_expl">Save playlists, categories, favourites and settings to a file</string>
+    <string name="set_b_follow_q">Follow %1$s?</string>
+    <string name="set_b_pair_was_master">This box is a main box now. Its followers will be forgotten.</string>
+    <string name="set_b_pair_qr">Pair a Phone by QR Code</string>
+    <string name="set_b_pair_qr_expl">Scan it with the camera of a phone that has Tellie; the phone then asks for the code shown here</string>
+    <string name="set_b_include_logins">Include Logins</string>
+    <string name="set_b_include_logins_expl">The file then holds your passwords in readable form: anyone who gets it can use your accounts</string>
     <string name="set_b_backup_folder">Backup Folder</string>
     <string name="set_b_backup_folder_expl">Where backups are saved; OK to choose</string>
     <string name="set_b_downloads">Downloads</string>

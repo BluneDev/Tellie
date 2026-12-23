@@ -146,6 +146,8 @@
     <string name="set_b_pair">Emparelhar</string>
     <string name="set_b_paired">Emparelhado com %1$s</string>
     <string name="set_b_wrong_code">Código errado ou expirado: escolha o equipamento novamente</string>
+    <string name="set_b_lists_from">As listas vêm de %1$s; altere-as lá</string>
+    <string name="set_b_pair_replaces">O emparelhamento substitui as listas, os canais ocultos e os favoritos deste dispositivo pelos do principal. As listas que o principal não tem são removidas.</string>
     <string name="set_b_sync_now">Sincronizar agora</string>
     <string name="set_b_sync_now_expl">Copiar agora as listas e definições do principal</string>
     <string name="set_b_forget_master">Esquecer principal</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Remover %1$s?</string>
     <string name="set_b_backup_now">Fazer cópia agora</string>
-    <string name="set_b_backup_now_expl">Guardar listas, categorias, favoritos e definições num ficheiro — os dados de início de sessão nunca são guardados</string>
+    <string name="set_b_backup_now_expl">Guardar listas, categorias, favoritos e definições num ficheiro</string>
+    <string name="set_b_follow_q">Seguir %1$s?</string>
+    <string name="set_b_pair_was_master">Este equipamento é agora o principal. Os seguidores serão esquecidos.</string>
+    <string name="set_b_pair_qr">Emparelhar um telefone por código QR</string>
+    <string name="set_b_pair_qr_expl">Leia-o com a câmara de um telefone com o Tellie; o telefone pede depois o código mostrado aqui</string>
+    <string name="set_b_include_logins">Incluir inícios de sessão</string>
+    <string name="set_b_include_logins_expl">O ficheiro passa a conter as palavras-passe em texto legível: quem o obtiver pode usar as suas contas</string>
     <string name="set_b_backup_folder">Pasta das cópias de segurança</string>
     <string name="set_b_backup_folder_expl">Onde as cópias são guardadas; OK para escolher</string>
     <string name="set_b_downloads">Transferências</string>

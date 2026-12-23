@@ -189,5 +189,7 @@ public sealed class Database
         """,
         // 9: recordings and series rules that live on a Dispatcharr server
         "ALTER TABLE recording ADD COLUMN serverId INTEGER; ALTER TABLE recording_rule ADD COLUMN server INTEGER NOT NULL DEFAULT 0;",
+        // 10: a playlist whose new categories arrive switched off
+        "ALTER TABLE provider ADD COLUMN hideNewCategories INTEGER NOT NULL DEFAULT 0;",
     };
 }

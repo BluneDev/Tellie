@@ -131,6 +131,7 @@ fun PlaylistPage(
             SwitchRow(label, if (on) stringResource(if (plex) R.string.set_a_load_from_server else R.string.set_a_load_from_playlist, label) else stringResource(if (plex) R.string.set_a_not_loaded_from_server else R.string.set_a_not_loaded_from_playlist), on && p.enabled,
                 enabled = p.enabled) { vm.setLoads(p, kind, it) }
         }
+        if (!plex) SwitchRow(stringResource(R.string.set_a_hide_new), stringResource(R.string.set_a_hide_new_expl), p.hideNewCategories) { vm.setHideNewCategories(id, it) }
         SettingRow(
             stringResource(if (plex) R.string.set_a_delete_server else R.string.set_a_delete_playlist),
             when { deleting -> stringResource(R.string.set_a_deleting); confirmDelete -> stringResource(if (plex) R.string.set_a_delete_server_confirm else R.string.set_a_delete_playlist_confirm, p.name)

@@ -146,6 +146,8 @@
     <string name="set_b_pair">Σύζευξη</string>
     <string name="set_b_paired">Συζεύχθηκε με το %1$s</string>
     <string name="set_b_wrong_code">Λάθος ή ληγμένος κωδικός: επιλέξτε ξανά τη συσκευή</string>
+    <string name="set_b_lists_from">Οι λίστες έρχονται από το %1$s· αλλάξτε τες εκεί</string>
+    <string name="set_b_pair_replaces">Η σύζευξη αντικαθιστά τις λίστες, τα κρυφά κανάλια και τα αγαπημένα αυτής της συσκευής με της κύριας. Οι λίστες που δεν έχει η κύρια αφαιρούνται.</string>
     <string name="set_b_sync_now">Συγχρονισμός τώρα</string>
     <string name="set_b_sync_now_expl">Αντιγραφή των λιστών και ρυθμίσεων της κύριας τώρα</string>
     <string name="set_b_forget_master">Αγνόηση κύριας</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Αφαίρεση του %1$s;</string>
     <string name="set_b_backup_now">Αντίγραφο τώρα</string>
-    <string name="set_b_backup_now_expl">Αποθήκευση λιστών, κατηγοριών, αγαπημένων και ρυθμίσεων σε αρχείο — τα στοιχεία σύνδεσης δεν αποθηκεύονται ποτέ</string>
+    <string name="set_b_backup_now_expl">Αποθήκευση λιστών, κατηγοριών, αγαπημένων και ρυθμίσεων σε αρχείο</string>
+    <string name="set_b_follow_q">Να ακολουθεί το %1$s;</string>
+    <string name="set_b_pair_was_master">Αυτή η συσκευή είναι τώρα η κύρια. Οι συσκευές που την ακολουθούν θα ξεχαστούν.</string>
+    <string name="set_b_pair_qr">Σύζευξη τηλεφώνου με κωδικό QR</string>
+    <string name="set_b_pair_qr_expl">Σαρώστε τον με την κάμερα ενός τηλεφώνου που έχει το Tellie. Το τηλέφωνο θα ζητήσει τον κωδικό που εμφανίζεται εδώ</string>
+    <string name="set_b_include_logins">Συμπερίληψη στοιχείων σύνδεσης</string>
+    <string name="set_b_include_logins_expl">Το αρχείο θα περιέχει τους κωδικούς σας σε αναγνώσιμη μορφή: όποιος το αποκτήσει μπορεί να χρησιμοποιήσει τους λογαριασμούς σας</string>
     <string name="set_b_backup_folder">Φάκελος αντιγράφων</string>
     <string name="set_b_backup_folder_expl">Πού αποθηκεύονται τα αντίγραφα· OK για επιλογή</string>
     <string name="set_b_downloads">Λήψεις</string>

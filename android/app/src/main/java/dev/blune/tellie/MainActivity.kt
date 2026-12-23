@@ -380,6 +380,10 @@ class MainActivity : ComponentActivity() {
                         selectTab(Tab.LIVE); searchChannel(ch)
                     }, onMatch = app::openMatch)
                     dev.blune.tellie.ui.settings.PairingPrompt((application as IptvApp).container.sync)
+                    val box = (application as IptvApp).container
+                    dev.blune.tellie.ui.settings.PairLinkPrompt(box.sync,
+                        allowed = { !box.settings.settings.first().let { it.parentalOn && it.parentalPin != null } || box.parental.askPin() },
+                        firstRun = { box.db.providerDao().ids().isEmpty() }, onFirstRun = app::followMaster)
                     dev.blune.tellie.ui.ParentalPrompt((application as IptvApp).container.parental, settings)
                     dev.blune.tellie.data.update.UpdatePrompt((application as IptvApp).container.updater, (application as IptvApp).container.background)
                     dev.blune.tellie.data.update.WhatsNewPrompt((application as IptvApp).container.updater)

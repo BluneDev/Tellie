@@ -5,7 +5,10 @@ import dev.blune.tellie.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -61,6 +64,51 @@ fun PairingPrompt(sync: SyncManager) {
     }
 }
 
+/**
+ * A main box's QR code was scanned. Nothing is sent until Pair is chosen here, and nothing changes until that box's
+ * code is typed: a link can come from anywhere. [allowed] asks for the parental PIN where one is set.
+ */
+@Composable
+fun PairLinkPrompt(sync: SyncManager, allowed: suspend () -> Boolean, firstRun: suspend () -> Boolean, onFirstRun: () -> Unit) {
+    val linked by sync.linked.collectAsState()
+    val box = linked ?: return
+    val state by sync.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val muted = LocalTheme.current.colors.muted
+    var asking by remember(box) { mutableStateOf(false) } // the code, once the main box is showing one
+    var message by remember(box) { mutableStateOf<String?>(null) }
+    var busy by remember(box) { mutableStateOf(false) }
+    val code = remember { FocusRequester() }
+    LaunchedEffect(asking) { if (asking) { withFrameNanos { }; runCatching { code.requestFocus() } } }
+    val dismiss = { sync.linked.value = null }
+    MenuFrame(stringResource(R.string.set_b_follow_q, box.name), onDismiss = dismiss) { f ->
+        Text(stringResource(R.string.set_b_pair_replaces), fontSize = 14.sp, color = ink, modifier = Modifier.padding(bottom = 8.dp))
+        if (state.role == SyncRole.MASTER) Text(stringResource(R.string.set_b_pair_was_master), fontSize = 14.sp, color = ink, modifier = Modifier.padding(bottom = 8.dp))
+        message?.let { Text(it, fontSize = 13.sp, color = muted, modifier = Modifier.padding(bottom = 8.dp)) }
+        if (!asking) MenuItem(stringResource(R.string.set_b_pair), Modifier.focusRequester(f)) {
+            if (!busy) scope.launch {
+                busy = true; message = null
+                if (allowed()) { if (sync.hello(box)) asking = true else message = ctx.getString(R.string.set_b_cant_reach, box.name) }
+                busy = false
+            }
+        } else EditRow(stringResource(R.string.set_b_code_shown, box.name), stringResource(R.string.set_b_code_expl), stringResource(R.string.set_b_not_set), "",
+            Modifier.focusRequester(code), keyboard = KeyboardType.Number, saveLabel = stringResource(R.string.set_b_pair)) { typed ->
+            if (!busy) scope.launch {
+                busy = true
+                val first = firstRun()
+                if (sync.pair(box, typed.trim(), pullNow = !first)) {
+                    android.widget.Toast.makeText(ctx, ctx.getString(R.string.set_b_paired, box.name), android.widget.Toast.LENGTH_LONG).show()
+                    if (first) onFirstRun()
+                    dismiss()
+                } else { asking = false; message = ctx.getString(R.string.set_b_wrong_code) }
+                busy = false
+            }
+        }
+        MenuItem(stringResource(R.string.set_b_cancel), Modifier) { dismiss() }
+    }
+}
+
 /** Settings › Backup & sync › Sync. */
 @Composable
 fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, onClose: () -> Unit) {
@@ -77,6 +125,8 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
     var removing by remember { mutableStateOf<FollowerBox?>(null) }
     var listing by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<FoundBox?>(null) }
+    var showQr by remember { mutableStateOf(false) }
+    val myAddress = remember { dev.blune.tellie.data.support.lanAddress()?.hostAddress }
     val masterRow = remember { FocusRequester() }
     // Rows below come and go; focus parks on a row that is always there first, or it falls to the group list.
     fun parkFirst() = runCatching { first.requestFocus() }
@@ -95,6 +145,7 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
             if (r == SyncRole.OFF) { listing = false; chosen = null; scope.launch { sync.setRole(r) } } else limits = r
         }
         if (state.role == SyncRole.MASTER) {
+            if (myAddress != null) SettingRow(stringResource(R.string.set_b_pair_qr), stringResource(R.string.set_b_pair_qr_expl), null) { showQr = true }
             Text(stringResource(R.string.set_b_followers), fontSize = 16.sp, color = ink, modifier = Modifier.padding(top = 8.dp))
             state.followers.forEach { f ->
                 SettingRow(f.name, f.lastSynced?.let { stringResource(R.string.set_b_last_synced, whenText(it)) } ?: stringResource(R.string.set_b_not_synced), stringResource(R.string.set_b_remove)) { removing = f }
@@ -107,7 +158,9 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
                 if (listing) { chosen = null }
                 listing = !listing
             }
+            if (m != null) Text(stringResource(R.string.set_b_lists_from, m.name), fontSize = 14.sp, color = muted)
             if (listing) {
+                Text(stringResource(R.string.set_b_pair_replaces), fontSize = 14.sp, color = muted)
                 val found by remember(listing) { if (listing) sync.browse() else flowOf(emptyList()) }.collectAsState(initial = emptyList())
                 found.forEach { b ->
                     SettingRow(b.name, stringResource(R.string.set_b_master_on_network), null) {
@@ -137,6 +190,16 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
         }
     }
 
+    if (showQr && myAddress != null) MenuFrame(stringResource(R.string.set_b_pair_qr), onDismiss = { showQr = false }) { f ->
+        val link = dev.blune.tellie.data.sync.pairLink(myAddress, sync.serverPort, sync.boxName)
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            // Drawn at 1 px per module (scaled without smoothing) on white in every theme, or phones can't read it.
+            androidx.compose.foundation.Image(remember(link) { qrImage(link) }, contentDescription = stringResource(R.string.set_b_pair_qr),
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.None, modifier = Modifier.background(Color.White).padding(16.dp).size(200.dp))
+        }
+        Text(stringResource(R.string.set_b_pair_qr_expl), fontSize = 14.sp, color = ink, modifier = Modifier.padding(bottom = 8.dp))
+        MenuItem(stringResource(R.string.set_b_close), Modifier.focusRequester(f)) { showQr = false }
+    }
     limits?.let { r ->
         MenuFrame(stringResource(R.string.set_b_before_sync), onDismiss = { limits = null }) { f ->
             ScrollText(stringResource(R.string.set_b_sync_limits), Modifier.focusRequester(f).padding(bottom = 10.dp))

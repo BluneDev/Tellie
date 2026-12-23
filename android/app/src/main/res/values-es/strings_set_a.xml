@@ -118,6 +118,8 @@
     <string name="set_a_edit_expl">Nombre, URL, acceso y user agent</string>
     <string name="set_a_use_playlist">Usar esta lista de reproducción</string>
     <string name="set_a_use_playlist_on">La aplicación muestra esta lista</string>
+    <string name="set_a_hide_new">Ocultar categorías nuevas</string>
+    <string name="set_a_hide_new_expl">Las categorías que el proveedor añada a partir de ahora llegan desactivadas</string>
     <string name="set_a_use_playlist_off">Mostrar los canales, películas y series de esta lista</string>
     <string name="set_a_update_playlist">Actualizar lista ahora</string>
     <string name="set_a_kind_live">TV en directo</string>

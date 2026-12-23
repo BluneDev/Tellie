@@ -171,7 +171,8 @@ class AppContainer(context: Context) {
     /** First access must be on the main thread. */
     val playerManager: PlayerManager by player
     /** First access on the main thread, like the player (first played movie or episode). */
-    val watchProgress by lazy { dev.blune.tellie.player.WatchProgress(playerManager, db.progressDao(), background) { providerRepository.reportProgress(it) } }
+    val watchProgress by lazy { dev.blune.tellie.player.WatchProgress(playerManager, db.progressDao(), background,
+        report = { providerRepository.reportProgress(it) }, left = { sync.shareHistoryNow() }) }
 
     /** Catch-up links for [start]–[stop] on [ch], best first (empty = none). M3U uses the channel's catchup-source; Xtream (or an M3U
      *  marked xc) asks in the server's time zone (the TV's when it doesn't say), on the panel's own clock. Its archive is indexed by its

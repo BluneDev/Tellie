@@ -201,6 +201,22 @@ class BackupTest {
         assertFalse(json, "\"password\"" in json)
     }
 
+    @Test fun loginsGoIntoABackupOnlyWhenAskedForAndRestoreWithoutTyping() = runTest {
+        val m3u = "http://h/get.php?username=bob-user&password=b0b-pw&type=m3u_plus"
+        val a = env()
+        a.providers.add(xtream())
+        a.providers.add(xtream().copy(name = "List", type = ProviderType.M3U, url = m3u, username = null, password = null))
+        assertTrue(a.backup.syncSnapshot().backup.playlists.all { it.username == null && it.password == null }) // sync seals them on their own
+
+        val json = encodeBackup(a.backup.create(includeLogins = true))
+        assertFalse(json, m3u in json) // the address keeps its place-holders
+        val b = env()
+        b.backup.restore(decodeBackup(json), emptyMap(), { false }, { it.message ?: "" })
+        val made = b.db.providerDao().all().associateBy { it.name }
+        assertEquals("alice-user" to "s3cret-pw", made.getValue("Main").username to made.getValue("Main").password)
+        assertEquals(m3u, made.getValue("List").url)
+    }
+
     @Test fun m3uLoginStaysOutOfTheBackupAndComesBackOnRestore() = runTest {
         val m3u = "http://h/get.php?username=alice-user&password=s3cret-pw&type=m3u_plus"
         val a = env()
@@ -421,6 +437,67 @@ class BackupTest {
         assertEquals(listOf("Main"), b.db.providerDao().all().map { it.name })
         assertEquals(1, r.added.size)
         assertTrue(r.failed.single(), r.failed.single().startsWith("Local"))
+    }
+
+    /** A Windows or Linux master never sends media servers, so its follower's own ones are not "removed there". */
+    @Test fun mirrorFromADesktopKeepsTheFollowersMediaServers() = runTest {
+        val a = env()
+        a.customise()
+        val snap = a.backup.syncSnapshot()
+        val b = env()
+        val jellyfin = b.providers.add(xtream().copy(name = "My server", type = ProviderType.JELLYFIN, url = "http://j"))
+        b.backup.mirror(snap.copy(keepSettings = true)) {}
+        assertTrue(b.db.providerDao().get(jellyfin) != null)
+        // An Android master does send them, so one it lacks goes.
+        b.backup.mirror(snap) {}
+        assertTrue(b.db.providerDao().get(jellyfin) == null)
+    }
+
+    @Test fun mirrorKeepsAPlaylistItCouldNotUpdate() = runTest {
+        val a = env()
+        a.customise()
+        val snap = a.backup.syncSnapshot()
+        val b = env()
+        b.backup.mirror(snap) {}
+        val had = b.db.providerDao().all().single().id
+        var down = false
+        val prefs = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(scope = backgroundScope) { java.io.File(tmp.newFolder(), "k.preferences_pb") }
+        val providers = ProviderRepository(b.db, CatalogueSync(b.db), { if (down) throw java.io.IOException("refused") else catalogue }, prefs)
+        down = true
+        val changed = snap.copy(backup = snap.backup.copy(playlists = snap.backup.playlists.map { it.copy(contentOff = "MOVIE") })) // needs a re-download
+        val r = BackupRepository(b.db, b.settings, providers).mirror(changed) {}
+        assertEquals(1, r.failed.size)
+        assertEquals(listOf(had), b.db.providerDao().all().map { it.id })
+    }
+
+    /** A desktop master sends only the guides you added, so the playlist's own must not be read as removed. */
+    @Test fun mirrorFromADesktopKeepsThePlaylistsOwnGuide() = runTest {
+        val a = env()
+        a.customise()
+        val full = a.backup.syncSnapshot()
+        val desktop = full.copy(keepSettings = true, backup = full.backup.copy(playlists = full.backup.playlists.map { p -> p.copy(epgSources = p.epgSources.filter { it.url != null }) }))
+        val b = env()
+        repeat(2) { b.backup.mirror(desktop) {} }
+        val urls = b.db.epgDao().sources(b.db.providerDao().all().single().id).map { it.url }
+        assertEquals(setOf(catalogue.epg.single(), "http://guide/uk.xml"), urls.toSet())
+    }
+
+    @Test fun hideNewCategoriesHidesWhatARefreshBringsAndTravelsToAFollower() = runTest {
+        val source = FakeSource(liveCats = listOf(live("5", "News")), channels = listOf(channel("1", "BBC One", cat = "5")))
+        val a = env(source)
+        val p = a.providers.add(xtream().copy(nameStrip = ""))
+        a.db.providerDao().setHideNewCategories(p, true)
+        a.providers.syncNow(p) // the first download: nothing is "new" yet
+        source.liveCats = source.liveCats + live("6", "Shopping")
+        source.channels = source.channels + channel("2", "Shop", cat = "6")
+        a.providers.syncNow(p)
+        assertEquals(mapOf("5" to false, "6" to true), a.db.categoryDao().all(p, Kind.LIVE).associate { it.remoteId to it.hidden })
+
+        val b = env(source)
+        b.backup.mirror(dev.blune.tellie.data.sync.decodeSnapshot(dev.blune.tellie.data.sync.encodeSnapshot(a.backup.syncSnapshot()))) {}
+        val q = b.db.providerDao().all().single()
+        assertTrue(q.hideNewCategories)
+        assertEquals(mapOf("5" to false, "6" to true), b.db.categoryDao().all(q.id, Kind.LIVE).associate { it.remoteId to it.hidden })
     }
 
     @Test fun mirrorMovesOffARemovedActivePlaylistToTheMastersOne() = runTest {

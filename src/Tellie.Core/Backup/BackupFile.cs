@@ -64,6 +64,11 @@ public sealed class BPlaylist
     public string ContentOff { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public bool MergeOn { get; set; } = true;
+    public bool HideNewCategories { get; set; }
+    /// <summary>The login, only in a backup made with Include Logins; <see cref="Url"/> keeps its place-holders all the same.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Username { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Password { get; set; }
+    [JsonIgnore] public bool HasLogin => Username != null || Password != null;
     public int CatchUpOffsetMinutes { get; set; }
     /// <summary>Own EPG URLs (those without the login; the playlist's own guide is rebuilt on restore).</summary>
     public List<BEpgSource> EpgSources { get; set; } = new();

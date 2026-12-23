@@ -46,6 +46,28 @@ public class M3uParserTests
     }
 
     [Fact]
+    public async Task The_episodes_of_one_show_make_one_series_under_the_ids_Android_uses()
+    {
+        var r = await M3uParser.ParseAsync("""
+            #EXTM3U
+            #EXTINF:-1 group-title="Shows",Harbour Lights - S01E02
+            http://h.example/series/u/p/12.mkv
+            #EXTINF:-1 group-title="Shows",Harbour Lights - S01E01
+            http://h.example/series/u/p/11.mkv|User-Agent=Box
+            #EXTINF:-1 group-title="Shows",US | Night Desk S02E01
+            http://h.example/files/night.mp4
+            #EXTINF:-1 group-title="Films",The Long Tide
+            http://h.example/files/tide.mp4?t=1
+            """);
+        Assert.Equal(new[] { "series:harbour lights", "series:us | night desk" }, r.Series.Select(s => s.RemoteId));
+        Assert.Equal("Harbour Lights", r.Series[0].Name);
+        Assert.Equal(new[] { (1, 1, "http://h.example/series/u/p/11.mkv"), (1, 2, "http://h.example/series/u/p/12.mkv") },
+            r.Episodes["series:harbour lights"].Select(e => (e.Season, e.Number, e.RemoteId)));
+        Assert.Equal("The Long Tide", Assert.Single(r.Movies).Name);
+        Assert.Empty(r.Channels);
+    }
+
+    [Fact]
     public async Task Splits_movies_and_series_and_ignores_urls_without_extinf()
     {
         var r = await M3uParser.ParseAsync(Sample);

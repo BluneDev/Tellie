@@ -10,14 +10,17 @@ public sealed class M3uResult
     public List<Channel> Channels { get; } = new();
     public List<Movie> Movies { get; } = new();
     public List<Series> Series { get; } = new();
+    /// <summary>Each series' episodes, by its remote id: a playlist lists them all, so there is nothing to ask for later.</summary>
+    public Dictionary<string, List<Episode>> Episodes { get; } = new();
     /// <summary>Guide URLs from the header's url-tvg / x-tvg-url attribute.</summary>
     public List<string> EpgUrls { get; } = new();
 }
 
 /// <summary>
 /// Streaming M3U parser: #EXTINF attributes (tvg-id, tvg-name, tvg-logo, tvg-chno, group-title, catchup*),
-/// #KODIPROP DRM lines and #EXTVLCOPT user agents. Entries whose URL has /movie/ or /series/ are
-/// treated as VOD (the Xtream-style M3U layout); everything else is live TV.
+/// #KODIPROP DRM lines and #EXTVLCOPT user agents. Entries whose URL has /movie/ or /series/, or ends in a
+/// video file's extension, are VOD; everything else is live TV. Episodes (SxxEyy in the name) make one series per show.
+/// The rules and the series ids are the Android app's, so that favourites and progress cross between the two.
 /// </summary>
 public static class M3uParser
 {
@@ -59,6 +62,8 @@ public static class M3uParser
             Emit(res, cats, p, line);
             p = null;
         }
+        foreach (var show in res.Episodes.Keys.ToList())
+            res.Episodes[show] = res.Episodes[show].OrderBy(e => e.Season).ThenBy(e => e.Number).ToList();
         if (header != null)
             foreach (var m in Attr.Matches(header).Cast<Match>())
                 if (m.Groups[1].Value is "url-tvg" or "x-tvg-url" or "tvg-url")
@@ -96,10 +101,28 @@ public static class M3uParser
 
     private static string? A(Pending p, string key) => p.Attrs.TryGetValue(key, out var v) && v.Length > 0 ? v : null;
 
+    private static readonly Regex SeasonEpisode = new(@"\bS(\d{1,2})\s*E(\d{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly HashSet<string> VideoFiles = new(StringComparer.OrdinalIgnoreCase) { "mp4", "mkv", "avi", "mov", "m4v", "wmv", "flv", "webm", "mpg", "mpeg" };
+
+    /// <summary>The address without its "|Header=…" suffix: what an episode is known by, so that a header change doesn't lose its progress.</summary>
+    private static string Address(string url) => url.Split('|')[0];
+
+    private static Kind Classify(string url)
+    {
+        var path = url.Split('|', '?', '#')[0];
+        if (path.Contains("/movie/", StringComparison.OrdinalIgnoreCase)) return Kind.Movie;
+        if (path.Contains("/series/", StringComparison.OrdinalIgnoreCase)) return Kind.Series;
+        var file = path[(path.LastIndexOf('/') + 1)..];
+        var dot = file.LastIndexOf('.');
+        return dot >= 0 && VideoFiles.Contains(file[(dot + 1)..]) ? Kind.Movie : Kind.Live;
+    }
+
     private static void Emit(M3uResult res, Dictionary<(Kind, string), Category> cats, Pending p, string url)
     {
-        var kind = url.Contains("/movie/", StringComparison.OrdinalIgnoreCase) ? Kind.Movie
-                 : url.Contains("/series/", StringComparison.OrdinalIgnoreCase) ? Kind.Series : Kind.Live;
+        var kind = Classify(url);
+        var numbered = kind == Kind.Live ? null : SeasonEpisode.Match(p.Name) is { Success: true } m ? m : null;
+        var show = numbered == null ? "" : p.Name[..numbered.Index].Trim().TrimEnd('-', '|', ':', '.').Trim();
+        if (show.Length > 0) kind = Kind.Series;
         var group = A(p, "group-title") ?? "Uncategorised";
         if (!cats.TryGetValue((kind, group), out var cat))
         {
@@ -114,7 +137,22 @@ public static class M3uParser
                 res.Movies.Add(new Movie { RemoteId = url, Name = p.Name, Poster = logo, StreamUrl = url, CategoryRemoteId = group });
                 break;
             case Kind.Series:
-                res.Series.Add(new Series { RemoteId = url, Name = p.Name, Poster = logo, CategoryRemoteId = group });
+                var title = show.Length > 0 ? show : p.Name;
+                var seriesId = "series:" + title.Trim().ToLowerInvariant();
+                if (!res.Episodes.TryGetValue(seriesId, out var episodes))
+                {
+                    res.Episodes[seriesId] = episodes = new();
+                    res.Series.Add(new Series { RemoteId = seriesId, Name = title, Poster = logo, CategoryRemoteId = group });
+                }
+                var key = Address(url);
+                if (episodes.Any(e => e.RemoteId == key)) break;
+                var found = SeasonEpisode.Match(p.Name);
+                episodes.Add(new Episode
+                {
+                    RemoteId = key, Title = p.Name, Thumb = logo, StreamUrl = url,
+                    Season = found.Success ? int.Parse(found.Groups[1].Value) : 1,
+                    Number = found.Success ? int.Parse(found.Groups[2].Value) : episodes.Count + 1,
+                });
                 break;
             default:
                 int? num = int.TryParse(A(p, "tvg-chno"), out var n) ? n : null;

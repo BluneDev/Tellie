@@ -118,6 +118,8 @@
     <string name="set_a_edit_expl">Ad, URL, giriş bilgileri ve user agent</string>
     <string name="set_a_use_playlist">Bu oynatma listesini kullan</string>
     <string name="set_a_use_playlist_on">Uygulama bu listeyi gösteriyor</string>
+    <string name="set_a_hide_new">Yeni kategorileri gizle</string>
+    <string name="set_a_hide_new_expl">Sağlayıcının bundan sonra eklediği kategoriler kapalı gelir</string>
     <string name="set_a_use_playlist_off">Bu listenin kanallarını, filmlerini ve dizilerini göster</string>
     <string name="set_a_update_playlist">Oynatma listesini şimdi güncelle</string>
     <string name="set_a_kind_live">Canlı TV</string>

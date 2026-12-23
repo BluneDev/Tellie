@@ -135,6 +135,8 @@
     <string name="set_a_edit_expl">名前、URL、ログイン、ユーザーエージェント</string>
     <string name="set_a_use_playlist">このプレイリストを使う</string>
     <string name="set_a_use_playlist_on">このプレイリストを表示中です</string>
+    <string name="set_a_hide_new">新しいカテゴリーを非表示</string>
+    <string name="set_a_hide_new_expl">これからプロバイダーが追加するカテゴリーは、オフの状態で届きます</string>
     <string name="set_a_use_playlist_off">このプレイリストのチャンネル、映画、シリーズを表示</string>
     <string name="set_a_update_playlist">プレイリストを今すぐ更新</string>
     <string name="set_a_kind_live">ライブ TV</string>

@@ -146,6 +146,8 @@
     <string name="set_b_pair">Sparuj</string>
     <string name="set_b_paired">Sparowano z urządzeniem %1$s</string>
     <string name="set_b_wrong_code">Błędny lub wygasły kod: wybierz dekoder ponownie</string>
+    <string name="set_b_lists_from">Listy pochodzą z %1$s; zmieniaj je tam</string>
+    <string name="set_b_pair_replaces">Parowanie zastępuje listy, ukryte kanały i ulubione na tym urządzeniu tymi z głównego. Listy, których nie ma na głównym, zostaną usunięte.</string>
     <string name="set_b_sync_now">Synchronizuj teraz</string>
     <string name="set_b_sync_now_expl">Skopiuj teraz playlisty i ustawienia z głównego</string>
     <string name="set_b_forget_master">Zapomnij główny</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Usunąć %1$s?</string>
     <string name="set_b_backup_now">Utwórz kopię teraz</string>
-    <string name="set_b_backup_now_expl">Zapisz playlisty, kategorie, ulubione i ustawienia do pliku — loginy nigdy nie są zapisywane</string>
+    <string name="set_b_backup_now_expl">Zapisz playlisty, kategorie, ulubione i ustawienia do pliku</string>
+    <string name="set_b_follow_q">Śledzić %1$s?</string>
+    <string name="set_b_pair_was_master">To urządzenie jest teraz główne. Urządzenia, które je śledzą, zostaną zapomniane.</string>
+    <string name="set_b_pair_qr">Sparuj telefon kodem QR</string>
+    <string name="set_b_pair_qr_expl">Zeskanuj aparatem telefonu z Tellie; telefon poprosi wtedy o kod wyświetlony tutaj</string>
+    <string name="set_b_include_logins">Dołącz loginy</string>
+    <string name="set_b_include_logins_expl">Plik będzie zawierał hasła w postaci jawnej: każdy, kto go zdobędzie, może korzystać z Twoich kont</string>
     <string name="set_b_backup_folder">Folder kopii zapasowych</string>
     <string name="set_b_backup_folder_expl">Gdzie zapisywane są kopie; OK, aby wybrać</string>
     <string name="set_b_downloads">Pobrane</string>

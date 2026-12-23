@@ -146,6 +146,8 @@
     <string name="set_b_pair">Emparejar</string>
     <string name="set_b_paired">Emparejado con %1$s</string>
     <string name="set_b_wrong_code">Código incorrecto o caducado: elige el equipo de nuevo</string>
+    <string name="set_b_lists_from">Las listas vienen de %1$s; cámbialas allí</string>
+    <string name="set_b_pair_replaces">Al vincular, las listas, los canales ocultos y los favoritos de este dispositivo se sustituyen por los del principal. Las listas que el principal no tiene se eliminan.</string>
     <string name="set_b_sync_now">Sincronizar ahora</string>
     <string name="set_b_sync_now_expl">Copia ahora las listas y los ajustes del maestro</string>
     <string name="set_b_forget_master">Olvidar maestro</string>
@@ -157,7 +159,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">¿Quitar %1$s?</string>
     <string name="set_b_backup_now">Hacer copia ahora</string>
-    <string name="set_b_backup_now_expl">Guarda listas, categorías, favoritos y ajustes en un archivo — los accesos nunca se guardan</string>
+    <string name="set_b_backup_now_expl">Guarda listas, categorías, favoritos y ajustes en un archivo</string>
+    <string name="set_b_follow_q">¿Seguir a %1$s?</string>
+    <string name="set_b_pair_was_master">Este equipo es ahora el principal. Se olvidarán sus seguidores.</string>
+    <string name="set_b_pair_qr">Vincular un teléfono con código QR</string>
+    <string name="set_b_pair_qr_expl">Escanéalo con la cámara de un teléfono que tenga Tellie; el teléfono pedirá el código que aparece aquí</string>
+    <string name="set_b_include_logins">Incluir accesos</string>
+    <string name="set_b_include_logins_expl">El archivo contendrá tus contraseñas en texto legible: quien lo consiga puede usar tus cuentas</string>
     <string name="set_b_backup_folder">Carpeta de copias</string>
     <string name="set_b_backup_folder_expl">Dónde se guardan las copias; OK para elegir</string>
     <string name="set_b_downloads">Descargas</string>

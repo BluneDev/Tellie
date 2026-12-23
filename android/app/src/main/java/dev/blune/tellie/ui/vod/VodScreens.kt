@@ -543,6 +543,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
     val playlist = vm.playlistNames.collectAsState().value[item.providerId]
     val marking = vm.markWatched.collectAsState().value
     LaunchedEffect(item.id) { vm.lookUpScore(item) }
+    LaunchedEffect(item.id) { vm.refreshResume() } // carry on from where another box got to
     LaunchedEffect(item.id) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
     // #41 Stremio: Choose source lists every link the add-ons give (Play keeps taking the first); (title, episode, start, links).
     var sources by remember { mutableStateOf<SourcePick?>(null) }

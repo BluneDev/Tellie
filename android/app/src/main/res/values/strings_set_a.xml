@@ -136,6 +136,8 @@
     <string name="set_a_edit_expl">Name, URL, login and user agent</string>
     <string name="set_a_use_playlist">Use this playlist</string>
     <string name="set_a_use_playlist_on">The app is showing this playlist</string>
+    <string name="set_a_hide_new">Hide New Categories</string>
+    <string name="set_a_hide_new_expl">Categories the provider adds from now on arrive switched off</string>
     <string name="set_a_use_playlist_off">Show this playlist\'s channels, films and series</string>
     <string name="set_a_update_playlist">Update playlist now</string>
     <string name="set_a_kind_live">Live TV</string>

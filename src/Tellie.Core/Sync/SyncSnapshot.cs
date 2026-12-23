@@ -8,7 +8,7 @@ namespace Tellie.Core.Sync;
 // camelCase keys, enum values in capitals, and every key present (a nullable one without a default is required there).
 
 public sealed record WEpgSource(string? Url, string? Name, int Priority, int OffsetMinutes);
-public sealed record WCategory(string Kind, string RemoteId, bool Hidden, int SortOrder, bool Pinned, string? SortBy, bool ParentalLock);
+public sealed record WCategory(string Kind, string RemoteId, bool Hidden, int SortOrder, bool Pinned, string? SortBy, bool ParentalLock, int? UserOrder = null, string? CustomName = null);
 public sealed record WGroup(string Name, int SortOrder, List<string> Channels, string Placement, string? SortBy);
 public sealed record WFavourite(string Kind, string RemoteId);
 public sealed record WProgress(string Kind, string RemoteId, string Episode, long PositionMs, long DurationMs, long UpdatedAt, bool Completed);
@@ -43,6 +43,10 @@ public sealed class WPlaylist
     public bool MergeOn { get; set; } = true;
     public int CatchUpOffsetMinutes { get; set; }
     public List<WGuideLink> GuideLinks { get; set; } = new();
+    public bool HideNewCategories { get; set; }
+    /// <summary>In a backup file made with Include Logins only: sync seals logins on their own.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Username { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Password { get; set; }
 }
 
 /// <summary>Android's <c>Backup</c>. <see cref="Settings"/> is an empty object from here: an Android box keeps its own.</summary>
@@ -108,9 +112,10 @@ public static class SyncConverter
             snap.Backup.Playlists.Add(new WPlaylist
             {
                 Name = b.Name, Type = Up(b.Type), Url = b.Url, UserAgent = b.UserAgent, StreamFormat = Up(b.StreamFormat), NameStrip = b.NameStrip,
-                CategoryStrip = b.CategoryStrip, ContentOff = List(b.ContentOff, Up), Enabled = b.Enabled, MergeOn = b.MergeOn, CatchUpOffsetMinutes = b.CatchUpOffsetMinutes,
+                CategoryStrip = b.CategoryStrip, ContentOff = List(b.ContentOff, Up), Enabled = b.Enabled, MergeOn = b.MergeOn, CatchUpOffsetMinutes = b.CatchUpOffsetMinutes, HideNewCategories = b.HideNewCategories,
+                Username = b.Username, Password = b.Password,
                 EpgSources = b.EpgSources.Select(e => new WEpgSource(e.Url, e.Name, e.Priority, e.OffsetMinutes)).ToList(),
-                Categories = b.Categories.Select(c => new WCategory(Up(c.Kind), c.RemoteId, c.Hidden, c.SortOrder, c.Pinned, UpN(c.SortBy), c.ParentalLock)).ToList(),
+                Categories = b.Categories.Select(c => new WCategory(Up(c.Kind), c.RemoteId, c.Hidden, c.SortOrder, c.Pinned, UpN(c.SortBy), c.ParentalLock, c.UserOrder, c.CustomName)).ToList(),
                 Groups = b.Groups.Select(g => new WGroup(g.Name, g.SortOrder, g.Channels, Up(g.Placement), UpN(g.SortBy))).ToList(),
                 Favourites = b.Favourites.Select(f => new WFavourite(Up(f.Kind), f.RemoteId)).ToList(),
                 Progress = b.Progress.Select(p => new WProgress(Up(p.Kind), p.RemoteId, p.Episode, p.PositionMs, p.DurationMs, p.UpdatedAt, p.Completed)).ToList(),
@@ -172,10 +177,13 @@ public static class SyncConverter
             var b = new BPlaylist
             {
                 Name = w.Name, Type = Pascal(w.Type), Url = w.Url, UserAgent = w.UserAgent, StreamFormat = Pascal(w.StreamFormat), NameStrip = w.NameStrip,
-                CategoryStrip = w.CategoryStrip, ContentOff = List(w.ContentOff, Pascal), Enabled = w.Enabled, MergeOn = w.MergeOn, CatchUpOffsetMinutes = w.CatchUpOffsetMinutes,
+                CategoryStrip = w.CategoryStrip, ContentOff = List(w.ContentOff, Pascal), Enabled = w.Enabled, MergeOn = w.MergeOn, CatchUpOffsetMinutes = w.CatchUpOffsetMinutes, HideNewCategories = w.HideNewCategories,
+                Username = w.Username, Password = w.Password,
                 // A source with no address is the playlist's own guide, which Tellie rebuilds from the login.
                 EpgSources = w.EpgSources.Where(e => !string.IsNullOrEmpty(e.Url)).Select(e => new BEpgSource(e.Url!, e.Name, e.Priority, e.OffsetMinutes)).ToList(),
-                Categories = w.Categories.Select(c => new BCategory(Pascal(c.Kind), c.RemoteId, c.Hidden, c.SortOrder, c.Pinned, PascalN(c.SortBy), c.ParentalLock)).ToList(),
+                // An Android box keeps your order in SortOrder itself; a Windows one says which categories you ordered.
+                Categories = w.Categories.Select(c => new BCategory(Pascal(c.Kind), c.RemoteId, c.Hidden, c.SortOrder, c.Pinned, PascalN(c.SortBy), c.ParentalLock,
+                    c.UserOrder ?? (s.KeepSettings ? null : c.SortOrder), c.CustomName)).ToList(),
                 Groups = w.Groups.Select(g => new BGroup(g.Name, g.SortOrder, g.Channels, Pascal(g.Placement), PascalN(g.SortBy))).ToList(),
                 Favourites = w.Favourites.Select(f => new BFavourite(Pascal(f.Kind), f.RemoteId)).ToList(),
                 Progress = w.Progress.Select(p => new BProgress(Pascal(p.Kind), p.RemoteId, p.Episode, p.PositionMs, p.DurationMs, p.UpdatedAt, p.Completed)).ToList(),

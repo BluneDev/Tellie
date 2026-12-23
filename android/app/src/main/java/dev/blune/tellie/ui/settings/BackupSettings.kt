@@ -52,7 +52,9 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
     LaunchedEffect(refocusRestore) { if (refocusRestore) { withFrameNanos { }; backToRestore(); refocusRestore = false } }
 
     status?.let { Text(it, fontSize = 15.sp, color = ink, modifier = Modifier.padding(bottom = 8.dp)) }
-    SettingRow(stringResource(R.string.set_b_backup_now), stringResource(R.string.set_b_backup_now_expl), null, first) { vm.backUpNow() }
+    var includeLogins by remember { mutableStateOf(false) } // asked for each time, never remembered
+    SettingRow(stringResource(R.string.set_b_backup_now), stringResource(R.string.set_b_backup_now_expl), null, first) { vm.backUpNow(includeLogins); includeLogins = false }
+    SwitchRow(stringResource(R.string.set_b_include_logins), stringResource(R.string.set_b_include_logins_expl), includeLogins) { includeLogins = it }
     SettingRow(stringResource(R.string.set_b_backup_folder), stringResource(R.string.set_b_backup_folder_expl), settings.backupFolder?.substringAfterLast('/') ?: stringResource(R.string.set_b_downloads),
         Modifier.focusRequester(folderRow)) { listing = false; browsing = BrowseMode.SAVE }
     browsing?.let { mode ->
@@ -91,7 +93,7 @@ fun BackupPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester,
 @Composable
 internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onRestore: (Map<Int, Pair<String, String>>) -> Unit, onCancel: () -> Unit) {
     BackHandler(onBack = onCancel)
-    val asks = remember(b) { b.playlists.indices.filter { needsLogin(b.playlists[it]) && !vm.hasSavedLogin(b.playlists[it]) } }
+    val asks = remember(b) { b.playlists.indices.filter { needsLogin(b.playlists[it]) && !vm.hasSavedLogin(b.playlists[it]) && dev.blune.tellie.data.backup.savedLogin(b.playlists[it]) == null } }
     var step by remember(b) { mutableStateOf(0) }
     val logins = vm.restoreLogins
     val firstRow = remember { FocusRequester() }

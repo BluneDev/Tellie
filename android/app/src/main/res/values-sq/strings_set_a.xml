@@ -119,6 +119,8 @@
     <string name="set_a_edit_expl">Emri, URL, hyrja dhe user agent</string>
     <string name="set_a_use_playlist">Përdor këtë listë</string>
     <string name="set_a_use_playlist_on">Aplikacioni po shfaq këtë listë</string>
+    <string name="set_a_hide_new">Fshih kategoritë e reja</string>
+    <string name="set_a_hide_new_expl">Kategoritë që shton ofruesi tani e tutje vijnë të çaktivizuara</string>
     <string name="set_a_use_playlist_off">Shfaq kanalet, filmat dhe serialet e kësaj liste</string>
     <string name="set_a_update_playlist">Përditëso listën tani</string>
     <string name="set_a_kind_live">TV Live</string>

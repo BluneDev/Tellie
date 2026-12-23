@@ -118,6 +118,8 @@
     <string name="set_a_edit_expl">Όνομα, URL, σύνδεση και user agent</string>
     <string name="set_a_use_playlist">Χρήση αυτής της λίστας</string>
     <string name="set_a_use_playlist_on">Η εφαρμογή δείχνει αυτή τη λίστα</string>
+    <string name="set_a_hide_new">Απόκρυψη νέων κατηγοριών</string>
+    <string name="set_a_hide_new_expl">Οι κατηγορίες που προσθέτει ο πάροχος από εδώ και πέρα εμφανίζονται απενεργοποιημένες</string>
     <string name="set_a_use_playlist_off">Εμφάνιση καναλιών, ταινιών και σειρών αυτής της λίστας</string>
     <string name="set_a_update_playlist">Ενημέρωση λίστας τώρα</string>
     <string name="set_a_kind_live">Live TV</string>
