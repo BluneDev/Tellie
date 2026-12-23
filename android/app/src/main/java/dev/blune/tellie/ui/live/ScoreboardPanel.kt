@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,7 +68,8 @@ private fun TableHeader(scale: Float) = Row(Modifier.padding(horizontal = (3 * s
 @Composable
 private fun Row(t: TableLine, scale: Float) {
     val f = (11.5f * scale).sp
-    Row(Modifier.background(if (t.watching) Watching else Color.Transparent, RoundedCornerShape(4.dp)).padding(horizontal = (3 * scale).dp, vertical = (1 * scale).dp), verticalAlignment = Alignment.CenterVertically) {
+    // Only as tall as its text: the zone bar fills the row, and unbounded it filled the panel, leaving the first club alone on it.
+    Row(Modifier.height(IntrinsicSize.Min).background(if (t.watching) Watching else Color.Transparent, RoundedCornerShape(4.dp)).padding(horizontal = (3 * scale).dp, vertical = (1 * scale).dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width((3 * scale).dp).fillMaxHeight().background(zoneColour(t.zone)))
         Text(t.rank.toString(), fontSize = f, color = Muted, modifier = Modifier.width((17 * scale).dp).padding(start = (3 * scale).dp))
         Text(t.name, fontSize = f, color = ink, fontWeight = if (t.watching) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

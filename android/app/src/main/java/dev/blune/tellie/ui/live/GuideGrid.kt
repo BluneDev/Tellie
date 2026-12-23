@@ -45,13 +45,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -71,6 +69,7 @@ import dev.blune.tellie.ui.clockTime
 import dev.blune.tellie.ui.onLongOk
 import kotlinx.coroutines.launch
 import dev.blune.tellie.ui.theme.LocalTheme
+import dev.blune.tellie.ui.theme.ThemeColors
 
 /** How a theme draws the timeline grid. A field is added by the first theme that needs it. */
 data class GridStyle(
@@ -135,7 +134,7 @@ fun GridStyle.channelWidth(times: Float) =
 
 /** Celestial Glass: mockup 01, 420px per half hour (1dp = 2px on a 1080p TV). */
 // 150 min (195 + 5 + 150 × 5.9 = 1085dp) runs off the right edge of the screen on purpose (user, 2026-11-16).
-val GLASS_GRID = GridStyle(32.dp, 195.dp, 5.9.dp, 150, 4.dp, FontWeight.Medium, focusedProgramme = Color(0x8C7891AA), roundedCells = true) // frosted glass
+val GLASS_GRID = GridStyle(32.dp, 195.dp, 5.9.dp, 150, 4.dp, FontWeight.Medium, focusedProgramme = Color.Unspecified /* the theme's cursor */, roundedCells = true) // frosted glass
 
 /** Liquid Glass: the Glass grid inside one glass panel; the focused programme is a brighter tint (spec §6A.6). */
 // Like Glass, the panel runs off the right edge.
@@ -176,7 +175,6 @@ fun GuideGrid(
     val display = vm.settings.collectAsState().value.guideDisplay
     val logos = logoSource.takeIf { display != dev.blune.tellie.data.settings.GuideChannelDisplay.NAME }
     val width = vm.settings.collectAsState().value.channelNameWidth
-    val markPlaying = vm.settings.collectAsState().value.markPlaying
     val playingId by vm.previewingId.collectAsState()
     val grid = remember(base, width) { base.channelWidth(width.scale) }
     val style = remember(grid, multiLine, epg) { grid.forGuide(multiLine, epg) }
@@ -256,7 +254,7 @@ fun GuideGrid(
                     val hasFocus by remember(ch.id) { androidx.compose.runtime.derivedStateOf { focused.value?.id == ch.id } }
                     val focusTarget by remember(i) { androidx.compose.runtime.derivedStateOf { i == state.focusIndex } }
                     GuideRow(
-                        ch, (if (moving && merging == null) "↕ " else if (markPlaying && ch.id == playingId) "▶ " else "") + ch.displayName(strip), programmes[ch.id].orEmpty().let { ps -> if (pastOnly) ps.filter { it.start < now } else ps }, now, at, windowStart, style, isFocused = hasFocus && !state.railOpen && state.heldFocus == null, moving = moving, logos = logos, display = display,
+                        ch, (if (moving && merging == null) "↕ " else "") + ch.displayName(strip), programmes[ch.id].orEmpty().let { ps -> if (pastOnly) ps.filter { it.start < now } else ps }, now, at, windowStart, style, isFocused = hasFocus && !state.railOpen && state.heldFocus == null, moving = moving, playing = ch.id == playingId, logos = logos, display = display,
                         mark = { p -> guideMark(recSpans, ch, p, now, ch.id in recordingOnChannel) },
                         modifier = (if (focusTarget) Modifier.focusRequester(state.rowFocus) else Modifier)
                             .onPreviewKeyEvent { e ->
@@ -419,6 +417,8 @@ private fun GuideRow(
     mark: (GuideProgramme) -> GuideMark, modifier: Modifier, onFocused: () -> Unit, onClick: () -> Unit,
     /** Picked up by Move: the gold of every move (Settings, the category rail). */
     moving: Boolean = false,
+    /** The channel being watched: its cell and what is on now are filled green, as on Windows. */
+    playing: Boolean = false,
     /** Non-null: the channel's logo replaces its name (Settings › Channels › Logos instead of names, issue #13). */
     logos: List<dev.blune.tellie.data.settings.LogoKind>? = null,
     display: dev.blune.tellie.data.settings.GuideChannelDisplay = dev.blune.tellie.data.settings.GuideChannelDisplay.NAME,
@@ -435,48 +435,57 @@ private fun GuideRow(
             // No logo for this channel: the name, as with the setting off.
             val logo = logos?.takeIf { dev.blune.tellie.data.logos.shownLogos(ch, it).isNotEmpty() }
             // A logo keeps the dark cell and gets a focus-coloured border: white logos vanished on the light fill (#23).
-            val fill = f && logo == null && !style.sky
+            val onAir = playing && !moving
+            val fill = f && logo == null && !style.sky && !onAir
+            val shape = if (style.boxed) BOX else PILL
             Row(
                 Modifier.fillMaxSize()
-                    // A bordered logo row stays its size: grown, its border's left edge was clipped by the column.
-                    .graphicsLayer { val s = if (fill && !style.boxed) 1.03f else 1f; scaleX = s; scaleY = s }
-                    .then(if (fill && !style.boxed) Modifier.shadow(14.dp, RoundedCornerShape(5.dp), ambientColor = Color(0xFFA0BEFF), spotColor = Color(0xFFA0BEFF)) else Modifier)
-                    .background(if (moving) Color(0xFFE5A00D) else if (fill) colors.focus else colors.cell, if (style.boxed) BOX else PILL)
-                    .then(if (f && style.sky) Modifier.background(ink.copy(alpha = 0.25f)) else if (f && !fill) Modifier.border(1.5.dp, colors.focus, if (style.boxed) BOX else PILL) else Modifier)
+                    .background(if (moving) Color(0xFFE5A00D) else if (onAir) ON_AIR else if (fill) colors.focus else colors.cell, shape)
+                    .then(when {
+                        onAir -> Modifier.border(if (f) 2.5.dp else 1.dp, if (f) colors.focus else ON_AIR_EDGE, shape)
+                        f && style.sky -> Modifier.background(ink.copy(alpha = 0.25f))
+                        f && !fill -> Modifier.border(1.5.dp, colors.focus, shape)
+                        else -> Modifier
+                    })
                     .padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val fg = if (moving) onInk else if (fill) colors.onFocus else ink
+                val fg = if (moving) onInk else if (onAir) Color.White else if (fill) colors.onFocus else ink
+                val weight = if (onAir) FontWeight.Bold else style.font
                 // The focused row scrolls a name too long for its box (issue #5); multi-line names wrap instead.
                 val marquee = f && style.lines == 1 && android.os.Build.VERSION.SDK_INT >= 29 // see Modifier.marquee
                 val number = (ch.customNumber ?: ch.number)?.takeIf { dev.blune.tellie.ui.LocalShowNumbers.current }
-                val nameText = @Composable { Text(name, fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = style.font, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                val nameText = @Composable { Text(name, fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = weight, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (logo != null && display == dev.blune.tellie.data.settings.GuideChannelDisplay.BOTH) {
                     // Logo in a fixed box, then the name (marquee when focused, as the plain name).
-                    if (style.numberFirst) number?.let { Text("$it  ", fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = style.font, color = fg) }
+                    if (style.numberFirst) number?.let { Text("$it  ", fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = weight, color = fg) }
                     Box(Modifier.fillMaxHeight().padding(vertical = 3.dp).aspectRatio(1.6f), contentAlignment = Alignment.Center) {
                         dev.blune.tellie.ui.ChannelLogo(ch, logo, Modifier.fillMaxSize(), fallback = {})
                     }
-                    Text(name, fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = style.font, color = fg, maxLines = style.lines,
+                    if (onAir) PlayMark(Modifier.padding(start = 6.dp))
+                    Text(name, fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = weight, color = fg, maxLines = style.lines,
                         overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 6.dp).then(if (marquee) Modifier.marquee(MARQUEE_TIMES) else Modifier))
                     if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
                     if (!style.numberFirst) number?.let { Text("  $it", fontSize = style.sp(12f), color = fg.copy(alpha = .85f)) }
                 } else if (logo != null) {
-                    if (style.numberFirst) number?.let { Text("$it  ", fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = style.font, color = fg) }
+                    if (style.numberFirst) number?.let { Text("$it  ", fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = weight, color = fg) }
+                    if (onAir) PlayMark(Modifier.padding(end = 5.dp))
                     Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp), contentAlignment = Alignment.CenterStart) {
                         dev.blune.tellie.ui.ChannelLogo(ch, logo, Modifier.fillMaxSize(), fallback = nameText)
                     }
                     if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
                     if (!style.numberFirst) number?.let { Text("  $it", fontSize = style.sp(12f), color = fg.copy(alpha = .85f)) }
                 } else if (style.numberFirst) {
-                    Text(listOfNotNull(number, name).joinToString("  "), fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = style.font, color = fg, maxLines = style.lines,
+                    if (onAir) PlayMark(Modifier.padding(end = 5.dp))
+                    Text(listOfNotNull(number, name).joinToString("  "), fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = weight, color = fg, maxLines = style.lines,
                         overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).then(if (marquee) Modifier.marquee(MARQUEE_TIMES) else Modifier))
                     if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
                 } else {
                     // Name and clock fill the box up to the number; a weighted spacer beside the name capped it at half the box.
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = style.font, color = fg, maxLines = style.lines,
+                        if (onAir) PlayMark(Modifier.padding(end = 5.dp))
+                        Text(name, fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = weight, color = fg, maxLines = style.lines,
                             overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).then(if (marquee) Modifier.marquee(MARQUEE_TIMES) else Modifier))
                         if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
                     }
@@ -493,9 +502,13 @@ private fun GuideRow(
             if (progs.none { it.stop > windowStart && it.start < end }) {
                 // Shaped and spaced like a programme cell of this style.
                 Box(Modifier.width(style.dpPerMin * style.windowMin - when { style.boxed -> 3.dp; style.roundedCells -> 2.dp; else -> 0.dp })
-                    .fillMaxHeight().background(colors.cellDim, when { style.boxed -> BOX; style.roundedCells -> CELL; else -> RectangleShape }),
+                    .fillMaxHeight().background(if (playing) ON_AIR else if (isFocused) colors.cursor else guideCellFill(colors, past = false), when { style.boxed -> BOX; style.roundedCells -> CELL; else -> RectangleShape })
+                    .then(if (isFocused) Modifier.border(1.dp, FOCUS_BORDER, if (style.roundedCells) CELL else RectangleShape) else Modifier),
                     contentAlignment = Alignment.CenterStart) {
-                    Text(if (progs.isEmpty()) stringResource(R.string.live_no_guide_info) else "", fontSize = style.sp(12f), color = colors.muted, modifier = Modifier.padding(horizontal = 10.dp))
+                    Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (playing) PlayMark(Modifier.padding(end = 5.dp))
+                        Text(if (progs.isEmpty()) stringResource(R.string.live_no_guide_info) else "", fontSize = style.sp(12f), color = if (playing) Color.White else colors.muted)
+                    }
                 }
             }
             val cellInk = ink
@@ -509,20 +522,28 @@ private fun GuideRow(
                 val isNow = p.start <= now && now < p.stop
                 val past = p.stop <= now
                 val focusedNow = isFocused && p.start <= at && at < p.stop // the highlighted programme (now, or Right's pick)
+                val onAir = playing && isNow // what is being watched this minute
+                val gap = when { style.boxed -> 3.dp; style.roundedCells -> 2.dp; else -> 0.dp }
+                val playMark = onAir && style.dpPerMin * span.lengthMin > 42.dp
                 val cell = when {
+                    onAir -> {
+                        val shape = if (style.boxed) BOX else if (style.roundedCells) CELL else RectangleShape
+                        Modifier.width(style.dpPerMin * span.lengthMin - gap).background(ON_AIR, shape)
+                            .border(if (focusedNow) 2.dp else 1.dp, if (focusedNow) FOCUS_BORDER else ON_AIR_EDGE, shape)
+                    }
                     // Boxed: separate opaque boxes with a small gap (spec §6A.4).
                     style.boxed -> Modifier.width(style.dpPerMin * span.lengthMin - 3.dp)
-                        .background(if (focusedNow) style.focusedProgramme else colors.cell, BOX)
+                        .background(if (focusedNow) style.focusedProgramme.takeOrElse { colors.cursor } else colors.cell, BOX)
                     // Flat cells: rounded with a small gap (Glass, Liquid) or touching (Xcube).
                     focusedNow -> Modifier.width(style.dpPerMin * span.lengthMin - if (style.roundedCells) 2.dp else 0.dp)
-                        .background(style.focusedProgramme, if (style.roundedCells) CELL else RectangleShape)
+                        .background(style.focusedProgramme.takeOrElse { colors.cursor }, if (style.roundedCells) CELL else RectangleShape)
                         .border(1.dp, FOCUS_BORDER, if (style.roundedCells) CELL else RectangleShape)
                     // Glass/Liquid: the theme's cell colour plus a faint edge, so boxes stay distinct on the lighter right of the background.
                     style.roundedCells -> Modifier.width(style.dpPerMin * span.lengthMin - 2.dp)
-                        .background(colors.cellDim.copy(alpha = if (past) .19f else .35f), CELL)
+                        .background(guideCellFill(colors, past), CELL)
                         .border(1.dp, ink.copy(alpha = if (past) .08f else .16f), CELL)
                     else -> Modifier.width(style.dpPerMin * span.lengthMin)
-                        .background(colors.cellDim.copy(alpha = if (past) .19f else .35f), RectangleShape)
+                        .background(guideCellFill(colors, past), RectangleShape)
                         .then(if (style.sky) Modifier.drawBehind { drawRect(cellInk.copy(alpha = 0.25f), Offset.Zero, Size(1.dp.toPx(), size.height)) } else Modifier)
                 }
                 val runsBefore = style.overflowArrows && from < windowStart
@@ -534,8 +555,8 @@ private fun GuideRow(
                     Modifier.offset(x = style.dpPerMin * span.offsetMin).fillMaxHeight().then(cell)
                         // Recording now: solid red. Part of it recorded: a lighter red. The focused cell keeps its own fill and gets a red edge instead.
                         .then(when {
-                            recMark == GuideMark.RECORDING && !focusedNow -> Modifier.background(REC_RED, redShape).border(2.dp, REC_RED_EDGE, redShape)
-                            recMark == GuideMark.PART && !focusedNow -> Modifier.background(REC_PART_RED, redShape).border(1.5.dp, REC_PART_EDGE, redShape)
+                            recMark == GuideMark.RECORDING && (!focusedNow || onAir) -> Modifier.background(REC_RED, redShape).border(2.dp, REC_RED_EDGE, redShape)
+                            recMark == GuideMark.PART && (!focusedNow || onAir) -> Modifier.background(REC_PART_RED, redShape).border(1.5.dp, REC_PART_EDGE, redShape)
                             recMark == GuideMark.RECORDING -> Modifier.border(2.dp, REC_RED_EDGE, redShape)
                             recMark == GuideMark.PART -> Modifier.border(1.5.dp, REC_PART_EDGE, redShape)
                             else -> Modifier
@@ -543,13 +564,14 @@ private fun GuideRow(
                         // Separator (flat) or ◀ ▶ overflow marks (boxed), drawn in the same pass: no extra nodes.
                         .drawBehind {
                             // How far through the programme on now we are (as Windows): the accent, faint, over the part already shown.
-                            if (isNow && !rec) {
+                            if (isNow && !rec && !onAir) {
                                 val cs = maxOf(from, windowStart); val ce = minOf(p.stop, end)
                                 val done = if (ce > cs) ((now - cs).toFloat() / (ce - cs)).coerceIn(0f, 1f) else 0f
                                 if (done > 0f) drawRect(colors.played.copy(alpha = 0.28f), Offset.Zero, Size(size.width * done, size.height))
                             }
                             if (!style.boxed && !style.roundedCells && p.stop <= end && size.width > 1.dp.toPx()) drawRect(cellInk.copy(alpha = 0.25f), Offset(size.width - 1.dp.toPx(), 0f), Size(1.dp.toPx(), size.height))
                             val a = 4.dp.toPx(); val mid = size.height / 2
+                            if (playMark) drawPlayMark(10.dp.toPx(), mid)
                             val mark = if (focusedNow) style.focusedProgrammeText.takeOrElse { cellInk } else cellInk
                             if (runsBefore) drawPath(Path().apply { moveTo(1f, mid); lineTo(1f + a, mid - a); lineTo(1f + a, mid + a); close() }, mark)
                             if (runsAfter) drawPath(Path().apply { val x = size.width - 1f; moveTo(x, mid); lineTo(x - a, mid - a); lineTo(x - a, mid + a); close() }, mark)
@@ -558,13 +580,31 @@ private fun GuideRow(
                         },
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(p.title, fontSize = style.sp(12.5f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = if (focusedNow) FontWeight.SemiBold else FontWeight.Normal,
-                        color = (if (focusedNow) style.focusedProgrammeText.takeOrElse { cellInk } else cellInk).copy(alpha = if (past && !focusedNow) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                    Text(p.title, fontSize = style.sp(12.5f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = if (focusedNow || onAir) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (onAir) Color.White else (if (focusedNow) style.focusedProgrammeText.takeOrElse { cellInk } else cellInk).copy(alpha = if (past && !focusedNow) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = if (playMark) 23.dp else 10.dp, end = 10.dp))
                 }
             }
         }
     }
 }
+
+/** A programme cell's fill, as Windows draws it: the theme's cell colour see-through, or solid on Black and White. */
+internal fun guideCellFill(colors: ThemeColors, past: Boolean): Color =
+    colors.cell.copy(alpha = (if (colors.solidCells) 1f else .35f) * if (past) .55f else 1f)
+
+// The channel being watched is filled green, the same in every theme, with a pale edge so it shows on the green one too.
+private val ON_AIR = Color(0xFF1E8E5A)
+private val ON_AIR_EDGE = Color(0x99FFFFFF)
+
+/** The small white "playing" triangle, its left point at [x]. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPlayMark(x: Float, mid: Float) {
+    val h = 5.dp.toPx()
+    drawPath(Path().apply { moveTo(x, mid - h); lineTo(x + 8.dp.toPx(), mid); lineTo(x, mid + h); close() }, Color.White)
+}
+
+@Composable
+private fun PlayMark(modifier: Modifier) =
+    androidx.compose.foundation.Canvas(modifier.then(Modifier.width(8.dp).height(10.dp))) { drawPlayMark(0f, size.height / 2) }
 
 private val REC_DOT = Color(0xFFE53935)
 private val REC_RED = Color(0xFFC62828)       // a recording that is running

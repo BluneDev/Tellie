@@ -315,7 +315,10 @@ class MainActivity : ComponentActivity() {
                         is Screen.Setup -> Box(Modifier.sportsBackground()) { ProviderFormScreen(app, settingsVm, top.editId) }
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
                             onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.group)
-                        Screen.Live -> LiveGuideScreen(live, nav, full, menuFocus, pingMs)
+                        // The small picture tapped: whatever it is showing goes full screen.
+                        Screen.Live -> LiveGuideScreen(live, nav, full, menuFocus, pingMs, onPreviewTap = {
+                            if (kept != null) kept.onFull() else if (live.previewing != null) guideToFull() else app.watchCatchUp()
+                        })
                         Screen.Home -> dev.blune.tellie.ui.HomeScreen(vod, live, sportsVm, nav, onOpen = { item ->
                             vod.setKind(item.kind); app.open(item) // Home stays underneath, so Back lands on it
                         }, onChannel = searchChannel, onGame = app::openMatch)

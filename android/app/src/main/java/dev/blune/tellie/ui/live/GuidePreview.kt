@@ -1,6 +1,7 @@
 package dev.blune.tellie.ui.live
 
 import dev.blune.tellie.ui.theme.ink
+import dev.blune.tellie.ui.onTouchTap
 import androidx.compose.ui.res.stringResource
 import dev.blune.tellie.R
 
@@ -83,7 +84,8 @@ enum class PreviewEdge { FADE, NONE, RIM }
 @Composable
 fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifier, edge: PreviewEdge = PreviewEdge.FADE,
             /** RIM on a flat page (TV Friend): its colour for the corners, so they don't show as a lighter square. */ flatBg: Color? = null,
-            /** The LIVE tag's distance from the top and right edges (the defaults suit the big Glass preview). */ liveTop: androidx.compose.ui.unit.Dp = 52.dp, liveEnd: androidx.compose.ui.unit.Dp = 45.dp) {
+            /** The LIVE tag's distance from the top and right edges (the defaults suit the big Glass preview). */ liveTop: androidx.compose.ui.unit.Dp = 52.dp, liveEnd: androidx.compose.ui.unit.Dp = 45.dp,
+            /** Touch: a tap on the picture goes back to full screen, as a click does on Windows. */ onTap: (() -> Unit)? = null) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val colors = LocalTheme.current.colors
     Box(modifier.size(530.dp, 300.dp).onGloballyPositioned { origin = it.positionInRoot() }) {
@@ -131,6 +133,7 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             }
             onDrawBehind { drawImage(left); drawImage(bottom) }
         })
+        if (visible && onTap != null) Box(Modifier.fillMaxSize().onTouchTap { onTap() })
         dev.blune.tellie.ui.vod.LocalKeptPicture.current?.let { dev.blune.tellie.ui.vod.KeptControls(it, Modifier.align(Alignment.TopEnd).padding(top = liveTop, end = liveEnd)) }
         // Not over catch-up (#140: it keeps playing here after Back).
         if (vm.previewingId.collectAsState().value != null && vm.settings.collectAsState().value.showLiveBadge) Row(

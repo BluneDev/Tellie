@@ -51,7 +51,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 
 @Composable
-fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (ChannelEntity) -> Unit, menuFocus: androidx.compose.ui.focus.FocusRequester, pingMs: Int? = null) {
+fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (ChannelEntity) -> Unit, menuFocus: androidx.compose.ui.focus.FocusRequester, pingMs: Int? = null, onPreviewTap: () -> Unit = {}) {
     val state = rememberGuideState(vm)
     androidx.compose.runtime.LaunchedEffect(vm.openRail) { if (vm.openRail) { vm.openRail = false; state.railOpen = true } }
     val rail by vm.rail.collectAsState()
@@ -87,7 +87,7 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         val filmKept = dev.blune.tellie.ui.vod.LocalKeptPicture.current != null
         var hadFilm by remember { mutableStateOf(filmKept) }
         LaunchedEffect(filmKept) { if (hadFilm && !filmKept && vm.player.playingUrl.value == null) state.previewing = false; hadFilm = filmKept }
-        Preview(vm, visible = state.previewing, screen = screen,
+        Preview(vm, visible = state.previewing, screen = screen, onTap = onPreviewTap,
             edge = if (boxed) PreviewEdge.RIM else PreviewEdge.FADE, // rounded like the rest of the glass themes
             // Boxed: a smaller framed preview clear of the description panel; top and height match the hero panel,
             // so the nav pill never overlaps it. Fade: full corner preview, shrunk with the header.

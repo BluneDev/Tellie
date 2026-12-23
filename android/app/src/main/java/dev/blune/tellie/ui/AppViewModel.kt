@@ -188,6 +188,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The small picture's Full screen. */
     fun watchKept() { keptVod.value?.takeIf { keptShowing }?.let { playFullScreen(it.title, live = false, kept = it.kind) } }
 
+    /** The catch-up programme left playing in the guide's small picture: its link and title. */
+    private var keptCatchUp: Pair<String, String>? = null
+
+    /** The guide's small picture tapped while catch-up plays in it. */
+    fun watchCatchUp() { keptCatchUp?.takeIf { it.first == player.playingUrl.value }?.let { playFullScreen(it.second, live = false) } }
+
     /** The small picture's Stop. */
     fun stopKept() { if (keptShowing) player.stop(); keptVod.value = null }
 
@@ -307,6 +313,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (top is Screen.Player && !top.live && !keepCatchUp && !keep) player.stop()
+        if (keepCatchUp) keptCatchUp = player.playingUrl.value?.let { it to (top as Screen.Player).title }
         stack.value = stack.value.dropLast(1)
         // Search has no small picture.
         if (top is Screen.Detail && stack.value.last() == Screen.Search && keptShowing) stopKept()
