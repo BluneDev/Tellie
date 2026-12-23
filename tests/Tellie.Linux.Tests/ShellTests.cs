@@ -1013,6 +1013,10 @@ public class KeepPlayingTests
         Assert.Equal("The Long Film", playback.Current?.Title);
         Assert.NotNull(window.StopButton);
         Assert.True(window.StopButton!.IsVisible);
+        // One dark pill holds the way back and the stop, as on the Live picture.
+        var pair = Assert.IsType<StackPanel>(window.StopButton.Parent);
+        Assert.Equal(2, pair.Children.OfType<Button>().Count());
+        Assert.IsType<Border>(pair.Parent);
         var movies = Assert.IsType<VodScreen>(window.CurrentPage);
         Assert.True(movies.PreviewShown); // and the picture is top right on the page
         Assert.False(movies.PreviewBadgeShown); // the menu has the stop here, so the picture has no second one

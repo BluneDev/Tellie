@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly Image _logo = new() { Height = 24, Width = 24, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _navClock = Tv.Text("", 12);
     private Button? _home, _watching, _stopWatching;
+    private Border? _watchingPill; // the dark pill the two sit in, like the one on the Live picture
     private TextBlock? _watchingText;
     private Ellipse? _watchingDot;
     private VideoImage? _video;
@@ -151,19 +152,30 @@ public partial class MainWindow : Window
         _watchingText = Tv.Text("LIVE", side ? 9 : 11, FontWeight.Bold);
         _watching = Tv.Button("tab", Tv.Row(_watchingDot, _watchingText), BackToPlaying);
         _watching.CornerRadius = new CornerRadius(10);
-        _watching.Padding = new Thickness(10, 5);
-        _watching.Margin = side ? new Thickness(7, 10, 7, 0) : new Thickness(12, 0, 0, 0);
-        _watching.VerticalAlignment = VerticalAlignment.Center;
-        _watching.Classes.Add("washfaint");
-        Nav.Children.Add(_watching);
-        _stopWatching = Tv.Button("tab", Tv.Icon(Icons.Stop, side ? 9 : 10), StopWatching);
+        _watching.Padding = new Thickness(10, 5, 8, 5);
+        _watching.Margin = new Thickness(0);
+        _watching.Background = Brushes.Transparent;
+        _watching.Foreground = _watchingText.Foreground = Brushes.White;
+        var stopIcon = Tv.Icon(Icons.Stop, side ? 9 : 10);
+        stopIcon.Opacity = 0.75;
+        _stopWatching = Tv.Button("tab", stopIcon, StopWatching);
         ToolTip.SetTip(_stopWatching, "Stop");
         _stopWatching.CornerRadius = new CornerRadius(10);
-        _stopWatching.Padding = new Thickness(8, 6);
-        _stopWatching.Margin = side ? new Thickness(7, 4, 7, 0) : new Thickness(4, 0, 0, 0);
-        _stopWatching.VerticalAlignment = VerticalAlignment.Center;
-        _stopWatching.Classes.Add("washfaint");
-        Nav.Children.Add(_stopWatching);
+        _stopWatching.Padding = new Thickness(8, 5);
+        _stopWatching.Margin = new Thickness(0);
+        _stopWatching.Background = Brushes.Transparent;
+        _stopWatching.Foreground = Brushes.White;
+        // One above the other in the narrow side menu.
+        var pair = new StackPanel { Orientation = side ? Orientation.Vertical : Orientation.Horizontal };
+        pair.Children.Add(_watching);
+        pair.Children.Add(_stopWatching);
+        _watchingPill = new Border
+        {
+            Child = pair, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x59, 0, 0, 0)),
+            Margin = side ? new Thickness(7, 10, 7, 0) : new Thickness(12, 0, 0, 0),
+            HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+        };
+        Nav.Children.Add(_watchingPill);
         ShowWatching();
         if (wasFocused != null && _tabs.TryGetValue(wasFocused, out var again)) Tv.FocusLater(again);
     }
@@ -177,7 +189,7 @@ public partial class MainWindow : Window
         if (_watching == null || _stopWatching == null) return;
         var kind = CarryingOn;
         var show = kind != null && _vm.Selected?.Key != "live";
-        _watching.IsVisible = show;
+        _watchingPill!.IsVisible = _watching.IsVisible = show;
         _watchingText!.Text = kind switch { PlaybackKind.Movie => "MOVIE", PlaybackKind.Episode => "SERIES", _ => "LIVE" };
         _watchingDot!.IsVisible = kind == PlaybackKind.Live;
         ToolTip.SetTip(_watching, kind == PlaybackKind.Live ? "Back to live TV" : "Back to what is playing");
