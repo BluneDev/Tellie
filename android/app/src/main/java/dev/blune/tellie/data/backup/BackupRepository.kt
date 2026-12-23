@@ -30,7 +30,8 @@ class BackupResult(val applied: Int, val skipped: Int, val failed: List<String>)
  * [added]: new playlists' ids (they need a guide import); [failed]: playlists that couldn't be downloaded, with why;
  * [guideChanged]: something the guide matcher reads changed, so channels need rematching.
  */
-data class MirrorResult(val added: List<Long>, val failed: List<String>, val guideChanged: Boolean)
+/** [held]: the playlists here that the master has given, to hand back to the next [BackupRepository.mirror]. */
+data class MirrorResult(val added: List<Long>, val failed: List<String>, val guideChanged: Boolean, val held: Set<Long> = emptySet())
 
 class BackupRepository(
     private val db: AppDatabase,
@@ -158,12 +159,12 @@ class BackupRepository(
 
     /**
      * Sync follower: makes this box match [s]. Playlists already here keep their catalogue (no re-download); their
-     * favourites, groups and channel order are replaced, not merged; playlists [s] lacks are removed. A playlist that
-     * can't be downloaded here (e.g. a localhost address) is left out and named in [MirrorResult.failed]; the rest go on.
-     * Nothing is removed while one fails, or for a master with no playlists. A Windows or Linux master (keepSettings)
-     * never sends media servers, so this box's own stay.
+     * favourites, groups and channel order are replaced, not merged. A playlist that can't be downloaded here (e.g. a
+     * localhost address) is left out and named in [MirrorResult.failed]; the rest go on. Only a playlist the master gave
+     * ([came], null on the first copy) and [s] now lacks is removed: one added on this box stays. Nothing is removed
+     * while one fails, or for a master with no playlists.
      */
-    suspend fun mirror(s: dev.blune.tellie.data.sync.SyncSnapshot, onPlaylist: (BPlaylist) -> Unit = {}, onStage: (SyncStage) -> Unit = {}, onProgress: (String) -> Unit): MirrorResult {
+    suspend fun mirror(s: dev.blune.tellie.data.sync.SyncSnapshot, onPlaylist: (BPlaylist) -> Unit = {}, onStage: (SyncStage) -> Unit = {}, came: Set<Long>? = null, onProgress: (String) -> Unit): MirrorResult {
         val before = db.providerDao().ids().toSet()
         val failed = mutableListOf<String>()
         val guideBefore = guideInputs()
@@ -176,13 +177,14 @@ class BackupRepository(
                 failed += "${b.name} (${e.message ?: e::class.simpleName})"; null
             }
         }.toMap()
-        val keep = ids.values
-        // The playlist in use here is going: switch to the master's (else remove() would pick the first by name).
-        if (wasActive !in keep) s.active?.let(ids::get)?.let { providers.setActive(it) }
-        if (failed.isEmpty() && s.backup.playlists.isNotEmpty())
-            db.providerDao().all().filter { it.id !in keep && !(s.keepSettings && it.type.mediaServer) }.forEach { providers.remove(it.id) }
+        val keep = ids.values.toSet()
+        val gone = if (failed.isEmpty() && s.backup.playlists.isNotEmpty()) came.orEmpty().filter { it !in keep && it in before } else emptyList()
+        // A first copy shows the master's choice; so does losing the playlist in use (else remove() would pick the first by name).
+        if (wasActive !in keep && (came == null || wasActive in gone)) s.active?.let(ids::get)?.let { providers.setActive(it) }
+        gone.forEach { providers.remove(it) }
         if (!s.keepSettings) restoreSettings(s.backup.settings)
-        return MirrorResult(keep.filter { it !in before }, failed, guideInputs() != guideBefore)
+        val there = db.providerDao().ids().toSet()
+        return MirrorResult(keep.filter { it !in before }, failed, guideInputs() != guideBefore, came.orEmpty().filter { it in there }.toSet() + keep)
     }
 
     /** What EpgMatcher.rematch reads besides the catalogue: each playlist's guide sources and the guide settings. */

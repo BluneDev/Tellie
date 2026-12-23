@@ -267,7 +267,7 @@ public sealed class SettingsScreen : Panel, ITvPage
     {
         var sync = _services.GetRequiredService<SyncService>();
         Heading("Sync with other boxes");
-        Note("Keep your playlists, categories, favourites, groups and watch progress the same on every box on this network, including the Tellie app on Android TV. One box is the master; the others follow it. A follower is a copy of the master: what you change, hide or remove on the master is changed there too. Settings, your PIN and recordings stay on each box.");
+        Note("Keep your playlists, categories, favourites, groups and watch progress the same on every box on this network, including the Tellie app on Android TV. One box is the master; the others follow it. A follower copies the master: what you change, hide or remove on the master is changed there too, and playlists added on a follower stay its own. Settings, your PIN and recordings stay on each box.");
         Choice("This Box Is", "Off, the master others copy from, or a follower that copies from one",
             new[] { ("Off", SyncRole.Off), ("Master", SyncRole.Master), ("Follower", SyncRole.Follower) }, sync.Role, r => sync.SetRole(r));
         if (sync.Status.Length > 0) Note(sync.Status);
@@ -290,7 +290,7 @@ public sealed class SettingsScreen : Panel, ITvPage
         else if (state.Role == SyncRole.Follower)
         {
             Heading("Take lists from");
-            if (state.Masters.Count > 0) Note("Lists come from " + string.Join(" and ", state.Masters.Select(m => m.Name)) + "; change them there. Changes made on this computer are replaced.");
+            if (state.Masters.Count > 0) Note("Lists come from " + string.Join(" and ", state.Masters.Select(m => m.Name)) + "; change those there. Changes made to them on this computer are replaced.");
             foreach (var m in state.Masters)
             {
                 var last = m.LastSyncUtc == 0 ? "not yet" : DateTimeOffset.FromUnixTimeSeconds(m.LastSyncUtc).ToLocalTime().ToString("g");
@@ -300,7 +300,7 @@ public sealed class SettingsScreen : Panel, ITvPage
             Heading("Boxes found on the network");
             var paired = state.Masters.Select(m => m.ServiceName).ToHashSet();
             var found = sync.Found.Where(f => !paired.Contains(f.ServiceName)).ToList();
-            Note("Pairing replaces this computer's playlists, hidden channels and favourites with the master's. Playlists the master does not have are removed.");
+            Note("Pairing brings the master's playlists to this computer. Where both have a playlist, its hidden channels and favourites become the master's. Your other playlists stay.");
             if (found.Count == 0) Note("Looking… Make sure the other box is set to Master on the same network.");
             foreach (var f in found)
                 Row("Pair with " + f.DisplayName, "Asks it to show a code, then you type the code here", null, () => _ = sync.PairAsync(f, () => Dialogs.Prompt("Pair with " + f.DisplayName, "Type the six-digit code shown on " + f.DisplayName, "", ok: "Pair")), "pair:" + f.ServiceName);

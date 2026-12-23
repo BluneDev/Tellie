@@ -147,7 +147,7 @@
     <string name="set_b_paired">Associato a %1$s</string>
     <string name="set_b_wrong_code">Codice errato o scaduto: scegli di nuovo il box</string>
     <string name="set_b_lists_from">Le liste arrivano da %1$s; modificale lì</string>
-    <string name="set_b_pair_replaces">L’abbinamento sostituisce liste, canali nascosti e preferiti di questo dispositivo con quelli del principale. Le liste che il principale non ha vengono rimosse.</string>
+    <string name="set_b_pair_replaces">L’abbinamento porta le liste del principale su questo dispositivo. Nelle liste presenti su entrambi, canali nascosti e preferiti diventano quelli del principale. Le altre tue liste restano.</string>
     <string name="set_b_sync_now">Sincronizza ora</string>
     <string name="set_b_sync_now_expl">Copia ora playlist e impostazioni del master</string>
     <string name="set_b_forget_master">Dimentica master</string>

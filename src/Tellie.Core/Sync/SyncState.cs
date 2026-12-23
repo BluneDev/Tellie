@@ -18,6 +18,8 @@ public sealed class PairedMaster
     public long LastSyncUtc { get; set; }
     /// <summary>Which way of applying the lists this box last used.</summary>
     public int Rev { get; set; }
+    /// <summary>The playlists here that this master gave: only these go when it no longer has them. Null until first noted.</summary>
+    public List<long>? Playlists { get; set; }
     /// <summary>Watch history: up to when this box has sent its own, by its own clock, and the master's clock at its last answer.</summary>
     public long HistorySent { get; set; }
     public long HistorySince { get; set; }

@@ -147,7 +147,7 @@
     <string name="set_b_paired">Gekoppelt mit %1$s</string>
     <string name="set_b_wrong_code">Falscher oder abgelaufener Code: Box erneut wählen</string>
     <string name="set_b_lists_from">Die Listen kommen von %1$s; ändere sie dort</string>
-    <string name="set_b_pair_replaces">Beim Koppeln werden Wiedergabelisten, ausgeblendete Sender und Favoriten dieses Geräts durch die des Hauptgeräts ersetzt. Listen, die das Hauptgerät nicht hat, werden entfernt.</string>
+    <string name="set_b_pair_replaces">Beim Koppeln kommen die Wiedergabelisten des Hauptgeräts auf dieses Gerät. Bei Listen, die beide haben, gelten die ausgeblendeten Sender und Favoriten des Hauptgeräts. Deine anderen Listen bleiben.</string>
     <string name="set_b_sync_now">Jetzt synchronisieren</string>
     <string name="set_b_sync_now_expl">Playlists und Einstellungen des Masters jetzt kopieren</string>
     <string name="set_b_forget_master">Master vergessen</string>

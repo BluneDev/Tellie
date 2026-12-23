@@ -63,7 +63,7 @@ import dev.blune.tellie.ui.clockTime
  * bar and small icon buttons (Settings, TV guide, Restart) set apart by a line. Play/pause only with live pause on (#79): without its buffer the provider drops a paused stream (~50 s).
  */
 @Composable
-fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) -> Unit, onMenuOpen: (Boolean) -> Unit = {}) {
+fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) -> Unit, onClose: () -> Unit, onMenuOpen: (Boolean) -> Unit = {}) {
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
     val focused by vm.focused.collectAsState()
@@ -162,7 +162,7 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
                 // Only a small cog (user, 26 Nov): subtitles, aspect, record, catch-up, favourites. The guide is Back; Restart is in Catch up.
                 item(key = "settings") { OverlayCog(stringResource(R.string.live_overlay_settings), if (shift == null) Modifier.focusRequester(guideFocus) else Modifier, onClick = settingsMenu) }
                 // The football: scores and the league table over the picture (Blue on the remote does the same).
-                item(key = "scoreboard") { OverlayCog(stringResource(R.string.live_overlay_scoreboard), icon = R.drawable.ic_tab_sports) { vm.toggleScoreboard() } }
+                item(key = "scoreboard") { ScoreboardCog(toggle = vm::toggleScoreboard, close = onClose) }
                 // Live pause (#79): OK, OK pauses.
                 if (shift != null) {
                     val (paused, behind) = shift
@@ -234,6 +234,12 @@ private fun OverlayCog(label: String, modifier: Modifier = Modifier, icon: Int =
                 tint = if (f) LocalTheme.current.colors.onFocus else Color.White, modifier = Modifier.size(26.dp))
         }
     }
+}
+
+/** The football button. It closes the bar too: the panel stays hidden while the bar is open. */
+@Composable
+internal fun ScoreboardCog(toggle: () -> Unit, close: () -> Unit) {
+    OverlayCog(stringResource(R.string.live_overlay_scoreboard), icon = R.drawable.ic_tab_sports) { toggle(); close() }
 }
 
 /** Rewind / fast-forward: OK as the remote's key (held = 2x, pressed = 2x, 3x, 4x); its speed under the icon. A tap = a press. */

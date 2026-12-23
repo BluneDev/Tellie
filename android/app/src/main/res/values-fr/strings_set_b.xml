@@ -147,7 +147,7 @@
     <string name="set_b_paired">Associé à %1$s</string>
     <string name="set_b_wrong_code">Code incorrect ou expiré : choisissez de nouveau le boîtier</string>
     <string name="set_b_lists_from">Les listes viennent de %1$s ; modifiez-les là-bas</string>
-    <string name="set_b_pair_replaces">L’association remplace les listes, les chaînes masquées et les favoris de cet appareil par ceux du principal. Les listes absentes du principal sont supprimées.</string>
+    <string name="set_b_pair_replaces">L’association apporte les listes du principal sur cet appareil. Pour les listes présentes sur les deux, les chaînes masquées et les favoris deviennent ceux du principal. Vos autres listes restent.</string>
     <string name="set_b_sync_now">Synchroniser maintenant</string>
     <string name="set_b_sync_now_expl">Copier maintenant les playlists et réglages du maître</string>
     <string name="set_b_forget_master">Oublier le maître</string>

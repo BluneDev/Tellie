@@ -308,7 +308,7 @@ class BackupTest {
         b.settings.update { it.copy(backupFolder = "/x", lastLiveChannelId = 7) }
         val synced = b.db.providerDao().get(q)!!.lastSync
 
-        b.backup.mirror(wire) {}
+        b.backup.mirror(wire, came = setOf(q, gone)) {} // both came from the master before
 
         assertEquals(listOf(q), b.db.providerDao().all().map { it.id })
         assertEquals("s3cret-pw", b.db.providerDao().get(q)!!.password)
@@ -446,11 +446,31 @@ class BackupTest {
         val snap = a.backup.syncSnapshot()
         val b = env()
         val jellyfin = b.providers.add(xtream().copy(name = "My server", type = ProviderType.JELLYFIN, url = "http://j"))
-        b.backup.mirror(snap.copy(keepSettings = true)) {}
+        val first = b.backup.mirror(snap.copy(keepSettings = true)) {}
         assertTrue(b.db.providerDao().get(jellyfin) != null)
-        // An Android master does send them, so one it lacks goes.
-        b.backup.mirror(snap) {}
-        assertTrue(b.db.providerDao().get(jellyfin) == null)
+        b.backup.mirror(snap, came = first.held) {}
+        assertTrue(b.db.providerDao().get(jellyfin) != null)
+    }
+
+    /** Only what the master gave goes when the master drops it: a playlist added on the follower is the follower's. */
+    @Test fun mirrorKeepsThePlaylistsTheFollowerAddedItself() = runTest {
+        val a = env()
+        a.customise()
+        val snap = a.backup.syncSnapshot()
+        val main = snap.backup.playlists.single()
+        val two = snap.copy(backup = snap.backup.copy(playlists = listOf(main, main.copy(name = "Second", url = "http://second"))), logins = snap.logins + snap.logins, active = 0)
+        val b = env()
+        val before = b.providers.add(xtream().copy(name = "Before pairing", url = "http://before")).also { b.providers.setActive(it) }
+        val first = b.backup.mirror(two) {}
+        assertEquals("Main", b.db.providerDao().get(b.providers.activeProviderId.first()!!)!!.name) // pairing shows the master's
+        val since = b.providers.add(xtream().copy(name = "Added since", url = "http://since")).also { b.providers.setActive(it) }
+
+        val next = b.backup.mirror(snap, came = first.held) {} // "Second" is gone from the master
+
+        assertEquals(listOf("Added since", "Before pairing", "Main"), b.db.providerDao().all().map { it.name }.sorted())
+        assertEquals(since, b.providers.activeProviderId.first()) // still watching your own
+        assertEquals(listOf("Main"), next.held.map { b.db.providerDao().get(it)!!.name })
+        assertTrue(b.db.providerDao().get(before) != null)
     }
 
     @Test fun mirrorKeepsAPlaylistItCouldNotUpdate() = runTest {

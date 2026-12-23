@@ -147,7 +147,7 @@
     <string name="set_b_paired">Emparejado con %1$s</string>
     <string name="set_b_wrong_code">Código incorrecto o caducado: elige el equipo de nuevo</string>
     <string name="set_b_lists_from">Las listas vienen de %1$s; cámbialas allí</string>
-    <string name="set_b_pair_replaces">Al vincular, las listas, los canales ocultos y los favoritos de este dispositivo se sustituyen por los del principal. Las listas que el principal no tiene se eliminan.</string>
+    <string name="set_b_pair_replaces">Al vincular, las listas del principal llegan a este dispositivo. En las listas que tengan ambos, los canales ocultos y los favoritos pasan a ser los del principal. Tus otras listas se quedan.</string>
     <string name="set_b_sync_now">Sincronizar ahora</string>
     <string name="set_b_sync_now_expl">Copia ahora las listas y los ajustes del maestro</string>
     <string name="set_b_forget_master">Olvidar maestro</string>

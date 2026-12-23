@@ -118,7 +118,7 @@ remove them too.
 - **Channel merging:** duplicate channels become one, with automatic fail-over
 - **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and a trial side-menu look
 - **Backup and restore:** your PIN is never included, and your logins only if you turn on Include Logins (the file then holds your passwords in readable form). "Save a Backup for Android TV" writes a file the Android app restores, and the Windows app restores a backup made by the Android app
-- **Sync:** keep playlists, categories, favourites, groups and watch progress the same on every Tellie box on your network, Windows or Android TV. One box is the master and shows a pairing code (an Android phone can also scan a QR code on the master instead of picking it from the list); the others follow it and are kept as copies of it: what you hide or remove on the master goes from them too. Settings, PIN and recordings stay on each box. New, and not yet tried between real devices
+- **Sync:** keep playlists, categories, favourites, groups and watch progress the same on every Tellie box on your network, Windows or Android TV. One box is the master and shows a pairing code (an Android phone can also scan a QR code on the master instead of picking it from the list); the others follow it and are kept as copies of it: what you hide or remove on the master goes from them too. Playlists added on a follower stay its own. Settings, PIN and recordings stay on each box. New, and not yet tried between real devices
 
 **Not done:** Plex/Stremio/SMB sources, Multi-Watch, DRM channels. Jellyfin, Emby and Stalker portals are in, but have only been tested against test servers, not a real one yet.
 

@@ -92,10 +92,64 @@ public class SyncMirrorTests
     {
         var (sync, f) = Make();
         using var _ = f;
-        await sync.ApplyAsync(Snapshot(List("First"), List("Second")), default);
-        await f.AddProvider("Mine only", ProviderType.Jellyfin); // the main box never sends these, so they stay
-        await sync.ApplyAsync(Snapshot(List("First")), default);
-        Assert.Equal(new[] { "First", "Mine only" }, (await f.Providers.ListAsync()).Select(p => p.Name).OrderBy(n => n));
+        var came = new HashSet<long>(); // what the main box gave
+        await sync.ApplyAsync(Snapshot(List("First"), List("Second")), default, came: came);
+        await sync.ApplyAsync(Snapshot(List("First")), default, came: came);
+        var left = Assert.Single(await f.Providers.ListAsync());
+        Assert.Equal("First", left.Name);
+        Assert.Equal(new[] { left.Id }, came);
+    }
+
+    [Fact]
+    public async Task A_playlist_added_on_the_follower_stays()
+    {
+        var (sync, f) = Make();
+        using var _ = f;
+        var came = new HashSet<long>();
+        await f.AddProvider("Before pairing");
+        await sync.ApplyAsync(Snapshot(List("First"), List("Second")), default, came: came);
+        await f.AddProvider("Added since");
+        await f.AddProvider("A server", ProviderType.Jellyfin);
+        await sync.ApplyAsync(Snapshot(List("First")), default, came: came);
+        Assert.Equal(new[] { "A server", "Added since", "Before pairing", "First" }, (await f.Providers.ListAsync()).Select(p => p.Name).OrderBy(n => n));
+    }
+
+    private sealed class NetOrBox : DelegatingHandler
+    {
+        private readonly HttpMessageInvoker _lists = new(new Net());
+        public NetOrBox() : base(new HttpClientHandler()) { }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) =>
+            r.RequestUri!.Host == "127.0.0.1" ? base.SendAsync(r, ct) : _lists.SendAsync(r, ct);
+    }
+
+    [Fact]
+    public async Task The_follower_remembers_what_the_main_box_gave_between_syncs_and_pairing_again()
+    {
+        using var main = new Fixture();
+        foreach (var name in new[] { "First", "Second" })
+            await main.Providers.SaveAsync(new Provider { Name = name, Type = ProviderType.M3u, Url = $"http://{name.ToLowerInvariant()}.example/list.m3u" });
+        var sends = new[] { "First", "Second" };
+        var keys = new Dictionary<string, byte[]>();
+        using var server = new SyncServer(id => keys.GetValueOrDefault(id), (id, key, _) => keys[id] = key, async ct =>
+        {
+            var file = await new BackupService(main.Db, main.Providers, main.Settings).BuildAsync((await main.Providers.ListAsync(ct)).Where(p => sends.Contains(p.Name)).ToList(), ct, forAndroid: true);
+            return SyncConverter.ToAndroid(file, new (string?, string?)[sends.Length]).Encode();
+        });
+        server.Start();
+        var state = new SyncStateFile(Path.Combine(Path.GetTempPath(), "tellie-sync-" + Guid.NewGuid().ToString("N")), new Tellie.Core.Security.NullProtector());
+        state.Update(s => s.Role = SyncRole.Follower);
+        var (sync, f) = Make(state, new HttpClient(new NetOrBox()));
+        using var _ = f;
+        var at = $"127.0.0.1:{server.Port}";
+
+        Assert.True(await sync.PairByAddressAsync(at, () => server.Pairing!.Code));
+        await f.AddProvider("Added here");
+        Assert.True(await sync.PairByAddressAsync(at, () => server.Pairing!.Code)); // pairing again forgets nothing
+        sends = new[] { "First" };
+        await sync.PullAsync("address:" + at);
+
+        Assert.Equal(new[] { "Added here", "First" }, (await f.Providers.ListAsync()).Select(p => p.Name).OrderBy(n => n));
+        Assert.Single(state.Load().Masters.Single().Playlists!);
     }
 
     [Fact]

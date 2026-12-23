@@ -147,7 +147,7 @@
     <string name="set_b_paired">Paired with %1$s</string>
     <string name="set_b_wrong_code">Wrong or expired code: choose the box again</string>
     <string name="set_b_lists_from">Lists come from %1$s; change them there</string>
-    <string name="set_b_pair_replaces">Pairing replaces this box\'s playlists, hidden channels and favourites with the master\'s. Playlists the master doesn\'t have are removed.</string>
+    <string name="set_b_pair_replaces">Pairing brings the master\'s playlists to this box. Where both have a playlist, its hidden channels and favourites become the master\'s. Your other playlists stay.</string>
     <string name="set_b_sync_now">Sync Now</string>
     <string name="set_b_sync_now_expl">Copy the master\'s playlists and settings now</string>
     <string name="set_b_forget_master">Forget Master</string>

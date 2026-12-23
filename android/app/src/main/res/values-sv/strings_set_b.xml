@@ -147,7 +147,7 @@
     <string name="set_b_paired">Ihopparad med %1$s</string>
     <string name="set_b_wrong_code">Fel eller utgången kod: välj boxen igen</string>
     <string name="set_b_lists_from">Listorna kommer från %1$s; ändra dem där</string>
-    <string name="set_b_pair_replaces">Parkopplingen ersätter den här enhetens spellistor, dolda kanaler och favoriter med huvudenhetens. Listor som huvudenheten inte har tas bort.</string>
+    <string name="set_b_pair_replaces">Parkopplingen hämtar huvudenhetens spellistor till den här enheten. För listor som båda har gäller huvudenhetens dolda kanaler och favoriter. Dina andra listor finns kvar.</string>
     <string name="set_b_sync_now">Synka nu</string>
     <string name="set_b_sync_now_expl">Kopiera huvudboxens spellistor och inställningar nu</string>
     <string name="set_b_forget_master">Glöm huvudboxen</string>

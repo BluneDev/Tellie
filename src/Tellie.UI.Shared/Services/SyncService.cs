@@ -265,8 +265,10 @@ public sealed class SyncService : IDisposable
             var (id, key) = await _client.PairAsync(master, code, DeviceName, ct);
             _file.Update(s =>
             {
+                // Pairing again with the same master must not forget what it gave; another master starts afresh.
+                var gave = s.Masters.FirstOrDefault(m => m.ServiceName == serviceName || m.Name == name)?.Playlists;
                 s.Masters.Clear(); // a box copies one master
-                s.Masters.Add(new PairedMaster { ServiceName = serviceName, Name = name, FollowerId = id, Key = SyncProtocol.ToHex(key), Address = address });
+                s.Masters.Add(new PairedMaster { ServiceName = serviceName, Name = name, FollowerId = id, Key = SyncProtocol.ToHex(key), Address = address, Playlists = gave });
             });
             Say($"Paired with {name}. Taking its lists…");
             await PullAsync(serviceName, ct);
@@ -301,14 +303,16 @@ public sealed class SyncService : IDisposable
 
             // Asked for by hand, or first run of a version that applies lists differently: take everything again.
             var repair = m.Rev < ApplyRevision;
-            var (snap, hash) = await _client.PullAsync(at, m.FollowerId, SyncProtocol.FromHex(m.Key), repair || !quiet ? null : m.Hash, ct);
+            // With nothing noted yet, take the lists even if unchanged, so that what this master gave gets noted.
+            var (snap, hash) = await _client.PullAsync(at, m.FollowerId, SyncProtocol.FromHex(m.Key), repair || !quiet || m.Playlists == null ? null : m.Hash, ct);
             if (snap == null) { _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == serviceName); if (x != null) x.LastSyncUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); }); if (!quiet) Say($"{m.Name} has nothing new."); else Changed?.Invoke(); return; }
 
             Say($"Taking lists from {m.Name}…");
             var got = SyncConverter.FromAndroid(snap);
             // Pairings made before a box copied one master only may hold several: nothing is taken away for those.
-            var (added, updated, removed, failed) = await ApplyAsync(got, ct, reload: repair, exact: _file.Load().Masters.Count == 1);
-            _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == serviceName); if (x != null) { x.Hash = failed.Count == 0 ? hash : null; x.Rev = ApplyRevision; x.LastSyncUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); } });
+            var came = new HashSet<long>(m.Playlists ?? new());
+            var (added, updated, removed, failed) = await ApplyAsync(got, ct, reload: repair, exact: _file.Load().Masters.Count == 1, came: came);
+            _file.Update(s => { var x = s.Masters.FirstOrDefault(y => y.ServiceName == serviceName); if (x != null) { x.Hash = failed.Count == 0 ? hash : null; x.Playlists = came.ToList(); x.Rev = ApplyRevision; x.LastSyncUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); } });
             var text = $"From {m.Name}: {added} added, {updated} updated{(removed > 0 ? $", {removed} removed" : "")}.";
             if (got.Skipped.Count > 0) text += $" Not used here: {string.Join(", ", got.Skipped)}.";
             if (failed.Count > 0) text += $" Could not load: {string.Join(", ", failed)}.";
@@ -435,13 +439,16 @@ public sealed class SyncService : IDisposable
     /// <summary>
     /// Adds the playlists that are new here, brings the others in line and fetches their TV guides.
     /// <paramref name="reload"/> downloads the lists of the ones already here again too.
-    /// <paramref name="exact"/> makes this box a copy: hidden, renamed and favourite things are replaced, not added to, and
-    /// playlists the master does not have go. Kinds it never sends (Jellyfin, Emby) stay.
+    /// <paramref name="exact"/> makes what it gave a copy: hidden, renamed and favourite things are replaced, not added to,
+    /// and a playlist it gave and no longer has goes. <paramref name="came"/> holds the playlists it has given, and is kept
+    /// up to date here: one added on this box is never among them, so never removed.
     /// </summary>
-    internal async Task<(int Added, int Updated, int Removed, List<string> Failed)> ApplyAsync(ReceivedSnapshot got, CancellationToken ct, bool reload = false, bool exact = true)
+    internal async Task<(int Added, int Updated, int Removed, List<string> Failed)> ApplyAsync(ReceivedSnapshot got, CancellationToken ct, bool reload = false, bool exact = true, HashSet<long>? came = null)
     {
         var added = 0; var updated = 0; var failed = new List<string>(); var taken = new List<long>();
         var here = await _repo.ListAsync(ct);
+        came ??= new();
+        came.IntersectWith(here.Select(p => p.Id)); // some may have been deleted on this box
         var mine = Match(here, got.Playlists);
         foreach (var r in got.Playlists)
         {
@@ -452,6 +459,7 @@ public sealed class SyncService : IDisposable
                 if (!Enum.TryParse<ProviderType>(b.Type, out var type)) continue;
                 if (mine.TryGetValue(r, out var existing))
                 {
+                    came.Add(existing.Id);
                     var (url, user, pass, guides) = (existing.Url, existing.Username, existing.Password, existing.EpgUrls);
                     Update(existing, b, r, exact);
                     await _repo.SaveAsync(existing, ct);
@@ -464,6 +472,7 @@ public sealed class SyncService : IDisposable
                 else
                 {
                     var id = await _backup.CreateProviderAsync(b, r.Username, r.Password, ct);
+                    came.Add(id);
                     await _playlistSync.SyncAsync(id, null, ct);
                     await _backup.ApplyUserDataAsync(id, b, ct);
                     taken.Add(id);
@@ -477,9 +486,10 @@ public sealed class SyncService : IDisposable
         // Not on a master that sent nothing (it may only just have been set up), nor while something failed: a playlist that
         // could not be taken must not cost the one here.
         if (exact && got.Playlists.Count > 0 && failed.Count == 0)
-            foreach (var gone in here.Where(p => p.Type is ProviderType.Xtream or ProviderType.M3u or ProviderType.Stalker or ProviderType.Dispatcharr && !mine.ContainsValue(p)))
+            foreach (var gone in here.Where(p => came.Contains(p.Id) && !mine.ContainsValue(p)))
             {
                 await _repo.DeleteAsync(gone.Id, ct);
+                came.Remove(gone.Id);
                 removed++;
             }
         await Ui.RunAsync(() => { _cache.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged(); });

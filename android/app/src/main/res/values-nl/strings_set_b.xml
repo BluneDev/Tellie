@@ -147,7 +147,7 @@
     <string name="set_b_paired">Gekoppeld met %1$s</string>
     <string name="set_b_wrong_code">Verkeerde of verlopen code: kies de box opnieuw</string>
     <string name="set_b_lists_from">Lijsten komen van %1$s; wijzig ze daar</string>
-    <string name="set_b_pair_replaces">Koppelen vervangt de afspeellijsten, verborgen zenders en favorieten van dit apparaat door die van het hoofdapparaat. Lijsten die het hoofdapparaat niet heeft, worden verwijderd.</string>
+    <string name="set_b_pair_replaces">Koppelen brengt de afspeellijsten van het hoofdapparaat naar dit apparaat. Bij lijsten die beide hebben, gelden de verborgen zenders en favorieten van het hoofdapparaat. Je andere lijsten blijven.</string>
     <string name="set_b_sync_now">Nu synchroniseren</string>
     <string name="set_b_sync_now_expl">Kopieer nu de playlists en instellingen van de master</string>
     <string name="set_b_forget_master">Master vergeten</string>

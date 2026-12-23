@@ -147,7 +147,7 @@
     <string name="set_b_paired">Asociat cu %1$s</string>
     <string name="set_b_wrong_code">Cod greșit sau expirat: alege din nou aparatul</string>
     <string name="set_b_lists_from">Listele vin de la %1$s; modificați-le acolo</string>
-    <string name="set_b_pair_replaces">Asocierea înlocuiește listele, canalele ascunse și favoritele acestui dispozitiv cu cele ale dispozitivului principal. Listele pe care acesta nu le are sunt eliminate.</string>
+    <string name="set_b_pair_replaces">Asocierea aduce listele dispozitivului principal pe acest dispozitiv. La listele pe care le au ambele, canalele ascunse și favoritele devin cele ale dispozitivului principal. Celelalte liste rămân.</string>
     <string name="set_b_sync_now">Sincronizează acum</string>
     <string name="set_b_sync_now_expl">Copiază acum playlisturile și setările master-ului</string>
     <string name="set_b_forget_master">Uită master-ul</string>

@@ -147,7 +147,7 @@
     <string name="set_b_paired">Sparowano z urządzeniem %1$s</string>
     <string name="set_b_wrong_code">Błędny lub wygasły kod: wybierz dekoder ponownie</string>
     <string name="set_b_lists_from">Listy pochodzą z %1$s; zmieniaj je tam</string>
-    <string name="set_b_pair_replaces">Parowanie zastępuje listy, ukryte kanały i ulubione na tym urządzeniu tymi z głównego. Listy, których nie ma na głównym, zostaną usunięte.</string>
+    <string name="set_b_pair_replaces">Parowanie przenosi listy z głównego na to urządzenie. Dla list obecnych na obu ukryte kanały i ulubione będą takie jak na głównym. Pozostałe listy zostają.</string>
     <string name="set_b_sync_now">Synchronizuj teraz</string>
     <string name="set_b_sync_now_expl">Skopiuj teraz playlisty i ustawienia z głównego</string>
     <string name="set_b_forget_master">Zapomnij główny</string>

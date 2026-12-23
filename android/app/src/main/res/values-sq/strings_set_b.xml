@@ -147,7 +147,7 @@
     <string name="set_b_paired">Çiftuar me %1$s</string>
     <string name="set_b_wrong_code">Kod i gabuar ose i skaduar: zgjidhni përsëri pajisjen</string>
     <string name="set_b_lists_from">Listat vijnë nga %1$s; ndryshojini atje</string>
-    <string name="set_b_pair_replaces">Çiftimi zëvendëson listat, kanalet e fshehura dhe të preferuarat e kësaj pajisjeje me ato të kryesores. Listat që kryesorja nuk i ka hiqen.</string>
+    <string name="set_b_pair_replaces">Çiftimi i sjell listat e kryesores në këtë pajisje. Te listat që i kanë të dyja, kanalet e fshehura dhe të preferuarat bëhen ato të kryesores. Listat e tjera mbeten.</string>
     <string name="set_b_sync_now">Sinkronizo tani</string>
     <string name="set_b_sync_now_expl">Kopjo tani listat dhe cilësimet e kryesores</string>
     <string name="set_b_forget_master">Harro kryesoren</string>

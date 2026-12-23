@@ -55,7 +55,9 @@ data class FollowerBox(val id: String, val name: String, val key: String, val la
 data class MasterBox(val name: String, val host: String, val port: Int, val followerId: String, val key: String,
                      val lastSynced: Long? = null, val lastHash: String? = null,
                      /** Watch history: up to when this box has sent its own, by its own clock, and the master's clock at its last answer. */
-                     val historySent: Long = 0, val historySince: Long = 0)
+                     val historySent: Long = 0, val historySince: Long = 0,
+                     /** The playlists here that this master gave: only these go when it no longer has them. Null until first noted. */
+                     val playlists: List<Long>? = null)
 
 /** This box's sync role and pairings. Per box: never in a backup or a snapshot. */
 @Serializable
@@ -342,7 +344,11 @@ class SyncManager(
         if (status != 200) return false
         val (id, key) = String(body.first).split(' ').takeIf { it.size == 2 } ?: return false
         // A box that was off or a main box becomes a follower here, only once the code was right.
-        edit { (if (it.role == SyncRole.FOLLOWER) it else SyncState(role = SyncRole.FOLLOWER)).copy(master = MasterBox(m.name, m.host, m.port, id, Secrets.encrypt(key)!!)) }
+        edit {
+            // Pairing again with the same master must not forget what it gave; another master starts afresh.
+            val gave = it.master?.takeIf { before -> before.name == m.name }?.playlists
+            (if (it.role == SyncRole.FOLLOWER) it else SyncState(role = SyncRole.FOLLOWER)).copy(master = MasterBox(m.name, m.host, m.port, id, Secrets.encrypt(key)!!, playlists = gave))
+        }
         problem.value = null
         if (pullNow) scope.launch { pull() }
         return true
@@ -355,7 +361,8 @@ class SyncManager(
         pulling.value = true
         try {
             val t0 = System.currentTimeMillis()
-            val headers = mapOf("X-Follower" to m.followerId, "X-Hash" to (m.lastHash?.takeIf { !force } ?: ""))
+            // With nothing noted yet, take the lists even if unchanged, so that what this master gave gets noted.
+            val headers = mapOf("X-Follower" to m.followerId, "X-Hash" to (m.lastHash?.takeIf { !force && m.playlists != null } ?: ""))
             var at = m
             var notCopied: String? = null
             val res = runCatching { request(m.host, m.port, SyncPath.SNAPSHOT, headers) }.getOrNull()
@@ -373,12 +380,12 @@ class SyncManager(
                 200 -> {
                     val t1 = System.currentTimeMillis()
                     val snap = decodeSnapshot(String(open(key, body.first)))
-                    val r = backup.mirror(snap, onPlaylist, onStage) {}
+                    val r = backup.mirror(snap, onPlaylist, onStage, came = m.playlists?.toSet()) {}
                     val t2 = System.currentTimeMillis()
                     afterMirror(r)
                     Log.i(TAG, "Pull ${body.first.size} B: fetch ${t1 - t0} ms, apply ${t2 - t1} ms, after ${System.currentTimeMillis() - t2} ms (guide changed: ${r.guideChanged})")
                     // A playlist left out is tried again when the master changes or on Sync now (a forced pull).
-                    at = at.copy(lastHash = body.second)
+                    at = at.copy(lastHash = body.second, playlists = r.held.toList())
                     if (r.failed.isNotEmpty()) notCopied = context.getString(R.string.set_b_not_copied, r.failed.joinToString())
                 }
                 403 -> return@withLock run { problem.value = context.getString(R.string.set_b_no_longer_allows, m.name) }

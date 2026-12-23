@@ -147,7 +147,7 @@
     <string name="set_b_paired">%1$s ile eşleşti</string>
     <string name="set_b_wrong_code">Kod yanlış veya süresi dolmuş: kutuyu yeniden seçin</string>
     <string name="set_b_lists_from">Listeler %1$s cihazından gelir; orada değiştirin</string>
-    <string name="set_b_pair_replaces">Eşleştirme bu cihazın oynatma listelerini, gizli kanallarını ve favorilerini ana cihazdakilerle değiştirir. Ana cihazda olmayan listeler kaldırılır.</string>
+    <string name="set_b_pair_replaces">Eşleştirme, ana cihazın oynatma listelerini bu cihaza getirir. İkisinde de olan listelerde gizli kanallar ve favoriler ana cihazdaki gibi olur. Diğer listeleriniz kalır.</string>
     <string name="set_b_sync_now">Şimdi eşitle</string>
     <string name="set_b_sync_now_expl">Ana kutunun listelerini ve ayarlarını şimdi kopyala</string>
     <string name="set_b_forget_master">Ana kutuyu unut</string>

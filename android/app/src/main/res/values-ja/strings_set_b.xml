@@ -147,7 +147,7 @@
     <string name="set_b_paired">%1$s とペアリングしました</string>
     <string name="set_b_wrong_code">コードが違うか期限切れです。端末をもう一度選んでください</string>
     <string name="set_b_lists_from">リストは%1$sから届きます。変更はそちらで行ってください</string>
-    <string name="set_b_pair_replaces">ペアリングすると、この端末のプレイリスト、非表示チャンネル、お気に入りはメイン端末のものに置き換わります。メイン端末にないプレイリストは削除されます。</string>
+    <string name="set_b_pair_replaces">ペアリングすると、メイン端末のプレイリストがこの端末に追加されます。両方にあるプレイリストの非表示チャンネルとお気に入りは、メイン端末のものになります。その他のプレイリストは残ります。</string>
     <string name="set_b_sync_now">今すぐ同期</string>
     <string name="set_b_sync_now_expl">マスターのプレイリストと設定を今すぐコピーします</string>
     <string name="set_b_forget_master">マスターを解除</string>
