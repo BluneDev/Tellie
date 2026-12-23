@@ -64,12 +64,17 @@ import java.time.LocalDate
 /** The card last opened, so that coming back lands on it. */
 private var lastCard: String? = null
 
+/** What was started on a Jellyfin or Plex server belongs in Continue watching. Its own function: [HomeScreen] is already large. */
+@Composable
+private fun ServerPlaces(vod: VodViewModel) = androidx.compose.runtime.LaunchedEffect(Unit) { vod.refreshResume() }
+
 /** The Home tab: what is part watched, your favourite and recent channels, and today's sport. */
 @Composable
 fun HomeScreen(vod: VodViewModel, live: LiveViewModel, sports: SportsViewModel, nav: @Composable () -> Unit,
                onOpen: (VodItem) -> Unit, onChannel: (ChannelEntity) -> Unit, onGame: (Game) -> Unit) {
     val c = (LocalContext.current.applicationContext as IptvApp).container
     val settings by sports.settings.collectAsState()
+    ServerPlaces(vod)
     val rows by vod.progress.collectAsState()
     val watching by remember(vod) { combine(vod.continueWatchingOf(Kind.MOVIE), vod.continueWatchingOf(Kind.SERIES)) { m, s -> m + s } }.collectAsState(emptyList())
     // Films and series together, the one watched last first.

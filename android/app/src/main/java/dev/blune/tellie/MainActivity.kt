@@ -461,6 +461,8 @@ class MainActivity : ComponentActivity() {
         // TV boxes keep the app alive for days: check on every return to it, at most once an hour.
         lifecycleScope.launch { (application as IptvApp).container.updater.check() }
         (application as IptvApp).container.sync.onForeground()
+        // Something may have been watched in Jellyfin's or Plex's own app since Tellie was last on screen.
+        lifecycleScope.launch { (application as IptvApp).container.providerRepository.importResumeAll(minGapMs = 30_000) }
         dev.blune.tellie.work.EpgRefreshWorker.runOverdue(this)
     }
 

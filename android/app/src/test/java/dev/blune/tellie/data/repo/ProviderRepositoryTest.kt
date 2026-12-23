@@ -68,6 +68,22 @@ class ProviderRepositoryTest {
         assertEquals(90_000L, db.progressDao().all(p).single().positionMs)
     }
 
+    // Jellyfin on Android TV: titles started in Jellyfin's own app never reached Continue watching (23 Dec).
+    @Test fun everyMediaServerSwitchedOnIsAskedForItsPartWatchedTitles() = runTest {
+        val asked = mutableListOf<String>()
+        val r = ProviderRepository(db = db, sync = CatalogueSync(db),
+            sourceFor = { p -> object : dev.blune.tellie.data.source.PlaylistSource by FakeSource() {
+                override suspend fun resumePoints() = emptyList<dev.blune.tellie.data.source.ResumePoint>().also { asked += p.name }
+            } },
+            prefs = PreferenceDataStoreFactory.create(scope = backgroundScope) { tmp.newFile("prefs.preferences_pb") })
+        r.add(provider("jellyfin", "http://j/e.xml").copy(type = ProviderType.JELLYFIN))
+        r.add(provider("plain", "http://p/e.xml"))
+        r.add(provider("off", "http://o/e.xml").copy(type = ProviderType.EMBY, enabled = false))
+        r.importResumeAll()
+        r.importResumeAll() // again within the gap: not asked twice
+        assertEquals(listOf("jellyfin"), asked)
+    }
+
     // #196: a sync that never ends (Android stopped and restarted it forever) mustn't keep the delete waiting.
     @Test fun removeCancelsARunningSync() = runTest {
         val started = kotlinx.coroutines.CompletableDeferred<Unit>()

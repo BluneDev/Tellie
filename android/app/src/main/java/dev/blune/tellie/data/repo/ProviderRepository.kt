@@ -87,14 +87,14 @@ class ProviderRepository(
      * Copies what a media server says is part-watched into Continue watching, so something started in Plex or Jellyfin
      * shows here. A row of ours that's newer wins. At most every [minGapMs] per playlist; failures only log.
      */
-    // shortcut: one way only, the server never hears about what's watched here; report progress back if people ask.
     suspend fun importResume(providerId: Long, minGapMs: Long = 5 * 60_000L) {
         val now = now()
         if (now - (resumeChecked[providerId] ?: 0) < minGapMs) return
         resumeChecked[providerId] = now
         val p = db.providerDao().get(providerId) ?: return
         val points = try { sourceFor(p).resumePoints() } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            Log.w("ProviderRepository", "resume points failed: $e"); return
+            Log.w("ProviderRepository", "resume points failed: $e")
+            resumeChecked.remove(providerId); return // a box just woken may have no network yet: ask again next time
         }
         if (points.isEmpty()) return
         fun ids(rows: List<dev.blune.tellie.data.db.RemoteRow>) = rows.associate { it.remoteId to it.id }
@@ -107,6 +107,10 @@ class ProviderRepository(
             db.progressDao().upsert(dev.blune.tellie.data.db.ProgressEntity(providerId, r.kind, id, r.positionMs, r.durationMs, r.at, false, r.episode))
         }
     }
+
+    /** [importResume] for every media server switched on: on coming back to the app, and where Continue watching is shown. */
+    suspend fun importResumeAll(minGapMs: Long = 5 * 60_000L) =
+        db.providerDao().all().filter { it.enabled && it.type.mediaServer }.forEach { importResume(it.id, minGapMs) }
 
     /** Tells a media server where [row]'s title was left (Continue watching both ways); playlists and failures only log. */
     suspend fun reportProgress(row: dev.blune.tellie.data.db.ProgressEntity) {

@@ -261,7 +261,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private suspend fun inUse(k: Kind): List<Long> = provider.value?.id?.let { c.providerRepository.inUse(it, k) } ?: emptyList()
 
     /** Media servers' own part-watched titles into Continue watching (each at most every 5 min). */
-    fun refreshResume() { viewModelScope.launch { inUse(kind.value).forEach { c.providerRepository.importResume(it) } } }
+    fun refreshResume() { viewModelScope.launch { c.providerRepository.importResumeAll() } }
 
     fun warmSearch() { viewModelScope.launch { inUse(kind.value).forEach { c.search.warm(it, emptyList(), listOf(kind.value)) } } }
 
