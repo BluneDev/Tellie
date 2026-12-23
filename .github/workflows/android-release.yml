@@ -52,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk tellie-tv.apk
-          intro=$'**To install, download `tellie-tv.apk`** (on a Fire TV or Android TV, with the Downloader app).\n\nThis is the Android app, for Android TV, Fire TV, phones and tablets. It installs over the version you have; if your device refuses, you have an old test build, so uninstall that one first. The two `Source code` entries are added by GitHub; the app is in the `android` folder.\n'
+          intro=$'**To install, download `tellie-tv.apk`** (on Android TV, Google TV or Fire TV, with the Downloader app).\n\nThis is the Android app, for Android TV / Google TV, Fire TV, phones and tablets. It installs over the version you have; if your device refuses, you have an old test build, so uninstall that one first. The two `Source code` entries are added by GitHub; the app is in the `android` folder.\n'
           # Always marked pre-release: a normal release is what the Windows app looks through for its own updates.
           gh release create '${{ github.ref_name }}' tellie-tv.apk --title 'Tellie for Android ${{ github.ref_name }}' --notes "$intro" --generate-notes --latest=false --prerelease
 
