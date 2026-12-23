@@ -24,4 +24,13 @@ public class CastListTests
     [InlineData("Madonna", "M")]
     [InlineData("Bo (voice) Lee", "BL")]
     public void Initials_stand_in_for_a_picture(string name, string initials) => Assert.Equal(initials, CastList.Initials(name));
+
+    [Fact]
+    public void Tmdbs_people_come_first_and_the_providers_names_stand_in()
+    {
+        var tmdb = new[] { new CastMember("Ann Shore", "Kit") };
+        Assert.Equal(tmdb, CastList.Show(tmdb, "Bo Lee"));
+        Assert.Equal(new[] { new CastMember("Bo Lee") }, CastList.Show(Array.Empty<CastMember>(), "Bo Lee"));
+        Assert.Empty(CastList.Show(Array.Empty<CastMember>(), null));
+    }
 }

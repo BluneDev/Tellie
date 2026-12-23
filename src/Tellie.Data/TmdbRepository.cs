@@ -29,6 +29,18 @@ public sealed class TmdbRepository
             new { kind = (int)row.Kind, row.Title, row.Year, row.TmdbId, row.Rating, genres = string.Join(',', row.Genres), row.CheckedAt });
     }
 
+    /// <summary>Whether one title's name may be sent: the same rule as <see cref="NamesAsync"/>.</summary>
+    public async Task<bool> MayBeSentAsync(Kind kind, long id)
+    {
+        var table = kind == Kind.Movie ? "movie" : "series";
+        await using var c = await _db.OpenAsync();
+        return await c.ExecuteScalarAsync<long>($"""
+            SELECT COUNT(*) FROM {table} t LEFT JOIN category g ON g.id=t.categoryId
+            WHERE t.id=@id AND COALESCE(g.hidden,0)=0 AND COALESCE(g.parentalLock,0)=0
+              AND NOT {AdultFilter.Title("t.name")} AND (g.id IS NULL OR NOT {AdultFilter.Category("g.name")})
+            """, new { id }) > 0;
+    }
+
     /// <summary>
     /// Every film or series in the playlists in use that may be looked up, newest added first. Nothing from a hidden, locked or
     /// adult category: its name is not sent anywhere.

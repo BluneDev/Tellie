@@ -4,6 +4,7 @@ using Tellie.Core.Models;
 using Tellie.Core.Security;
 using Tellie.Core.Settings;
 using Tellie.Core.Tmdb;
+using Tellie.Core.Vod;
 using Tellie.Data;
 
 namespace Tellie.App.Services;
@@ -23,6 +24,7 @@ public sealed class TmdbService
     private readonly StatusService _status;
     private readonly ConcurrentDictionary<(Kind, string, int), TmdbRow> _known = new();
     private readonly Dictionary<Kind, (DateTime At, List<TmdbEntry> List)> _trending = new();
+    private readonly ConcurrentDictionary<int, IReadOnlyList<CastMember>> _cast = new(); // for this run only
     private readonly object _gate = new();
     private Task? _loading;
     private bool _working, _again;
@@ -50,6 +52,7 @@ public sealed class TmdbService
         key = key?.Trim();
         _badKey = null;
         lock (_gate) _trending.Clear();
+        _cast.Clear();
         _settings.Update(s => s.TmdbKey = string.IsNullOrEmpty(key) ? null : _protector.Protect(key));
         Kick();
     }
@@ -58,6 +61,28 @@ public sealed class TmdbService
     public bool RatingsOn => _settings.Current.TmdbRatings && HasKey;
     public bool GenresOn => _settings.Current.TmdbGenres && HasKey;
     public bool TrendingOn => _settings.Current.TmdbTrending && HasKey;
+
+    public bool CastOn => _settings.Current.TmdbCast && HasKey;
+
+    public Task<bool> MayBeSentAsync(long movieId) => _repo.MayBeSentAsync(Kind.Movie, movieId);
+
+    /// <summary>Who TMDB says is in a film; empty when it is off, not the same film for certain, or cannot be had.</summary>
+    public async Task<IReadOnlyList<CastMember>> CastAsync(string name, int? year, CancellationToken ct = default)
+    {
+        if (!CastOn || Key is not { } key || key == _badKey || AdultFilter.IsAdultTitle(name)) return [];
+        try
+        {
+            await LoadAsync();
+            var (query, id) = Identify(Kind.Movie, name, year);
+            if (id.Item2.Length == 0) return [];
+            var client = new TmdbClient(_http, key);
+            if (!Fresh(id)) await FetchAsync(client, query, id, ct);
+            if (!_known.TryGetValue(id, out var row) || row.TmdbId <= 0) return [];
+            return _cast.TryGetValue(row.TmdbId, out var had) ? had : _cast[row.TmdbId] = await client.CreditsAsync(row.TmdbId, ct);
+        }
+        catch (TmdbException ex) when (ex.BadKey) { Refused(key, ex); return []; }
+        catch (Exception ex) when (ex is TmdbException or HttpRequestException or OperationCanceledException) { return []; }
+    }
 
     /// <summary>Reads what was looked up before. Cheap after the first time.</summary>
     public Task LoadAsync()

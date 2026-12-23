@@ -12,6 +12,10 @@ public static partial class CastList
         (cast ?? "").Replace("N/A", "", StringComparison.OrdinalIgnoreCase).Split(new[] { ',', '/', ';', '|' }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(max).ToList();
 
+    /// <summary>TMDB's people when it knows any, or else the provider's names.</summary>
+    public static IReadOnlyList<CastMember> Show(IReadOnlyList<CastMember> tmdb, string? provider) =>
+        tmdb.Count > 0 ? tmdb : Names(provider).Select(n => new CastMember(n)).ToList();
+
     /// <summary>The first letters of the first and last words, to stand where there is no picture.</summary>
     public static string Initials(string name)
     {

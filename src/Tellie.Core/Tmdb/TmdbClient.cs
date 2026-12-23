@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Tellie.Core.Vod;
 
 namespace Tellie.Core.Tmdb;
 
@@ -13,16 +14,36 @@ public sealed class TmdbException : Exception
     public bool BadKey { get; }
 }
 
-/// <summary>The three things Tellie asks TMDB (with the user's own key): search, and this week's trending films and series.</summary>
+/// <summary>What Tellie asks TMDB (with the user's own key): search, this week's trending films and series, and who is in a film.</summary>
 public sealed class TmdbClient
 {
     private const string Base = "https://api.themoviedb.org/3/";
+    private const string Photos = "https://image.tmdb.org/t/p/w185";
     private readonly HttpClient _http;
     private readonly string _key;
     public TmdbClient(HttpClient http, string key) { _http = http; _key = key.Trim(); }
 
     public async Task<List<TmdbEntry>> SearchAsync(bool series, string title, CancellationToken ct = default) =>
         Parse(await GetAsync($"search/{(series ? "tv" : "movie")}?include_adult=false&query={Uri.EscapeDataString(title)}", ct));
+
+    /// <summary>Who is in a film, first billed first.</summary>
+    public async Task<List<CastMember>> CreditsAsync(int movieId, CancellationToken ct = default) =>
+        ParseCredits(await GetAsync($"movie/{movieId}/credits?language=en-US", ct));
+
+    public static List<CastMember> ParseCredits(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("cast", out var cast) || cast.ValueKind != JsonValueKind.Array) return new();
+            string? Text(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;
+            return cast.EnumerateArray()
+                .OrderBy(p => p.TryGetProperty("order", out var o) && o.ValueKind == JsonValueKind.Number ? o.GetInt32() : int.MaxValue)
+                .Select(p => Text(p, "name") is { } name ? new CastMember(name, Text(p, "character"), Text(p, "profile_path") is { } path ? Photos + path : null) : null)
+                .OfType<CastMember>().Take(12).ToList();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { throw new TmdbException("TMDB sent something that could not be read."); }
+    }
 
     public async Task<List<TmdbEntry>> TrendingAsync(bool series, CancellationToken ct = default)
     {

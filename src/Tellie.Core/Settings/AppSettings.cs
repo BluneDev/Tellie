@@ -109,6 +109,8 @@ public sealed class AppSettings
     /// <summary>Genre categories on Movies and Series, from TMDB.</summary>
     public bool TmdbGenres { get; set; }
     public bool TmdbTrending { get; set; } = true;
+    /// <summary>Photos and roles of a film's cast on its page, once there is a key.</summary>
+    public bool TmdbCast { get; set; } = true;
     /// <summary>The row of recently watched channels over the picture while live TV plays.</summary>
     public bool PlayerRecent { get; set; } = true;
 
