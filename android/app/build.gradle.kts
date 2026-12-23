@@ -23,7 +23,7 @@ android {
         // Release builds take both from the tag (android-v0.1.3-test): the update check compares the newest tag with versionName, so a
         // fixed name made every install look out of date. Local builds keep these defaults.
         versionCode = (project.findProperty("tellieVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("tellieVersionName") as String?) ?: "0.1.0"
+        versionName = (project.findProperty("tellieVersionName") as String?) ?: "1.0.0"
     }
 
     // Release key, kept outside the repo: ~/.config/tellie-tv/keystore.properties (storeFile, storePassword, keyAlias,
