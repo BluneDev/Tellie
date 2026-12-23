@@ -1,5 +1,6 @@
-# Keeps the newest five releases of each platform. Runs after every release, and by hand from the Actions page.
-# Drafts, android-latest and linux-latest are never touched. Tags stay, so any removed build can be made again.
+# Keeps the newest five releases of each platform, and the README's download count.
+# Runs after every release, every hour, and by hand from the Actions page.
+# Drafts, android-latest and linux-latest are never deleted. Tags stay, so any removed build can be made again.
 name: Prune releases
 
 on:
@@ -7,6 +8,8 @@ on:
     workflows: [Release, Android release, Linux release]
     types: [completed]
   workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
   push:
     branches: [main]
     paths: ['.github/workflows/prune-releases.yml']
@@ -20,6 +23,40 @@ jobs:
   prune:
     runs-on: ubuntu-latest
     steps:
+      # GitHub forgets a file's downloads when its release is deleted or the file is replaced, so every file's count is
+      # remembered on the "badges" branch. This comes before the deleting.
+      - name: Count downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Downloads of releases removed before counting began: the badge read 3.7k and then 159 on 2026-12-23.
+          BEFORE: '3541'
+        run: |
+          set -euo pipefail
+          git init -q badges
+          cd badges
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          if git ls-remote --exit-code origin badges >/dev/null; then
+            git fetch -q origin badges
+            git checkout -q -b badges FETCH_HEAD
+          else
+            git checkout -q --orphan badges
+          fi
+          [ -f seen.json ] || echo '{}' > seen.json
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | .assets[] | {(.id | tostring): .download_count}' | jq -s 'add // {}' > now.json
+          jq -S -s '.[0] as $was | .[1] as $now | reduce ($now | keys[]) as $k ($was; .[$k] = ([.[$k] // 0, $now[$k]] | max))' seen.json now.json > merged.json
+          mv merged.json seen.json
+          rm now.json
+          jq --argjson before "$BEFORE" '($before + ([.[]] | add // 0)) as $n
+            | {schemaVersion: 1, label: "downloads", color: "2ea44f",
+               message: (if $n < 1000 then ($n | tostring) else (($n / 100 | round) / 10 | tostring) + "k" end)}' seen.json > downloads.json
+          cat downloads.json
+          git add seen.json downloads.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Download count"
+            git push -q origin badges
+          fi
+
       - name: Delete all but the newest five of each
         env:
           GH_TOKEN: ${{ github.token }}

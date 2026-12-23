@@ -10,7 +10,7 @@ Free and open source, with no ads, accounts or tracking.</p>
 
 <p align="center">
   <a href="https://github.com/BluneDev/Tellie/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/BluneDev/Tellie?label=release&color=007ec6"></a>
-  <a href="https://github.com/BluneDev/Tellie/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/BluneDev/Tellie/total?label=downloads&color=2ea44f"></a>
+  <a href="https://github.com/BluneDev/Tellie/releases"><img alt="downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FBluneDev%2FTellie%2Fbadges%2Fdownloads.json"></a>
   <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/license-GPL--3.0-007ec6"></a>
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2ea44f">
   <img alt="Android TV / Google TV" src="https://img.shields.io/badge/Android%20TV%20%2F%20Google%20TV-7.1%2B-2ea44f">
