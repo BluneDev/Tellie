@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import dev.blune.tellie.data.catalogue.CastMember
 import dev.blune.tellie.data.db.AppDatabase
 import dev.blune.tellie.data.db.TmdbEntity
 import dev.blune.tellie.data.db.VodName
@@ -48,6 +49,7 @@ class TmdbRepository(private val db: AppDatabase, private val settings: Settings
     private val loading = Mutex()
     private var loaded = false
     private val trending = ConcurrentHashMap<Kind, Pair<Long, List<TmdbEntry>>>()
+    private val casts = ConcurrentHashMap<Id, List<CastMember>>()
     private var work: Job? = null
     private var badKey: String? = null
 
@@ -161,6 +163,32 @@ class TmdbRepository(private val db: AppDatabase, private val settings: Settings
     /** Nothing from a locked or adult category: its name is not sent anywhere. (Hidden ones are left out by the query.) */
     private fun lookable(rows: List<VodName>) = rows.filterNot { it.locked || AdultFilter.isAdultTitle(it.name) || AdultFilter.isAdultCategory(it.category.orEmpty()) }
 
+    /** The name of the film [id] as far as TMDB may be told it: null when it is in a hidden, locked or adult category. */
+    suspend fun nameToSend(id: Long): String? = db.tmdbDao().film(id)?.let { lookable(listOf(it)).firstOrNull()?.name }
+
+    /** Who is in a film, from TMDB; empty with no key, with Cast Photos off, or without a certain match. */
+    suspend fun cast(name: String, year: Int?): List<CastMember> {
+        val s = settings.settings.first()
+        val key = s.tmdbKey
+        if (!s.tmdbCast || key.isEmpty() || key == badKey) return emptyList()
+        val (query, id) = identify(Kind.MOVIE, name, year)
+        if (id.title.isEmpty()) return emptyList()
+        casts[id]?.let { return it }
+        return try {
+            val best = bestMatch(search(key, Kind.MOVIE, query), query, id.year.takeIf { it > 0 })
+            val people = if (best == null) emptyList() else parseCredits(get(key, "movie/${best.id}/credits?language=en-US"))
+            people.also { casts[id] = it }
+        } catch (e: TmdbException) {
+            if (e.badKey) refuse(key)
+            emptyList()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No cast: $e")
+            emptyList()
+        }
+    }
+
     /** This week's most popular on TMDB, most popular first; empty when it cannot be had. */
     suspend fun trending(kind: Kind): List<TmdbEntry> {
         val key = settings.settings.first().tmdbKey
@@ -182,5 +210,5 @@ class TmdbRepository(private val db: AppDatabase, private val settings: Settings
     }
 
     /** A new key: what was refused and what was trending are asked again. */
-    fun keyChanged() { badKey = null; refused.value = false; trending.clear() }
+    fun keyChanged() { badKey = null; refused.value = false; trending.clear(); casts.clear() }
 }

@@ -61,7 +61,10 @@
     <string name="v13_menu_show_expl">Turn off to take it off the top menu</string>
     <string name="v13_menu_rename">Rename %1$s</string>
     <string name="v13_menu_rename_expl">The name shown in the top menu. Leave empty for the usual one</string>
-    <string name="v13_tmdb_heading">Scores and genres from TMDB</string>
+    <string name="v13_tmdb_heading">The Movie Database</string>
+    <string name="v13_tmdb_group" translatable="false">TMDB</string>
+    <string name="v13_tmdb_cast">Cast Photos</string>
+    <string name="v13_tmdb_cast_expl">Pictures, names and roles on film pages</string>
     <string name="v13_tmdb_key">Your TMDB key</string>
     <string name="v13_tmdb_key_expl">Free from themoviedb.org (Settings, API). Titles are looked up there, never ones in locked or adult categories. This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="v13_tmdb_refused">TMDB did not accept the key</string>

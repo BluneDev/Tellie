@@ -710,6 +710,11 @@ abstract class TmdbDao {
               ORDER BY m.addedAt DESC, m.id DESC""")
     abstract suspend fun films(providerIds: List<Long>): List<VodName>
 
+    /** One film, unless its category is hidden: for its cast. */
+    @Query("""SELECT m.id, m.name, m.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM movie m
+              LEFT JOIN category c ON c.id = m.categoryId WHERE m.id = :id AND coalesce(c.hidden, 0) = 0""")
+    abstract suspend fun film(id: Long): VodName?
+
     @Query("""SELECT s.id, s.name, s.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM series s
               LEFT JOIN category c ON c.id = s.categoryId WHERE s.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0
               ORDER BY s.addedAt DESC, s.id DESC""")

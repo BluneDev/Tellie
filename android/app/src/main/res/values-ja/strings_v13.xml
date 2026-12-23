@@ -61,7 +61,9 @@
     <string name="v13_menu_show_expl">オフにすると上部メニューから外します</string>
     <string name="v13_menu_rename">%1$s の名前を変更</string>
     <string name="v13_menu_rename_expl">上部メニューに表示する名前。空欄なら標準の名前になります</string>
-    <string name="v13_tmdb_heading">TMDB の評価とジャンル</string>
+    <string name="v13_tmdb_heading">The Movie Database</string>
+    <string name="v13_tmdb_cast">キャストの写真</string>
+    <string name="v13_tmdb_cast_expl">映画のページに写真、名前、役名を表示</string>
     <string name="v13_tmdb_key">TMDB キー</string>
     <string name="v13_tmdb_key_expl">themoviedb.org で無料で取得できます（設定の API）。タイトルはそこで検索されますが、ロック中や成人向けカテゴリのものは送信しません。この製品は TMDB API を使用していますが、TMDB の推奨や認定を受けたものではありません。</string>
     <string name="v13_tmdb_refused">TMDB がキーを受け付けませんでした</string>

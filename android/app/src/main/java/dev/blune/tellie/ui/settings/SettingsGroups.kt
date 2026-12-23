@@ -92,7 +92,6 @@ internal fun VodSettingsRows(vm: SettingsViewModel, s: AppSettings, first: Modif
     SwitchRow(stringResource(R.string.set_b_keep_playing), stringResource(R.string.set_b_keep_playing_expl), s.keepPlayingVod) { on -> vm.update { it.copy(keepPlayingVod = on) } }
     SwitchRow(stringResource(R.string.set_b_mark_watched), stringResource(R.string.set_b_mark_watched_expl), s.markWatchedButtons) { on -> vm.update { it.copy(markWatchedButtons = on) } }
     SwitchRow(stringResource(R.string.set_b_external_player), stringResource(R.string.set_b_external_player_expl), s.externalPlayer) { on -> vm.update { it.copy(externalPlayer = on) } }
-    TmdbRows(vm, s)
 }
 
 @Composable

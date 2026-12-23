@@ -1,6 +1,6 @@
 package dev.blune.tellie.ui.vod
 
-import dev.blune.tellie.data.catalogue.castNames
+import dev.blune.tellie.data.catalogue.castToShow
 import dev.blune.tellie.data.catalogue.initials
 import dev.blune.tellie.ui.theme.onInk
 import dev.blune.tellie.ui.theme.ink
@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -674,28 +675,23 @@ private class SourcePick(val title: String, val episode: String, val startMs: Lo
  * Under a film: who is in it, or more of its category when the playlist names nobody.
  * Neither is drawn until that is known, so one never flashes up before the other.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FilmFooter(vm: VodViewModel, item: VodItem, d: VodDetail?, onOpen: (VodItem) -> Unit, modifier: Modifier) {
     val done by vm.detailsDone.collectAsState()
     val ink = LocalTheme.current.colors.text
-    val names = castNames(d?.cast)
-    if (names.isNotEmpty()) {
+    // Nothing until the people are known, so that names never flash up and then gain pictures; a new film starts over.
+    val loaded = d != null || item.detailKey in done
+    val people = key(item.detailKey) {
+        produceState<List<dev.blune.tellie.data.catalogue.CastMember>?>(null, loaded, d?.cast) { if (loaded) value = castToShow(vm.tmdbCast(item), d?.cast) }.value
+    } ?: return
+    if (people.isNotEmpty()) {
         Column(modifier.padding(end = 50.dp)) {
             Text(stringResource(R.string.vod_cast_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(bottom = 10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (name in names) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).background(ink.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                        Text(initials(name), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ink)
-                    }
-                    Text(name, fontSize = 11.5.sp, color = ink, modifier = Modifier.padding(start = 8.dp))
-                }
-            }
+            CastRow(people, Modifier.fillMaxWidth().offset(x = (-14).dp))
         }
         return
     }
     val catId = item.categoryId ?: return
-    if (d == null && item.detailKey !in done) return
     val more by produceState(emptyList<VodItem>(), catId) { value = vm.inCategory(catId).filter { it.id != item.id } }
     // Bottom-anchored inside the TV-safe area; padding leaves room for the focused poster's scale and outline.
     Column(modifier) {

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import dev.blune.tellie.IptvApp
 import dev.blune.tellie.data.db.CategoryEntity
@@ -41,6 +42,8 @@ import dev.blune.tellie.data.model.Episode
 import dev.blune.tellie.data.model.Kind
 import dev.blune.tellie.data.source.PlaylistSource
 import dev.blune.tellie.ui.live.RailCategory
+
+private typealias CastMember = dev.blune.tellie.data.catalogue.CastMember
 
 /** A movie or a series, as shown on posters and in the hero. */
 data class VodItem(
@@ -330,6 +333,12 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     fun lookUpScore(item: VodItem) { viewModelScope.launch { c.tmdb.lookUp(item.kind, item.name, item.year) } }
 
     /** Loads plot/backdrop/episodes once per item; failures are logged and leave the hero without them. */
+    /** Who is in [item] as TMDB has it, when that is on and the film may be asked about; five seconds at most, else empty. */
+    suspend fun tmdbCast(item: VodItem): List<CastMember> {
+        val asked = viewModelScope.async { c.tmdb.nameToSend(item.id)?.let { c.tmdb.cast(it, item.year) }.orEmpty() } // carries on, and is kept, if it is slow
+        return kotlinx.coroutines.withTimeoutOrNull(5_000) { asked.await() }.orEmpty()
+    }
+
     fun loadDetail(item: VodItem) {
         if (details.value.containsKey(item.detailKey)) return
         viewModelScope.launch {

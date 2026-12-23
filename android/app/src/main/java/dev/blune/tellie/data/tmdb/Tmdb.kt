@@ -1,6 +1,7 @@
 package dev.blune.tellie.data.tmdb
 
 import java.text.Normalizer
+import dev.blune.tellie.data.catalogue.CastMember
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -87,3 +88,15 @@ val FILM_GENRES = listOf(28 to "Action", 12 to "Adventure", 16 to "Animation", 3
     14 to "Fantasy", 36 to "History", 27 to "Horror", 10402 to "Music", 9648 to "Mystery", 10749 to "Romance", 878 to "Science Fiction", 53 to "Thriller", 10752 to "War", 37 to "Western")
 val SERIES_GENRES = listOf(10759 to "Action & Adventure", 16 to "Animation", 35 to "Comedy", 80 to "Crime", 99 to "Documentary", 18 to "Drama", 10751 to "Family",
     10762 to "Kids", 9648 to "Mystery", 10764 to "Reality", 10765 to "Sci-Fi & Fantasy", 10766 to "Soap", 10767 to "Talk", 10768 to "War & Politics", 37 to "Western")
+
+/** A film's credits as the people to show: in TMDB's order, twelve at most. */
+fun parseCredits(json: String): List<CastMember> {
+    val cast = Json.parseToJsonElement(json).jsonObject["cast"]?.jsonArray ?: return emptyList()
+    return cast.mapNotNull { e ->
+        val r = e as? JsonObject ?: return@mapNotNull null
+        fun text(name: String) = (r[name] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        val name = text("name") ?: return@mapNotNull null
+        val order = (r["order"] as? JsonPrimitive)?.intOrNull ?: Int.MAX_VALUE
+        order to CastMember(name, text("character"), text("profile_path")?.let { "https://image.tmdb.org/t/p/w185$it" })
+    }.sortedBy { it.first }.take(12).map { it.second }
+}

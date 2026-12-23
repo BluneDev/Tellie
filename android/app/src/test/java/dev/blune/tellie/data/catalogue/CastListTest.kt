@@ -17,6 +17,14 @@ class CastListTest {
     fun twelveAtMost() = assertEquals(12, castNames((1..30).joinToString(",") { "Name $it" }).size)
 
     @Test
+    fun tmdbsPeopleAreShownElseTheProvidersNames() {
+        val tmdb = listOf(CastMember("Ann Shore", "Captain", "http://p/a.jpg"))
+        assertEquals(tmdb, castToShow(tmdb, "Someone Else"))
+        assertEquals(listOf(CastMember("Bo Lee"), CastMember("Cy Marsh")), castToShow(emptyList(), "Bo Lee, Cy Marsh"))
+        assertEquals(emptyList<CastMember>(), castToShow(emptyList(), "N/A"))
+    }
+
+    @Test
     fun initialsStandInForAPicture() {
         assertEquals("AS", initials("Ann Shore"))
         assertEquals("CM", initials("cy de la marsh"))

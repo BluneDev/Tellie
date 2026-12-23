@@ -68,7 +68,7 @@ import dev.blune.tellie.ui.FocusBox
 enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
     APPEARANCE("Appearance", R.string.set_b_group_appearance),
     PLAYLISTS("Playlists & servers", R.string.set_b_group_playlists_servers), LIVE("Live TV", R.string.set_b_live_tv), EPG("TV guide (EPG)", R.string.set_b_group_epg),
-    CHANNELS("Channels & categories", R.string.set_b_group_channels), VOD("Movies & Series", R.string.set_b_group_vod),
+    CHANNELS("Channels & categories", R.string.set_b_group_channels), VOD("Movies & Series", R.string.set_b_group_vod), TMDB("TMDB", R.string.v13_tmdb_group),
     RECORDING("Recording & live pause", R.string.set_b_group_recording), PICTURE("Picture & sound", R.string.set_b_group_picture),
     REMOTE("Remote control", R.string.set_b_group_remote),
     PARENTAL("Parental controls", R.string.set_b_parental), SPORTS("SportsHub", R.string.live_tab_sports), SYSTEM("App", R.string.set_b_group_system),
@@ -293,6 +293,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.EPG -> EpgGroupRows(vm, first, Modifier.focusRequester(sourcesOpener)) { park(); sourcesOpen = true }
                     SettingsGroup.CHANNELS -> ChannelGroupRows(vm, first, openers) { park(); page = it }
                     SettingsGroup.VOD -> VodSettingsRows(vm, s, first)
+                    SettingsGroup.TMDB -> TmdbRows(vm, s, first)
                     SettingsGroup.RECORDING -> dev.blune.tellie.recording.RecordingGroupRows(vm, first)
                     SettingsGroup.PICTURE -> PictureRows(vm, s, first, openers) { park(); page = it }
                     SettingsGroup.APPEARANCE -> AppearanceRows(vm, rowsFocus, openers) { park(); page = it }

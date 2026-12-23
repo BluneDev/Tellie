@@ -313,6 +313,8 @@ data class AppSettings(
     val tmdbTrending: Boolean = true,
     /** Genres and Trending are filled from every playlist in use, not only the one on screen. */
     val tmdbAllPlaylists: Boolean = true,
+    /** Pictures, names and roles from TMDB on film pages (with a key). */
+    val tmdbCast: Boolean = true,
     /** Live full screen: Left/Right zaps (Left = previous) instead of Up/Down. */
     val zapLeftRight: Boolean = false,
     /** Arrow actions full screen (#21), as [encodeDpadKeys] writes them; "" = every arrow DEFAULT. */

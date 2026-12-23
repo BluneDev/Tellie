@@ -103,12 +103,12 @@ Installed copies download new versions in the background and switch to them the 
 remove them too.
 
 ## Features
-- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background. Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too
+- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background. Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too, and they share Continue Watching with Tellie
 - **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and pause plus about two minutes of rewind on MPEG-TS channels
 - **Arrange it your way:** rename or hide categories and channels, your own numbers and groups, hold and drag to reorder
 - **TV guide:** 7-day grid with catch-up, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
 - **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
-- **Movies and series:** resume, continue watching, favourites, sorting and downloads (episode lists need an Xtream playlist)
+- **Movies and series:** resume, continue watching, favourites, sorting and downloads (episode lists need an Xtream playlist). Film pages show the cast; with your own free TMDB key (Settings → TMDB) they get photos and roles, and scores, genres and Trending
 - **Player:** video decoded on the graphics card where it can be, picture-in-picture (PiP) mode in a small pop-out window that stays on top of your other apps and can be resized, subtitles, audio track and picture shape
 - **Search:** channels, films, series and the guide in one place
 - **Recording:** now, scheduled or from catch-up, with clash warnings and the PC kept awake

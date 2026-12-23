@@ -14,3 +14,9 @@ fun initials(name: String): String {
     val first = words.first().take(1)
     return (if (words.size == 1) first else first + words.last().take(1)).uppercase()
 }
+
+/** One person in a film. [role] and [photo] come from TMDB only. */
+data class CastMember(val name: String, val role: String? = null, val photo: String? = null)
+
+/** TMDB's people when it has any, else the names the provider sends. */
+fun castToShow(tmdb: List<CastMember>, provider: String?): List<CastMember> = tmdb.ifEmpty { castNames(provider).map { CastMember(it) } }

@@ -395,7 +395,7 @@ class BackupRepository(
             onlineSubsKey = it.onlineSubsKey, audioDelayMs = it.audioDelayMs, channelAudioDelays = it.channelAudioDelays, seenThemes = it.seenThemes,
             lastLiveEntryKey = it.lastLiveEntryKey, nameGuideChannels = it.nameGuideChannels, recordingRules = it.recordingRules, recordingSkips = it.recordingSkips,
             // a backup holds neither the key nor what was chosen with it
-            tmdbKey = it.tmdbKey, tmdbRatings = it.tmdbRatings, tmdbGenres = it.tmdbGenres, tmdbTrending = it.tmdbTrending, tmdbAllPlaylists = it.tmdbAllPlaylists) }
+            tmdbKey = it.tmdbKey, tmdbRatings = it.tmdbRatings, tmdbGenres = it.tmdbGenres, tmdbTrending = it.tmdbTrending, tmdbAllPlaylists = it.tmdbAllPlaylists, tmdbCast = it.tmdbCast) }
         // Merging follows the restored settings; a mirror skips the playlist sync that would have run it (#22).
         val m = settings.settings.first()
         val opts = dev.blune.tellie.data.repo.MergeOptions(m.mergeChannels, m.mergeAcross, m.mergeBy == dev.blune.tellie.data.settings.MergeBy.RESOLUTION)

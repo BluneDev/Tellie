@@ -188,6 +188,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val tmdbGenres = booleanPreferencesKey("tmdb_genres")
     private val tmdbTrending = booleanPreferencesKey("tmdb_trending")
     private val tmdbAllPlaylists = booleanPreferencesKey("tmdb_all_playlists")
+    private val tmdbCast = booleanPreferencesKey("tmdb_cast")
 
     val settings: Flow<AppSettings> = prefs.data.map { p -> p.toSettings().also { dev.blune.tellie.data.catalogue.NameCase.on = it.capitaliseNames } }.distinctUntilChanged()
 
@@ -326,6 +327,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             tmdbGenres = this[tmdbGenres] ?: d.tmdbGenres,
             tmdbTrending = this[tmdbTrending] ?: d.tmdbTrending,
             tmdbAllPlaylists = this[tmdbAllPlaylists] ?: d.tmdbAllPlaylists,
+            tmdbCast = this[tmdbCast] ?: d.tmdbCast,
         ).clamped()
     }
 
@@ -458,6 +460,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             this[tmdbKey] = dev.blune.tellie.data.security.Secrets.encrypt(s.tmdbKey).orEmpty()
         }
         this[tmdbRatings] = s.tmdbRatings; this[tmdbGenres] = s.tmdbGenres; this[tmdbTrending] = s.tmdbTrending; this[tmdbAllPlaylists] = s.tmdbAllPlaylists
+        this[tmdbCast] = s.tmdbCast
     }
 
     private companion object {

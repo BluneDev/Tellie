@@ -18,7 +18,7 @@ class BackupSettingsTest {
     /** Left out on purpose: secrets, things tied to this box, and lists keyed by database row numbers. */
     private val leftOut = setOf(
         "smbPassword", "tmdbKey", "onlineSubsKey",
-        "tmdbGenres", "tmdbRatings", "tmdbTrending", "tmdbAllPlaylists", // chosen with the key, so they stay with it
+        "tmdbGenres", "tmdbRatings", "tmdbTrending", "tmdbAllPlaylists", "tmdbCast", // chosen with the key, so they stay with it
         "audioDelayMs", "channelAudioDelays", "backupFolder", "recordUsbPath", "seenThemes",
         "lastLiveChannelId", "lastLiveEntryKey", "nameGuideChannels", "recordingRules", "recordingSkips",
     )
