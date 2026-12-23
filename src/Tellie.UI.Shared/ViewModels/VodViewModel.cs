@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tellie.App.Infrastructure;
 using Tellie.App.Services;
+using Tellie.Core.Vod;
 using Tellie.Core.Channels;
 using Tellie.Core.Models;
 using Tellie.Core.Settings;
@@ -499,6 +500,23 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
 
     private static string TitleKey(object m) => m is Movie film ? TitleYear.Key(film.Name, film.Year) : TitleYear.Key(((Series)m).Name, ((Series)m).Year);
 
+    /// <summary>Who to show under the open film; null until that is known.</summary>
+    public IReadOnlyList<CastMember>? People { get; private set; }
+
+    private void SetPeople(IReadOnlyList<CastMember>? people) { People = people; OnPropertyChanged(nameof(People)); }
+
+    /// <summary>TMDB is given a few seconds, apart from the rest of the page; then the provider's names have to do.</summary>
+    private async Task LoadPeopleAsync(VodItem item, Movie movie)
+    {
+        IReadOnlyList<CastMember> found = [];
+        if (_tmdb.CastOn && await _tmdb.MayBeSentAsync(movie.Id))
+        {
+            using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            found = await _tmdb.CastAsync(item.Name, movie.Year ?? item.Year, soon.Token);
+        }
+        if (ReferenceEquals(Selected, item) && DetailOpen) SetPeople(CastList.Show(found, movie.Cast)); // not for a page since left
+    }
+
     [RelayCommand]
     public async Task Open(VodItem? item)
     {
@@ -506,6 +524,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         Selected = item; DetailOpen = true; DetailLoading = true; Movie = null; Series = null; Episodes.Clear(); Seasons.Clear(); ResumeText = "";
         DetailFavourite = item.IsFavourite;
         DetailScore = item.Tmdb;
+        SetPeople(null);
         try
         {
             if (_tmdb.RatingsOn && DetailScore == null)
@@ -521,6 +540,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 Movie = m;
                 if (m.Plot == null) { try { Movie = await _sync.LoadMovieDetailAsync(m); } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { _status.Error("Could not load details: " + ex.Message); } }
                 ResumeText = await MovieResumeAsync(m);
+                _ = LoadPeopleAsync(item, Movie ?? m);
             }
             else if (item.Model is Series s)
             {

@@ -608,7 +608,14 @@ public class VodScreenTests
         Assert.Contains("AS", text);
         Assert.DoesNotContain("More like this", text);
         Assert.DoesNotContain("Cast:", text); // not said twice
+        Assert.Equal(new[] { "Ann Shore", "Bo Lee" }, vm.People!.Select(p => p.Name));
 
+        // As TMDB gives them: with a role under the name.
+        var row = screen.CastRow(new[] { new Tellie.Core.Vod.CastMember("Cy Marsh", "Kit Vale") });
+        screen.DetailBottom.Children.Clear();
+        screen.DetailBottom.Children.Add(row);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Kit Vale", AllText(screen));
         vm.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
         ((Window)TopLevel.GetTopLevel(screen)!).Close(); Dispatcher.UIThread.RunJobs();
         var providers = LinuxServices.Build().GetRequiredService<Tellie.Data.ProviderRepository>();
@@ -865,6 +872,16 @@ public class SettingsScreenTests
     }
 
     private static Button Row(SettingsScreen screen, string tag) => screen.GetVisualDescendantsOf<Button>().First(b => b.Tag as string == tag);
+
+    [AvaloniaFact]
+    public void Tmdb_has_a_settings_section_of_its_own()
+    {
+        var (screen, _, _, _) = Open();
+        screen.Show("tmdb"); Dispatcher.UIThread.RunJobs();
+        Assert.True(Shows(screen, "Your TMDB Key"));
+        screen.Show("channels"); Dispatcher.UIThread.RunJobs();
+        Assert.False(Shows(screen, "Your TMDB Key"));
+    }
 
     private static void Click(Button b)
     {

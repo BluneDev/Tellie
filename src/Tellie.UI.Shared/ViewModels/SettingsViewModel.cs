@@ -275,6 +275,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool TmdbRatings { get => S.TmdbRatings; set { Set(s => s.TmdbRatings = value); _tmdb.Kick(); } }
     public bool TmdbGenres { get => S.TmdbGenres; set { Set(s => s.TmdbGenres = value); _tmdb.Kick(); } }
     public bool TmdbTrending { get => S.TmdbTrending; set => Set(s => s.TmdbTrending = value); }
+    public bool TmdbCast { get => S.TmdbCast; set => Set(s => s.TmdbCast = value); }
     public bool WrapChannelList { get => S.WrapChannelList; set => Set(s => s.WrapChannelList = value); }
     public bool HoldBackFullScreen { get => S.HoldBackFullScreen; set => Set(s => s.HoldBackFullScreen = value); }
     public bool ReminderSwitchesChannel { get => S.ReminderSwitchesChannel; set => Set(s => s.ReminderSwitchesChannel = value); }

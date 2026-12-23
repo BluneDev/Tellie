@@ -293,7 +293,7 @@ public sealed class VodScreen : Panel, ITvPage
         switch (e.PropertyName)
         {
             case nameof(VodViewModel.DetailOpen): if (_vm.DetailOpen) ShowDetail(); else HideDetail(); ShowPreviewBadge(); break;
-            case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
+            case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.People) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
                 if (_vm.DetailOpen) QueueDetail(); break;
             case nameof(VodViewModel.NoContent): ShowList(); break;
             case nameof(VodViewModel.ResumeLabel): ShowResume(); break;
@@ -798,13 +798,13 @@ public sealed class VodScreen : Panel, ITvPage
         if (ticket != _detailTicket) return;
 
         var film = _vm.Movie != null && !_vm.IsSeries;
-        // Who is in it, or more of its category when the provider names nobody. Not until that is known, or one would flash up.
-        var names = film ? CastList.Names(_vm.Movie!.Cast) : Array.Empty<string>();
-        (long Id, string Cast) under = (item.Id, string.Join(",", names));
-        if (film && (names.Count > 0 || !_vm.DetailLoading) && _moreFor != under)
+        // Who is in it, or more of its category when nobody is named. Not until that is known, or one would flash up.
+        var people = film ? _vm.People : null;
+        (long Id, string Cast) under = (item.Id, string.Join(",", people?.Select(p => p.Name + p.Photo) ?? []));
+        if (people != null && _moreFor != under)
         {
             Control? built = null;
-            if (names.Count > 0) built = CastRow(names);
+            if (people.Count > 0) built = CastRow(people);
             else
             {
                 var category = _vm.CategoryOf(item);
@@ -814,7 +814,7 @@ public sealed class VodScreen : Panel, ITvPage
             }
             (_moreFor, _more) = (under, built);
         }
-        var block = film && _moreFor == under ? _more : null;
+        var block = people != null && _moreFor == under ? _more : null;
         var kept = block != null && _detailBottom.Children.Count == 1 && ReferenceEquals(_detailBottom.Children[0], block);
 
         var had = Tv.HasFocusWithin(_detail);
@@ -888,21 +888,32 @@ public sealed class VodScreen : Panel, ITvPage
         else Tv.FocusLater(buttons.Children.OfType<Button>().Concat(_detailBottom.GetLogicalButtons()).FirstOrDefault(b => (b.Content as string) == focusedLabel) ?? primary);
     }
 
-    /// <summary>Who is in the film. Nothing to press, and it wraps rather than scrolls, so no key has to reach it.</summary>
-    private Control CastRow(IReadOnlyList<string> names)
+    /// <summary>Who is in the film: one row, as many as fit. Nothing to press, so no key has to reach it.</summary>
+    internal Control CastRow(IReadOnlyList<CastMember> cast)
     {
-        var people = new WrapPanel { Margin = new Thickness(0, 10, 40, 4) };
-        foreach (var name in names)
+        const double width = 84, face = 56, height = 100;
+        // A second line would be out of sight, so whoever does not fit is left off.
+        var people = new WrapPanel { Height = height, ClipToBounds = true, Margin = new Thickness(0, 10, 40, 4) };
+        TextBlock Line(string text, double size, bool muted)
         {
-            var initials = Tv.Text(CastList.Initials(name), 11, FontWeight.SemiBold);
+            var line = muted ? Tv.Muted(text, size) : Tv.Text(text, size);
+            line.TextAlignment = TextAlignment.Center; line.TextWrapping = TextWrapping.NoWrap; line.TextTrimming = TextTrimming.CharacterEllipsis;
+            return line;
+        }
+        foreach (var member in cast)
+        {
+            var initials = Tv.Text(CastList.Initials(member.Name), 13, FontWeight.SemiBold);
             initials.HorizontalAlignment = HorizontalAlignment.Center; initials.VerticalAlignment = VerticalAlignment.Center;
-            var circle = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Child = initials };
+            var circle = new Border { CornerRadius = new CornerRadius(face / 2), Child = initials };
             circle.Bind(Border.BackgroundProperty, circle.GetResourceObservable("TvWash"));
-            var label = Tv.Text(name, 11.5);
-            label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(8, 0, 18, 0);
-            var person = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-            person.Children.Add(circle);
-            person.Children.Add(label);
+            var picture = new Grid { Width = face, Height = face, HorizontalAlignment = HorizontalAlignment.Center };
+            picture.Children.Add(circle); // shows until the photo arrives, and stays if it never does
+            if (member.Photo != null)
+                picture.Children.Add(new Border { CornerRadius = new CornerRadius(face / 2), ClipToBounds = true, Child = LogoImage.For(member.Photo, 185, Stretch.UniformToFill) });
+            var person = new StackPanel { Width = width, Height = height };
+            person.Children.Add(picture);
+            person.Children.Add(Line(member.Name, 11, false).With(margin: new Thickness(2, 6, 2, 0)));
+            if (member.Role != null) person.Children.Add(Line(member.Role, 10, true).With(margin: new Thickness(2, 1, 2, 0)));
             people.Children.Add(person);
         }
         var block = new StackPanel();
