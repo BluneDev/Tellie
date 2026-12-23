@@ -1028,6 +1028,13 @@ public class KeepPlayingTests
         vod.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
         Assert.False(movies.PreviewBadgeShown);
 
+        // On Live it stays in the same place, beside the clock, and the picture there has no second one.
+        vm.Selected = vm.Pages.First(p => p.Key == "live"); Dispatcher.UIThread.RunJobs();
+        var live = Assert.IsType<LiveScreen>(window.CurrentPage);
+        Assert.True(window.StopButton.IsVisible);
+        Assert.False(live.BadgeShown);
+        vm.Selected = vm.Pages.First(p => p.Key == "movies"); Dispatcher.UIThread.RunJobs();
+
         window.StopButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.Null(playback.Current);

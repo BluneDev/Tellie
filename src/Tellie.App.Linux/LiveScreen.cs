@@ -38,6 +38,7 @@ public sealed class LiveScreen : Panel, ITvPage
     private readonly Ellipse _badgeDot = new() { Width = 5, Height = 5, Fill = new SolidColorBrush(Color.Parse("#FF3B3B")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
     private readonly TextBlock _badgeText = new() { Text = "LIVE", FontSize = 10, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _liveBadge = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 3), Background = new SolidColorBrush(Color.Parse("#59000000")) };
+    internal bool BadgeShown => _liveBadge.IsVisible;
     private readonly Path _pauseIcon = new() { Width = 8, Height = 8, Stretch = Stretch.Uniform, Fill = Brushes.White, Opacity = 0.75, Data = Geometry.Parse(Icons.Pause) };
     private readonly Border _pauseButton = new() { Width = 18, Height = 14, Margin = new Thickness(5, 0, -3, 0), Cursor = new Cursor(StandardCursorType.Hand), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
 
@@ -272,9 +273,7 @@ public sealed class LiveScreen : Panel, ITvPage
         _hint.Text = (hints ? "Hold left for categories  |  Hold right to jump to top" : "") + (_vm.Loading ? (hints ? "  |  " : "") + "Loading…" : "");
         _empty.Text = none || _vm.Loading || _vm.Channels.Count > 0 ? "" : _vm.EmptyText;
         var kind = Playback.Current?.Kind;
-        _liveBadge.IsVisible = kind == PlaybackKind.Live || Playback.IsOnDemand;
-        _badgeText.Text = kind switch { PlaybackKind.Movie => "MOVIE", PlaybackKind.Episode => "SERIES", _ => "LIVE" };
-        _badgeDot.IsVisible = kind == PlaybackKind.Live;
+        _liveBadge.IsVisible = kind == PlaybackKind.Live; // a film or an episode has its pill beside the clock, as on every page
         _preview.IsVisible = Playback.Current != null;
     }
 

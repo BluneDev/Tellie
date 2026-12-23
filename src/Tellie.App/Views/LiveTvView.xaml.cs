@@ -195,9 +195,7 @@ public partial class LiveTvView : UserControl, ITvPage
         Hint.Text = (hints ? "Hold left for categories  |  Hold right to jump to top" : "") + (_vm.Loading ? (hints ? "  |  " : "") + "Loading…" : "");
         Empty.Text = none || _vm.Loading || _vm.Channels.Count > 0 ? "" : _vm.EmptyText;
         var kind = Playback.Current?.Kind;
-        LiveBadge.Visibility = kind == PlaybackKind.Live || Playback.IsOnDemand ? Visibility.Visible : Visibility.Collapsed;
-        BadgeText.Text = kind switch { PlaybackKind.Movie => "MOVIE", PlaybackKind.Episode => "SERIES", _ => "LIVE" };
-        BadgeDot.Visibility = kind == PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed;
+        LiveBadge.Visibility = kind == PlaybackKind.Live ? Visibility.Visible : Visibility.Collapsed; // a film or an episode has its pill beside the clock
         Preview.Visibility = Playback.Current != null ? Visibility.Visible : Visibility.Collapsed;
     }
 

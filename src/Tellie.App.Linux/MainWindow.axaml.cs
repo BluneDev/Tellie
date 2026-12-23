@@ -183,12 +183,12 @@ public partial class MainWindow : Window
     /// <summary>Live TV, a film or an episode: the things that carry on behind the pages.</summary>
     private PlaybackKind? CarryingOn => _services.GetRequiredService<PlaybackService>().Current?.Kind is { } k && k is PlaybackKind.Live or PlaybackKind.Movie or PlaybackKind.Episode ? k : null;
 
-    /// <summary>The way back to what is still playing; the guide shows it anyway, so not there.</summary>
+    /// <summary>The way back to what is still playing, beside the clock. Live TV is on the guide anyway, so not there; a film or an episode is, to stop it.</summary>
     private void ShowWatching()
     {
         if (_watching == null || _stopWatching == null) return;
         var kind = CarryingOn;
-        var show = kind != null && _vm.Selected?.Key != "live";
+        var show = kind != null && (kind != PlaybackKind.Live || _vm.Selected?.Key != "live");
         _watchingPill!.IsVisible = _watching.IsVisible = show;
         _watchingText!.Text = kind switch { PlaybackKind.Movie => "MOVIE", PlaybackKind.Episode => "SERIES", _ => "LIVE" };
         _watchingDot!.IsVisible = kind == PlaybackKind.Live;
