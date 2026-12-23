@@ -227,10 +227,10 @@ public partial class VodView : UserControl, ITvPage
         Preview.Width = width;
         Preview.Height = height;
         PreviewShade.Height = PictureCard.ShadeHeight(height);
-        Preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : new Thickness(0);
+        Preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : new Thickness(0, PictureCard.VodFlushTop, 0, 0);
         Preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, width, height), PictureCard.Corner, PictureCard.Corner) : null;
-        PreviewShade.Visibility = card ? Visibility.Collapsed : Visibility.Visible;
-        PreviewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 100, 30, 0);
+        PreviewShade.Visibility = Visibility.Collapsed; // it darkened the picture's head for the menu, which is now above it
+        PreviewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 100 - PictureCard.VodFlushTop, 30, 0);
 
         // The box is solid, so what stood over the faded picture moves below it.
         var boxed = playing && card;
@@ -244,7 +244,7 @@ public partial class VodView : UserControl, ITvPage
         // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
         _buttonRoom = boxed && ActualWidth > 0 ? ActualWidth - width - PictureCard.Right : double.PositiveInfinity;
         FitDetailButtons();
-        ListArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : 240, 0, 0);
+        ListArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : PictureCard.VodListTop, 0, 0);
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------

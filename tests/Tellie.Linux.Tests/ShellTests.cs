@@ -1069,6 +1069,7 @@ public class KeepPlayingTests
             for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
             Assert.True(movies.PreviewShown);
             Assert.Equal((320.0, 180.0), (movies.PreviewBox.Width, movies.PreviewBox.Height));
+            Assert.Equal(new Avalonia.Thickness(0, 60, 0, 0), movies.PreviewBox.Margin); // its foot on the line where the rows start
             Avalonia.Rect On(Control c) => new(Avalonia.VisualExtensions.TranslatePoint(c, default, window)!.Value, c.Bounds.Size);
             var picture = On(movies.PreviewBox);
             var pills = movies.Pills.GetVisualDescendantsOf<Button>().ToList();

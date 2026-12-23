@@ -393,15 +393,15 @@ public sealed class VodScreen : Panel, ITvPage
         _preview.Width = width;
         _preview.Height = height;
         if (_pictureShade != null) _pictureShade.Height = PictureCard.ShadeHeight(height);
-        _preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : default;
+        _preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : new Thickness(0, PictureCard.VodFlushTop, 0, 0);
         _preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, width, height), PictureCard.Corner, PictureCard.Corner) : null;
         if (_pictureSide != null)
         {
             _pictureSide.OpacityMask = card ? null : _sideFade;
             _pictureBottom!.OpacityMask = card ? null : _bottomFade;
-            _pictureShade!.IsVisible = !card;
+            _pictureShade!.IsVisible = false; // it darkened the picture's head for the menu, which is now above it
         }
-        if (_previewBadge != null) _previewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 100, 30, 0);
+        if (_previewBadge != null) _previewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 100 - PictureCard.VodFlushTop, 30, 0);
 
         // The box is solid, so what stood over the faded picture moves below it.
         var boxed = playing && card;
@@ -415,7 +415,7 @@ public sealed class VodScreen : Panel, ITvPage
         _buttonRoom = boxed && Bounds.Width > 0 ? Bounds.Width - width - PictureCard.Right : double.PositiveInfinity;
         FitDetailButtons();
         // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
-        _listArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : 240, 0, 0);
+        _listArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : PictureCard.VodListTop, 0, 0);
     }
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------
