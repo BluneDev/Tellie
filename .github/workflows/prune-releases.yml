@@ -1,0 +1,38 @@
+# Keeps the newest five releases of each platform. Runs after every release, and by hand from the Actions page.
+# Drafts, android-latest and linux-latest are never touched. Tags stay, so any removed build can be made again.
+name: Prune releases
+
+on:
+  workflow_run:
+    workflows: [Release, Android release, Linux release]
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prune-releases.yml']
+
+permissions:
+  contents: write
+
+concurrency: prune-releases
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete all but the newest five of each
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEEP: '5'
+        run: |
+          set -euo pipefail
+          tags=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft | not) | .tag_name')
+          for pattern in '^v[0-9]' '^android-v[0-9]' '^linux-v[0-9]'; do
+            # By version number. The ~ puts 1.0.0-test1 before 1.0.0, not after it.
+            { grep -E "$pattern" <<< "$tags" || true; } | sed 's/-test/~test/' | sort -rV | sed 's/~test/-test/' | tail -n +$((KEEP + 1)) |
+              while read -r tag; do
+                echo "Deleting $tag"
+                gh release delete "$tag" --yes
+              done
+          done
