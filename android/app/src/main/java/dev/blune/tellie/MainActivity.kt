@@ -243,17 +243,27 @@ class MainActivity : ComponentActivity() {
                     if (t == Tab.SERIES) vod.setKind(Kind.SERIES)
                     app.selectTab(t)
                 }
+                // A channel from search: its category becomes the guide's, so zapping and Back behave as from the guide.
+                val searchChannel = { ch: dev.blune.tellie.data.db.ChannelEntity ->
+                    live.startOn(ch); app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                }
+                // Back to live full screen from anywhere in the guide: another category, the past, or catch-up left in the small picture.
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val goLive = {
+                    if (live.previewing != null) guideToFull()
+                    else scope.launch {
+                        val box = (application as IptvApp).container
+                        box.settings.settings.first().lastLiveChannelId?.let { box.db.channelDao().get(it) }?.let(searchChannel)
+                    }
+                    Unit
+                }
                 val nav = @androidx.compose.runtime.Composable {
-                    TopNav(tab, onSelect = selectTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }.autoHide(settings.autoHideMenu, menuFocused), menuFocus,
+                    TopNav(tab, onSelect = { t -> if (t == Tab.LIVE && tab == Tab.LIVE && top == Screen.Live) goLive() else selectTab(t) }, Modifier.onFocusChanged { menuFocused = it.hasFocus }.autoHide(settings.autoHideMenu, menuFocused), menuFocus,
                         showClock = settings.showDateTime, showDate = settings.showDate,
                         // The guide shows the ping on its hint line instead (LiveGuideScreen).
                         pingMs = pingMs.takeUnless { tab == Tab.LIVE },
                         tabs = dev.blune.tellie.ui.visibleTabs(settings.recordingOn, settings.sportsTab),
                         playlist = live.playlistName.collectAsState().value.takeIf { settings.playlistInGuide && tab == Tab.LIVE })
-                }
-                // A channel from search: its category becomes the guide's, so zapping and Back behave as from the guide.
-                val searchChannel = { ch: dev.blune.tellie.data.db.ChannelEntity ->
-                    live.startOn(ch); app.playFullScreen(ch.displayName(live.strip.value), live = true)
                 }
                 // Recording switched off while its tab is open: back to Live.
                 LaunchedEffect(settings.recordingOn) { if (!settings.recordingOn && tab == Tab.RECORDINGS) selectTab(Tab.LIVE) }
@@ -268,6 +278,11 @@ class MainActivity : ComponentActivity() {
                     // The remote's Stop key ends a film left playing.
                     if (e.key == Key.MediaStop && kept != null && app.stack.value.last() !is Screen.Player) {
                         if (e.type == KeyEventType.KeyDown) app.stopKept()
+                        return@onPreviewKeyEvent true
+                    }
+                    // Play in the live guide: the channel full screen, wherever the guide has been browsed to.
+                    if ((e.key == Key.MediaPlayPause || e.key == Key.MediaPlay) && app.stack.value.last() == Screen.Live && tab == Tab.LIVE && kept == null) {
+                        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) goLive()
                         return@onPreviewKeyEvent true
                     }
                     if (e.key != Key.Back) return@onPreviewKeyEvent false

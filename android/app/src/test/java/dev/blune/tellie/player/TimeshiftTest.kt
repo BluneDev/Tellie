@@ -45,18 +45,18 @@ class TimeshiftTest {
     private fun bytes(from: Int, n: Int) = ByteArray(n) { (from + it).toByte() }
 
     /** Waits until the pump has taken what was fed. */
-    private fun Timeshift.until(end: Int) { source(this, end - 1L).take(1) }
+    private fun Timeshift.until(end: Int) { source(this, end - 1L).let { it.take(1); it.close() } } // Windows can't delete an open file
 
     @Test fun readsAcrossFilesAndAgainFromAnEarlierTime() {
         val feed = Feed(); val t = shift(feed)
         feed.pieces += bytes(0, 150); t.until(150)
         now += 10_000
         feed.pieces += bytes(150, 150); t.until(300)
-        assertArrayEquals(bytes(0, 300), source(t, 0).take(300))
+        source(t, 0).let { assertArrayEquals(bytes(0, 300), it.take(300)); it.close() }
         val (offset, time) = t.at(now - 1)!!
         assertEquals(0L to 1_000_000L, offset to time)
         assertEquals(150L, t.at(now)!!.first)
-        assertArrayEquals(bytes(150, 100), source(t, 150).take(100))
+        source(t, 150).let { assertArrayEquals(bytes(150, 100), it.take(100)); it.close() }
         t.close()
     }
 
@@ -64,9 +64,9 @@ class TimeshiftTest {
         val feed = Feed(); val t = shift(feed, maxMs = 20_000)
         repeat(5) { i -> feed.pieces += bytes(i * 100, 100); t.until(i * 100 + 100); now += 10_000 }
         assertTrue(t.oldest!! > 1_000_000L)
-        assertThrows(DataSourceException::class.java) { source(t, 0).take(1) }
+        source(t, 0).let { assertThrows(DataSourceException::class.java) { it.take(1) }; it.close() }
         assertFalse(tmp.root.resolve("a/0.ts").exists())
-        assertArrayEquals(bytes(400, 100), source(t, 400).take(100))
+        source(t, 400).let { assertArrayEquals(bytes(400, 100), it.take(100)); it.close() }
         t.close()
     }
 
@@ -83,6 +83,7 @@ class TimeshiftTest {
         val s = source(t, 0)
         assertArrayEquals(bytes(0, 50), s.take(50))
         assertThrows(DataSourceException::class.java) { s.take(1) }
+        s.close()
         t.close()
         for (i in 0..50) if (tmp.root.resolve("a").exists()) Thread.sleep(100)
         assertFalse(tmp.root.resolve("a").exists())

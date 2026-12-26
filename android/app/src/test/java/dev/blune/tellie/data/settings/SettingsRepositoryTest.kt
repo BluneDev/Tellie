@@ -66,6 +66,18 @@ class SettingsRepositoryTest {
         assertFalse("racing" in repo.settings.first().sports)
     }
 
+    @Test fun channelNameWidthIsLargeEvenWhereTheOldMediumDefaultWasSaved() = runTest {
+        assertEquals(ChannelNameWidth.LARGE, AppSettings().channelNameWidth)
+        val old = stringPreferencesKey("channel_name_width")
+        // Every setting is saved on any change, so MEDIUM here is the old default, not a choice.
+        prefs.edit { it[old] = "MEDIUM" }
+        assertEquals(ChannelNameWidth.LARGE, repo.settings.first().channelNameWidth)
+        prefs.edit { it[old] = "SMALL" }
+        assertEquals(ChannelNameWidth.SMALL, repo.settings.first().channelNameWidth)
+        repo.update { it.copy(channelNameWidth = ChannelNameWidth.MEDIUM) }
+        assertEquals(ChannelNameWidth.MEDIUM, repo.settings.first().channelNameWidth)
+    }
+
     @Test fun pickingAThemeKeepsTheRestOfTheLook() {
         val s = AppSettings().copy(headerSize = HeaderSize.MEDIUM, themeColour = ThemeColour.TEAL, guideRows = 8)
         val t = s.withTheme(ThemeId.OCEAN)

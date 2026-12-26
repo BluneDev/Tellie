@@ -144,7 +144,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val clock12Colon = booleanPreferencesKey("clock_12_colon")
     private val categoriesAz = booleanPreferencesKey("categories_az")
     private val oldWideGuideNames = booleanPreferencesKey("wide_guide_names") // before the four widths: on = the widest
-    private val channelNameWidth = stringPreferencesKey("channel_name_width")
+    private val oldChannelNameWidth = stringPreferencesKey("channel_name_width") // while Medium was the default
+    private val channelNameWidth = stringPreferencesKey("channel_name_width_2")
     private val multiPip = booleanPreferencesKey("multi_pip")
     private val timeshiftMinutes = intPreferencesKey("timeshift_minutes")
     private val markPlaying = booleanPreferencesKey("mark_playing")
@@ -294,7 +295,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             dateFormat = this[dateFormat]?.let { n -> DateFormat.entries.find { it.name == n } } ?: if (this[dateMonthFirst] == true) DateFormat.MD else d.dateFormat,
             clock12Colon = this[clock12Colon] ?: d.clock12Colon,
             categoriesAz = this[categoriesAz] ?: d.categoriesAz,
-            channelNameWidth = dev.blune.tellie.data.settings.ChannelNameWidth.entries.firstOrNull { it.name == this[channelNameWidth] }
+            // The old key holds Medium on every box that saved anything: that was the default, so it is not carried over.
+            channelNameWidth = dev.blune.tellie.data.settings.ChannelNameWidth.entries.firstOrNull { it.name == (this[channelNameWidth] ?: this[oldChannelNameWidth]?.takeUnless { w -> w == "MEDIUM" }) }
                 ?: if (this[oldWideGuideNames] == true) dev.blune.tellie.data.settings.ChannelNameWidth.XLARGE else d.channelNameWidth,
             multiPip = this[multiPip] ?: d.multiPip,
             timeshiftMinutes = this[timeshiftMinutes] ?: d.timeshiftMinutes,

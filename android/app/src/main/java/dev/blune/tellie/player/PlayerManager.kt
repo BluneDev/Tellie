@@ -926,6 +926,9 @@ private class StreamAspectVideoRenderer(
     joiningMs: Long, fallback: Boolean, handler: Handler, listener: VideoRendererEventListener,
 ) : androidx.media3.exoplayer.video.MediaCodecVideoRenderer(context, adapters, selector, joiningMs, fallback, handler, listener,
     DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY) {
+    // Guide preview to full screen moves the picture to another surface. Some TV boxes keep drawing it at the old size and place
+    // (full screen with the picture still in the top right corner) when the decoder is handed the new one, so it gets a new decoder.
+    override fun codecNeedsSetOutputSurfaceWorkaround(name: String): Boolean = true
     override fun onOutputFormatChanged(format: Format, mediaFormat: android.media.MediaFormat?) {
         if (mediaFormat != null && android.os.Build.VERSION.SDK_INT >= 29 && decoderSarIsSquare(mediaFormat) && format.pixelWidthHeightRatio != 1f) {
             mediaFormat.removeKey(SAR_W); mediaFormat.removeKey(SAR_H)

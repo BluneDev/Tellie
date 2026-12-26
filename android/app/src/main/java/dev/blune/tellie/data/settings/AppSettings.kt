@@ -245,7 +245,7 @@ data class AppSettings(
     val multiLineGuide: Boolean = false,
     /** Twice the guide's channel column, and the channel name beside the header logo (#20). */
     /** How much of the guide the channel names get. */
-    val channelNameWidth: ChannelNameWidth = ChannelNameWidth.MEDIUM,
+    val channelNameWidth: ChannelNameWidth = ChannelNameWidth.LARGE,
     /** #57: ▶ before the playing channel's name in the guide. */
     val markPlaying: Boolean = false,
     /** #105 / #106: the playlist's name in the player overlay / the guide's header (off by default). */

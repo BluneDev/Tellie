@@ -1,5 +1,5 @@
 # Draws the Tellie logo (a "t" with a live dot on a smooth-cornered gradient tile) and writes
-# src/Tellie.App/Resources/logo.png and tellie.ico. Run from anywhere: powershell -File tools/make-logo.ps1
+# src/Tellie.App/Resources/logo.png and tellie.ico, plus the Android TV banner. Run from anywhere: powershell -File tools/make-logo.ps1
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path (Split-Path $PSScriptRoot -Parent) "src\Tellie.App\Resources"
 
@@ -33,6 +33,14 @@ function New-Logo([int]$size) {
 
     $width = 30; $dot = 18
     if ($size -le 32) { $width = 36; $dot = 22 }
+    Add-Glyph $g $width $dot
+
+    $g.Dispose()
+    return $bmp
+}
+
+# The "t" and its dot, on the same 256 x 256 grid.
+function Add-Glyph($g, [int]$width, [int]$dot) {
     $pen = New-Object Drawing.Pen ([Drawing.Color]::White), $width
     $pen.StartCap = "Round"; $pen.EndCap = "Round"; $pen.LineJoin = "Round"
     $stem = New-Object Drawing.Drawing2D.GraphicsPath
@@ -42,7 +50,22 @@ function New-Logo([int]$size) {
     $g.DrawPath($pen, $stem)
     $g.DrawLine($pen, 74, 102, 160, 102)
     $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.Color]::White)), 182 - $dot, 68 - $dot, 2 * $dot, 2 * $dot)
+}
 
+# The Android TV banner, the rectangular tile on a box's home screen: the gradient edge to edge with a large "t".
+function New-Banner {
+    $bmp = New-Object Drawing.Bitmap 640, 360, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = "AntiAlias"
+    $g.PixelOffsetMode = "HighQuality"
+    $gradient = New-Object Drawing.Drawing2D.LinearGradientBrush (
+        (New-Point 0 0), (New-Point 640 360),
+        [Drawing.ColorTranslator]::FromHtml("#8B5CF6"), [Drawing.ColorTranslator]::FromHtml("#EC4899"))
+    $g.FillRectangle($gradient, 0, 0, 640, 360)
+    # 1.6 x the grid, centred on the glyph (129.5, 128): the "t" takes about three quarters of the height.
+    $g.TranslateTransform(320 - 129.5 * 1.6, 180 - 128 * 1.6)
+    $g.ScaleTransform(1.6, 1.6)
+    Add-Glyph $g 30 18
     $g.Dispose()
     return $bmp
 }
@@ -68,4 +91,6 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
 }
 foreach ($image in $images) { $w.Write([byte[]]$image) }
 [IO.File]::WriteAllBytes((Join-Path $out "tellie.ico"), $file.ToArray())
-"wrote logo.png and tellie.ico to $out"
+$banner = Join-Path (Split-Path $PSScriptRoot -Parent) "android\app\src\main\res\drawable-xhdpi\banner.png"
+(New-Banner).Save($banner, [Drawing.Imaging.ImageFormat]::Png)
+"wrote logo.png and tellie.ico to $out, and $banner"
