@@ -39,6 +39,8 @@ public sealed class PlayerService : IDisposable
     private bool _streaming;   // something was asked for and not stopped since
     private int _audioDelayMs;
     private int _messages;     // engine complaints logged for this stream
+    private int? _volume;      // the level asked for
+    private long _soundSince;  // when this stream's clock first moved; 0 until then
 
     // What the video engine complains about, in the app's log: without it a blank picture leaves no trace.
     private void OnEngineLog(object? sender, LogEventArgs e)
@@ -109,7 +111,7 @@ public sealed class PlayerService : IDisposable
             Player.EndReached += (_, _) => Heard(OnEnded);
             Player.EncounteredError += (_, _) => Heard(OnError);
             Player.Buffering += (_, e) => Heard(() => { BufferingPercent?.Invoke((int)e.Cache); if (e.Cache < 100 && State != PlayerState.Paused) Set(PlayerState.Buffering); else if (State == PlayerState.Buffering) Set(PlayerState.Playing); });
-            Player.TimeChanged += (_, e) => Heard(() => TimeChanged?.Invoke(e.Time, Player.Length));
+            Player.TimeChanged += (_, e) => Heard(() => { KeepVolume(); TimeChanged?.Invoke(e.Time, Player.Length); });
             Player.ESAdded += (_, _) => Heard(() => TracksChanged?.Invoke());
             Player.ESSelected += (_, _) => Heard(() => TracksChanged?.Invoke());
             return null;
@@ -254,6 +256,7 @@ public sealed class PlayerService : IDisposable
         var old = Player.Media;
         Player.Media = media;
         old?.Dispose();
+        _soundSince = 0;
         Player.Play();
         if (_audioDelayMs != 0) Player.SetAudioDelay(_audioDelayMs * 1000L);
     }
@@ -317,7 +320,25 @@ public sealed class PlayerService : IDisposable
     public long PositionMs => Player?.Time ?? 0;
     public long LengthMs => Player?.Length ?? 0;
 
-    public int Volume { get => Player.Volume; set => Player.Volume = Math.Clamp(value, 0, 150); }
+    public int Volume { get => Player.Volume; set { _volume = Math.Clamp(value, 0, 150); Player.Volume = _volume.Value; } }
+
+    /// <summary>
+    /// Every stream, and every rewind, opens a new sound output. It ignores a level set before it existed and starts at
+    /// no more than 100%, so the level is set again over the stream's first seconds.
+    /// </summary>
+    private void KeepVolume()
+    {
+        if (_volume == null) return;
+        var now = Environment.TickCount64;
+        if (_soundSince == 0) _soundSince = now;
+        if (now - _soundSince > 3000) return;
+        // Not from inside the engine's own event.
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try { if (!_disposed && _volume is { } v && Player.Volume != v) Player.Volume = v; }
+            catch (Exception ex) { _log?.LogDebug(ex, "The volume could not be set"); }
+        });
+    }
     public bool Muted { get => Player.Mute; set => Player.Mute = value; }
 
     public IReadOnlyList<TrackInfo> AudioTracks => Convert(Player.AudioTrackDescription);
