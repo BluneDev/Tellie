@@ -1,4 +1,4 @@
-# Keeps the newest five releases of each platform, and the README's download count.
+# Keeps the newest five releases of each platform, and draws the README's release and download badges.
 # Runs after every release, every hour, and by hand from the Actions page.
 # Drafts, android-latest and linux-latest are never deleted. Tags stay, so any removed build can be made again.
 name: Prune releases
@@ -47,15 +47,40 @@ jobs:
           jq -S -s '.[0] as $was | .[1] as $now | reduce ($now | keys[]) as $k ($was; .[$k] = ([.[$k] // 0, $now[$k]] | max))' seen.json now.json > merged.json
           mv merged.json seen.json
           rm now.json
-          jq --argjson before "$BEFORE" '($before + ([.[]] | add // 0)) as $n
-            | {schemaVersion: 1, label: "downloads", color: "2ea44f",
-               message: (if $n < 1000 then ($n | tostring) else (($n / 100 | round) / 10 | tostring) + "k" end)}' seen.json > downloads.json
+          count=$(jq -r --argjson before "$BEFORE" '($before + ([.[]] | add // 0)) as $n
+            | if $n < 1000 then ($n | tostring) else (($n / 100 | round) / 10 | tostring) + "k" end' seen.json)
+          # Drawn here: the badge service that used to draw these timed out, and the README showed bare words.
+          badge() { # label, value, value colour
+            local l=$(( ${#1} * 7 + 10 )) v=$(( ${#2} * 7 + 10 ))
+            printf '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="20" role="img" aria-label="%s: %s">' $((l + v)) "$1" "$2"
+            printf '<clipPath id="r"><rect width="%d" height="20" rx="3"/></clipPath><g clip-path="url(#r)">' $((l + v))
+            printf '<rect width="%d" height="20" fill="#555"/><rect x="%d" width="%d" height="20" fill="#%s"/></g>' "$l" "$l" "$v" "$3"
+            printf '<g fill="#fff" text-anchor="middle" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11">'
+            printf '<text x="%d" y="14" textLength="%d">%s</text>' $((l / 2)) $((l - 10)) "$1"
+            printf '<text x="%d" y="14" textLength="%d">%s</text></g></svg>\n' $((l + v / 2)) $((v - 10)) "$2"
+          }
+          badge downloads "$count" 2ea44f > downloads.svg
+          badge release "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" 007ec6 > release.svg
+          # The old file, for copies of the README that still ask for it.
+          printf '{"schemaVersion":1,"label":"downloads","color":"2ea44f","message":"%s"}\n' "$count" > downloads.json
           cat downloads.json
-          git add seen.json downloads.json
+          git add seen.json downloads.json downloads.svg release.svg
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Download count"
             git push -q origin badges
           fi
+
+      # Windows releases made before their titles said which system they are for.
+      - name: Name the Windows releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.name | test("^Tellie v[0-9]")) | .tag_name' |
+            while read -r tag; do
+              gh release edit "$tag" --title "Tellie for Windows $tag"
+            done
 
       - name: Delete all but the newest five of each
         env:
