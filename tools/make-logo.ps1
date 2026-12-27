@@ -1,5 +1,5 @@
 # Draws the Tellie logo (a "t" with a live dot on a smooth-cornered gradient tile) and writes
-# src/Tellie.App/Resources/logo.png and tellie.ico, plus the Android TV banner. Run from anywhere: powershell -File tools/make-logo.ps1
+# src/Tellie.App/Resources/logo.png and tellie.ico, plus the Android icons and TV banner. Run from anywhere: powershell -File tools/make-logo.ps1
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path (Split-Path $PSScriptRoot -Parent) "src\Tellie.App\Resources"
 
@@ -70,6 +70,40 @@ function New-Banner {
     return $bmp
 }
 
+# The "t" enlarged about its own middle (129.5, 128) and put in the middle of a canvas of the given size.
+function Add-LargeGlyph($g, [float]$size, [float]$scale) {
+    $g.TranslateTransform($size / 2 - 129.5 * $scale, $size / 2 - 128 * $scale)
+    $g.ScaleTransform($scale, $scale)
+    Add-Glyph $g 30 18
+}
+
+# The Android app icon: a larger "t" than the desktop logo's. The adaptive foreground is 108dp at 4x, of which a launcher
+# shows the middle 72dp (288px); 1.42 keeps the dot inside a round mask. The mipmaps are for before Android 8.
+function New-AndroidForeground {
+    $bmp = New-Object Drawing.Bitmap 432, 432, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = "AntiAlias"
+    $g.PixelOffsetMode = "HighQuality"
+    Add-LargeGlyph $g 432 1.42
+    $g.Dispose()
+    return $bmp
+}
+
+function New-AndroidIcon([int]$size) {
+    $bmp = New-Object Drawing.Bitmap $size, $size, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = "AntiAlias"
+    $g.PixelOffsetMode = "HighQuality"
+    $g.ScaleTransform($size / 256.0, $size / 256.0)
+    $gradient = New-Object Drawing.Drawing2D.LinearGradientBrush (
+        (New-Point 0 0), (New-Point 256 256),
+        [Drawing.ColorTranslator]::FromHtml("#8B5CF6"), [Drawing.ColorTranslator]::FromHtml("#EC4899"))
+    $g.FillPath($gradient, (New-Squircle 128 124 4.6))
+    Add-LargeGlyph $g 256 1.25
+    $g.Dispose()
+    return $bmp
+}
+
 (New-Logo 512).Save((Join-Path $out "logo.png"), [Drawing.Imaging.ImageFormat]::Png)
 
 $sizes = 16, 24, 32, 48, 64, 128, 256
@@ -91,6 +125,10 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
 }
 foreach ($image in $images) { $w.Write([byte[]]$image) }
 [IO.File]::WriteAllBytes((Join-Path $out "tellie.ico"), $file.ToArray())
-$banner = Join-Path (Split-Path $PSScriptRoot -Parent) "android\app\src\main\res\drawable-xhdpi\banner.png"
-(New-Banner).Save($banner, [Drawing.Imaging.ImageFormat]::Png)
-"wrote logo.png and tellie.ico to $out, and $banner"
+$res = Join-Path (Split-Path $PSScriptRoot -Parent) "android\app\src\main\res"
+(New-Banner).Save((Join-Path $res "drawable-xhdpi\banner.png"), [Drawing.Imaging.ImageFormat]::Png)
+(New-AndroidForeground).Save((Join-Path $res "drawable-nodpi\ic_launcher_foreground.png"), [Drawing.Imaging.ImageFormat]::Png)
+foreach ($d in @{ mdpi = 48; hdpi = 72; xhdpi = 96; xxhdpi = 144; xxxhdpi = 192 }.GetEnumerator()) {
+    (New-AndroidIcon $d.Value).Save((Join-Path $res "mipmap-$($d.Key)\ic_launcher.png"), [Drawing.Imaging.ImageFormat]::Png)
+}
+"wrote logo.png and tellie.ico to $out, and the Android banner and icons to $res"
