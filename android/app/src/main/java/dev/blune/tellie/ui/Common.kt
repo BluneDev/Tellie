@@ -83,7 +83,19 @@ var tabNamesNow by androidx.compose.runtime.mutableStateOf(emptyMap<Tab, String>
 fun hiddenTabs(s: dev.blune.tellie.data.settings.AppSettings): Set<String> =
     s.hiddenTabs - Tab.LIVE.name - Tab.SETTINGS.name + if (s.homePage) emptySet() else setOf(Tab.HOME.name)
 
-fun tabNames(s: dev.blune.tellie.data.settings.AppSettings): Map<Tab, String> = s.tabNames.mapNotNull { e ->
+private val VOD_TABS = setOf(Tab.MOVIES, Tab.SERIES)
+
+/** A tab's switch in Top menu: Movies and Series are also off while Show Movies & Series Tabs is. */
+fun tabSwitchOn(s: dev.blune.tellie.data.settings.AppSettings, t: Tab): Boolean = t.name !in s.hiddenTabs && (s.vodTabs || t !in VOD_TABS)
+
+/** That switch turned. Turning Movies or Series on also turns Show Movies & Series Tabs on, for that one alone. */
+fun withTabShown(s: dev.blune.tellie.data.settings.AppSettings, t: Tab, on: Boolean): dev.blune.tellie.data.settings.AppSettings = when {
+    !on -> s.copy(hiddenTabs = s.hiddenTabs + t.name)
+    !s.vodTabs && t in VOD_TABS -> s.copy(vodTabs = true, hiddenTabs = s.hiddenTabs + VOD_TABS.map { it.name } - t.name)
+    else -> s.copy(hiddenTabs = s.hiddenTabs - t.name)
+}
+
+fun tabNames(s:dev.blune.tellie.data.settings.AppSettings): Map<Tab, String> = s.tabNames.mapNotNull { e ->
     Tab.entries.find { it.name == e.substringBefore('=') }?.let { it to e.substringAfter('=') }
 }.toMap()
 

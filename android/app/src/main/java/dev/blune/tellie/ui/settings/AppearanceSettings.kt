@@ -216,8 +216,8 @@ private fun TopMenuRows(s: AppSettings, vm: SettingsViewModel) {
     val names = dev.blune.tellie.ui.tabNames(s)
     for (tab in listOf(dev.blune.tellie.ui.Tab.MOVIES, dev.blune.tellie.ui.Tab.SERIES, dev.blune.tellie.ui.Tab.SPORTS, dev.blune.tellie.ui.Tab.RECORDINGS, dev.blune.tellie.ui.Tab.SEARCH)) {
         val label = names[tab] ?: stringResource(tab.labelRes)
-        SwitchRow(stringResource(R.string.v13_menu_show, label), stringResource(R.string.v13_menu_show_expl), tab.name !in s.hiddenTabs) { on ->
-            vm.update { it.copy(hiddenTabs = if (on) it.hiddenTabs - tab.name else it.hiddenTabs + tab.name) }
+        SwitchRow(stringResource(R.string.v13_menu_show, label), stringResource(R.string.v13_menu_show_expl), dev.blune.tellie.ui.tabSwitchOn(s, tab)) { on ->
+            vm.update { dev.blune.tellie.ui.withTabShown(it, tab, on) }
         }
     }
     for (tab in dev.blune.tellie.ui.Tab.entries.filter { it != dev.blune.tellie.ui.Tab.SEARCH }) {

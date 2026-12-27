@@ -462,10 +462,16 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) (application as IptvApp).container.parental.relock() // "Until the app closes"
     }
 
-    /** Picture-in-picture: leaving the app (Home, the gesture bar, the recents key) from a full-screen channel or film keeps it playing in a small window. */
+    /**
+     * Picture-in-picture, phones and tablets only: leaving the app (Home, the gesture bar, the recents key) from a full-screen
+     * channel or film keeps it playing in a small window. On a TV the player stops with the app, as onStop does.
+     */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (crashScreen || opening.playing || android.os.Build.VERSION.SDK_INT < 26) return
+        // Leanback and no-touchscreen too: some boxes report themselves as phones (see onCreate).
+        val tv = isTv(this) || packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+            !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
+        if (tv || crashScreen || opening.playing || android.os.Build.VERSION.SDK_INT < 26) return
         if (app.stack.value.lastOrNull() !is Screen.Player || !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
         runCatching {
             enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build())
