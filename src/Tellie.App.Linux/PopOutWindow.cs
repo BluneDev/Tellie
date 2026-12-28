@@ -21,6 +21,7 @@ public sealed class PopOutWindow : Window
     private readonly PlayerViewModel _player;
     private readonly SettingsStore _settings;
     private readonly StackPanel _bar;
+    private readonly Button _muteButton;
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(600) };
 
     /// <summary>The user asked to go back to the full player.</summary>
@@ -40,9 +41,12 @@ public sealed class PopOutWindow : Window
         Add(Icons.Previous, "Previous channel (Page Down)", () => _player.PreviousChannelCommand.Execute(null));
         Add(Icons.Pause, "Pause or play (Space)", () => _player.PlayPauseCommand.Execute(null));
         Add(Icons.Next, "Next channel (Page Up)", () => _player.NextChannelCommand.Execute(null));
-        Add(Icons.Volume, "Mute (M)", () => _player.ToggleMuteCommand.Execute(null));
+        _muteButton = Add(Icons.Volume, "Mute (M)", () => _player.ToggleMuteCommand.Execute(null));
         Add(Icons.Fullscreen, "Back to Tellie (P)", () => ReturnRequested?.Invoke());
         Add(Icons.Close, "Stop and close", Close);
+        ShowMuted(); // it may already be muted
+        _player.PropertyChanged += OnPlayerChanged;
+        Closed += (_, _) => _player.PropertyChanged -= OnPlayerChanged;
         Motion.Prepare(_bar);
 
         var root = new Panel { Background = Brushes.Black };
@@ -110,7 +114,15 @@ public sealed class PopOutWindow : Window
         _settings.Update(s => { s.PopOutLeft = Position.X; s.PopOutTop = Position.Y; s.PopOutWidth = ClientSize.Width; s.PopOutHeight = ClientSize.Height; });
     }
 
-    private void Add(string icon, string tip, Action click)
+    /// <summary>The speaker is crossed out while the sound is off.</summary>
+    private void ShowMuted() => _muteButton.Content = Tv.Icon(_player.Muted ? Icons.Muted : Icons.Volume, 13);
+
+    private void OnPlayerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlayerViewModel.Muted)) ShowMuted();
+    }
+
+    private Button Add(string icon, string tip, Action click)
     {
         var button = Tv.Button("btn", Tv.Icon(icon, 13), click);
         button.Focusable = false;
@@ -120,6 +132,7 @@ public sealed class PopOutWindow : Window
         button.Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0));
         ToolTip.SetTip(button, tip);
         _bar.Children.Add(button);
+        return button;
     }
 
     private void OnKey(object? sender, KeyEventArgs e)

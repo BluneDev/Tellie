@@ -18,6 +18,7 @@ public sealed class PopOutWindow : Window
 {
     private readonly PlayerViewModel _player;
     private readonly StackPanel _bar;
+    private readonly Button _muteButton;
 
     /// <summary>The user asked to go back to the full player.</summary>
     public event Action? ReturnRequested;
@@ -42,9 +43,12 @@ public sealed class PopOutWindow : Window
         Add(Icons.Previous, "Previous channel (Page Down)", () => _player.PreviousChannelCommand.Execute(null));
         Add(Icons.Pause, "Pause or play (Space)", () => _player.PlayPauseCommand.Execute(null));
         Add(Icons.Next, "Next channel (Page Up)", () => _player.NextChannelCommand.Execute(null));
-        Add(Icons.Volume, "Mute (M)", () => _player.ToggleMuteCommand.Execute(null));
+        _muteButton = Add(Icons.Volume, "Mute (M)", () => _player.ToggleMuteCommand.Execute(null));
         Add(Icons.Fullscreen, "Back to Tellie (P)", () => ReturnRequested?.Invoke());
         Add(Icons.Close, "Stop and close", Close);
+        ShowMuted(); // it may already be muted
+        _player.PropertyChanged += OnPlayerChanged;
+        Closed += (_, _) => _player.PropertyChanged -= OnPlayerChanged;
 
         var root = new Grid();
         var backdrop = new System.Windows.Shapes.Rectangle { Fill = Brushes.Black };
@@ -98,12 +102,21 @@ public sealed class PopOutWindow : Window
 
     private void Fade(double to) => _bar.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(Motion.Enabled ? Motion.Quick : 0)));
 
-    private void Add(string icon, string tip, Action click)
+    /// <summary>The speaker is crossed out while the sound is off.</summary>
+    private void ShowMuted() => _muteButton.Content = Tv.Icon(_player.Muted ? Icons.Muted : Icons.Volume, 13);
+
+    private void OnPlayerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PlayerViewModel.Muted)) ShowMuted();
+    }
+
+    private Button Add(string icon, string tip, Action click)
     {
         var button = new Button { Content = Tv.Icon(icon, 13), ToolTip = tip, Focusable = false, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(10, 7, 10, 7), Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)) };
         button.SetResourceReference(StyleProperty, "TvButton");
         button.Click += (_, _) => click();
         _bar.Children.Add(button);
+        return button;
     }
 
     private void OnKey(object sender, KeyEventArgs e)
