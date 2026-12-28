@@ -103,30 +103,32 @@ Installed copies download new versions in the background and switch to them the 
 remove them too.
 
 ## Features
-- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background. Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too, and they share Continue Watching with Tellie
+- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background. Dispatcharr (with recordings made on the server), Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too, and they share Continue Watching with Tellie
 - **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and pause plus about two minutes of rewind on MPEG-TS channels
 - **Arrange it your way:** rename or hide categories and channels, your own numbers and groups, hold and drag to reorder
 - **TV guide:** 7-day grid with catch-up, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
 - **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
 - **Movies and series:** resume, continue watching, favourites, sorting and downloads (episode lists need an Xtream playlist). Film pages show the cast; with your own free TMDB key (Settings → TMDB) they get photos and roles, and scores, genres and Trending
-- **Player:** video decoded on the graphics card where it can be, picture-in-picture (PiP) mode in a small pop-out window that stays on top of your other apps and can be resized, subtitles, audio track and picture shape
+- **Player:** video decoded on the graphics card where it can be, picture-in-picture (PiP) mode in a small pop-out window that stays on top of your other apps and can be resized, subtitles, audio track and picture shape. Opening the pop-out window minimises Tellie (can be turned off)
+- **Home page:** an optional first tab with what you were watching, your channels and today's sport (off until you turn it on)
+- **Multi-Watch (Android only):** up to four live channels at once, with sound from the one you have selected
 - **Search:** channels, films, series and the guide in one place
 - **Recording:** now, scheduled or from catch-up, with clash warnings and the PC kept awake
 - **Close to tray:** stays running for reminders and recordings, and stops playback (both can be turned off)
-- **SportsHub:** scores, fixtures, tables and F1; darts (PDC World Championship); search for any men's football club to follow; reminders 15 minutes before kick-off (adjustable); spoiler-free mode
+- **SportsHub:** scores, fixtures, tables and F1; darts (PDC World Championship); search for any men's football club to follow; reminders 15 minutes before kick-off (adjustable); spoiler-free mode; a player button shows scores and the league table beside the picture
 - **Parental controls:** PIN, age limit, locked categories and channels, settings lock
 - **Channel merging:** duplicate channels become one, with automatic fail-over
-- **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and a trial side-menu look
+- **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and an Alternative UI with a side menu
 - **Backup and restore:** your PIN is never included, and your logins only if you turn on Include Logins (the file then holds your passwords in readable form). "Save a Backup for Android TV" writes a file the Android app restores, and the Windows app restores a backup made by the Android app
 - **Sync:** keep playlists, categories, favourites, groups and watch progress the same on every Tellie box on your network, Windows or Android TV. One box is the master and shows a pairing code (an Android phone can also scan a QR code on the master instead of picking it from the list); the others follow it and are kept as copies of it: what you hide or remove on the master goes from them too. Playlists added on a follower stay its own. Settings, PIN and recordings stay on each box. New, and not yet tried between real devices
 
-**Not done:** Plex/Stremio/SMB sources, Multi-Watch, DRM channels. Jellyfin, Emby and Stalker portals are in, but have only been tested against test servers, not a real one yet.
+**Not done:** Plex/Stremio/SMB sources, Multi-Watch on Windows and Linux, DRM channels. Jellyfin, Emby and Stalker portals are in, but have only been tested against test servers, not a real one yet.
 
 SportsHub reads ESPN's public web feed, which ESPN does not document or promise to keep: it can change or stop without
 warning, and it has no fixtures for some smaller leagues.
 
 ## Android
-`android/` holds Tellie for Android TV / Google TV and phones, with the same layout, themes and SportsHub as the Windows app. It is a
+`android/` holds Tellie for Android TV / Google TV and phones, with the same layout, themes and SportsHub as the Windows app, and in Japanese as well as English. It is a
 modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own code base and is built separately.
 Releases are tagged `android-vX.Y.Z` and the file is `tellie-tv.apk`. See `android/README.md` to build it.
 
