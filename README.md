@@ -128,7 +128,7 @@ SportsHub reads ESPN's public web feed, which ESPN does not document or promise 
 warning, and it has no fixtures for some smaller leagues.
 
 ## Android
-`android/` holds Tellie for Android TV / Google TV and phones, with the same layout, themes and SportsHub as the Windows app, and in Japanese as well as English. It is a
+`android/` holds Tellie for Android TV / Google TV and phones, with the same layout, themes and SportsHub as the Windows app. It comes in 14 languages: English, Albanian, Dutch, French, German, Greek, Italian, Japanese, Polish, Portuguese, Romanian, Spanish, Swedish and Turkish (Windows and Linux are English only). It is a
 modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own code base and is built separately.
 Releases are tagged `android-vX.Y.Z` and the file is `tellie-tv.apk`. See `android/README.md` to build it.
 
