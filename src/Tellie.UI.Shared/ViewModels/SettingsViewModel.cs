@@ -171,6 +171,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool CloseToTray { get => S.CloseToTray; set => Set(s => s.CloseToTray = value); }
     public bool StopPlaybackInTray { get => S.StopPlaybackInTray; set => Set(s => s.StopPlaybackInTray = value); }
     public bool StartMaximised { get => S.StartMaximised; set => Set(s => s.StartMaximised = value); }
+    public bool MinimiseOnPopOut { get => S.MinimiseOnPopOut; set => Set(s => s.MinimiseOnPopOut = value); }
     public bool StartMinimisedToTray { get => S.StartMinimisedToTray; set => Set(s => s.StartMinimisedToTray = value); }
 
     // ---- Playback ----

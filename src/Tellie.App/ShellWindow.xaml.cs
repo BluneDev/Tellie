@@ -359,6 +359,7 @@ public partial class ShellWindow : Window
     /// window is small and whatever is behind it would flash up.</summary>
     private async void FadeFullscreen()
     {
+        if (_poppingOut) { _switch++; ApplyFullscreen(); return; } // at once: the window is about to be minimised
         if (!IsVisible || WindowState == WindowState.Minimized) { ApplyFullscreen(); return; } // nothing to see
         var mine = ++_switch; // asked again part way: the later request takes over
         var curtain = _curtain ??= new Controls.ScreenCurtain(this);
@@ -499,24 +500,37 @@ public partial class ShellWindow : Window
     // ---- The pop-out window ------------------------------------------------------------------------------------
 
     private PopOutWindow? _popOut;
-    private bool _popOutClosing;
+    private bool _popOutClosing, _poppingOut;
 
-    /// <summary>Moves the picture into its own small window and brings the app back to browsing.</summary>
+    /// <summary>Moves the picture into its own small window, leaving the app browsing, minimised unless that is turned off.</summary>
     public void PopOut()
     {
         if (!_vm.Player.HasContent) return;
+        _poppingOut = _settings.Current.MinimiseOnPopOut;
         if (_vm.Player.IsFullscreen) _vm.Player.ToggleFullscreenCommand.Execute(null);
+        _poppingOut = false;
         _vm.Dock();
-        if (_popOut != null) { _popOut.Activate(); return; }
+        if (_popOut != null) { MinimiseForPopOut(); _popOut.Activate(); return; }
         _popOutClosing = false;
         _popOut = new PopOutWindow(_vm.Player);
-        _popOut.ReturnRequested += () => { _vm.ShowFull(); Activate(); };
+        _popOut.ReturnRequested += () =>
+        {
+            if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this); // maximised stays maximised
+            _vm.ShowFull();
+            Activate();
+        };
         _popOut.Closed += (_, _) =>
         {
             _popOut = null;
             if (!_popOutClosing) _vm.Player.StopCommand.Execute(null); // the user closed it: stop, rather than play unseen
         };
         _popOut.Show();
+        MinimiseForPopOut();
+    }
+
+    private void MinimiseForPopOut()
+    {
+        if (_settings.Current.MinimiseOnPopOut) WindowState = WindowState.Minimized;
     }
 
     private void ClosePopOut()

@@ -344,22 +344,28 @@ public partial class MainWindow : Window
 
     // ---- The pop-out window ------------------------------------------------------------------------------------
 
-    /// <summary>Moves the picture into its own small window and brings the app back to browsing.</summary>
+    /// <summary>Moves the picture into its own small window, leaving the app browsing, minimised unless that is turned off.</summary>
     public void PopOut()
     {
         if (!_vm.Player.HasContent) return;
         if (_vm.Player.IsFullscreen) _vm.Player.ToggleFullscreenCommand.Execute(null);
         _vm.Dock();
-        if (_popOut != null) { _popOut.Activate(); return; }
+        if (_popOut != null) { MinimiseForPopOut(); _popOut.Activate(); return; }
         _popOutClosing = false;
         _popOut = new PopOutWindow(_vm.Player, _engine, _settings);
-        _popOut.ReturnRequested += () => { _vm.ShowFull(); Activate(); };
+        _popOut.ReturnRequested += () => { BringBack(); _vm.ShowFull(); };
         _popOut.Closed += (_, _) =>
         {
             _popOut = null;
             if (!_popOutClosing) _vm.Player.StopCommand.Execute(null); // the user closed it: stop, rather than play unseen
         };
         _popOut.Show();
+        MinimiseForPopOut();
+    }
+
+    private void MinimiseForPopOut()
+    {
+        if (_settings.Current.MinimiseOnPopOut) WindowState = WindowState.Minimized;
     }
 
     private void ClosePopOut()
