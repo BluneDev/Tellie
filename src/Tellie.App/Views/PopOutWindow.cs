@@ -112,8 +112,9 @@ public sealed class PopOutWindow : Window
 
     private Button Add(string icon, string tip, Action click)
     {
-        var button = new Button { Content = Tv.Icon(icon, 13), ToolTip = tip, Focusable = false, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(10, 7, 10, 7), Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)) };
+        var button = new Button { Content = Tv.Icon(icon, 13), ToolTip = tip, Focusable = false, Width = 32, Height = 32, Margin = new Thickness(3, 0, 3, 0), Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)) };
         button.SetResourceReference(StyleProperty, "TvButton");
+        Tv.SetRadius(button, new CornerRadius(16)); // round, like the player's controls
         button.Click += (_, _) => click();
         _bar.Children.Add(button);
         return button;

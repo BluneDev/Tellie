@@ -127,7 +127,11 @@ public sealed class PopOutWindow : Window
         var button = Tv.Button("btn", Tv.Icon(icon, 13), click);
         button.Focusable = false;
         button.Margin = new Thickness(3, 0);
-        button.Padding = new Thickness(10, 7);
+        button.Width = button.Height = 32; // round, like the player's controls
+        button.CornerRadius = new CornerRadius(16);
+        button.Padding = new Thickness(0);
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        button.VerticalContentAlignment = VerticalAlignment.Center;
         button.Foreground = Brushes.White;
         button.Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0));
         ToolTip.SetTip(button, tip);
