@@ -75,6 +75,10 @@
     <string name="vod_btn_favourite">"☆  Favorit"</string>
     <string name="vod_btn_watched">"✓  Vizionat"</string>
     <string name="vod_btn_mark_watched">Marchează vizionat</string>
+    <string name="vod_btn_remove_continue">Elimină din Continuă vizionarea</string>
+    <string name="set_b_backup_share">Backup pe partajare de rețea</string>
+    <string name="set_b_backup_share_expl">Salvează și restaurează backupuri pe un NAS sau într-un dosar partajat (SMB). Folosește aceeași partajare ca înregistrările</string>
+    <string name="set_b_backup_share_missing">Introduceți mai întâi serverul și partajarea</string>
     <string name="vod_btn_resume_episode">"▶  Reia S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Redă S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">Marchează E%1$d vizionat</string>

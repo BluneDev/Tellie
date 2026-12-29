@@ -58,9 +58,8 @@ class WatchNext(private val context: Context, private val db: AppDatabase, priva
         }
         if (s.homeVod) {
             // As Continue watching: movies left part-way, series with an episode in progress or watched in the last 30 days.
-            val recent = System.currentTimeMillis() - 30L * 24 * 3600_000
             val shown = rows.distinctBy { it.kind to it.itemId }
-                .filter { (it.kind == Kind.MOVIE && !it.completed) || (it.kind == Kind.SERIES && (!it.completed || it.updatedAt > recent)) }.take(MAX_VOD)
+                .filter { dev.blune.tellie.player.inContinueWatching(it) }.take(MAX_VOD)
             val movies = db.movieDao().byIds(shown.filter { it.kind == Kind.MOVIE }.map { it.itemId }).associateBy { it.id }
             val series = db.seriesDao().byIds(shown.filter { it.kind == Kind.SERIES }.map { it.itemId }).associateBy { it.id }
             shown.forEach { r ->

@@ -191,3 +191,27 @@ class SmbDataSource(private val settings: () -> SmbSettings) : BaseDataSource(tr
         if (uri != null) { uri = null; transferEnded() }
     }
 }
+
+/** Writes a small text file into the share's folder, numbered if the name is taken; returns the name used. */
+fun writeShareText(s: SmbSettings, fileName: String, text: String): String = connectShare(s).use { c ->
+    c.share.makeFolders(s.folder)
+    val name = uniqueName(fileName) { c.share.fileExists(pathIn(s.folder, it)) }
+    c.share.create(pathIn(s.folder, name)).use { f -> f.outputStream.use { it.write(text.toByteArray()) } }
+    name
+}
+
+/** The .json files in the share's folder, as (name, smb:// address, size, modified). */
+fun listShareJson(s: SmbSettings): List<ShareFile> = connectShare(s).use { c ->
+    c.share.list(s.folder.trim('/', '\\').replace('/', '\\')).filter { it.fileName.endsWith(".json", true) }
+        .map { ShareFile(it.fileName, smbLocation(s.server, s.share, pathIn(s.folder, it.fileName).replace('\\', '/')), it.endOfFile, it.lastWriteTime.toEpochMillis()) }
+}
+
+data class ShareFile(val name: String, val location: String, val size: Long, val modified: Long)
+
+fun readShareText(s: SmbSettings, location: String): String {
+    val (server, share, path) = parseSmbLocation(location) ?: throw IOException("not a network share file")
+    return connectShare(s, server, share).use { c ->
+        c.share.openFile(path.replace('/', '\\'), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
+            .use { f -> f.inputStream.use { it.readBytes().decodeToString() } }
+    }
+}

@@ -421,6 +421,23 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         ContinueChanged?.Invoke();
     }
 
+    /// <summary>Whether the open title has a place to carry on from, and so can be taken off Continue watching.</summary>
+    public bool CanRemoveFromContinue => Movie != null ? ResumeText.Length > 0 : Episodes.Any(e => e.Progress > 0);
+
+    public async Task RemoveFromContinueAsync()
+    {
+        object? open = (object?)Movie ?? Series;
+        if (open == null) return;
+        // The same title from another playlist too, or it would take this one's place in the list.
+        foreach (var p in (await _user.GetContinueWatchingAsync(int.MaxValue)).Where(p => p.Kind == _kind))
+        {
+            object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(p.ItemId) : await _cat.GetSeriesByIdAsync(p.ItemId);
+            if (m != null && TitleKey(m) == TitleKey(open)) await _user.RemoveFromContinueWatchingAsync(p.ProviderId, _kind, p.ItemId);
+        }
+        ResumeText = "";
+        await MarkedAsync();
+    }
+
     public async Task<bool> ToggleFavouriteItemAsync(VodItem item) => item.IsFavourite = await _user.ToggleFavouriteAsync(item.ProviderId, _kind, item.Id);
 
     /// <summary>
@@ -572,7 +589,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 }
                 foreach (var n in eps.Select(e => e.Season).Distinct().OrderBy(n => n)) Seasons.Add(n);
                 // Open on the season of the most recently watched episode, else the first.
-                var last = prog.OrderByDescending(p => p.UpdatedAt).FirstOrDefault();
+                var last = prog.Where(p => p.Completed || p.PositionMs > 0).OrderByDescending(p => p.UpdatedAt).FirstOrDefault();
                 var lastEp = last == null ? null : eps.FirstOrDefault(e => e.RemoteId == last.Episode);
                 Season = lastEp?.Season ?? Seasons.FirstOrDefault();
                 if (lastEp != null) ResumeText = $"Continue with S{lastEp.Season:00}E{lastEp.Number:00}";

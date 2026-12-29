@@ -194,6 +194,15 @@ public sealed class UserDataRepository
             """, new { limit, noAdult })).ToList();
     }
 
+    /// <summary>Takes one film or series off Continue watching. Its rows stay, back at the start and newer than before, so that
+    /// another box or a media server with the old place does not bring it back. Finished episodes stay marked as watched.</summary>
+    public async Task RemoveFromContinueWatchingAsync(long providerId, Kind kind, long itemId)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync("UPDATE progress SET positionMs=0, updatedAt=@now WHERE providerId=@providerId AND kind=@k AND itemId=@itemId AND completed=0",
+            new { providerId, k = (int)kind, itemId, now = Now });
+    }
+
     /// <summary>Empties Continue watching: forgets the place in every part-watched film and episode. Finished ones stay marked as watched.</summary>
     public async Task<int> ClearContinueWatchingAsync()
     {

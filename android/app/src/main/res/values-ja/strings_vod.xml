@@ -76,6 +76,10 @@
     <string name="vod_btn_favourite">"☆  お気に入り"</string>
     <string name="vod_btn_watched">"✓  視聴済み"</string>
     <string name="vod_btn_mark_watched">視聴済みにする</string>
+    <string name="vod_btn_remove_continue">視聴中から削除</string>
+    <string name="set_b_backup_share">ネットワーク共有にバックアップ</string>
+    <string name="set_b_backup_share_expl">NASや共有フォルダー（SMB）にバックアップを保存・復元します。録画と同じ共有を使います</string>
+    <string name="set_b_backup_share_missing">先にサーバーと共有を入力してください</string>
     <string name="vod_btn_resume_episode">"▶  続き S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  再生 S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">E%1$d を視聴済みにする</string>

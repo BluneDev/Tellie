@@ -708,6 +708,7 @@ public partial class VodView : UserControl, ITvPage
             var resume = vm.ResumeText.Length > 0;
             Add(resume ? "▶  " + vm.ResumeText : "▶  Play", () => _ = vm.PlayMovieCommand.ExecuteAsync(null));
             if (resume) Add("From start", () => _ = vm.PlayMovieFromStartCommand.ExecuteAsync(null));
+            if (vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
             if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "⤓  Download");
             Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
             var marking = Service<SettingsStore>().Current.MarkWatchedButtons;
@@ -723,6 +724,7 @@ public partial class VodView : UserControl, ITvPage
             BackdropImage.Address = s.Backdrop ?? s.Poster;
             var next = vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = vm.ContinueSeriesCommand.ExecuteAsync(null));
+            if (vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
             Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
             if (next != null && Service<SettingsStore>().Current.MarkWatchedButtons) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
             if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"⤓  Download E{next.Episode.Number}");
@@ -815,6 +817,12 @@ public partial class VodView : UserControl, ITvPage
     {
         await _vm!.SetMovieWatchedAsync(watched);
         QueueDetail();
+    }
+
+    private async Task RemoveFromContinueAsync()
+    {
+        await _vm!.RemoveFromContinueAsync();
+        QueueDetail(); // the button goes; the focus falls back to Play
     }
 
     private async Task MarkEpisodeAsync(EpisodeItem episode)

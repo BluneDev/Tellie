@@ -12,16 +12,28 @@ import kotlinx.coroutines.withContext
 import dev.blune.tellie.data.files.SharedFile
 import dev.blune.tellie.data.files.hasAllFilesAccess
 import dev.blune.tellie.data.files.listSharedFiles
+import dev.blune.tellie.recording.SmbSettings
+import dev.blune.tellie.recording.listShareJson
+import dev.blune.tellie.recording.readShareText
+import dev.blune.tellie.recording.writeShareText
 import java.io.File
 import java.time.LocalDate
 
 fun backupFileName(date: LocalDate) = "iptv-backup-$date.json"
 
+/** The backup folder setting that means the network share (its address is with the recording settings). */
+const val SHARE_FOLDER = "smb://"
+
 /** Saves to Download/ on a USB volume if one is mounted, else internal Downloads. Returns where, for the message. */
 /** Saves to [folder] when one is set and readable with all files access; otherwise to Downloads / a USB stick. */
-suspend fun writeBackup(context: Context, json: String, folder: String? = null): String = withContext(Dispatchers.IO) {
+suspend fun writeBackup(context: Context, json: String, folder: String? = null, share: SmbSettings? = null): String = withContext(Dispatchers.IO) {
     val name = backupFileName(LocalDate.now())
-    val dir = folder?.let(::File)?.takeIf { hasAllFilesAccess() && (it.isDirectory || it.mkdirs()) }
+    // No falling back to the box when the share fails: the message says so, or the backup would seem to be on the NAS.
+    if (folder == SHARE_FOLDER && share != null) {
+        if (!share.complete) error(context.getString(R.string.set_b_backup_share_missing))
+        return@withContext context.getString(R.string.set_b_saved_to, writeShareText(share, name, json), "\\\\${share.server}\\${share.share}")
+    }
+    val dir = folder?.takeIf { it != SHARE_FOLDER }?.let(::File)?.takeIf { hasAllFilesAccess() && (it.isDirectory || it.mkdirs()) }
     if (dir != null) {
         // Same day twice: "name (1).json", like MediaStore does.
         val file = generateSequence(0) { it + 1 }.map { n -> File(dir, if (n == 0) name else name.replace(".json", " ($n).json")) }
@@ -58,9 +70,11 @@ suspend fun writeBackup(context: Context, json: String, folder: String? = null):
 }
 
 /** Backups in Downloads / on USB, newest first (files this app wrote are visible without storage permission). */
-suspend fun listBackups(context: Context, folder: String? = null): List<SharedFile> = withContext(Dispatchers.IO) {
-    val inFolder = folder?.let(::File)?.takeIf { hasAllFilesAccess() }?.let { backupFilesIn(it, folder) }.orEmpty()
-    (inFolder + listSharedFiles(context, setOf("json")).filter { it.name.startsWith("iptv-backup-") })
+suspend fun listBackups(context: Context, folder: String? = null, share: SmbSettings? = null): List<SharedFile> = withContext(Dispatchers.IO) {
+    val onShare = if (folder != SHARE_FOLDER || share?.complete != true) emptyList() else listShareJson(share)
+        .map { SharedFile(it.name, Uri.parse(it.location), "\\\\${share.server}\\${share.share}", it.size, it.modified) }
+    val inFolder = folder?.takeIf { it != SHARE_FOLDER }?.let(::File)?.takeIf { hasAllFilesAccess() }?.let { backupFilesIn(it, folder) }.orEmpty()
+    (onShare + inFolder + listSharedFiles(context, setOf("json")).filter { it.name.startsWith("iptv-backup-") })
         .distinctBy { it.uri }.sortedByDescending { it.modified }
 }
 
@@ -69,7 +83,9 @@ fun backupFilesIn(dir: File, label: String = dir.path): List<SharedFile> =
     dir.listFiles().orEmpty().filter { it.isFile && it.extension.equals("json", true) }
         .map { SharedFile(it.name, android.net.Uri.fromFile(it), label, it.length(), it.lastModified()) }
 
-suspend fun readBackup(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+suspend fun readBackup(context: Context, uri: Uri, share: SmbSettings? = null): String = withContext(Dispatchers.IO) {
+    if (uri.scheme == "smb" && share != null) return@withContext try { readShareText(share, uri.toString()) }
+        catch (e: Exception) { throw java.io.IOException(e.message, e) } // the share library throws its own kinds
     context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: throw BackupException("Not a readable backup file", R.string.set_b_backup_unreadable)
 }
 

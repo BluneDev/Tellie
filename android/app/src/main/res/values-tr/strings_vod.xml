@@ -80,6 +80,10 @@
     <string name="vod_btn_favourite">"☆  Favori"</string>
     <string name="vod_btn_watched">"✓  İzlendi"</string>
     <string name="vod_btn_mark_watched">İzlendi olarak işaretle</string>
+    <string name="vod_btn_remove_continue">İzlemeye devam listesinden kaldır</string>
+    <string name="set_b_backup_share">Ağ paylaşımına yedekle</string>
+    <string name="set_b_backup_share_expl">Yedekleri bir NAS\'a veya paylaşılan klasöre (SMB) kaydedip geri yükleyin. Kayıtlarla aynı paylaşımı kullanır</string>
+    <string name="set_b_backup_share_missing">Önce sunucu ve paylaşımı girin</string>
     <string name="vod_btn_resume_episode">"▶  Devam et S%1$d · B%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Oynat S%1$d · B%2$d"</string>
     <string name="vod_btn_mark_episode_watched">B%1$d izlendi olarak işaretle</string>

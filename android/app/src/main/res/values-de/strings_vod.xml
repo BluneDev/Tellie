@@ -80,6 +80,10 @@
     <string name="vod_btn_favourite">"☆  Favorit"</string>
     <string name="vod_btn_watched">"✓  Gesehen"</string>
     <string name="vod_btn_mark_watched">Als gesehen markieren</string>
+    <string name="vod_btn_remove_continue">Aus „Weiterschauen“ entfernen</string>
+    <string name="set_b_backup_share">Auf Netzwerkfreigabe sichern</string>
+    <string name="set_b_backup_share_expl">Sicherungen auf einem NAS oder freigegebenen Ordner (SMB) speichern und wiederherstellen. Nutzt dieselbe Freigabe wie Aufnahmen</string>
+    <string name="set_b_backup_share_missing">Zuerst Server und Freigabe eingeben</string>
     <string name="vod_btn_resume_episode">"▶  Fortsetzen S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Abspielen S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">E%1$d als gesehen markieren</string>

@@ -75,6 +75,10 @@
     <string name="vod_btn_favourite">"☆  Favoriet maken"</string>
     <string name="vod_btn_watched">"✓  Bekeken"</string>
     <string name="vod_btn_mark_watched">Markeren als bekeken</string>
+    <string name="vod_btn_remove_continue">Verwijderen uit Verder kijken</string>
+    <string name="set_b_backup_share">Back-up naar netwerkshare</string>
+    <string name="set_b_backup_share_expl">Back-ups opslaan en terugzetten op een NAS of gedeelde map (SMB). Gebruikt dezelfde share als opnamen</string>
+    <string name="set_b_backup_share_missing">Voer eerst de server en share in</string>
     <string name="vod_btn_resume_episode">"▶  Hervatten S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Afspelen S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">E%1$d markeren als bekeken</string>

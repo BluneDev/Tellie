@@ -22,6 +22,25 @@ fun isWatched(positionMs: Long, durationMs: Long) =
 /** Where a movie with [row] starts: where it was left, or the start if never played or watched. */
 fun resumeAt(row: ProgressEntity?): Long = row?.takeIf { !it.completed }?.positionMs ?: 0
 
+/**
+ * Whether a title belongs on Continue watching, going by [newest], its latest progress row: a movie left part-way, or a series
+ * with an episode in progress or one watched in the last 30 days. A row back at the start and not watched means it was taken off.
+ */
+fun inContinueWatching(newest: ProgressEntity, now: Long = System.currentTimeMillis()): Boolean =
+    if (newest.completed) newest.kind == Kind.SERIES && newest.updatedAt > now - 30L * 24 * 3600_000
+    else newest.positionMs > 0
+
+/**
+ * The rows that take one title off Continue watching, given its [rows]. They are kept rather than deleted, so that another box
+ * or a media server with the old place does not bring the title back. Watched episodes stay watched.
+ */
+fun removedFromContinue(rows: List<ProgressEntity>, now: Long = System.currentTimeMillis()): List<ProgressEntity> {
+    val first = rows.firstOrNull() ?: return emptyList()
+    val back = rows.filter { !it.completed }.map { it.copy(positionMs = 0, updatedAt = now) }
+    // A series with only watched episodes has no row to set back: one under no episode says it was taken off.
+    return if (first.kind == Kind.SERIES) back.filter { it.episode != "" } + first.copy(episode = "", positionMs = 0, durationMs = 0, completed = false, updatedAt = now) else back
+}
+
 /** The episode a series' main button plays: [resume] true = carry on from [startMs]. */
 data class NextEpisode(val episode: Episode, val startMs: Long, val resume: Boolean)
 

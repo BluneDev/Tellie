@@ -86,6 +86,10 @@
     <string name="vod_btn_favourite">"☆  Favorito"</string>
     <string name="vod_btn_watched">"✓  Visto"</string>
     <string name="vod_btn_mark_watched">Marcar como visto</string>
+    <string name="vod_btn_remove_continue">Quitar de Seguir viendo</string>
+    <string name="set_b_backup_share">Copia en recurso de red</string>
+    <string name="set_b_backup_share_expl">Guardar y restaurar copias en un NAS o carpeta compartida (SMB). Usa el mismo recurso que las grabaciones</string>
+    <string name="set_b_backup_share_missing">Introduce primero el servidor y el recurso</string>
     <string name="vod_btn_resume_episode">"▶  Continuar T%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Reproducir T%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">Marcar E%1$d como visto</string>

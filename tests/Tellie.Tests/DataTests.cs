@@ -603,6 +603,31 @@ public class SearchAndUserDataTests
     }
 
     [Fact]
+    public async Task A_title_taken_off_Continue_watching_stays_off()
+    {
+        using var f = new Fixture();
+        var pid = await f.AddProvider();
+        Progress Row(long id, long position, bool done = false, string episode = "", Kind kind = Kind.Movie) =>
+            new() { ProviderId = pid, Kind = kind, ItemId = id, Episode = episode, PositionMs = position, DurationMs = 100_000, Completed = done };
+        await f.User.SaveProgressAsync(Row(1, 60_000));
+        await f.User.SaveProgressAsync(Row(2, 50_000));
+        await f.User.SaveProgressAsync(Row(7, 0, done: true, episode: "e1", kind: Kind.Series));
+        await f.User.SaveProgressAsync(Row(7, 40_000, episode: "e2", kind: Kind.Series));
+        var before = (await f.User.GetProgressAsync(pid, Kind.Movie, 1))!.UpdatedAt;
+        await Task.Delay(5);
+
+        await f.User.RemoveFromContinueWatchingAsync(pid, Kind.Movie, 1);
+        await f.User.RemoveFromContinueWatchingAsync(pid, Kind.Series, 7);
+
+        Assert.Equal(2, (await f.User.GetContinueWatchingAsync()).Single().ItemId);
+        Assert.True((await f.User.GetProgressAsync(pid, Kind.Series, 7, "e1"))!.Completed); // the watched tick stays
+        // Kept as a newer row, so an older place from another box or a server does not bring the title back.
+        var row = (await f.User.GetProgressAsync(pid, Kind.Movie, 1))!;
+        Assert.Equal(0, row.PositionMs);
+        Assert.True(row.UpdatedAt > before);
+    }
+
+    [Fact]
     public async Task Favourites_recents_progress_and_groups()
     {
         using var f = new Fixture();

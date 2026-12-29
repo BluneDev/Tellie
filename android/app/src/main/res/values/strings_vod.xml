@@ -87,6 +87,10 @@
     <string name="vod_btn_favourite">"☆  Favourite"</string>
     <string name="vod_btn_watched">"✓  Watched"</string>
     <string name="vod_btn_mark_watched">Mark watched</string>
+    <string name="vod_btn_remove_continue">Remove from Continue Watching</string>
+    <string name="set_b_backup_share">Back up to network share</string>
+    <string name="set_b_backup_share_expl">Save and restore backups on a NAS or shared folder (SMB). Uses the same share as recordings</string>
+    <string name="set_b_backup_share_missing">Enter the server and share first</string>
     <string name="vod_btn_resume_episode">"▶  Resume S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Play S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">Mark E%1$d watched</string>

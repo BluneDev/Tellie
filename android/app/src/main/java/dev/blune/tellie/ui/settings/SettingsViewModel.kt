@@ -455,19 +455,27 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         if (restoreRunning.value) return
         backupStatus.value = str(R.string.set_b_saving)
         viewModelScope.launch {
-            backupStatus.value = try { writeBackup(getApplication(), kotlinx.coroutines.withContext(Dispatchers.Default) { encodeBackup(c.backup.create(includeLogins)) }, settings.value.backupFolder) }
+            backupStatus.value = try { writeBackup(getApplication(), kotlinx.coroutines.withContext(Dispatchers.Default) { encodeBackup(c.backup.create(includeLogins)) }, settings.value.backupFolder, c.smbSettings(settings.value)) }
             catch (e: Exception) { str(R.string.set_b_backup_save_failed, e.message ?: e::class.simpleName ?: "") }
         }
     }
 
-    fun refreshBackups() { viewModelScope.launch { backupFiles.value = listBackups(getApplication(), settings.value.backupFolder) } }
+    fun refreshBackups() {
+        viewModelScope.launch {
+            backupFiles.value = try { listBackups(getApplication(), settings.value.backupFolder, c.smbSettings(settings.value)) }
+            catch (e: Exception) { // the share could not be read: say why, and still list what is on the box
+                backupStatus.value = e.message ?: e::class.simpleName
+                listBackups(getApplication())
+            }
+        }
+    }
     fun setBackupFolder(path: String?) = update { it.copy(backupFolder = path) }
 
     /** An unreadable or newer file only shows its message; nothing changes. */
     fun openBackup(f: SharedFile) {
         viewModelScope.launch {
             try {
-                val text = readBackup(getApplication(), f.uri)
+                val text = readBackup(getApplication(), f.uri, c.smbSettings(settings.value))
                 val backup = kotlinx.coroutines.withContext(Dispatchers.Default) { decodeBackup(text) }
                 restoreLogins.clear()
                 pendingRestore.value = backup

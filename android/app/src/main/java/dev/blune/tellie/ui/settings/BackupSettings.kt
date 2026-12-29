@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import dev.blune.tellie.data.backup.Backup
+import dev.blune.tellie.data.backup.SHARE_FOLDER
+import androidx.compose.ui.text.input.KeyboardType
 import dev.blune.tellie.data.backup.needsLogin
 import dev.blune.tellie.data.settings.themeIdOf
 import dev.blune.tellie.ui.theme.LocalTheme
@@ -55,13 +57,17 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
     var includeLogins by remember { mutableStateOf(false) } // asked for each time, never remembered
     SettingRow(stringResource(R.string.set_b_backup_now), stringResource(R.string.set_b_backup_now_expl), null, first) { vm.backUpNow(includeLogins); includeLogins = false }
     SwitchRow(stringResource(R.string.set_b_include_logins), stringResource(R.string.set_b_include_logins_expl), includeLogins) { includeLogins = it }
-    SettingRow(stringResource(R.string.set_b_backup_folder), stringResource(R.string.set_b_backup_folder_expl), settings.backupFolder?.substringAfterLast('/') ?: stringResource(R.string.set_b_downloads),
+    val toShare = settings.backupFolder == SHARE_FOLDER
+    SettingRow(stringResource(R.string.set_b_backup_folder), stringResource(R.string.set_b_backup_folder_expl), if (toShare) stringResource(R.string.vod_rec_store_smb_title) else settings.backupFolder?.substringAfterLast('/') ?: stringResource(R.string.set_b_downloads),
         Modifier.focusRequester(folderRow)) { listing = false; browsing = BrowseMode.SAVE }
     browsing?.let { mode ->
         FolderBrowser(mode, park = ::park, onClose = { park(); browsing = null; if (mode == BrowseMode.RESTORE) refocusRestore = true },
             onFolder = { vm.setBackupFolder(it) }, onFile = { vm.openBackup(it); listing = false })
         return
     }
+    // A NAS or shared folder, so that every device on the network can restore from the one place.
+    SwitchRow(stringResource(R.string.set_b_backup_share), stringResource(R.string.set_b_backup_share_expl), toShare) { on -> listing = false; vm.setBackupFolder(if (on) SHARE_FOLDER else null) }
+    if (toShare) ShareRows(vm)
     SettingRow(stringResource(R.string.set_b_restore), stringResource(R.string.set_b_restore_expl), if (listing || pending != null) "▾" else "›",
         Modifier.focusRequester(restoreRow), busy = running) {
         if (running) return@SettingRow
@@ -192,4 +198,16 @@ internal fun FolderBrowser(mode: BrowseMode, park: () -> Unit, onClose: () -> Un
     folders.forEach { f -> SettingRow("📁 " + f.name, stringResource(R.string.set_b_open_folder), "›") { go(f) } }
     if (folders.isEmpty() && files.isEmpty()) Text(if (mode == BrowseMode.SAVE) stringResource(R.string.set_b_no_folders) else stringResource(R.string.set_b_no_folders_files),
         fontSize = 14.sp, color = LocalTheme.current.colors.muted)
+}
+
+/** The network share's address and login (its own function: a screen function that grows too big crashes on the device). */
+@Composable
+private fun ShareRows(vm: SettingsViewModel) {
+    val settings by vm.settings.collectAsState()
+    EditRow(stringResource(R.string.vod_rec_server), stringResource(R.string.vod_rec_server_expl), settings.smbServer.ifEmpty { stringResource(R.string.vod_rec_not_set) }, settings.smbServer, keyboard = KeyboardType.Uri) { v -> vm.update { it.copy(smbServer = v) } }
+    EditRow(stringResource(R.string.vod_rec_share), stringResource(R.string.vod_rec_share_expl), settings.smbShare.ifEmpty { stringResource(R.string.vod_rec_not_set) }, settings.smbShare) { v -> vm.update { it.copy(smbShare = v) } }
+    EditRow(stringResource(R.string.vod_rec_folder), stringResource(R.string.vod_rec_folder_expl), settings.smbFolder.ifEmpty { stringResource(R.string.vod_rec_folder_top) }, settings.smbFolder) { v -> vm.update { it.copy(smbFolder = v) } }
+    EditRow(stringResource(R.string.vod_rec_username), stringResource(R.string.vod_rec_username_expl), settings.smbUser.ifEmpty { stringResource(R.string.vod_rec_guest) }, settings.smbUser, keyboard = KeyboardType.Password) { v -> vm.update { it.copy(smbUser = v) } }
+    EditRow(stringResource(R.string.vod_rec_password), stringResource(R.string.vod_rec_password_expl), if (settings.smbPassword.isEmpty()) stringResource(R.string.vod_rec_not_set) else "••••••", settings.smbPassword,
+        keyboard = KeyboardType.Password, secret = true) { v -> vm.update { it.copy(smbPassword = v) } }
 }

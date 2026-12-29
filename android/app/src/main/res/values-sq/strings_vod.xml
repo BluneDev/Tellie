@@ -86,6 +86,10 @@
     <string name="vod_btn_favourite">"☆  Shto te të preferuarat"</string>
     <string name="vod_btn_watched">"✓  Parë"</string>
     <string name="vod_btn_mark_watched">Shëno si parë</string>
+    <string name="vod_btn_remove_continue">Hiq nga Vazhdo shikimin</string>
+    <string name="set_b_backup_share">Kopje rezervë në rrjet</string>
+    <string name="set_b_backup_share_expl">Ruani dhe riktheni kopjet rezervë në një NAS ose dosje të përbashkët (SMB). Përdor të njëjtën dosje si regjistrimet</string>
+    <string name="set_b_backup_share_missing">Vendosni fillimisht serverin dhe dosjen e përbashkët</string>
     <string name="vod_btn_resume_episode">"▶  Vazhdo S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Luaj S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">Shëno E%1$d si parë</string>

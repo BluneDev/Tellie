@@ -75,6 +75,10 @@
     <string name="vod_btn_favourite">"☆  Do ulubionych"</string>
     <string name="vod_btn_watched">"✓  Obejrzane"</string>
     <string name="vod_btn_mark_watched">Oznacz jako obejrzane</string>
+    <string name="vod_btn_remove_continue">Usuń z oglądanych</string>
+    <string name="set_b_backup_share">Kopia na udział sieciowy</string>
+    <string name="set_b_backup_share_expl">Zapisywanie i przywracanie kopii na NAS lub w udostępnionym folderze (SMB). Używa tego samego udziału co nagrania</string>
+    <string name="set_b_backup_share_missing">Najpierw podaj serwer i udział</string>
     <string name="vod_btn_resume_episode">"▶  Wznów S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Odtwórz S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">Oznacz E%1$d jako obejrzany</string>

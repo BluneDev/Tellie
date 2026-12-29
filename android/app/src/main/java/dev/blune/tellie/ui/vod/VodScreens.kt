@@ -82,6 +82,7 @@ import kotlinx.coroutines.delay
 import dev.blune.tellie.data.db.CategoryEntity
 import dev.blune.tellie.data.model.Episode
 import dev.blune.tellie.data.model.Kind
+import dev.blune.tellie.player.inContinueWatching
 import dev.blune.tellie.player.nextEpisode
 import dev.blune.tellie.player.resumeAt
 import dev.blune.tellie.ui.ContextMenu
@@ -576,6 +577,8 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     if (marking) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
+                    // Last in the row, so the others stay put; the highlight goes back to Play as this one goes.
+                    RemoveFromContinue(vm, item, row, play)
                 }
             }
             FilmFooter(vm, item, d, onOpen, Modifier.align(Alignment.BottomStart).padding(start = 50.dp, bottom = 20.dp))
@@ -602,6 +605,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                     }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     if (ne != null && marking) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
+                    RemoveFromContinue(vm, item, seriesRows.firstOrNull(), play)
                 }
             }
             Column(Modifier.padding(start = 50.dp, top = 300.dp)) {
@@ -727,4 +731,10 @@ private fun SeeAllTile(height: androidx.compose.ui.unit.Dp, modifier: Modifier, 
             }
         }
     } }
+}
+
+/** Shown while the title is on Continue watching, going by its [newest] row. The highlight goes back to Play as it goes. */
+@Composable
+private fun RemoveFromContinue(vm: VodViewModel, item: VodItem, newest: dev.blune.tellie.data.db.ProgressEntity?, play: FocusRequester) {
+    if (newest != null && inContinueWatching(newest)) Btn(stringResource(R.string.vod_btn_remove_continue)) { play.requestFocus(); vm.removeFromContinue(item) }
 }

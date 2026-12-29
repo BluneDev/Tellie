@@ -90,6 +90,25 @@ class WatchProgressTest {
         assertFalse(marks.blocks(row("e1")))
     }
 
+    @Test fun aTitleTakenOffContinueWatchingStaysOffAndKeepsItsWatchedEpisodes() {
+        val now = 10_000_000_000L
+        val rows = listOf(row("e2", pos = 40_000, at = now - 1), row("e1", done = true, at = now - 2))
+        assertTrue(inContinueWatching(rows.first(), now))
+        val changed = removedFromContinue(rows, now)
+        assertTrue(changed.all { !it.completed && it.positionMs == 0L && it.updatedAt == now }) // e1's row is left alone
+        assertTrue(changed.none { it.episode == "e1" })
+        assertTrue(changed.none { inContinueWatching(it, now) })
+    }
+
+    @Test fun aSeriesListedForItsNextEpisodeCanBeTakenOffToo() {
+        val now = 10_000_000_000L
+        val watched = row("e1", done = true, at = now - 1)
+        assertTrue(inContinueWatching(watched, now))
+        val marker = removedFromContinue(listOf(watched), now).single()
+        assertEquals("", marker.episode)
+        assertFalse(inContinueWatching(marker, now))
+    }
+
     @Test fun genresAreOnAndMarkWatchedIsOffUnlessChosen() {
         assertTrue(dev.blune.tellie.data.settings.AppSettings().genreGroups)
         assertFalse(dev.blune.tellie.data.settings.AppSettings().markWatchedButtons)

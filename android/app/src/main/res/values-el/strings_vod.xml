@@ -75,6 +75,10 @@
     <string name="vod_btn_favourite">"☆  Αγαπημένο"</string>
     <string name="vod_btn_watched">"✓  Προβλήθηκε"</string>
     <string name="vod_btn_mark_watched">Σήμανση ως προβλήθηκε</string>
+    <string name="vod_btn_remove_continue">Αφαίρεση από τη συνέχεια προβολής</string>
+    <string name="set_b_backup_share">Αντίγραφο σε κοινόχρηστο δικτύου</string>
+    <string name="set_b_backup_share_expl">Αποθήκευση και επαναφορά αντιγράφων σε NAS ή κοινόχρηστο φάκελο (SMB). Χρησιμοποιεί τον ίδιο κοινόχρηστο με τις εγγραφές</string>
+    <string name="set_b_backup_share_missing">Εισαγάγετε πρώτα διακομιστή και κοινόχρηστο</string>
     <string name="vod_btn_resume_episode">"▶  Συνέχεια S%1$d · E%2$d"</string>
     <string name="vod_btn_play_episode">"▶  Αναπαραγωγή S%1$d · E%2$d"</string>
     <string name="vod_btn_mark_episode_watched">Σήμανση E%1$d ως προβλήθηκε</string>

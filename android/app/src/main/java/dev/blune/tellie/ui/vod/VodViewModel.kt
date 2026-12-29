@@ -127,9 +127,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     fun continueWatchingOf(k: Kind): kotlinx.coroutines.flow.Flow<List<VodItem>> = combine(progress, dev.blune.tellie.data.parental.AdultFilter.hide) { rows, _ -> rows }.mapLatest { continueItems(k, it) }
 
     private suspend fun continueItems(k: Kind, rows: List<ProgressEntity>): List<VodItem> {
-        val recent = System.currentTimeMillis() - 30L * 24 * 3600_000
         return items(k, rows.filter { it.kind == k }.distinctBy { it.itemId } // newest row per movie/series
-            .filter { !it.completed || (k == Kind.SERIES && it.updatedAt > recent) }.map { it.itemId }).noAdult(c)
+            .filter { dev.blune.tellie.player.inContinueWatching(it) }.map { it.itemId }).noAdult(c)
             // A title in two playlists is listed once, where it was watched last.
             .distinctBy { dev.blune.tellie.recording.normaliseTitle(it.name) to it.year }
     }
@@ -379,6 +378,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     /** This movie's progress row, or one of this series' episodes ([episode] = its remoteId). */
     fun progressOf(item: VodItem, episode: String = ""): ProgressEntity? =
         progress.value.find { it.kind == item.kind && it.itemId == item.id && it.episode == episode }
+
+    fun removeFromContinue(item: VodItem) {
+        viewModelScope.launch {
+            val rows = progress.value.filter { it.kind == item.kind }
+            // The same title from another playlist too, or it would take this one's place in the list.
+            val same = items(item.kind, rows.map { it.itemId }.distinct())
+                .filter { dev.blune.tellie.recording.normaliseTitle(it.name) == dev.blune.tellie.recording.normaliseTitle(item.name) && it.year == item.year }
+            for (title in same) dev.blune.tellie.player.removedFromContinue(rows.filter { it.itemId == title.id }).forEach { c.db.progressDao().upsert(it) }
+        }
+    }
 
     /** Mark watched (Play then starts over) or unwatched (forgets the position too). */
     fun setWatched(item: VodItem, watched: Boolean, episode: String = "") {

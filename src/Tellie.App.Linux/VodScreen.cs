@@ -842,6 +842,7 @@ public sealed class VodScreen : Panel, ITvPage
             var resume = _vm.ResumeText.Length > 0;
             Add(resume ? "▶  " + _vm.ResumeText : "▶  Play", () => _ = _vm.PlayMovieCommand.ExecuteAsync(null));
             if (resume) Add("From start", () => _ = _vm.PlayMovieFromStartCommand.ExecuteAsync(null));
+            if (_vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
             if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "⤓  Download");
             Add(favourite, () => _ = _vm.ToggleFavouriteCommand.ExecuteAsync(null));
             var marking = Service<SettingsStore>()?.Current.MarkWatchedButtons == true;
@@ -857,6 +858,7 @@ public sealed class VodScreen : Panel, ITvPage
             Backdrop(s.Backdrop ?? s.Poster);
             var next = _vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = _vm.ContinueSeriesCommand.ExecuteAsync(null));
+            if (_vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
             Add(favourite, () => _ = _vm.ToggleFavouriteCommand.ExecuteAsync(null));
             if (next != null && Service<SettingsStore>()?.Current.MarkWatchedButtons == true) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
             if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"⤓  Download E{next.Episode.Number}");
@@ -935,6 +937,7 @@ public sealed class VodScreen : Panel, ITvPage
     }
 
     private async Task MarkMovieAsync(bool watched) { await _vm.SetMovieWatchedAsync(watched); QueueDetail(); }
+    private async Task RemoveFromContinueAsync() { await _vm.RemoveFromContinueAsync(); QueueDetail(); }
     private async Task MarkEpisodeAsync(EpisodeItem episode) { await _vm.MarkWatchedCommand.ExecuteAsync(episode); QueueDetail(); }
 
     // ---- Downloads ---------------------------------------------------------------------------------------------------
