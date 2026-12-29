@@ -86,6 +86,10 @@ object SkipStep {
     @Volatile var ffSkips = false
 }
 
+/** A live channel between automatic retries is idle with its error, and still loading as far as the screen goes. */
+internal fun isLoading(state: Int, live: Boolean, failed: Boolean) =
+    state == Player.STATE_BUFFERING || live && failed && state == Player.STATE_IDLE
+
 class PlayerManager(private val context: Context) {
     /** The mode [player] was built with. A change waits until the player is idle (spec §4.4). */
     var audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE
@@ -196,8 +200,13 @@ class PlayerManager(private val context: Context) {
     val playingUrl: StateFlow<String?> = _playingUrl
 
     private val _buffering = MutableStateFlow(false)
-    /** Loading (a new stream starting or a rebuffer): full screen shows a spinner instead of a bare black screen. */
+    /** Loading (a new stream starting, a rebuffer, or a live channel waiting to retry): full screen shows a spinner. */
     val buffering: StateFlow<Boolean> = _buffering
+
+    private var played = false
+    private val _failedUnseen = MutableStateFlow(false)
+    /** The stream asked for failed before it ever played: the screen still holds the last channel's picture, which must not stay. */
+    val failedUnseen: StateFlow<Boolean> = _failedUnseen
 
     private val _formats = MutableStateFlow(StreamFormats.UNKNOWN)
     /** The selected video/audio formats of the stream playing now; all-null after [play] of a new URL and [stop]. */
@@ -241,8 +250,8 @@ class PlayerManager(private val context: Context) {
     private val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 Log.i(TAG, "state ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[state]} ${tail(url)}")
-                if (state == Player.STATE_READY) retries = 0
-                _buffering.value = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_READY) { retries = 0; played = true; _failedUnseen.value = false }
+                _buffering.value = isLoading(state, live = !vod && url != null, failed = player.playerError != null)
                 if (state == Player.STATE_ENDED && vod) url?.let { _ended.tryEmit(it) }
             }
 
@@ -278,6 +287,7 @@ class PlayerManager(private val context: Context) {
     internal fun streamError(error: PlaybackException) {
         Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${minOf(retries + 1, MAX_RETRIES)}/$MAX_RETRIES)", error)
         fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false) }
+        if (!played) _failedUnseen.value = true
         if (!scheduleRetry()) {
             _errors.tryEmit(error)
             // Live TV goes on trying every half minute: it comes back by itself after the Wi-Fi or internet has been out, however long.
@@ -404,6 +414,8 @@ class PlayerManager(private val context: Context) {
         shiftChanged = false
         if (guarded && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs) } == true) return
         startAt = startMs
+        played = false
+        _failedUnseen.value = false
         handler.removeCallbacks(retry)
         retries = 0
         shiftBroken = false

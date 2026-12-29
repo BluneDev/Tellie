@@ -145,14 +145,19 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 player.attach(it)
                 if (live) it.isFocusable = false else it.requestFocus()
             } },
-            update = { it.resizeMode = when (aspect) {
-                VideoAspect.AUTO -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                VideoAspect.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-            } },
+            update = {
+                // A channel change keeps the last picture up until the new one draws, not black.
+                it.setKeepContentOnPlayerReset(live)
+                it.resizeMode = when (aspect) {
+                    VideoAspect.AUTO -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    VideoAspect.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                }
+            },
             onRelease = { player.detach(it) },
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
+        if (liveVm != null) PictureCover(player, liveVm, failed = error != null)
         if (inIntro && intro != null) Text(androidx.compose.ui.res.stringResource(dev.blune.tellie.R.string.vod_skip_intro), fontSize = 15.sp, color = Color.Black,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 110.dp).background(Color.White, RoundedCornerShape(8.dp))
                 .onTouchTap { skip.value?.invoke() }.padding(horizontal = 18.dp, vertical = 9.dp))
@@ -243,7 +248,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             })
             if (overlay && !PipState.active) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onClose = { overlay = false }, onMenuOpen = { menuOpen = it })
         }
-        if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
+        val buffering = player.buffering.collectAsState().value
+        val slow = slowLoading(buffering, focused?.id)
+        if (buffering && (!live || slow) && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
         // Playing behind live, the badge shows only for a while after a key or the overlay (#79): the overlay's LIVE button still tells.
         var recent by remember { mutableStateOf(true) }
         LaunchedEffect(lastKey, overlay) { recent = true; delay(5_000); recent = false }

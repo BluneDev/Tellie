@@ -39,6 +39,17 @@ class PlayerManagerTest {
         assertSame(item, manager.player.currentMediaItem)
     }
 
+    /** The last channel's picture is kept while the next loads, but not through a dead one's retries. */
+    @Test
+    fun aChannelThatFailsBeforeItPlaysHidesTheOldPicture() {
+        manager.play("http://x/1.ts", null)
+        assertFalse(manager.failedUnseen.value)
+        manager.streamError(androidx.media3.common.PlaybackException("x", null, androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+        assertTrue(manager.failedUnseen.value)
+        manager.play("http://x/2.ts", null)
+        assertFalse(manager.failedUnseen.value)
+    }
+
     @Test
     fun playingAnotherUrlSwitches() {
         manager.play("http://x/1.ts", null)

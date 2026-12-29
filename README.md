@@ -27,7 +27,7 @@ Free and open source, with no ads, accounts or tracking.</p>
 
 <p align="center"><strong>On your TV:</strong> install Downloader from the Play Store and enter code <code>2914122</code></p>
 
-<p align="center"><img src="screenshots/guide-2.jpg" alt="TV guide with a live channel playing above it" width="90%"></p>
+<p align="center"><img src="screenshots/bento-androidtv.png" alt="Tellie on Android TV, Google TV, Windows, Linux and Android phones: the 7-day guide, SportsHub, film pages, Multi-Watch and the sources it plays" width="100%"></p>
 
 > **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 > or M3U) from a source you are entitled to use. It is a personal-use project.
@@ -43,6 +43,9 @@ Free and open source, with no ads, accounts or tracking.</p>
 ## Screenshots
 
 <table>
+<tr>
+<td colspan="2" valign="top"><img src="screenshots/guide-2.jpg" alt="TV guide with a live channel playing above it" width="100%"><br><p align="center"><sub><b>TV guide</b></sub></p></td>
+</tr>
 <tr>
 <td width="50%" valign="top"><img src="screenshots/player-2.jpg" alt="Player controls over a film" width="100%"><br><p align="center"><sub><b>Player</b></sub></p></td>
 <td width="50%" valign="top"><img src="screenshots/sports.jpg" alt="SportsHub home with a followed team, its next game, the games coming up and the league table" width="100%"><br><p align="center"><sub><b>SportsHub</b></sub></p></td>
