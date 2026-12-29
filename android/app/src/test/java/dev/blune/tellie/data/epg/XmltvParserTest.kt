@@ -109,4 +109,16 @@ class XmltvParserTest {
         XmltvParser().parse(xml.byteInputStream(), {}, programmes::add)
         assertEquals("Line One: The Second Line", programmes.single().title)
     }
+
+    /** The quick reading of the usual form agrees with the calendar, across zones, month ends and leap days. */
+    @Test fun usualTimesMatchTheCalendar() {
+        val f = java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss xx")
+        for (zone in listOf("+0000", "+0100", "-0530", "+1200", "-0800")) for (h in 0 until 24 * 800 step 7) {
+            val t = java.time.OffsetDateTime.of(2027, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.of(zone)).plusHours(h.toLong()).plusMinutes(h % 60L)
+            val s = f.format(t)
+            org.junit.Assert.assertEquals(s, t.toInstant().toEpochMilli(), XmltvTime.parse(s))
+        }
+        org.junit.Assert.assertNull(XmltvTime.parse("20261326010000 +0000"))
+        org.junit.Assert.assertNull(XmltvTime.parse("20260229010000 +0000"))
+    }
 }

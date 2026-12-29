@@ -29,7 +29,10 @@ fun channelStrip(nameStrip: String?, symbols: Boolean): List<String> =
 private const val SYM = """[\u00B2\u00B3\u00B9\u02B0-\u02FF\u1D00-\u1DBF\u2070-\u209F\u2460-\u24FF\x{1F100}-\x{1F1FF}\p{So}]"""
 private val SYMBOLS = Regex("$SYM+(?:/$SYM+)*")
 
-fun removeSymbols(name: String): String = SYMBOLS.replace(name, " ").replace(Regex(" {2,}"), " ").trim { it in SEP }
+private val DOUBLE_SPACES = Regex(" {2,}")
+
+fun removeSymbols(name: String): String = (if (name.all { it < '\u00A0' }) name else SYMBOLS.replace(name, " "))
+    .let { if ("  " in it) it.replace(DOUBLE_SPACES, " ") else it }.trim { it in SEP }
 
 fun displayName(name: String, customName: String?, strip: List<String>): String {
     if (!customName.isNullOrBlank()) return customName

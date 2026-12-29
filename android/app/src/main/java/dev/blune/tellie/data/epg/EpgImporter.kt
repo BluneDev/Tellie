@@ -152,7 +152,6 @@ class EpgImporter(
         }
 
         /** Rule-free normalisation stored on `epg_channel`; EpgMatcher applies the provider's rules itself. */
-        internal fun simpleNormalise(name: String) = name.lowercase().replace(WHITESPACE, " ").trim()
-        private val WHITESPACE = Regex("""[\s\p{Z}]+""")
+        internal fun simpleNormalise(name: String) = collapseSpaces(name.lowercase())
     }
 }
