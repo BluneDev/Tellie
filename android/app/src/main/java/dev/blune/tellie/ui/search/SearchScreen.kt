@@ -95,6 +95,8 @@ fun SearchScreen(
     openKeyboard: Boolean = true,
     /** Long OK on a channel opens the guide's channel menu (favourites, categories, …). */
     live: dev.blune.tellie.ui.live.LiveViewModel? = null,
+    /** Set while External Player is on: the long-press menu of a film or series offers it. */
+    onExternal: ((VodItem) -> Unit)? = null,
 ) {
     val colors = LocalTheme.current.colors
     val menus = live?.let { remember(it) { dev.blune.tellie.ui.live.GuideState(it, 0, androidx.compose.foundation.lazy.LazyListState(), false, previews = false) } }
@@ -106,9 +108,10 @@ fun SearchScreen(
     fun Modifier.vodLongPress(item: VodItem) = onLongOk { vodMenu = item }
     vodMenu?.let { item ->
         val fav = (item.kind to item.id) in vodFavs
-        dev.blune.tellie.ui.ContextMenu(item.name, listOf(
+        dev.blune.tellie.ui.ContextMenu(item.name, listOfNotNull(
             stringResource(R.string.vod_search_open) to { vodMenu = null; onOpen(item) },
             stringResource(if (fav) R.string.live_menu_fav_remove else R.string.live_menu_fav_add) to { vm.toggleVodFavourite(item); vodMenu = null },
+            onExternal?.let { play -> stringResource(R.string.set_b_external_player) to { vodMenu = null; play(item) } },
         )) { vodMenu = null }
     }
     val query by vm.query.collectAsState()

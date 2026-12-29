@@ -389,6 +389,23 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    val externalPlayer: StateFlow<Boolean> = c.settings.settings.map { it.externalPlayer }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Hold OK on a poster: a film from where it was left, a series at its next episode, in the user's own player. */
+    fun playExternally(item: VodItem) {
+        viewModelScope.launch {
+            if (item.kind == Kind.MOVIE) {
+                play(item.streamUrl ?: return@launch, item, startMs = dev.blune.tellie.player.resumeAt(progressOf(item)), external = item.name)
+                return@launch
+            }
+            if (item.detailKey !in details.value) { detailsDone.value -= item.detailKey; loadDetail(item); detailsDone.first { item.detailKey in it } }
+            val rows = progress.value.filter { it.kind == item.kind && it.itemId == item.id }
+            val next = dev.blune.tellie.player.nextEpisode(details.value[item.detailKey]?.episodes.orEmpty(), rows) ?: return@launch
+            play(next.episode.streamUrl, item, next.episode.remoteId, if (next.resume) next.startMs else 0,
+                external = app.getString(R.string.vod_episode_title, item.name, next.episode.season, next.episode.number))
+        }
+    }
+
     /** Mark watched (Play then starts over) or unwatched (forgets the position too). */
     fun setWatched(item: VodItem, watched: Boolean, episode: String = "") {
         c.watchProgress.marks.set(item.providerId, item.kind, item.id, episode, watched)
@@ -462,9 +479,10 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             } else url
             if (external != null) {
                 val link = if (dev.blune.tellie.data.source.isStalkerLink(real)) runCatching { c.stalkerLinks.resolve(real) }.getOrNull() else real
+                player.toBackground() // accounts allow few connections: ours lets go of its stream first
                 val opened = link != null && dev.blune.tellie.player.canOpenExternally(link) &&
-                    dev.blune.tellie.player.openExternally(app, dev.blune.tellie.data.source.streamRequest(link, p?.userAgent, p?.login()), external, startMs)
-                if (!opened) android.widget.Toast.makeText(app, R.string.vod_external_none, android.widget.Toast.LENGTH_LONG).show()
+                    dev.blune.tellie.player.openExternally(app, dev.blune.tellie.data.source.streamRequest(link, p?.userAgent, p?.login()?.takeUnless { link.startsWith("smb://") }), external, startMs)
+                if (!opened) { player.toForeground(); android.widget.Toast.makeText(app, R.string.vod_external_none, android.widget.Toast.LENGTH_LONG).show() }
                 return@launch
             }
             // #47: Plex keeps sidecar subtitles as separate streams; a failed lookup just plays without them.

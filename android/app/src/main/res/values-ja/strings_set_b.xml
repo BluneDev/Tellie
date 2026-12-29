@@ -407,7 +407,7 @@
     <string name="set_b_autoplay_next">次のエピソードを自動再生</string>
     <string name="set_b_autoplay_next_expl">エピソードが終わると次を開始します</string>
     <string name="set_b_external_player">外部プレーヤー</string>
-    <string name="set_b_external_player_expl">映画とシリーズを別の動画アプリで開きます。ライブチャンネルは OK 長押し › 外部プレーヤー。視聴位置は保存されません</string>
+    <string name="set_b_external_player_expl">映画とシリーズに外部プレーヤーのボタンを追加し、作品やチャンネルでOKを長押ししたメニューにも表示します。通常のクリックはTellieで再生します。外部アプリでの再生位置は保存されません</string>
     <string name="set_b_timeshift">ライブの一時停止と巻き戻し</string>
     <string name="set_b_timeshift_expl">視聴中のチャンネルを端末のストレージに保持し（HD で 1 時間約 4 GB）、一時停止や巻き戻しができます。MPEG-TS（.ts）と HLS（.m3u8）のチャンネルで、次に開くチャンネルから有効です。空き容量が少ないと保持量が減るか、保持しません。</string>
     <string name="set_b_timeshift_min">%1$d 分</string>

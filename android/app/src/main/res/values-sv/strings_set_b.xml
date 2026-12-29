@@ -403,7 +403,7 @@
     <string name="set_b_autoplay_next">Spela nästa avsnitt automatiskt</string>
     <string name="set_b_autoplay_next_expl">När ett avsnitt slutar börjar nästa</string>
     <string name="set_b_external_player">Extern spelare</string>
-    <string name="set_b_external_player_expl">Öppna filmer och serier i en annan videoapp. Livekanaler: håll OK › Extern spelare. Var du slutade sparas inte</string>
+    <string name="set_b_external_player_expl">Lägger till en knapp för extern spelare på filmer och serier, och i menyn när du håller in OK på en titel eller kanal. Ett vanligt klick spelar fortfarande i Tellie. Den andra appen sparar inte var du var</string>
     <string name="set_b_timeshift">Pausa och spola tillbaka live</string>
     <string name="set_b_timeshift_expl">Sparar kanalen du ser på enhetens lagring (cirka 4 GB i timmen i HD) så att du kan pausa och gå tillbaka. Fungerar med MPEG-TS-kanaler (.ts) och HLS-kanaler (.m3u8), från nästa kanal du öppnar. Sparar mindre, eller inget, när lagringen nästan är full.</string>
     <string name="set_b_timeshift_min">%1$d minuter</string>

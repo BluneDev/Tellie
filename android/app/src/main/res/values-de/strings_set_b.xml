@@ -403,7 +403,7 @@
     <string name="set_b_autoplay_next">Nächste Folge automatisch abspielen</string>
     <string name="set_b_autoplay_next_expl">Endet eine Folge, startet die nächste</string>
     <string name="set_b_external_player">Externer Player</string>
-    <string name="set_b_external_player_expl">Filme und Serien in einer anderen Player-App öffnen. Live-Sender: OK halten › Externer Player. Die Position wird nicht gespeichert</string>
+    <string name="set_b_external_player_expl">Fügt Filmen und Serien eine Taste „Externer Player“ hinzu, auch im Menü bei langem Drücken von OK auf einen Titel oder Sender. Ein normaler Klick spielt weiter in Tellie. Die andere App merkt sich die Stelle hier nicht</string>
     <string name="set_b_timeshift">Live-Pause und Zurückspulen</string>
     <string name="set_b_timeshift_expl">Speichert den laufenden Sender auf diesem Gerät (etwa 4 GB pro Stunde in HD), damit du pausieren und zurückspulen kannst. Für MPEG-TS- (.ts) und HLS-Sender (.m3u8), ab dem nächsten geöffneten Sender. Bei fast vollem Speicher wird weniger oder nichts gespeichert.</string>
     <string name="set_b_timeshift_min">%1$d Minuten</string>

@@ -153,6 +153,7 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
     val matches by vm.matches.collectAsState()
     val others by vm.otherPlaylists.collectAsState()
     var railOpen by remember { mutableStateOf(false) }
+    val hold = externalHold(vm)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val firstItem = remember { FocusRequester() }
     val railFocus = remember { FocusRequester() }
@@ -236,7 +237,7 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
                     // Back from detail refocuses the opened match (the screen's first-item focus lands here).
                     val home = found.indexOfFirst { it.id == focused?.id }.coerceAtLeast(0)
                     itemsIndexed(found, key = { _, it -> it.id }) { i, item ->
-                        Poster(item, Modifier.then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { i % 7 == 0 && railLeft(it) }, onFocused = { vm.focused.value = item }, onClick = { onOpen(item) })
+                        Poster(item, hold(item).then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { i % 7 == 0 && railLeft(it) }, onFocused = { vm.focused.value = item }, onClick = { onOpen(item) })
                     }
                 } }
             } else if (gridCat != null || allOneList) {
@@ -246,7 +247,7 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
                     val home = back?.index?.takeIf { it < grid.size } ?: 0
                     itemsIndexed(grid, key = { _, it -> it.id }) { i, item ->
                         if (i == home) claim()
-                        Poster(item, Modifier.then(if (i == home) Modifier.focusRequester(firstItem) else Modifier)
+                        Poster(item, hold(item).then(if (i == home) Modifier.focusRequester(firstItem) else Modifier)
                             .onPreviewKeyEvent { i % 7 == 0 && railLeft(it) },
                             onFocused = { vm.focused.value = item }, onClick = { opened(null, i, rows = false); onOpen(item) })
                     }
@@ -330,6 +331,7 @@ private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequeste
                       sideways: androidx.compose.foundation.gestures.BringIntoViewSpec,
                       back: Pair<Int, FocusRequester>? = null, onOpened: (Int) -> Unit = {}, /** The category as a grid: a tile before the first title. */ onSeeAll: (() -> Unit)? = null) {
     val railLeft = rememberRailLeft(openRail)
+    val hold = externalHold(vm)
     // [back]: the poster opened before (#55) takes the screen's first focus, with the row scrolled to it.
     val target = (back?.first ?: 0).let { if (items != null) it.coerceAtMost(items.lastIndex.coerceAtLeast(0)) else it }
     val req = back?.second ?: focus
@@ -352,7 +354,7 @@ private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequeste
             if (seeAll) item(key = "see-all") { SeeAllTile(poster, Modifier.onPreviewKeyEvent { railLeft(it) }, onSeeAll!!) }
             itemsIndexed(items ?: List(PLACEHOLDERS) { null }, key = { i, _ -> i }) { i, item ->
                 if (i == target && req != null) claim()
-                Poster(item, Modifier.then(if (i == target && req != null) Modifier.focusRequester(req) else Modifier)
+                Poster(item, hold(item).then(if (i == target && req != null) Modifier.focusRequester(req) else Modifier)
                     .onPreviewKeyEvent { i == 0 && !seeAll && railLeft(it) },
                     progress = item?.let(progress), height = poster, onFocused = { item?.let { vm.focused.value = it } }, onClick = { item?.let { onOpened(i); onOpen(it) } })
             }
@@ -543,6 +545,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
     val play = remember { FocusRequester() }
     val playlist = vm.playlistNames.collectAsState().value[item.providerId]
     val marking = vm.markWatched.collectAsState().value
+    val externalOn by vm.externalPlayer.collectAsState()
     LaunchedEffect(item.id) { vm.lookUpScore(item) }
     LaunchedEffect(item.id) { vm.refreshResume() } // carry on from where another box got to
     LaunchedEffect(item.id) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
@@ -575,6 +578,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                     PlayButtons(if (at > 0) stringResource(R.string.vod_btn_resume_from, duration(at)) else stringResource(R.string.vod_btn_play), play,
                         onFromStart = if (at > 0) ({ item.streamUrl?.let { onPlay(it, item.name, "", 0) } }) else null) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
+                    ExternalButton(vm, item, item.streamUrl, item.name, startMs = at)
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     if (marking) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                     // Last in the row, so the others stay put; the highlight goes back to Play as this one goes.
@@ -604,6 +608,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                         if (ne != null) onPlay(ne.streamUrl, ntitle!!, ne.remoteId, if (next.resume) next.startMs else 0)
                     }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
+                    ExternalButton(vm, item, ne?.streamUrl, ntitle.orEmpty(), ne?.remoteId.orEmpty(), if (next?.resume == true) next.startMs else 0)
                     if (ne != null && marking) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
                     RemoveFromContinue(vm, item, seriesRows.firstOrNull(), play)
                 }
@@ -659,6 +664,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                 val items = listOfNotNull<Pair<String, () -> Unit>>(
                     if (r != null && !r.completed && r.positionMs > 0) stringResource(R.string.vod_menu_play_from_start) to { menuFor = null; onPlay(ep.streamUrl, episodeTitle(ep), ep.remoteId, 0) } else null,
                     if (stremio) stringResource(R.string.vod_btn_choose_source) to { menuFor = null; chooseSource(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) } else null,
+                    if (externalOn) stringResource(R.string.set_b_external_player).let { label -> episodeTitle(ep).let { title -> label to { menuFor = null; vm.play(ep.streamUrl, item, ep.remoteId, resumeAt(r), external = title) } } } else null,
                     if (!marking) null
                     else if (r?.completed == true) stringResource(R.string.vod_menu_mark_unwatched) to { menuFor = null; vm.setWatched(item, false, ep.remoteId) }
                     else stringResource(R.string.vod_btn_mark_watched) to { menuFor = null; vm.setWatched(item, true, ep.remoteId) },
@@ -682,6 +688,7 @@ private class SourcePick(val title: String, val episode: String, val startMs: Lo
  */
 @Composable
 private fun FilmFooter(vm: VodViewModel, item: VodItem, d: VodDetail?, onOpen: (VodItem) -> Unit, modifier: Modifier) {
+    val hold = externalHold(vm)
     val done by vm.detailsDone.collectAsState()
     val ink = LocalTheme.current.colors.text
     // Nothing until the people are known, so that names never flash up and then gain pictures; a new film starts over.
@@ -703,7 +710,7 @@ private fun FilmFooter(vm: VodViewModel, item: VodItem, d: VodDetail?, onOpen: (
         Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(bottom = 2.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 50.dp, top = 6.dp, bottom = 6.dp),
             modifier = Modifier.offset(x = (-8).dp)) {
-            items(more, key = { it.id }) { m -> Poster(m, onFocused = {}, onClick = { onOpen(m) }) }
+            items(more, key = { it.id }) { m -> Poster(m, hold(m), onFocused = {}, onClick = { onOpen(m) }) }
         }
     }
 }

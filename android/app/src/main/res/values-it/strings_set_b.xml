@@ -403,7 +403,7 @@
     <string name="set_b_autoplay_next">Riproduci l’episodio successivo</string>
     <string name="set_b_autoplay_next_expl">Alla fine di un episodio parte il successivo</string>
     <string name="set_b_external_player">Lettore esterno</string>
-    <string name="set_b_external_player_expl">Apri film e serie in un’altra app video. Canali in diretta: tieni premuto OK › Lettore esterno. La posizione non viene salvata</string>
+    <string name="set_b_external_player_expl">Aggiunge un pulsante per il lettore esterno a film e serie, e al menu tenendo premuto OK su un titolo o canale. Un clic normale riproduce sempre in Tellie. L’altra app non salva qui il punto raggiunto</string>
     <string name="set_b_timeshift">Pausa e riavvolgimento in diretta</string>
     <string name="set_b_timeshift_expl">Conserva il canale che guardi nella memoria di questo dispositivo (circa 4 GB l\'ora in HD) per mettere in pausa e tornare indietro. Funziona con i canali MPEG-TS (.ts) e HLS (.m3u8), dal prossimo canale aperto. Conserva meno, o nulla, se lo spazio è quasi esaurito.</string>
     <string name="set_b_timeshift_min">%1$d minuti</string>

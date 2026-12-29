@@ -338,16 +338,14 @@ class MainActivity : ComponentActivity() {
                             vod.setKind(item.kind); app.open(item) // Home stays underneath, so Back lands on it
                         }, onChannel = searchChannel, onGame = app::openMatch)
                         Screen.Vod -> VodHomeScreen(vod, nav, onOpen = app::open, twoRows = settings.vodTwoRows, onUsePlaylist = { live.usePlaylistAt(it.providerId, null) })
-                        Screen.Search -> dev.blune.tellie.ui.search.SearchScreen(searchVm, nav, searchChannel, app::open, live = live)
+                        Screen.Search -> dev.blune.tellie.ui.search.SearchScreen(searchVm, nav, searchChannel, app::open, live = live, onExternal = if (settings.externalPlayer) vod::playExternally else null)
                         Screen.Recordings -> dev.blune.tellie.recording.RecordingsScreen(nav, app::playRecording)
                         // SportsHub (#26).
                         Screen.Sports -> dev.blune.tellie.ui.sports.SportsScreen(sportsVm, live, nav, { ch -> sportsVm.returning = true; full(ch) }, { g -> sportsVm.returning = true; app.openMatch(g) })
                         is Screen.SportsMatch -> dev.blune.tellie.ui.sports.MatchScreen(sportsVm, live, top.game, full, onFind = { searchVm.query.value = ""; app.openSearch() })
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
-                            // Network shares (smb://) need the app's own player.
-                            if (settings.externalPlayer && !url.startsWith("smb://")) vod.play(url, top.item, episode, startMs, external = title)
                             // Resume on the title already playing in the corner: just bring it up, without starting it again.
-                            else if (startMs > 0 && url == app.keptVod.value?.url && url == app.player.playingUrl.value) app.watchKept()
+                            if (startMs > 0 && url == app.keptVod.value?.url && url == app.player.playingUrl.value) app.watchKept()
                             // The live preview's last picture showed until the movie loaded (Celestial Q keeps the preview playing).
                             else { live.player.stop(); vod.play(url, top.item, episode, startMs); app.playFullScreen(title, live = false) }
                         }, onOpen = app::open)

@@ -403,7 +403,7 @@
     <string name="set_b_autoplay_next">Lire l’épisode suivant</string>
     <string name="set_b_autoplay_next_expl">À la fin d’un épisode, le suivant démarre</string>
     <string name="set_b_external_player">Lecteur externe</string>
-    <string name="set_b_external_player_expl">Ouvrir films et séries dans une autre application vidéo. Chaînes en direct : maintenez OK › Lecteur externe. La position n’est pas enregistrée</string>
+    <string name="set_b_external_player_expl">Ajoute un bouton de lecteur externe aux films et séries, et au menu par appui long sur OK sur un titre ou une chaîne. Un clic normal lit toujours dans Tellie. L’autre application n’enregistre pas ici votre position</string>
     <string name="set_b_timeshift">Pause et retour du direct</string>
     <string name="set_b_timeshift_expl">Garde la chaîne regardée sur le stockage de cet appareil (environ 4 Go par heure en HD) pour mettre en pause et revenir en arrière. Fonctionne avec les chaînes MPEG-TS (.ts) et HLS (.m3u8), dès la prochaine chaîne ouverte. Garde moins, ou rien, si le stockage est presque plein.</string>
     <string name="set_b_timeshift_min">%1$d minutes</string>

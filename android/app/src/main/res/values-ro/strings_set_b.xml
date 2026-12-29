@@ -403,7 +403,7 @@
     <string name="set_b_autoplay_next">Redă automat episodul următor</string>
     <string name="set_b_autoplay_next_expl">Când se termină un episod, începe următorul</string>
     <string name="set_b_external_player">Player extern</string>
-    <string name="set_b_external_player_expl">Deschide filmele și serialele în altă aplicație video. Canale live: ține apăsat OK › Player extern. Poziția nu se salvează</string>
+    <string name="set_b_external_player_expl">Adaugă un buton pentru player extern la filme și seriale și în meniul de la apăsarea lungă pe OK pe un titlu sau canal. Un clic obișnuit redă tot în Tellie. Cealaltă aplicație nu salvează aici poziția</string>
     <string name="set_b_timeshift">Pauză și derulare în direct</string>
     <string name="set_b_timeshift_expl">Păstrează canalul urmărit în memoria acestui dispozitiv (circa 4 GB pe oră în HD), ca să poți pune pauză și să revii. Funcționează cu canale MPEG-TS (.ts) și HLS (.m3u8), de la următorul canal deschis. Păstrează mai puțin sau nimic când spațiul e aproape plin.</string>
     <string name="set_b_timeshift_min">%1$d min</string>
