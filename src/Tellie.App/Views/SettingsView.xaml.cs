@@ -349,6 +349,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
                 Numbers("Guide Rows", "Channels on screen in the TV guide. For many rows, also lower Interface Size", new[] { 5, 7, 9, 11, 13, 15, 18, 20 }, r => $"{r}", vm.GuideRows, v => vm.GuideRows = v);
                 Toggle("Channel Numbers","Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
+                Toggle("Number from 1 in Each Category", "Counts channels by their place in the category, not the playlist's numbers. The number keys follow it", vm.NumberPerCategory, v => vm.NumberPerCategory = v);
                 Choice("Channel Name Width", "How much of the guide the channel names get", new[] { ("Small", ChannelNameWidth.Small), ("Medium", ChannelNameWidth.Medium), ("Large", ChannelNameWidth.Large), ("X-Large", ChannelNameWidth.XLarge) }, vm.NameWidth, v => vm.NameWidth = v);
                 Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
                 Heading("Channel Logos");

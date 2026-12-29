@@ -34,6 +34,8 @@ public sealed class AppSettings
     public string CustomColours { get; set; } = "";
     public int GuideRows { get; set; } = 7;
     public bool ShowChannelNumbers { get; set; } = true;
+    /// <summary>Channels are numbered by their place in the list shown (1, 2, 3…), and the number keys follow that.</summary>
+    public bool NumberPerCategory { get; set; }
     /// <summary>How much of the guide the channel names get.</summary>
     public ChannelNameWidth NameWidth { get; set; } = ChannelNameWidth.Medium;
     public bool MarkPlaying { get; set; }

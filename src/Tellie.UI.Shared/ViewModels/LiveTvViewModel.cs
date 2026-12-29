@@ -17,7 +17,9 @@ public sealed partial class ChannelItem : ObservableObject
     public ChannelItem(Channel c, bool fav) { Channel = c; _isFavourite = fav; }
     public long Id => Channel.Id;
     public string Name => Channel.DisplayName;
-    public string Number => Channel.DisplayNumber?.ToString() ?? "";
+    public string Number => (Place ?? Channel.DisplayNumber)?.ToString() ?? "";
+    /// <summary>Its place in the list while numbering from 1 in each category; shown only, never saved.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Number))] private int? _place;
     public string? Logo => ChannelLogos.For(Channel);
     public string Initials => string.Concat(Channel.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
     public bool Locked => Channel.ParentalLock;
@@ -104,6 +106,8 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         _play.NowPlayingChanged += np => Ui.Post(() => MarkPlaying(np));
         var automatic = _settings.Current.AutoGuideCategories;
         _settings.Changed += s => { if (s.AutoGuideCategories != automatic) { automatic = s.AutoGuideCategories; Ui.Post(() => _ = ReloadAsync()); } };
+        var fromOne = _settings.Current.NumberPerCategory;
+        _settings.Changed += s => { if (s.NumberPerCategory != fromOne) { fromOne = s.NumberPerCategory; Ui.Post(() => { Renumber(); ApplyFilter(); }); } };
         _ = LoadCategoriesAsync(first: true);
     }
 
@@ -232,6 +236,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             }
             if (ticket != _loadTicket) return;
             _all = list.Select(c => new ChannelItem(c, _favs.Contains(c.Id))).ToList();
+            Renumber();
             MarkPlaying(_play.Current);
             ApplyFilter();
             _play.ZapList = _all.Select(i => i.Channel).ToList();
@@ -239,6 +244,12 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             _ = LoadNowNextAsync(_all, ticket);
         }
         finally { if (ticket == _loadTicket) Loading = false; }
+    }
+
+    private void Renumber()
+    {
+        var on = _settings.Current.NumberPerCategory;
+        for (var i = 0; i < _all.Count; i++) _all[i].Place = on ? i + 1 : null;
     }
 
     private void ApplyFilter()
@@ -409,6 +420,8 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         if (item == null || SelectedCategory?.Group is not { } g) return;
         await _user.RemoveFromGroupAsync(g.Id, item.Id);
         _all.Remove(item); Channels.Remove(item);
+        Renumber();
+        _play.ZapList = _all.Select(c => c.Channel).ToList();
     }
 
     [RelayCommand]
@@ -431,6 +444,8 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         var i = _all.IndexOf(item); var j = i + d;
         if (i < 0 || j < 0 || j >= _all.Count) return;
         (_all[i], _all[j]) = (_all[j], _all[i]);
+        Renumber();
+        _play.ZapList = _all.Select(c => c.Channel).ToList();
         ApplyFilter(); SelectedChannel = item;
         await SaveOrderAsync();
     }
@@ -447,6 +462,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     public async Task ReorderChannelsAsync(IReadOnlyList<ChannelItem> order)
     {
         _all = order.ToList();
+        Renumber();
         ApplyFilter();
         _play.ZapList = _all.Select(c => c.Channel).ToList();
         await SaveOrderAsync();
@@ -470,6 +486,16 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     public async Task RenameCategoryAsync(CategoryItem item)
     {
         if (item.Category is { } category && await CategoryRename.AskAsync(category.Id, item.Name, _cat) is { } name) item.Name = name;
+    }
+
+    /// <summary>Right-click on a category moved by hand (or sorted A–Z): back to channel number order.</summary>
+    public async Task SortByNumberAsync(CategoryItem item)
+    {
+        if (item.Category is not { } category) return;
+        if (category.SortBy == SortBy.Manual && !Dialogs.Confirm("Sort by channel number", $"The order you made by moving channels in \"{item.Name}\" is replaced.", "Sort")) return;
+        category.SortBy = SortBy.Number;
+        await _cat.UpdateCategoryAsync(category.Id, sortBy: SortBy.Number);
+        if (SelectedCategory == item) await LoadChannelsAsync(item);
     }
 
     public Task ReorderCategoriesAsync(IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order, _cat);

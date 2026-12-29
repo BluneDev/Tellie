@@ -389,7 +389,7 @@ public partial class LiveTvView : UserControl, ITvPage
             new MenuEntry("Guide time shift…", () => _ = AfterAsync(channel, async () => { await vm.GuideOffsetCommand.ExecuteAsync(channel); Guide.Reload(); })),
             new MenuEntry("Jump to now", Guide.ResetTime),
         }));
-        entries.Add(new("Change channel number", () => _ = vm.SetNumberCommand.ExecuteAsync(channel)));
+        if (!Service<SettingsStore>().Current.NumberPerCategory) entries.Add(new("Change channel number", () => _ = vm.SetNumberCommand.ExecuteAsync(channel)));
         entries.Add(new("Move", Sub: () => new[]
         {
             new MenuEntry("Move up", () => _ = vm.MoveUpCommand.ExecuteAsync(channel)),
@@ -446,6 +446,7 @@ public partial class LiveTvView : UserControl, ITvPage
                         new("Rename category", () => _ = RenameAsync(picked, label)),
                         new("Hide category", () => _ = HideAsync(picked, button)),
                     };
+                    if (picked.Category.SortBy is SortBy.Manual or SortBy.Az) entries.Add(new("Sort by channel number", () => _ = _vm.SortByNumberAsync(picked)));
                     if (Service<ParentalService>().Enabled) entries.Add(new(picked.Category.ParentalLock ? "Unlock category" : "Lock category", () => _ = LockAsync(picked)));
                     TvMenu.Show(picked.Name, entries);
                 }

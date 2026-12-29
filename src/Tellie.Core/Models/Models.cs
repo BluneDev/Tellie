@@ -12,7 +12,7 @@ public enum ProviderType { Xtream, M3u, Jellyfin, Emby, Stalker, Dispatcharr }
 
 public enum StreamFormat { Ts, Hls }
 
-public enum SortBy { Playlist, Az, Manual }
+public enum SortBy { Playlist, Az, Manual, Number }
 
 public enum RecStatus { Scheduled, Recording, Done, Stopped, Failed, Skipped, Missed }
 

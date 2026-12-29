@@ -198,7 +198,7 @@ public partial class PlayerView : UserControl
         var channel = np.Channel;
         if (channel == null) return;
         ZapLogo.Address = ChannelLogos.For(channel);
-        ZapName.Text = $"{channel.DisplayNumber}  {channel.DisplayName}".Trim();
+        ZapName.Text = $"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim();
         ZapNow.Text = ""; ZapNext.Text = "";
         Motion.Reveal(Zap);
         _zapHide.Stop(); _zapHide.Start();
@@ -260,7 +260,7 @@ public partial class PlayerView : UserControl
 
         if (np?.Channel is { } channel)
         {
-            ChannelRow.Children.Add(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 14, FontWeights.Medium).With(margin: new Thickness(0, 0, 8, 0)));
+            ChannelRow.Children.Add(Tv.Text($"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim(), 14, FontWeights.Medium).With(margin: new Thickness(0, 0, 8, 0)));
             if (channel.HasCatchUp) ChannelRow.Children.Add(Tv.Text("catch-up", 11, opacity: 0.65).With(margin: new Thickness(0, 0, 8, 0), v: VerticalAlignment.Center));
             foreach (var badge in LiveTvView.Badges(channel.DisplayName, now)) ChannelRow.Children.Add(LiveTvView.Badge(badge));
         }
@@ -527,7 +527,7 @@ public partial class PlayerView : UserControl
             var line = now?.Title ?? "No guide information";
             if (next != null) line += $"   ·   {next.StartTime.LocalDateTime:HH:mm} {next.Title}";
             var picked = channel;
-            entries.Add(new MenuEntry($"{channel.DisplayNumber}  {channel.DisplayName}".Trim() + "\n" + line, () => _ = play.PlayChannelAsync(picked), Current: channel.Id == on.Id));
+            entries.Add(new MenuEntry($"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim() + "\n" + line, () => _ = play.PlayChannelAsync(picked), Current: channel.Id == on.Id));
         }
         if (_active && play.Current?.Channel?.Id == on.Id) TvMenu.Show("Channels", entries);
     }
@@ -605,7 +605,7 @@ public partial class PlayerView : UserControl
         if (rows.Count > 0) Cards.Children.Add(Tv.Muted("Recent", 10).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 10, 0)));
         foreach (var (channel, now) in rows)
         {
-            var text = Tv.Column(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 10, FontWeights.SemiBold),
+            var text = Tv.Column(Tv.Text($"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim(), 10, FontWeights.SemiBold),
                 new TextBlock { Text = now, FontSize = 9, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis });
             text.VerticalAlignment = VerticalAlignment.Center;
             var logo = LogoImage.For(ChannelLogos.For(channel), 120).With(width: 24, height: 17, margin: new Thickness(0, 0, 6, 0));

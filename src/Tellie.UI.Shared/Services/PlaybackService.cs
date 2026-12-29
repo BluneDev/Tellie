@@ -302,9 +302,19 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         return false;
     }
 
+    /// <summary>The number shown for a channel: its own, or while counting from 1 its place in the list being watched.</summary>
+    public int? NumberOf(Channel channel)
+    {
+        if (!_settings.Current.NumberPerCategory) return channel.DisplayNumber;
+        for (var i = 0; i < ZapList.Count; i++) if (ZapList[i].Id == channel.Id) return i + 1;
+        return channel.DisplayNumber;
+    }
+
     public async Task<bool> PlayNumberAsync(int number)
     {
-        var ch = await _channels.ByNumberAsync(number);
+        var ch = _settings.Current.NumberPerCategory && ZapList.Count > 0
+            ? ZapList.ElementAtOrDefault(number - 1)
+            : await _channels.ByNumberAsync(number);
         if (ch == null) { _status.Error($"No channel {number}."); return false; }
         return await PlayChannelAsync(ch);
     }

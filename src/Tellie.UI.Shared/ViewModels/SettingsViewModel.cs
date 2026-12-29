@@ -130,6 +130,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string CustomColours { get => S.CustomColours; set => Set(s => s.CustomColours = value ?? ""); }
     public int GuideRows { get => S.GuideRows; set => Set(s => s.GuideRows = value); }
     public bool ShowChannelNumbers { get => S.ShowChannelNumbers; set => Set(s => s.ShowChannelNumbers = value); }
+    public bool NumberPerCategory { get => S.NumberPerCategory; set => Set(s => s.NumberPerCategory = value); }
     public bool ModernLayout { get => S.ModernLayout; set => Set(s => s.ModernLayout = value); }
     public bool SettingsInCategoryList { get => S.SettingsInCategoryList; set => Set(s => s.SettingsInCategoryList = value); }
     public int InterfaceSizePercent { get => S.InterfaceSizePercent; set => Set(s => s.InterfaceSizePercent = value); }

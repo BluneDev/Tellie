@@ -359,7 +359,7 @@ public sealed partial class PlayerScreen : Panel
         var channel = np.Channel;
         if (channel == null) return;
         _zapLogo.Address = ChannelLogos.For(channel);
-        _zapName.Text = $"{channel.DisplayNumber}  {channel.DisplayName}".Trim();
+        _zapName.Text = $"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim();
         _zapNow.Text = ""; _zapNext.Text = "";
         Motion.Reveal(_zap);
         _zapHide.Stop(); _zapHide.Start();
@@ -424,7 +424,7 @@ public sealed partial class PlayerScreen : Panel
 
         if (np?.Channel is { } channel)
         {
-            _channelRow.Children.Add(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 14, FontWeight.Medium).With(margin: new Thickness(0, 0, 8, 0)));
+            _channelRow.Children.Add(Tv.Text($"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim(), 14, FontWeight.Medium).With(margin: new Thickness(0, 0, 8, 0)));
             if (channel.HasCatchUp) _channelRow.Children.Add(Tv.Text("catch-up", 11, opacity: 0.65).With(margin: new Thickness(0, 0, 8, 0), v: VerticalAlignment.Center));
             foreach (var badge in LiveScreen.Badges(channel.DisplayName, now)) _channelRow.Children.Add(LiveScreen.Badge(badge));
         }
@@ -591,7 +591,7 @@ public sealed partial class PlayerScreen : Panel
             var line = now?.Title ?? "No guide information";
             if (next != null) line += $"   ·   {next.StartTime.LocalDateTime:HH:mm} {next.Title}";
             var picked = channel;
-            entries.Add(new MenuEntry($"{channel.DisplayNumber}  {channel.DisplayName}".Trim() + "\n" + line, () => _ = play.PlayChannelAsync(picked), Current: channel.Id == on.Id));
+            entries.Add(new MenuEntry($"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim() + "\n" + line, () => _ = play.PlayChannelAsync(picked), Current: channel.Id == on.Id));
         }
         if (_active && play.Current?.Channel?.Id == on.Id) TvMenu.Show("Channels", entries);
     }
@@ -665,7 +665,7 @@ public sealed partial class PlayerScreen : Panel
         if (rows.Count > 0) _cards.Children.Add(Tv.Muted("Recent", 10).With(v: VerticalAlignment.Center, margin: new Thickness(0, 0, 10, 0)));
         foreach (var (channel, now) in rows)
         {
-            var text = Tv.Column(Tv.Text($"{channel.DisplayNumber}  {channel.DisplayName}".Trim(), 10, FontWeight.SemiBold), Tv.Text(now, 9, opacity: 0.75));
+            var text = Tv.Column(Tv.Text($"{_vm!.Playback.NumberOf(channel)}  {channel.DisplayName}".Trim(), 10, FontWeight.SemiBold), Tv.Text(now, 9, opacity: 0.75));
             text.VerticalAlignment = VerticalAlignment.Center;
             var logo = LogoImage.For(ChannelLogos.For(channel), 120).With(width: 24, height: 17, margin: new Thickness(0, 0, 6, 0));
             var content = new DockPanel();
