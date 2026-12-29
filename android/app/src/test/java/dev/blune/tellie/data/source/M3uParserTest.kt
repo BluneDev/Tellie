@@ -7,6 +7,11 @@ import org.junit.Test
 import dev.blune.tellie.data.model.Kind
 
 class M3uParserTest {
+    @Test fun theFirstLinesGuideLinksAreKept() {
+        val text = "#EXTM3U url-tvg=\"http://h/a.xml, http://h/b.xml\" x-tvg-url=\"http://h/a.xml\"\n#EXTINF:-1,One\nhttp://h/1.ts\n"
+        org.junit.Assert.assertEquals(listOf("http://h/a.xml", "http://h/b.xml"), M3uParser.parse(text.byteInputStream()).guideUrls)
+    }
+
     private fun parse(text: String) = M3uParser.parse(text.byteInputStream())
 
     @Test

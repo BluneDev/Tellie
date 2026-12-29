@@ -18,7 +18,9 @@ class FakeSource(
     var seriesList: List<Series> = emptyList(),
     var epg: List<String> = emptyList(),
     var skippedCount: Int = 0,
+    var headerEpg: List<String> = emptyList(),
 ) : PlaylistSource {
+    override suspend fun headerEpgUrls() = headerEpg
     override suspend fun skipped() = skippedCount
     override suspend fun liveCategories() = liveCats
     override suspend fun liveChannels() = channels

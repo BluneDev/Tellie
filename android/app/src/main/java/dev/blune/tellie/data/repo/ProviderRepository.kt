@@ -42,6 +42,8 @@ class ProviderRepository(
     private val afterSync: suspend (Long) -> Unit = {},
 ) {
     private val activeKey = longPreferencesKey("active_provider_id")
+    /** Playlists that have been given their own guide link, so one removed by hand stays removed. */
+    private val guideAddedKey = androidx.datastore.preferences.core.stringSetPreferencesKey("playlist_guide_added")
 
     /**
      * A stored id whose playlist is gone (a crash between delete and the switch) reads as the first playlist left.
@@ -258,10 +260,11 @@ class ProviderRepository(
     // Off the caller's thread: Settings calls from Main, and mapping/diffing 185k movies there froze the app (ANR).
     suspend fun syncNow(providerId: Long, onStage: (SyncStage) -> Unit = {}, onProgress: (String) -> Unit = {}): SyncResult = withContext(Dispatchers.Default) {
         val p = db.providerDao().get(providerId) ?: throw NoSuchElementException("No provider $providerId")
+        val source = sourceFor(p)
         val result = lockFor(providerId).withLock { try { kotlinx.coroutines.coroutineScope {
             // Each kind reads the switch as saved now: it may change while the sync runs.
             // A day's overlap: the TV's and the server's clocks may differ.
-            val job = async { sync.sync(providerId, sourceFor(p), { k -> db.providerDao().get(providerId)?.loads(k) ?: false }, onProgress, { k ->
+            val job = async { sync.sync(providerId, source, { k -> db.providerDao().get(providerId)?.loads(k) ?: false }, onProgress, { k ->
                 syncing.value = syncing.value + (providerId to k)
             }, since = p.lastSync?.minus(24 * 3600_000L), onStage = onStage) }
             syncJobs[providerId] = job
@@ -271,9 +274,19 @@ class ProviderRepository(
             syncing.value = syncing.value - providerId
         } }
         db.providerDao().setLastSync(providerId, now())
+        addPlaylistGuide(p, source)
         importResume(providerId, minGapMs = 0)
         runAfterSync(providerId)
         result
+    }
+
+    /** The guide link an M3U names in its first line, once, when the playlist has no other guide. */
+    private suspend fun addPlaylistGuide(p: ProviderEntity, source: PlaylistSource) {
+        if (p.epgOverrideUrls.any { it.isNotBlank() } || p.id.toString() in prefs.data.first()[guideAddedKey].orEmpty()) return
+        val urls = source.headerEpgUrls()
+        if (urls.isEmpty() || db.epgDao().sources(p.id).isNotEmpty()) return
+        urls.forEachIndexed { i, url -> db.epgDao().insertSource(EpgSourceEntity(providerId = p.id, url = url, priority = i, offsetMinutes = 0)) }
+        prefs.edit { it[guideAddedKey] = it[guideAddedKey].orEmpty() + p.id.toString() }
     }
 
     private suspend fun runAfterSync(providerId: Long) {

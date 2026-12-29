@@ -5,12 +5,14 @@ import java.io.InputStream
 
 data class M3uEntry(val name: String, val attrs: Map<String, String>, val url: String, val drm: Drm? = null)
 
-data class M3uParseResult(val entries: List<M3uEntry>, val skipped: Int)
+/** [guideUrls]: the guide links the playlist's first line names (url-tvg, x-tvg-url). */
+data class M3uParseResult(val entries: List<M3uEntry>, val skipped: Int, val guideUrls: List<String> = emptyList())
 
 object M3uParser {
     private val ATTR = Regex("""([\w-]+)="([^"]*)"""")
     private val SXXEYY = Regex("""(?i)\bS(\d{1,2})\s*E(\d{1,3})\b""")
     private val CATCHUP_KEYS = setOf("catchup", "catchup-source", "catchup-days")
+    private val GUIDE_KEYS = setOf("url-tvg", "x-tvg-url", "tvg-url")
     private val VOD_EXT = setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv", "flv", "webm", "mpg", "mpeg")
 
     /** Streams line by line; never holds more than the parsed entries in memory. */
@@ -18,6 +20,7 @@ object M3uParser {
         val entries = ArrayList<M3uEntry>()
         var skipped = 0
         val header = HashMap<String, String>() // #EXTM3U catchup defaults
+        val guides = LinkedHashSet<String>()
         var pending: Pair<String, Map<String, String>>? = null
         val headers = LinkedHashMap<String, String>() // #EXTVLCOPT http-user-agent / http-referrer of the pending entry
         // #KODIPROP lines may come before or after #EXTINF, so they last until the next URL line.
@@ -40,7 +43,11 @@ object M3uParser {
                         }
                     }
                     line.startsWith("#EXTM3U", ignoreCase = true) ->
-                        ATTR.findAll(line).forEach { m -> m.groupValues[1].lowercase().takeIf { it in CATCHUP_KEYS }?.let { header[it] = m.groupValues[2] } }
+                        ATTR.findAll(line).forEach { m ->
+                            val key = m.groupValues[1].lowercase()
+                            if (key in CATCHUP_KEYS) header[key] = m.groupValues[2]
+                            if (key in GUIDE_KEYS) m.groupValues[2].split(',').map(String::trim).filterTo(guides, String::isNotEmpty)
+                        }
                     line.startsWith("#EXTVLCOPT:", ignoreCase = true) -> {
                         val (k, v) = line.substring(11).split('=', limit = 2).let { it[0].trim().lowercase() to it.getOrElse(1) { "" }.trim() }
                         when (k) { "http-user-agent" -> headers["User-Agent"] = v; "http-referrer", "http-referer" -> headers["Referer"] = v }
@@ -69,7 +76,7 @@ object M3uParser {
             }
         }
         if (pending != null) skipped++
-        return M3uParseResult(entries, skipped)
+        return M3uParseResult(entries, skipped, guides.toList())
     }
 
     /** `#EXTINF:-1 key="v, w" …,Display Name` — the name starts after the first comma outside quotes. */

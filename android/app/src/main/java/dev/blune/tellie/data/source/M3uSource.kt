@@ -33,6 +33,7 @@ class M3uSource(
         val movies: List<M3uEntry>,
         val series: Map<String, SeriesDetail>,
         val skipped: Int,
+        val guideUrls: List<String>,
     )
 
     private val mutex = Mutex()
@@ -40,6 +41,8 @@ class M3uSource(
 
     /** Malformed lines skipped by the last fetch. */
     override suspend fun skipped(): Int = catalogue().skipped
+
+    override suspend fun headerEpgUrls(): List<String> = catalogue().guideUrls
 
     private suspend fun catalogue(): Catalogue = mutex.withLock {
         cached ?: build(fetch()).also { cached = it }
@@ -87,7 +90,7 @@ class M3uSource(
             }.sortedWith(compareBy({ it.season }, { it.number }))
             SeriesDetail(s, backdrop = null, plot = null, genre = null, episodes = episodes)
         }
-        return Catalogue(live, movies, series, parsed.skipped)
+        return Catalogue(live, movies, series, parsed.skipped, parsed.guideUrls)
     }
 
     private fun seriesId(title: String) = "series:" + title.trim().lowercase()

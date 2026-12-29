@@ -176,8 +176,9 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand] private void GoLive() => Rewind(86_400); // further forward than anything kept: stops at live
     [RelayCommand] private async Task NextChannel() { if (IsLive) await _play.ZapAsync(+1); }
     [RelayCommand] private async Task PreviousChannel() { if (IsLive) await _play.ZapAsync(-1); }
-    [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(150, Volume + 5); Flash($"Volume {Volume}%"); }
-    [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, Volume - 5); Flash($"Volume {Volume}%"); }
+    // The slider can leave any number; a turn or key press goes to the next step of five.
+    [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(150, (Volume / 5 + 1) * 5); Flash($"Volume {Volume}%"); }
+    [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, (Volume - 1) / 5 * 5); Flash($"Volume {Volume}%"); }
 
     private double _wheel;
 

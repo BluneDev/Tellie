@@ -445,6 +445,21 @@ public class PlayerScreenTests
         Assert.Equal(50, vm.Volume);
     }
 
+    [AvaloniaTheory]
+    [InlineData(63, 1, 65)]   // the slider can leave it anywhere: a turn lands on the next 5%
+    [InlineData(63, -1, 60)]
+    [InlineData(65, -1, 60)]
+    [InlineData(3, -1, 0)]
+    [InlineData(148, 1, 150)]
+    public void The_scroll_wheel_lands_on_steps_of_five(int from, double notches, int to)
+    {
+        var (player, vm) = Open();
+        vm.HasContent = true; vm.Volume = from;
+        var window = (Window)TopLevel.GetTopLevel(player)!;
+        window.MouseWheel(new Point(480, 150), new Vector(0, notches)); Dispatcher.UIThread.RunJobs();
+        Assert.Equal(to, vm.Volume);
+    }
+
     [AvaloniaFact]
     public void P_asks_for_the_pop_out_window()
     {

@@ -41,6 +41,26 @@ class ProviderRepositoryTest {
         afterSync = afterSync,
     )
 
+    @Test fun aPlaylistsOwnGuideLinkIsAddedOnceWhenNoneWasTyped() = runTest {
+        val r = ProviderRepository(db = db, sync = CatalogueSync(db), sourceFor = { FakeSource(headerEpg = listOf("http://h/guide.xml")) },
+            prefs = PreferenceDataStoreFactory.create(scope = backgroundScope) { tmp.newFile("prefs.preferences_pb") })
+        val p = r.add(provider("a", "").copy(epgOverrideUrls = emptyList()))
+        r.syncNow(p)
+        assertEquals(listOf("http://h/guide.xml"), db.epgDao().sources(p).map { it.url })
+
+        db.epgDao().deleteSource(db.epgDao().sources(p).single().id) // removed by hand in Settings
+        r.syncNow(p)
+        assertEquals(emptyList<String>(), db.epgDao().sources(p).map { it.url })
+    }
+
+    @Test fun aTypedGuideLinkIsLeftAlone() = runTest {
+        val r = ProviderRepository(db = db, sync = CatalogueSync(db), sourceFor = { FakeSource(epg = listOf("http://h/typed.xml"), headerEpg = listOf("http://h/guide.xml")) },
+            prefs = PreferenceDataStoreFactory.create(scope = backgroundScope) { tmp.newFile("prefs.preferences_pb") })
+        val p = r.add(provider("a", "http://h/typed.xml"))
+        r.syncNow(p)
+        assertEquals(listOf("http://h/typed.xml"), db.epgDao().sources(p).map { it.url })
+    }
+
     @Test fun syncSucceedsWhenAfterSyncThrows() = runTest {
         val r = repo(afterSync = { throw java.io.IOException("github down") })
         val p = r.add(provider("a", "http://a/e.xml"))

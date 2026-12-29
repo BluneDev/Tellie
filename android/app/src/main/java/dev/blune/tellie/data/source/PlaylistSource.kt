@@ -18,6 +18,8 @@ interface PlaylistSource {
     suspend fun series(): List<Series>
     suspend fun seriesDetail(id: String): SeriesDetail
     fun epgUrls(): List<String>
+    /** Guide links named inside the playlist itself (M3U), known once it has been downloaded. */
+    suspend fun headerEpgUrls(): List<String> = emptyList()
     /** Malformed entries dropped while reading the source (call after the lists). */
     suspend fun skipped(): Int = 0
 
