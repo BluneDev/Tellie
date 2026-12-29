@@ -154,6 +154,28 @@ class ProviderRepositoryTest {
         assertEquals(tv, repo.activeProviderId.first())
     }
 
+    /** A films-only playlist must not become the one Live TV shows: it left the guide empty. */
+    @Test
+    fun aPlaylistWithoutChannelsIsNotActiveBesideOneWithSome() = runTest {
+        val repo = repo()
+        val vod = repo.add(provider("a", "http://e/a.xml"))
+        val tv = repo.add(provider("b", "http://e/b.xml"))
+        assertEquals(vod, repo.activeProviderId.first()) // neither has any yet
+        db.channelDao().upsert(listOf(ChannelEntity(providerId = tv, categoryId = null, remoteId = "1", name = "One", logo = null, number = null, tvgId = null, streamUrl = "")))
+        assertEquals(tv, repo.activeProviderId.first())
+        repo.setActive(vod)
+        assertEquals(tv, repo.activeProviderId.first())
+    }
+
+    @Test
+    fun aPlaylistWithLiveTvSwitchedOffIsNotActiveBesideOneWithItOn() = runTest {
+        val repo = repo()
+        val off = repo.add(provider("a", "http://e/a.xml").copy(contentOff = "LIVE"))
+        val tv = repo.add(provider("b", "http://e/b.xml"))
+        repo.setActive(off)
+        assertEquals(tv, repo.activeProviderId.first())
+    }
+
     @Test
     fun deletingTheOneInUseSkipsSwitchedOffPlaylists() = runTest {
         val repo = repo()

@@ -365,7 +365,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val r = c.providerRepository.syncNow(id, onStage = { s -> show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) } })
                 val countries = c.db.categoryDao().countryCounts(id)
                 currentCoroutineContext().ensureActive() // cancelled at the very end: removed, not half kept
-                c.providerRepository.setActive(id)
+                if (c.db.channelDao().anyIn(id).first()) c.providerRepository.setActive(id) // a films-only one leaves Live TV on the playlist in use
                 hasProvider = true
                 EpgRefreshWorker.runNow(getApplication())
                 sayWhereItRecords(entity)
