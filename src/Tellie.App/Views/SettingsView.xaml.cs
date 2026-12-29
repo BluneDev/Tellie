@@ -16,23 +16,16 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Tellie.App.Views;
 
 /// <summary>
-/// The groups down the left, the focused group's rows on the right, as in the original. Playlists are managed here.
+/// A square panel for each section, then that section's rows. Playlists are managed here.
 /// </summary>
 public partial class SettingsView : UserControl, ITvPage
 {
     private static T Service<T>() where T : notnull => App.Services.GetRequiredService<T>();
 
-    private static readonly (string Key, string Title)[] GroupList =
-    {
-        ("appearance", "Appearance"), ("playlists", "Playlists"), ("channels", "Channels & Categories"), ("live", "Live TV"), ("guide", "TV Guide"),
-        ("vod", "Movies & Series"), ("tmdb", "TMDB"), ("sports", "SportsHub"), ("recording", "Recording"), ("picture", "Picture & Sound"),
-        ("remote", "Keyboard & Mouse"), ("parental", "Parental Controls"), ("app", "App"),
-        ("backup", "Backup"), ("sync", "Sync"), ("about", "About"),
-    };
-
     private SettingsViewModel? _vm;
     private readonly PlaylistsViewModel _lists = Service<PlaylistsViewModel>();
     private readonly Dictionary<string, Button> _groups = new();
+    private bool _atHome = true;
     private string _group = "appearance";
     private string? _sub;                  // a page inside the group: "playlist", "guides", "hidden", "themes", "leagues"
     private long _playlistId;
@@ -41,14 +34,15 @@ public partial class SettingsView : UserControl, ITvPage
     public SettingsView()
     {
         InitializeComponent();
-        foreach (var (key, title) in GroupList)
+        foreach (var section in SettingsSections.All)
         {
-            var button = Tv.Button("TvGroupItem", title, () => { Show(key); FocusFirstRow(); });
-            button.GotKeyboardFocus += (_, _) => { if (_group != key || _sub != null || _lists.FormOpen) Show(key); };
-            _groups[key] = button;
-            Groups.Children.Add(button);
+            var key = section.Key;
+            var tile = Tv.Button("TvTile", Face(section), () => { Show(key); FocusFirstRow(); });
+            tile.Tag = key;
+            _groups[key] = tile;
+            Tiles.Children.Add(tile);
         }
-        Leave.Click += (_, _) => { if (_sub != null) Up(); else Service<ShellViewModel>().Navigate("live"); };
+        Leave.Click += (_, _) => HandleBack();
         DataContextChanged += (_, _) => Attach(DataContext as SettingsViewModel);
         Unloaded += (_, _) => _vm?.ApplyCategoryChoices();
         Loaded += (_, _) =>
@@ -72,7 +66,42 @@ public partial class SettingsView : UserControl, ITvPage
         _lists.Items.CollectionChanged += (_, _) => { if (!_lists.FormOpen) Queue(); };
         _lists.FirstMediaServerAdded += () => Ui.Post(() => Service<ShellViewModel>().Navigate("movies"));
         _lists.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(PlaylistsViewModel.FormOpen) or nameof(PlaylistsViewModel.FormError) or nameof(PlaylistsViewModel.SourceType)) Queue(); };
-        Show(_group);
+        Reveal(home: _atHome);
+    }
+
+    private static UIElement Face(SettingsSection section)
+    {
+        var face = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var icon = Tv.Icon(section.Icon, 32);
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        face.Children.Add(icon);
+        var name = Tv.Text(section.Title, 13, FontWeights.SemiBold).With(margin: new Thickness(0, 10, 0, 4));
+        var summary = Tv.Text(section.Summary, 11, opacity: 0.65);
+        foreach (var text in new[] { name, summary })
+        {
+            text.TextAlignment = TextAlignment.Center;
+            text.TextWrapping = TextWrapping.Wrap;
+            face.Children.Add(text);
+        }
+        return face;
+    }
+
+    /// <summary>The panels, or the chosen section's rows.</summary>
+    private void Reveal(bool home)
+    {
+        _atHome = home;
+        Home.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
+        Pane.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+        PageTitle.Text = home ? "Settings" : SettingsSections.All.First(s => s.Key == _group).Title;
+    }
+
+    /// <summary>Back to the panels, the one just left highlighted.</summary>
+    private void ShowHome()
+    {
+        _vm?.ApplyCategoryChoices();
+        _sub = null;
+        Reveal(home: true);
+        Tv.FocusLater(_groups[_group]);
     }
 
     /// <summary>Another screen asked for the playlists (the welcome panel, a menu).</summary>
@@ -94,8 +123,7 @@ public partial class SettingsView : UserControl, ITvPage
         _vm?.ApplyCategoryChoices();
         _group = group;
         _sub = null;
-        foreach (var (key, button) in _groups) Tv.SetSelected(button, key == group);
-        GroupTitle.Text = GroupList.First(g => g.Key == group).Title;
+        Reveal(home: false);
         Build();
         Pane.ScrollToTop();
         Motion.Pulse(Rows);
@@ -129,6 +157,16 @@ public partial class SettingsView : UserControl, ITvPage
     /// <summary>Redraws the rows and puts the focus back on the row it was on.</summary>
     private void Rebuild()
     {
+        if (_atHome)
+        {
+            // Only the add form opens itself from the panels (a request from another screen).
+            if (!_lists.FormOpen) return;
+            _group = "playlists";
+            Reveal(home: false);
+            Build();
+            FocusFirstRow();
+            return;
+        }
         var had = Rows.IsKeyboardFocusWithin || (_lists.FormOpen && Keyboard.FocusedElement is Window or null);
         var tag = (Keyboard.FocusedElement as FrameworkElement)?.Tag as string;
         var offset = Pane.VerticalOffset;
@@ -344,6 +382,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Recently Watched", "Add a Live TV category of the channels you watched last", vm.ShowRecent, v => vm.ShowRecent = v);
                 Toggle("Genres", "Adds All Sports, All News, All Kids and more to Live TV, each gathering the playlist's categories with that in the name", vm.AutoGuideCategories, v => vm.AutoGuideCategories = v);
                 Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
+                Toggle("Channel Count In Categories", "Show how many channels each category has", vm.ShowChannelCount, v => vm.ShowChannelCount = v);
                 Toggle("Favourites For Each Playlist", "With several playlists, also list the favourites of each one on its own", vm.FavouritesPerPlaylist, v => vm.FavouritesPerPlaylist = v);
                 Heading("Channels");
                 Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
@@ -376,11 +415,19 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
                 Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
                 Toggle("Minimise on Pop-Out", "Opening the pop-out window minimises Tellie. Going back from it brings Tellie up again", vm.MinimiseOnPopOut, v => vm.MinimiseOnPopOut = v);
-                Toggle("Dolby And DTS Passthrough", "Send surround sound on undecoded, for a receiver or soundbar that decodes it. Takes effect the next time Tellie starts", vm.AudioPassthrough, v => vm.AudioPassthrough = v);
                 Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
+                Numbers("Skip Step: Catch-Up", "The same while watching catch-up", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsCatchUp, v => vm.SkipSecondsCatchUp = v);
+                Numbers("Skip Step: Paused Live TV", "The same when you are behind live", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsLive, v => vm.SkipSecondsLive = v);
                 break;
 
             case "guide":
+                Heading("In the Guide");
+                Toggle("Wrap Around Channel List", "Down on the last channel goes to the first", vm.WrapChannelList, v => vm.WrapChannelList = v);
+                Toggle("Hold Back for What's Playing", "Holding Back in the TV guide opens the channel playing in full screen", vm.HoldBackFullScreen, v => vm.HoldBackFullScreen = v);
+                Toggle("Navigation Hints", "The line of key hints under the guide", vm.ShowNavHints, v => vm.ShowNavHints = v);
+                Heading("Reminders");
+                Toggle("Switch Channel For Reminders", "When a reminded programme starts, change to its channel", vm.ReminderSwitchesChannel, v => vm.ReminderSwitchesChannel = v);
+                Row("Send a Test Reminder", "Shows one now, so you know what to look for", null, () => vm.TestReminderCommand.Execute(null));
                 Heading("Updating");
                 Row("Update Guide Now", vm.GuideBusy ? vm.GuideStatus : vm.GuideStatus.Length > 0 ? vm.GuideStatus : "Download the TV guide for every playlist", null,
                     () => { if (!vm.GuideBusy) _ = vm.UpdateGuideCommand.ExecuteAsync(null); });
@@ -404,6 +451,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Remove Title Prefixes", "Hide tags such as \"TOP -\", \"NF -\" or \"UK:\" at the start of titles", vm.RemoveTitlePrefixes, v => vm.RemoveTitlePrefixes = v);
                 Heading("Watching");
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
+                Numbers("Skip Step: Films and Series", "How far the skip buttons and Left and Right jump", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);
                 Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);
                 Toggle("Mark Watched Buttons", "Show Mark watched on films and episodes. What you watch to the end is marked without it", vm.MarkWatchedButtons, v => vm.MarkWatchedButtons = v);
                 Note("To show, hide or rename categories, go to Channels & Categories.");
@@ -434,15 +482,6 @@ public partial class SettingsView : UserControl, ITvPage
                 Numbers("Refresh Every", "How often scores and the table update while it shows", new[] { 30, 60, 120, 300 }, n => $"{n} seconds", vm.ScoreboardRefreshSeconds, v => vm.ScoreboardRefreshSeconds = v);
                 Heading("Reminders");
                 Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
-                Toggle("Wrap Around Channel List", "Down on the last channel goes to the first", vm.WrapChannelList, v => vm.WrapChannelList = v);
-                Toggle("Hold Back for What's Playing", "Holding Back in the TV guide opens the channel playing in full screen", vm.HoldBackFullScreen, v => vm.HoldBackFullScreen = v);
-                Toggle("Channel Count In Categories", "Show how many channels each category has", vm.ShowChannelCount, v => vm.ShowChannelCount = v);
-                Toggle("Navigation Hints", "The line of key hints under the guide", vm.ShowNavHints, v => vm.ShowNavHints = v);
-                Numbers("Skip Step: Films and Series", "How far the skip buttons and Left and Right jump", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);
-                Numbers("Skip Step: Catch-Up", "The same while watching catch-up", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsCatchUp, v => vm.SkipSecondsCatchUp = v);
-                Numbers("Skip Step: Paused Live TV", "The same when you are behind live", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsLive, v => vm.SkipSecondsLive = v);
-                Toggle("Switch Channel For Reminders", "When a reminded programme starts, change to its channel", vm.ReminderSwitchesChannel, v => vm.ReminderSwitchesChannel = v);
-                Row("Send a Test Reminder", "Shows one now, so you know what to look for", null, () => vm.TestReminderCommand.Execute(null));
                 Numbers("Remind Me", "How long before a game starts", new[] { 5, 10, 15, 30, 60 }, n => $"{n} minutes before", vm.SportsReminderMinutes, v => vm.SportsReminderMinutes = v);
                 break;
 
@@ -464,10 +503,11 @@ public partial class SettingsView : UserControl, ITvPage
                 Numbers("Extra Buffering", "Helps unsteady streams; channels take longer to start", new[] { 0, 1, 2, 3, 5, 10, 15, 30 }, s => s == 0 ? "Automatic" : $"{s} s", vm.BufferSeconds, v => vm.BufferSeconds = v);
                 Heading("Sound");
                 Numbers("Audio Delay", "Use when lips and sound do not match", new[] { -1000, -500, -300, -200, -100, -50, 0, 50, 100, 200, 300, 500, 1000 }, ms => $"{ms} ms", vm.AudioDelayMs, v => vm.AudioDelayMs = v);
+                Choice("Film and Series Audio", "Play this language when the film or episode has it", AudioLanguages.All.Select(l => (l.Name, l.Code)).Prepend(("The file's own", "")), vm.VodAudioLanguage, v => vm.VodAudioLanguage = v);
+                Toggle("Dolby And DTS Passthrough", "Send surround sound on undecoded, for a receiver or soundbar that decodes it. Takes effect the next time Tellie starts", vm.AudioPassthrough, v => vm.AudioPassthrough = v);
                 Heading("Subtitles");
                 Toggle("Show Subtitles", "Turn them on automatically when a stream has them", vm.SubtitlesOn, v => vm.SubtitlesOn = v);
-                Ask("Subtitle Language", "Preferred language code, for example eng", vm.SubtitleLanguage, v => vm.SubtitleLanguage = v);
-                Choice("Film and Series Audio", "Play this language when the film or episode has it", AudioLanguages.All.Select(l => (l.Name, l.Code)).Prepend(("The file's own", "")), vm.VodAudioLanguage, v => vm.VodAudioLanguage = v);
+                Choice("Subtitle Language", "Which one to show when a stream has several", AudioLanguages.SubtitleChoices(vm.SubtitleLanguage), vm.SubtitleLanguage, v => vm.SubtitleLanguage = v);
                 break;
 
             case "appearance":
@@ -911,18 +951,13 @@ public partial class SettingsView : UserControl, ITvPage
 
     public bool HandleKey(Key key, ModifierKeys mods)
     {
-        if (Groups.IsKeyboardFocusWithin)
-        {
-            if (key == Key.Right) { FocusFirstRow(); return true; }
-            return key == Key.Left;
-        }
         if (Rows.IsKeyboardFocusWithin)
         {
             if (key == Key.Right && Keyboard.FocusedElement is Button { Parent: not WrapPanel }) return true;
             if (key == Key.Left && Keyboard.FocusedElement is Button { Parent: not WrapPanel })
             {
                 if (_sub != null) Up();
-                else _groups[_group].Focus();
+                else ShowHome();
                 return true;
             }
         }
@@ -931,18 +966,23 @@ public partial class SettingsView : UserControl, ITvPage
 
     public bool HandleBack()
     {
-        if (_lists.FormOpen) { _lists.CancelCommand.Execute(null); Tv.FocusLater(_groups[_group]); return true; }
+        if (_lists.FormOpen) { _lists.CancelCommand.Execute(null); FocusFirstRow(); return true; }
         if (_sub != null) { Up(); return true; }
-        if (Rows.IsKeyboardFocusWithin) { _groups[_group].Focus(); return true; }
+        if (!_atHome) { ShowHome(); return true; }
         Service<ShellViewModel>().Navigate("live");
         return true;
     }
 
-    public void FocusDefault() => _groups[_group].Focus();
+    public void FocusDefault()
+    {
+        if (_atHome) _groups[_group].Focus();
+        else FocusFirstRow();
+    }
 
     public void Debug(string what)
     {
-        if (_groups.ContainsKey(what)) { Show(what); _groups[what].Focus(); }
+        if (_groups.ContainsKey(what)) { Show(what); FocusFirstRow(); }
+        else if (what == "home") ShowHome();
         else if (what == "rows") FocusFirstRow();
         else if (what == "add") _lists.NewCommand.Execute(null);
         else if (what == "scroll") Pane.PageDown(); // for screenshots of long pages

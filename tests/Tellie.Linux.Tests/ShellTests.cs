@@ -927,7 +927,7 @@ public class SettingsScreenTests
     public void A_switch_row_flips_the_setting()
     {
         var (screen, vm, _, _) = Open();
-        screen.Show("appearance");
+        screen.Show("appearance"); Dispatcher.UIThread.RunJobs();
         var before = vm.Clock24h;
         Click(Row(screen, "24-Hour Clock"));
         Assert.Equal(!before, vm.Clock24h);
@@ -942,7 +942,7 @@ public class SettingsScreenTests
         var host = new Panel();
         new Window { Content = host, Width = 960, Height = 540 }.Show();
         Overlay.Attach(host);
-        screen.Show("parental");
+        screen.Show("parental"); Dispatcher.UIThread.RunJobs();
         Click(Row(screen, "Age Limit"));
         Assert.Contains(TvMenu.Rows, r => ((MenuEntry)r.Tag!).Label == "15");
         Click(TvMenu.Rows.First(r => ((MenuEntry)r.Tag!).Label == "15"));
@@ -960,7 +960,7 @@ public class SettingsScreenTests
             Dispatcher.UIThread.RunJobs();
             Assert.NotEmpty(screen.GetVisualDescendantsOf<Button>().Where(b => b.Classes.Contains("row")));
         }
-        screen.Show("appearance");
+        screen.Show("appearance"); Dispatcher.UIThread.RunJobs();
         Click(Row(screen, "themes"));
         Assert.True(Shows(screen, "Theme"));
         Assert.True(screen.HandleBack());
@@ -972,7 +972,7 @@ public class SettingsScreenTests
     public void Add_playlist_opens_a_form_that_follows_the_kind_of_source()
     {
         var (screen, _, lists, _) = Open();
-        screen.Show("playlists");
+        screen.Show("playlists"); Dispatcher.UIThread.RunJobs();
         Click(Row(screen, "Add Playlist"));
         Assert.True(Shows(screen, "Server address"));
         lists.SourceType = Tellie.Core.Models.ProviderType.Stalker;

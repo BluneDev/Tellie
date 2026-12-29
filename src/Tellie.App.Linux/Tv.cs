@@ -39,7 +39,7 @@ public static class Tv
         return control;
     }
 
-    /// <param name="style">tab, pill, btn, row, item, group, resume or frame: the Windows styles TvTab, TvPill and so on.</param>
+    /// <param name="style">tab, pill, btn, row, item, group, tile, resume or frame: the Windows styles TvTab, TvPill and so on.</param>
     public static Button Button(string style, object content, Action onClick, Thickness? margin = null)
     {
         var b = new Button { Content = content };
@@ -48,7 +48,7 @@ public static class Tv
         if (margin is Thickness m) b.Margin = m;
         b.Click += (_, _) => onClick();
         // The mouse moves the focus, as the remote does, so there is only ever one highlighted thing. Menus do not: they change on a click.
-        if (style is "base" or "btn" or "row" or "item" or "resume" or "frame") HoverFocus(b);
+        if (style is "base" or "btn" or "row" or "item" or "tile" or "resume" or "frame") HoverFocus(b);
         return b;
     }
 

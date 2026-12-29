@@ -12,22 +12,17 @@
                 <RowDefinition Height="80"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="260"/>
-                <ColumnDefinition Width="32"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
 
-            <TextBlock Text="Settings" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,16,0,0"/>
-            <TextBlock x:Name="GroupTitle" Grid.Column="2" FontSize="20" VerticalAlignment="Top" Margin="0,20,0,0"/>
-            <Image x:Name="Logo" Grid.Column="2" Source="/Resources/logo.png" Width="60" Height="60" HorizontalAlignment="Right" VerticalAlignment="Top"
+            <TextBlock x:Name="PageTitle" Text="Settings" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,16,0,0"/>
+            <Image x:Name="Logo" Source="/Resources/logo.png" Width="60" Height="60" HorizontalAlignment="Right" VerticalAlignment="Top"
                    RenderOptions.BitmapScalingMode="HighQuality"/>
 
-            <ScrollViewer Grid.Row="1" Style="{StaticResource TvScroll}">
-                <StackPanel x:Name="Groups" KeyboardNavigation.DirectionalNavigation="Contained"/>
+            <!-- A square panel for each section; six across at most, so a wide window does not stretch them into one line -->
+            <ScrollViewer x:Name="Home" Grid.Row="1" Style="{StaticResource TvScroll}">
+                <WrapPanel x:Name="Tiles" MaxWidth="828" HorizontalAlignment="Center" KeyboardNavigation.DirectionalNavigation="Contained"/>
             </ScrollViewer>
-            <ScrollViewer x:Name="Pane" Grid.Row="1" Grid.Column="2" Style="{StaticResource TvScroll}">
-                <StackPanel x:Name="Rows" KeyboardNavigation.DirectionalNavigation="Contained" Margin="0,0,0,8"/>
+            <ScrollViewer x:Name="Pane" Grid.Row="1" Style="{StaticResource TvScroll}" Visibility="Collapsed">
+                <StackPanel x:Name="Rows" MaxWidth="900" KeyboardNavigation.DirectionalNavigation="Contained" Margin="0,0,0,8"/>
             </ScrollViewer>
         </Grid>
     </Grid>

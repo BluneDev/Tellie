@@ -134,6 +134,18 @@
         <Setter Property="c:Tv.Radius" Value="12"/>
     </Style>
 
+    <!-- A square panel on the Settings home -->
+    <Style x:Key="TvTile" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="Width" Value="128"/>
+        <Setter Property="Height" Value="128"/>
+        <Setter Property="Margin" Value="5"/>
+        <Setter Property="Padding" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource TvWash}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="c:Tv.Radius" Value="14"/>
+    </Style>
+
     <Style x:Key="TvGroupItem" TargetType="Button" BasedOn="{StaticResource TvItem}">
         <Setter Property="c:Tv.HoverFocus" Value="False"/>
         <Setter Property="Padding" Value="14,9"/>
