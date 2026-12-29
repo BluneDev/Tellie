@@ -128,6 +128,8 @@ public class JellyfinClientTests
         Assert.Equal(new[] { 2, 1 }, pages.Select(p => p.Count));
         Assert.Contains("StartIndex=2", f.Requests[1].RequestUri!.Query);
         Assert.Contains("ParentId=lib1", f.Requests[0].RequestUri!.Query);
+        // A server that groups films into collections would otherwise list the collection, which cannot play.
+        Assert.All(f.Requests, r => Assert.Contains("CollapseBoxSetItems=false", r.RequestUri!.Query));
         var one = pages[0][0];
         Assert.Equal("m1", one.RemoteId);
         Assert.Equal(1999, one.Year);

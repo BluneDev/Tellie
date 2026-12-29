@@ -149,7 +149,7 @@ public sealed class JellyfinClient
         var start = 0;
         while (true)
         {
-            var path = $"/Users/{s.UserId}/Items?ParentId={Q(libraryId)}&IncludeItemTypes={type}&Recursive=true&Fields=DateCreated&SortBy=SortName" +
+            var path = $"/Users/{s.UserId}/Items?ParentId={Q(libraryId)}&IncludeItemTypes={type}&Recursive=true&CollapseBoxSetItems=false&Fields=DateCreated&SortBy=SortName" +
                        $"&EnableUserData=false&EnableImageTypes=Primary&ImageTypeLimit=1&StartIndex={start}&Limit={PageSize}";
             using var doc = await GetJsonAsync(path, s.Token, ct).ConfigureAwait(false);
             var rows = Items(doc).Select(e => e.Clone()).ToList(); // outlive the document

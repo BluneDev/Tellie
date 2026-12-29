@@ -56,7 +56,7 @@ class JellyfinSourceTest {
                         {"Id":"e1","Type":"Episode","SeriesId":"s1","RunTimeTicks":18963580000,"UserData":{"PlaybackPositionTicks":600000000,"LastPlayedDate":"2026-11-21T20:00:00Z"}},
                         {"Id":"m1","Type":"Movie","UserData":{"PlaybackPositionTicks":0}}]}"""
                     "/jf/Users/uid/Items" -> when (u.queryParameter("ParentId")) {
-                        "mv" -> { assertEquals("Movie", u.queryParameter("IncludeItemTypes")); pages += u.queryParameter("StartIndex")!!; moviePage(pages.last().toInt()) }
+                        "mv" -> { assertEquals("Movie", u.queryParameter("IncludeItemTypes")); assertEquals("false", u.queryParameter("CollapseBoxSetItems")); pages += u.queryParameter("StartIndex")!!; moviePage(pages.last().toInt()) }
                         "tv" -> shows
                         else -> return MockResponse().setResponseCode(404)
                     }
