@@ -24,6 +24,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val channelAudioDelays = stringPreferencesKey("channel_audio_delays")
     private val bufferSeconds = intPreferencesKey("buffer_seconds")
     private val lastChannelOnStart = booleanPreferencesKey("last_channel_on_start")
+    private val startOnFavourite = booleanPreferencesKey("start_on_favourite")
+    private val backLastChannel = booleanPreferencesKey("back_last_channel")
+    private val subtitleBackground = booleanPreferencesKey("subtitle_background")
+    private val vodAudioLanguage = stringPreferencesKey("vod_audio_language")
     private val confirmExit = booleanPreferencesKey("confirm_exit")
     private val zapLeftRight = booleanPreferencesKey("zap_left_right")
     private val dpadKeys = stringPreferencesKey("dpad_keys")
@@ -211,6 +215,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             channelAudioDelays = this[channelAudioDelays] ?: d.channelAudioDelays,
             bufferSeconds = this[bufferSeconds] ?: d.bufferSeconds,
             lastChannelOnStart = this[lastChannelOnStart] ?: d.lastChannelOnStart,
+            startOnFavourite = this[startOnFavourite] ?: d.startOnFavourite,
+            backLastChannel = this[backLastChannel] ?: d.backLastChannel,
+            subtitleBackground = this[subtitleBackground] ?: d.subtitleBackground,
+            vodAudioLanguage = this[vodAudioLanguage],
             confirmExit = this[confirmExit] ?: d.confirmExit,
             zapLeftRight = this[zapLeftRight] ?: d.zapLeftRight,
             dpadKeys = this[dpadKeys] ?: d.dpadKeys,
@@ -348,6 +356,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[channelAudioDelays] = s.channelAudioDelays
         this[bufferSeconds] = s.bufferSeconds
         this[lastChannelOnStart] = s.lastChannelOnStart
+        this[startOnFavourite] = s.startOnFavourite
+        this[backLastChannel] = s.backLastChannel
+        this[subtitleBackground] = s.subtitleBackground
+        s.vodAudioLanguage?.let { this[vodAudioLanguage] = it } ?: remove(vodAudioLanguage)
         this[confirmExit] = s.confirmExit
         this[zapLeftRight] = s.zapLeftRight
         this[dpadKeys] = s.dpadKeys

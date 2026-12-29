@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">プレイリストの番号ではなく、カテゴリ内の順番で番号を付けます。数字キーもこれに従います</string>
     <string name="set_a_all_channels">すべてのチャンネル</string>
     <string name="set_a_all_channels_expl">表示中のカテゴリの全チャンネルをまとめたカテゴリを追加します（最大5,000）</string>
+    <string name="set_b_back_last">戻るキーで前のチャンネルへ</string>
+    <string name="set_b_back_last_expl">ライブTVの全画面表示中、戻るキーで直前の2チャンネルを切り替えます。終了するには戻るキーを長押しします</string>
+    <string name="set_b_vod_audio">映画とシリーズの音声言語</string>
+    <string name="set_b_vod_audio_expl">映画やエピソードにこの言語があれば再生します</string>
+    <string name="set_b_vod_audio_own">ファイルの既定</string>
+    <string name="subtitle_background">字幕の背景</string>
+    <string name="subtitle_background_expl">字幕の後ろの暗い枠です。オフにすると、黒い縁取りの白い文字になります</string>
+    <string name="set_b_play_start">起動時に再生</string>
+    <string name="set_b_play_start_expl">アプリを開いたときに全画面で再生するもの</string>
+    <string name="set_b_play_last">最後に見たチャンネル</string>
+    <string name="set_b_play_favourite">最初のお気に入り</string>
+    <string name="set_b_play_nothing">なし</string>
 </resources>

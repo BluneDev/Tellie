@@ -108,6 +108,10 @@ class MainActivity : ComponentActivity() {
                 .collect { (delay, buffer) -> app.player.audioDelayMs = delay; app.player.setBufferSeconds(buffer) }
         }
         lifecycleScope.launch {
+            (application as IptvApp).container.settings.settings.map { it.vodAudioLanguage to it.subtitleBackground }.distinctUntilChanged()
+                .collect { (language, background) -> app.player.setVodAudioLanguage(language); app.player.subtitleBackground = background }
+        }
+        lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { Triple(it.subtitlesOn, it.subtitleLanguage, it.liveSubtitlesOn) }.distinctUntilChanged()
                 .collect { (on, language, live) -> app.player.setSubtitles(on, language, live) }
         }

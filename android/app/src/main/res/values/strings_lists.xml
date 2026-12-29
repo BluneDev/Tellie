@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Counts channels by their place in the category instead of the playlist\'s numbers. The number buttons follow it</string>
     <string name="set_a_all_channels">All Channels</string>
     <string name="set_a_all_channels_expl">Adds a category with every channel of the categories you show (up to 5,000)</string>
+    <string name="set_b_back_last">Back Goes to Last Channel</string>
+    <string name="set_b_back_last_expl">In full screen Live TV, Back flips between the last two channels. Hold Back to leave</string>
+    <string name="set_b_vod_audio">Movies &amp; Series Audio Language</string>
+    <string name="set_b_vod_audio_expl">Plays this language when the film or episode has it</string>
+    <string name="set_b_vod_audio_own">The File’s Own</string>
+    <string name="subtitle_background">Subtitle Background</string>
+    <string name="subtitle_background_expl">The dark box behind subtitles. Off shows white text with a black outline</string>
+    <string name="set_b_play_start">Play on Start</string>
+    <string name="set_b_play_start_expl">What plays full screen when the app starts</string>
+    <string name="set_b_play_last">Last Channel</string>
+    <string name="set_b_play_favourite">First Favourite</string>
+    <string name="set_b_play_nothing">Nothing</string>
 </resources>

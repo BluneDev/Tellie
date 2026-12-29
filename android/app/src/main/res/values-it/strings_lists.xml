@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Conta i canali in base al posto nella categoria invece che ai numeri della playlist. I tasti numerici lo seguono</string>
     <string name="set_a_all_channels">Tutti i canali</string>
     <string name="set_a_all_channels_expl">Aggiunge una categoria con tutti i canali delle categorie visibili (fino a 5.000)</string>
+    <string name="set_b_back_last">Indietro va all\'ultimo canale</string>
+    <string name="set_b_back_last_expl">Con la TV live a schermo intero, Indietro passa tra gli ultimi due canali. Tieni premuto Indietro per uscire</string>
+    <string name="set_b_vod_audio">Lingua audio di film e serie</string>
+    <string name="set_b_vod_audio_expl">Riproduce questa lingua se il film o l’episodio la include</string>
+    <string name="set_b_vod_audio_own">Quella del file</string>
+    <string name="subtitle_background">Sfondo dei sottotitoli</string>
+    <string name="subtitle_background_expl">Il riquadro scuro dietro i sottotitoli. Disattivato: testo bianco con contorno nero</string>
+    <string name="set_b_play_start">Riproduci all’avvio</string>
+    <string name="set_b_play_start_expl">Cosa parte a schermo intero all’apertura dell’app</string>
+    <string name="set_b_play_last">Ultimo canale</string>
+    <string name="set_b_play_favourite">Primo preferito</string>
+    <string name="set_b_play_nothing">Niente</string>
 </resources>

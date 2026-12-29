@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Kanalları listenin numaraları yerine kategorideki yerine göre sayar. Numara tuşları da buna uyar</string>
     <string name="set_a_all_channels">Tüm kanallar</string>
     <string name="set_a_all_channels_expl">Gösterdiğiniz kategorilerdeki tüm kanalları içeren bir kategori ekler (en fazla 5.000)</string>
+    <string name="set_b_back_last">Geri tuşu son kanala gider</string>
+    <string name="set_b_back_last_expl">Tam ekran canlı TV\'de Geri tuşu son iki kanal arasında geçiş yapar. Çıkmak için Geri tuşunu basılı tutun</string>
+    <string name="set_b_vod_audio">Film ve dizi ses dili</string>
+    <string name="set_b_vod_audio_expl">Film veya bölümde varsa bu dili oynatır</string>
+    <string name="set_b_vod_audio_own">Dosyanın kendi dili</string>
+    <string name="subtitle_background">Altyazı arka planı</string>
+    <string name="subtitle_background_expl">Altyazıların arkasındaki koyu kutu. Kapalı: siyah kenarlıklı beyaz metin</string>
+    <string name="set_b_play_start">Açılışta oynat</string>
+    <string name="set_b_play_start_expl">Uygulama açıldığında tam ekranda ne oynatılacağı</string>
+    <string name="set_b_play_last">Son kanal</string>
+    <string name="set_b_play_favourite">İlk favori</string>
+    <string name="set_b_play_nothing">Hiçbiri</string>
 </resources>

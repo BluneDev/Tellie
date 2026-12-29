@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">I numëron kanalet sipas vendit në kategori dhe jo sipas numrave të listës. Butonat me numra e ndjekin këtë</string>
     <string name="set_a_all_channels">Të gjitha kanalet</string>
     <string name="set_a_all_channels_expl">Shton një kategori me çdo kanal të kategorive që shfaq (deri në 5.000)</string>
+    <string name="set_b_back_last">Prapa shkon te kanali i fundit</string>
+    <string name="set_b_back_last_expl">Te TV live në ekran të plotë, Prapa kalon mes dy kanaleve të fundit. Mbaj Prapa për të dalë</string>
+    <string name="set_b_vod_audio">Gjuha e audios për filma dhe seriale</string>
+    <string name="set_b_vod_audio_expl">Luan këtë gjuhë kur filmi ose episodi e ka</string>
+    <string name="set_b_vod_audio_own">E vetë skedarit</string>
+    <string name="subtitle_background">Sfondi i titrave</string>
+    <string name="subtitle_background_expl">Kutia e errët pas titrave. Joaktiv: tekst i bardhë me kontur të zi</string>
+    <string name="set_b_play_start">Luaj në nisje</string>
+    <string name="set_b_play_start_expl">Çfarë luhet në ekran të plotë kur hapet aplikacioni</string>
+    <string name="set_b_play_last">Kanali i fundit</string>
+    <string name="set_b_play_favourite">I preferuari i parë</string>
+    <string name="set_b_play_nothing">Asgjë</string>
 </resources>

@@ -180,8 +180,24 @@ class PlayerManager(private val context: Context) {
         applySubtitles(player)
     }
 
+    private var vodAudioLanguage: String? = null
+    fun setVodAudioLanguage(language: String?) { vodAudioLanguage = language; applySubtitles(player) }
+
+    /** Settings › Subtitle Background. */
+    var subtitleBackground = true
+        set(value) { if (field != value) { field = value; view?.let(::styleSubtitles) } }
+
+    private fun styleSubtitles(view: PlayerView) {
+        view.subtitleView?.run {
+            setApplyEmbeddedStyles(subtitleBackground) // a stream's own box too
+            if (subtitleBackground) setUserDefaultStyle() else setStyle(androidx.media3.ui.CaptionStyleCompat(
+                android.graphics.Color.WHITE, 0, 0, androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, null))
+        }
+    }
+
     /** Movies and series follow the Subtitles setting, live channels "Subtitles › Live TV". */
     private fun applySubtitles(p: ExoPlayer) {
+        p.trackSelectionParameters = audioParams(p.trackSelectionParameters, vod, vodAudioLanguage)
         p.trackSelectionParameters = if (vod) subtitleParams(p.trackSelectionParameters, subtitlesOn, subtitleLanguage)
             else if (liveSubtitlesOn) liveSubtitleParams(p.trackSelectionParameters, subtitleLanguage)
             else liveOffParams(p.trackSelectionParameters)
@@ -776,6 +792,7 @@ class PlayerManager(private val context: Context) {
         PlayerView.switchTargetView(player, this.view, view)
         this.view?.keepScreenOn = false
         this.view = view
+        styleSubtitles(view)
         view.keepScreenOn = player.isPlaying
     }
 
@@ -906,6 +923,10 @@ fun liveSubtitleParams(base: TrackSelectionParameters, language: String): TrackS
  *  caption-setting tracks (users saw subtitles with the setting off, 2026-11-18). */
 fun liveOffParams(base: TrackSelectionParameters): TrackSelectionParameters =
     base.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+
+/** Films and series ask for [language]'s sound when the file has it; live channels keep the stream's own choice. */
+fun audioParams(base: TrackSelectionParameters, vod: Boolean, language: String?): TrackSelectionParameters =
+    base.buildUpon().setPreferredAudioLanguage(language.takeIf { vod }).build()
 
 /** True once the playback position hasn't moved for [startMs] (before it first moves) or [playingMs] (after); then it
  *  starts counting again. */

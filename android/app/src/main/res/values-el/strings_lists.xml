@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Μετρά τα κανάλια με βάση τη θέση τους στην κατηγορία και όχι τους αριθμούς της λίστας. Τα αριθμητικά κουμπιά ακολουθούν</string>
     <string name="set_a_all_channels">Όλα τα κανάλια</string>
     <string name="set_a_all_channels_expl">Προσθέτει μια κατηγορία με όλα τα κανάλια των κατηγοριών που εμφανίζετε (έως 5.000)</string>
+    <string name="set_b_back_last">Το Πίσω πάει στο τελευταίο κανάλι</string>
+    <string name="set_b_back_last_expl">Στη ζωντανή TV σε πλήρη οθόνη, το Πίσω εναλλάσσει τα δύο τελευταία κανάλια. Κρατήστε πατημένο το Πίσω για έξοδο</string>
+    <string name="set_b_vod_audio">Γλώσσα ήχου για ταινίες και σειρές</string>
+    <string name="set_b_vod_audio_expl">Παίζει αυτή τη γλώσσα όταν υπάρχει στην ταινία ή το επεισόδιο</string>
+    <string name="set_b_vod_audio_own">Του αρχείου</string>
+    <string name="subtitle_background">Φόντο υποτίτλων</string>
+    <string name="subtitle_background_expl">Το σκούρο πλαίσιο πίσω από τους υπότιτλους. Ανενεργό: λευκό κείμενο με μαύρο περίγραμμα</string>
+    <string name="set_b_play_start">Αναπαραγωγή κατά την εκκίνηση</string>
+    <string name="set_b_play_start_expl">Τι παίζει σε πλήρη οθόνη όταν ανοίγει η εφαρμογή</string>
+    <string name="set_b_play_last">Τελευταίο κανάλι</string>
+    <string name="set_b_play_favourite">Πρώτο αγαπημένο</string>
+    <string name="set_b_play_nothing">Τίποτα</string>
 </resources>

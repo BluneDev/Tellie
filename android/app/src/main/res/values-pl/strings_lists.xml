@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Liczy kanały według miejsca w kategorii zamiast numerów z playlisty. Przyciski numeryczne też z tego korzystają</string>
     <string name="set_a_all_channels">Wszystkie kanały</string>
     <string name="set_a_all_channels_expl">Dodaje kategorię ze wszystkimi kanałami z widocznych kategorii (do 5000)</string>
+    <string name="set_b_back_last">Wstecz wraca do ostatniego kanału</string>
+    <string name="set_b_back_last_expl">W telewizji na żywo na pełnym ekranie Wstecz przełącza dwa ostatnie kanały. Przytrzymaj Wstecz, aby wyjść</string>
+    <string name="set_b_vod_audio">Język dźwięku filmów i seriali</string>
+    <string name="set_b_vod_audio_expl">Odtwarza ten język, jeśli film lub odcinek go zawiera</string>
+    <string name="set_b_vod_audio_own">Domyślny pliku</string>
+    <string name="subtitle_background">Tło napisów</string>
+    <string name="subtitle_background_expl">Ciemne pole za napisami. Wyłączone: biały tekst z czarnym konturem</string>
+    <string name="set_b_play_start">Odtwarzaj po uruchomieniu</string>
+    <string name="set_b_play_start_expl">Co gra na pełnym ekranie po otwarciu aplikacji</string>
+    <string name="set_b_play_last">Ostatni kanał</string>
+    <string name="set_b_play_favourite">Pierwszy ulubiony</string>
+    <string name="set_b_play_nothing">Nic</string>
 </resources>

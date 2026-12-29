@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Zählt Sender nach ihrem Platz in der Kategorie statt nach den Nummern der Playlist. Die Zifferntasten richten sich danach</string>
     <string name="set_a_all_channels">Alle Sender</string>
     <string name="set_a_all_channels_expl">Fügt eine Kategorie mit allen Sendern deiner sichtbaren Kategorien hinzu (bis zu 5.000)</string>
+    <string name="set_b_back_last">Zurück geht zum letzten Sender</string>
+    <string name="set_b_back_last_expl">Bei Live-TV im Vollbild wechselt Zurück zwischen den letzten zwei Sendern. Zurück halten zum Verlassen</string>
+    <string name="set_b_vod_audio">Tonsprache für Filme und Serien</string>
+    <string name="set_b_vod_audio_expl">Spielt diese Sprache, wenn der Film oder die Folge sie hat</string>
+    <string name="set_b_vod_audio_own">Wie in der Datei</string>
+    <string name="subtitle_background">Untertitel-Hintergrund</string>
+    <string name="subtitle_background_expl">Der dunkle Kasten hinter Untertiteln. Aus: weißer Text mit schwarzer Kontur</string>
+    <string name="set_b_play_start">Beim Start abspielen</string>
+    <string name="set_b_play_start_expl">Was beim Öffnen der App im Vollbild läuft</string>
+    <string name="set_b_play_last">Letzter Sender</string>
+    <string name="set_b_play_favourite">Erster Favorit</string>
+    <string name="set_b_play_nothing">Nichts</string>
 </resources>

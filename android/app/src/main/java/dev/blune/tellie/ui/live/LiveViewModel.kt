@@ -464,6 +464,14 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** [dir] 1 = one further back (Right/Down), -1 = towards the newest again (Left/Up). */
     fun toPreviousChannel(dir: Int) { history.step(dir)?.let(::switchTo) }
 
+    /** Settings › Back Goes to Last Channel: false when there is no channel before this one. */
+    fun lastChannel(): Boolean {
+        val ch = history.last() ?: return false
+        history.played(ch)
+        switchTo(ch)
+        return true
+    }
+
     private var previewJob: kotlinx.coroutines.Job? = null
 
     /** Parental controls: whether [ch] showing [on] needs the PIN (its category is locked, or [on] is rated at the limit or above). */

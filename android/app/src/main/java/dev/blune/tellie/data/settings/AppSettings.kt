@@ -447,6 +447,14 @@ data class AppSettings(
     val bufferSeconds: Int = 0,
     /** The custom category or Favourites [lastLiveChannelId] was played from (#63); null = its own category. */
     val lastLiveEntryKey: String? = null,
+    /** With [lastChannelOnStart]: open on the first favourite instead of the last channel. */
+    val startOnFavourite: Boolean = false,
+    /** In full screen Live TV, Back flips between the last two channels. */
+    val backLastChannel: Boolean = false,
+    /** The dark box behind subtitles; off = white text with a black outline. */
+    val subtitleBackground: Boolean = true,
+    /** Sound language for films and series; null = the file's own. */
+    val vodAudioLanguage: String? = null,
 ) {
     /** The per-theme appearance: colour, mode, guide rows, header size, preview fade. */
     fun look() = listOf(themeColour.name, themeDark, guideRows, headerSize.name, previewFade).joinToString(";")

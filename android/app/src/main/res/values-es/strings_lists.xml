@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Cuenta los canales por su lugar en la categoría en vez de por los números de la lista. Los botones numéricos lo siguen</string>
     <string name="set_a_all_channels">Todos los canales</string>
     <string name="set_a_all_channels_expl">Añade una categoría con todos los canales de las categorías que muestras (hasta 5.000)</string>
+    <string name="set_b_back_last">Atrás va al último canal</string>
+    <string name="set_b_back_last_expl">En directo a pantalla completa, Atrás alterna entre los dos últimos canales. Mantén Atrás para salir</string>
+    <string name="set_b_vod_audio">Idioma del audio de películas y series</string>
+    <string name="set_b_vod_audio_expl">Reproduce este idioma si la película o el episodio lo tiene</string>
+    <string name="set_b_vod_audio_own">El del archivo</string>
+    <string name="subtitle_background">Fondo de los subtítulos</string>
+    <string name="subtitle_background_expl">El recuadro oscuro detrás de los subtítulos. Desactivado: texto blanco con borde negro</string>
+    <string name="set_b_play_start">Reproducir al iniciar</string>
+    <string name="set_b_play_start_expl">Qué se ve a pantalla completa al abrir la app</string>
+    <string name="set_b_play_last">Último canal</string>
+    <string name="set_b_play_favourite">Primer favorito</string>
+    <string name="set_b_play_nothing">Nada</string>
 </resources>

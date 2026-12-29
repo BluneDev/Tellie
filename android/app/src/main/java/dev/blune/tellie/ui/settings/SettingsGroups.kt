@@ -65,6 +65,16 @@ import dev.blune.tellie.ui.FocusBox
 
 // The groups with many rows, each in its own function: in one, the settings screen grew past what Android will verify.
 
+/** What plays full screen when the app starts: the two settings behind it, as one choice. */
+@Composable
+private fun PlayOnStartRow(vm: SettingsViewModel, s: AppSettings) {
+    val now = if (!s.lastChannelOnStart) 2 else if (s.startOnFavourite) 1 else 0
+    val labels = listOf(stringResource(R.string.set_b_play_last), stringResource(R.string.set_b_play_favourite), stringResource(R.string.set_b_play_nothing))
+    ChoiceRow(stringResource(R.string.set_b_play_start), stringResource(R.string.set_b_play_start_expl), listOf(0, 1, 2), now, { labels[it] }, default = 0) { pick ->
+        vm.update { it.copy(lastChannelOnStart = pick != 2, startOnFavourite = pick == 1) }
+    }
+}
+
 @Composable
 internal fun LiveRows(vm: SettingsViewModel, s: AppSettings, first: Modifier) {
     SettingsHeading(R.string.set_h_playing, top = false)
@@ -74,9 +84,8 @@ internal fun LiveRows(vm: SettingsViewModel, s: AppSettings, first: Modifier) {
         s.okFullScreen) { on -> vm.update { it.copy(okFullScreen = on) } }
     SwitchRow(stringResource(R.string.set_b_catch_up), stringResource(R.string.set_b_catch_up_expl), s.catchUpOn) { on -> vm.update { it.copy(catchUpOn = on) } }
     SwitchRow(stringResource(R.string.set_b_live_badge), stringResource(R.string.set_b_live_badge_expl), s.showLiveBadge) { on -> vm.update { it.copy(showLiveBadge = on) } }
-    SwitchRow(stringResource(R.string.set_b_last_channel), stringResource(R.string.set_b_last_channel_expl), s.lastChannelOnStart) { on ->
-        vm.update { it.copy(lastChannelOnStart = on) }
-    }
+    PlayOnStartRow(vm, s)
+    SwitchRow(stringResource(R.string.set_b_back_last), stringResource(R.string.set_b_back_last_expl), s.backLastChannel) { on -> vm.update { it.copy(backLastChannel = on) } }
     SettingsHeading(R.string.set_h_tv_guide)
     ChoiceRow(stringResource(R.string.set_b_guide_timeout), stringResource(R.string.set_b_guide_timeout_expl), listOf(0, 1, 2, 5, 10, 30), s.guideTimeoutMin,
         { if (it == 0) stringResource(R.string.set_b_off) else stringResource(R.string.set_b_minutes, it) }, default = 0) { v -> vm.update { it.copy(guideTimeoutMin = v) } }

@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Numără canalele după locul lor în categorie, nu după numerele din playlist. Tastele numerice urmează această ordine</string>
     <string name="set_a_all_channels">Toate canalele</string>
     <string name="set_a_all_channels_expl">Adaugă o categorie cu toate canalele din categoriile afișate (până la 5.000)</string>
+    <string name="set_b_back_last">Înapoi merge la ultimul canal</string>
+    <string name="set_b_back_last_expl">La TV live pe ecran complet, Înapoi comută între ultimele două canale. Ține apăsat Înapoi pentru a ieși</string>
+    <string name="set_b_vod_audio">Limba audio pentru filme și seriale</string>
+    <string name="set_b_vod_audio_expl">Redă această limbă când filmul sau episodul o are</string>
+    <string name="set_b_vod_audio_own">Cea a fișierului</string>
+    <string name="subtitle_background">Fundalul subtitrărilor</string>
+    <string name="subtitle_background_expl">Caseta întunecată din spatele subtitrărilor. Oprit: text alb cu contur negru</string>
+    <string name="set_b_play_start">Redare la pornire</string>
+    <string name="set_b_play_start_expl">Ce rulează pe tot ecranul la deschiderea aplicației</string>
+    <string name="set_b_play_last">Ultimul canal</string>
+    <string name="set_b_play_favourite">Primul favorit</string>
+    <string name="set_b_play_nothing">Nimic</string>
 </resources>

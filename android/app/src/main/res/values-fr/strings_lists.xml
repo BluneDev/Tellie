@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Compte les chaînes selon leur place dans la catégorie et non selon les numéros de la playlist. Les touches numériques suivent</string>
     <string name="set_a_all_channels">Toutes les chaînes</string>
     <string name="set_a_all_channels_expl">Ajoute une catégorie avec toutes les chaînes des catégories affichées (jusqu\'à 5 000)</string>
+    <string name="set_b_back_last">Retour va à la dernière chaîne</string>
+    <string name="set_b_back_last_expl">En direct et en plein écran, Retour alterne entre les deux dernières chaînes. Maintenez Retour pour quitter</string>
+    <string name="set_b_vod_audio">Langue audio des films et séries</string>
+    <string name="set_b_vod_audio_expl">Lit cette langue si le film ou l’épisode la propose</string>
+    <string name="set_b_vod_audio_own">Celle du fichier</string>
+    <string name="subtitle_background">Fond des sous-titres</string>
+    <string name="subtitle_background_expl">Le cadre sombre derrière les sous-titres. Désactivé : texte blanc avec contour noir</string>
+    <string name="set_b_play_start">Lecture au démarrage</string>
+    <string name="set_b_play_start_expl">Ce qui passe en plein écran à l’ouverture de l’application</string>
+    <string name="set_b_play_last">Dernière chaîne</string>
+    <string name="set_b_play_favourite">Premier favori</string>
+    <string name="set_b_play_nothing">Rien</string>
 </resources>

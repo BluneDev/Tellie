@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Conta os canais pelo lugar na categoria em vez dos números da lista. Os botões numéricos seguem esta contagem</string>
     <string name="set_a_all_channels">Todos os canais</string>
     <string name="set_a_all_channels_expl">Adiciona uma categoria com todos os canais das categorias visíveis (até 5.000)</string>
+    <string name="set_b_back_last">Voltar vai para o último canal</string>
+    <string name="set_b_back_last_expl">Na TV em direto em ecrã inteiro, Voltar alterna entre os dois últimos canais. Mantenha Voltar premido para sair</string>
+    <string name="set_b_vod_audio">Idioma do áudio de filmes e séries</string>
+    <string name="set_b_vod_audio_expl">Reproduz este idioma quando o filme ou episódio o tem</string>
+    <string name="set_b_vod_audio_own">O do ficheiro</string>
+    <string name="subtitle_background">Fundo das legendas</string>
+    <string name="subtitle_background_expl">A caixa escura atrás das legendas. Desligado: texto branco com contorno preto</string>
+    <string name="set_b_play_start">Reproduzir ao iniciar</string>
+    <string name="set_b_play_start_expl">O que passa em ecrã inteiro quando a app abre</string>
+    <string name="set_b_play_last">Último canal</string>
+    <string name="set_b_play_favourite">Primeiro favorito</string>
+    <string name="set_b_play_nothing">Nada</string>
 </resources>

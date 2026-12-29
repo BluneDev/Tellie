@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Telt zenders op hun plaats in de categorie in plaats van de nummers van de playlist. De cijfertoetsen volgen dit</string>
     <string name="set_a_all_channels">Alle zenders</string>
     <string name="set_a_all_channels_expl">Voegt een categorie toe met elke zender uit de categorieën die je toont (tot 5.000)</string>
+    <string name="set_b_back_last">Terug gaat naar de laatste zender</string>
+    <string name="set_b_back_last_expl">Bij live tv op volledig scherm wisselt Terug tussen de laatste twee zenders. Houd Terug ingedrukt om te sluiten</string>
+    <string name="set_b_vod_audio">Audiotaal voor films en series</string>
+    <string name="set_b_vod_audio_expl">Speelt deze taal als de film of aflevering die heeft</string>
+    <string name="set_b_vod_audio_own">Die van het bestand</string>
+    <string name="subtitle_background">Achtergrond van ondertitels</string>
+    <string name="subtitle_background_expl">Het donkere vak achter ondertitels. Uit: witte tekst met een zwarte rand</string>
+    <string name="set_b_play_start">Afspelen bij start</string>
+    <string name="set_b_play_start_expl">Wat schermvullend speelt als de app opent</string>
+    <string name="set_b_play_last">Laatste zender</string>
+    <string name="set_b_play_favourite">Eerste favoriet</string>
+    <string name="set_b_play_nothing">Niets</string>
 </resources>

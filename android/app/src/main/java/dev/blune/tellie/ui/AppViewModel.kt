@@ -72,6 +72,13 @@ fun rootBack(top: Screen, menuFocused: Boolean, hintShowing: Boolean, confirmExi
     else -> RootBack.EXIT
 }
 
+/** Play on Start › First favourite: [s] pointed at the first favourite of the playlist in use, played from Favourites. */
+fun startingOn(s: AppSettings, favourites: List<ChannelEntity>, active: Long): AppSettings {
+    val first = favourites.firstOrNull { it.providerId == active }
+    return if (!s.lastChannelOnStart || !s.startOnFavourite || first == null) s
+    else s.copy(lastLiveChannelId = first.id, lastLiveEntryKey = dev.blune.tellie.data.repo.RailEntry.Favourites.key)
+}
+
 /** The screens at launch; the Player's title is filled in once the channel has loaded. */
 fun startStack(hasProvider: Boolean, s: AppSettings, lastChannelExists: Boolean): List<Screen> = when {
     !hasProvider -> listOf(Screen.Setup())
@@ -131,7 +138,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val active = c.providerRepository.activeProviderId.first()
             hasProvider = active != null
             // A home screen card (#67): its channel plays, whatever Last channel on start says.
-            val s = c.settings.settings.first().let { if (link == dev.blune.tellie.home.WatchNext.LIVE) it.copy(lastChannelOnStart = true) else it }
+            var s = c.settings.settings.first().let { if (link == dev.blune.tellie.home.WatchNext.LIVE) it.copy(lastChannelOnStart = true) else it }
+            if (link != dev.blune.tellie.home.WatchNext.LIVE && s.startOnFavourite && active != null) {
+                val from = startingOn(s, c.db.channelDao().observeFavourites(active).first(), active)
+                if (from !== s) c.settings.update { it.copy(lastLiveChannelId = from.lastLiveChannelId, lastLiveEntryKey = from.lastLiveEntryKey) }
+                s = from
+            }
             // Must belong to the active playlist: the id may be left over from one since switched or deleted.
             val last = s.lastLiveChannelId?.let { c.db.channelDao().get(it) }?.takeIf { it.providerId == active }
             val start = startStack(hasProvider, s, last != null)

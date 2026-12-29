@@ -351,6 +351,14 @@ fun SubtitleRows(vm: SettingsViewModel, first: FocusRequester) {
     SwitchRow(stringResource(R.string.set_b_live_tv), stringResource(R.string.set_b_live_tv_expl), s.liveSubtitlesOn) { on ->
         vm.update { it.copy(liveSubtitlesOn = on) }
     }
+    SwitchRow(stringResource(R.string.subtitle_background), stringResource(R.string.subtitle_background_expl), s.subtitleBackground) { on ->
+        vm.update { it.copy(subtitleBackground = on) }
+    }
+    ChoiceRow(stringResource(R.string.set_b_vod_audio), stringResource(R.string.set_b_vod_audio_expl),
+        listOf<String?>(null) + dev.blune.tellie.data.settings.SUBTITLE_LANGUAGES.sortedBy { java.util.Locale(it).displayLanguage },
+        s.vodAudioLanguage, { c -> c?.let { java.util.Locale(it).displayLanguage } ?: stringResource(R.string.set_b_vod_audio_own) }, default = AppSettings().vodAudioLanguage) { l ->
+        vm.update { it.copy(vodAudioLanguage = l) }
+    }
     // #133: the user's own subtitle-site account; the file it finds is one more track in the player's subtitle choices.
     val online = runCatching { dev.blune.tellie.data.source.OnlineSubs.valueOf(s.onlineSubs) }.getOrDefault(dev.blune.tellie.data.source.OnlineSubs.OFF)
     ChoiceRow(stringResource(R.string.set_b_online_subs), stringResource(R.string.set_b_online_subs_expl),

@@ -85,6 +85,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var menuOpen by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     val leftHeld = remember { BooleanArray(1) }
+    val backHeld = remember { BooleanArray(1) }
     BackHandler(enabled = overlay) { overlay = false }
     // In the small picture-in-picture window the overlay would cover the picture: close it, and keep it closed.
     LaunchedEffect(PipState.active) { if (PipState.active) overlay = false }
@@ -239,6 +240,11 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     }
                     // By default one pair zaps and the other steps through the channels watched before (Playback › View Previous Channel With).
                     k != null -> { if (e.type == KeyEventType.KeyDown) arrow(k, e.nativeKeyEvent.repeatCount == 0, up = false) else if (e.type == KeyEventType.KeyUp) arrow(k, first = false); true }
+                    // Back set to Last channel: a tap flips, held it leaves. With no channel before this one it leaves too.
+                    e.key == Key.Back && liveVm.settings.value.backLastChannel -> when (e.type) {
+                        KeyEventType.KeyDown -> { backHeld[0] = e.nativeKeyEvent.repeatCount > 0; false }
+                        else -> !backHeld[0] && liveVm.lastChannel()
+                    }
                     // #145: Back held stops the stream; its release still goes back to the guide.
                     e.key == Key.Back && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 1 -> { player.stop(); false }
                     // The remote's Channel Up/Down zap whatever the arrow setting (Up = next channel).

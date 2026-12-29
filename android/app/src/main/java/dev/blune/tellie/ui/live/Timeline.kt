@@ -73,9 +73,22 @@ fun zapRecordsRecent(entry: dev.blune.tellie.data.repo.RailEntry?): Boolean = en
 class ChannelHistory<T>(private val max: Int = 20, private val key: (T) -> Any) {
     private val list = ArrayList<T>()
     private var at = -1
+    private var current: T? = null
+    private var before: T? = null
+
+    /** The channel watched before the one on now, for Back › last channel. */
+    fun last(): T? = before
+
+    private fun note(ch: T) {
+        val was = current
+        if (was != null && key(was) == key(ch)) return
+        before = was
+        current = ch
+    }
 
     /** [ch] started playing. The one stepped to (or already newest) changes nothing; anything else moves to the newest end. */
     fun played(ch: T) {
+        note(ch)
         if (at in list.indices && key(list[at]) == key(ch)) return
         list.removeAll { key(it) == key(ch) }
         list.add(ch)
@@ -88,8 +101,8 @@ class ChannelHistory<T>(private val max: Int = 20, private val key: (T) -> Any) 
         val to = at - dir
         if (to !in list.indices) return null
         at = to
-        return list[to]
+        return list[to].also(::note)
     }
 
-    fun clear() { list.clear(); at = -1 }
+    fun clear() { list.clear(); at = -1; current = null; before = null }
 }

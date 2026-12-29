@@ -7,4 +7,16 @@
     <string name="set_a_number_per_category_expl">Räknar kanalerna efter plats i kategorin i stället för spellistans nummer. Sifferknapparna följer detta</string>
     <string name="set_a_all_channels">Alla kanaler</string>
     <string name="set_a_all_channels_expl">Lägger till en kategori med alla kanaler från kategorierna du visar (upp till 5 000)</string>
+    <string name="set_b_back_last">Tillbaka går till senaste kanalen</string>
+    <string name="set_b_back_last_expl">I live-tv i helskärm växlar Tillbaka mellan de två senaste kanalerna. Håll in Tillbaka för att lämna</string>
+    <string name="set_b_vod_audio">Ljudspråk för filmer och serier</string>
+    <string name="set_b_vod_audio_expl">Spelar det här språket när filmen eller avsnittet har det</string>
+    <string name="set_b_vod_audio_own">Filens eget</string>
+    <string name="subtitle_background">Bakgrund för undertexter</string>
+    <string name="subtitle_background_expl">Den mörka rutan bakom undertexter. Av: vit text med svart kontur</string>
+    <string name="set_b_play_start">Spela vid start</string>
+    <string name="set_b_play_start_expl">Vad som spelas i helskärm när appen öppnas</string>
+    <string name="set_b_play_last">Senaste kanalen</string>
+    <string name="set_b_play_favourite">Första favoriten</string>
+    <string name="set_b_play_nothing">Ingenting</string>
 </resources>
