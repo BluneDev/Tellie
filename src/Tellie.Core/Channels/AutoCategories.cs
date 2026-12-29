@@ -2,20 +2,20 @@ using System.Text.RegularExpressions;
 
 namespace Tellie.Core.Channels;
 
-/// <summary>Genres in the guide, as on Android: "All Sports", "All News" and so on gather the playlist categories with that in the name.</summary>
+/// <summary>Genres in the guide, as on Android: "Sports", "News" and so on gather the playlist categories with that in the name.</summary>
 public static partial class AutoCategories
 {
     private static readonly (string Name, string[] Words)[] Genres =
     {
-        ("All Entertainment", new[] { "ENTERTAIN", "GENERAL", "VARIETY", "REALITY", "COMEDY", "24/7" }),
-        ("All Movies", new[] { "MOVIE", "CINEMA", "FILM", "KINO", "PELICUL" }),
-        ("All Sports", new[] { "SPORT", "FOOTBALL", "SOCCER", "NFL", "NBA", "NHL", "MLB", "UFC", "PPV", "F1", "CRICKET", "RUGBY", "GOLF", "TENNIS", "BOXING", "WWE", "DAZN", "FUTBOL" }),
-        ("All News", new[] { "NEWS", "NOTICIAS", "NACHRICHTEN", "ACTUALIT" }),
-        ("All Documentaries", new[] { "DOCU", "DOKU", "DOCS", "NATURE", "HISTORY", "SCIENCE" }),
-        ("All Kids", new[] { "KID", "CHILD", "CARTOON", "JUNIOR", "KINDER", "ENFANT", "INFANTIL" }),
-        ("All Music", new[] { "MUSIC", "MUSIK", "MUSIQUE" }),
-        ("All Religion", new[] { "RELIGIO", "FAITH", "CHRISTIAN", "ISLAM", "GOSPEL", "CHURCH" }),
-        ("All Shopping", new[] { "SHOP" }),
+        ("Entertainment", new[] { "ENTERTAIN", "GENERAL", "VARIETY", "REALITY", "COMEDY", "24/7" }),
+        ("Movies", new[] { "MOVIE", "CINEMA", "FILM", "KINO", "PELICUL" }),
+        ("Sports", new[] { "SPORT", "FOOTBALL", "SOCCER", "NFL", "NBA", "NHL", "MLB", "UFC", "PPV", "F1", "CRICKET", "RUGBY", "GOLF", "TENNIS", "BOXING", "WWE", "DAZN", "FUTBOL" }),
+        ("News", new[] { "NEWS", "NOTICIAS", "NACHRICHTEN", "ACTUALIT" }),
+        ("Documentaries", new[] { "DOCU", "DOKU", "DOCS", "NATURE", "HISTORY", "SCIENCE" }),
+        ("Kids", new[] { "KID", "CHILD", "CARTOON", "JUNIOR", "KINDER", "ENFANT", "INFANTIL" }),
+        ("Music", new[] { "MUSIC", "MUSIK", "MUSIQUE" }),
+        ("Religion", new[] { "RELIGIO", "FAITH", "CHRISTIAN", "ISLAM", "GOSPEL", "CHURCH" }),
+        ("Shopping", new[] { "SHOP" }),
     };
 
     public static IReadOnlyList<string> Names { get; } = Genres.Select(g => g.Name).ToArray();
