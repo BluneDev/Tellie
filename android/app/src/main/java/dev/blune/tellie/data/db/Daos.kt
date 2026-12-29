@@ -231,6 +231,10 @@ abstract class ChannelDao {
     abstract suspend fun byStreamUrl(providerId: Long, url: String): ChannelEntity?
 
     @Upsert abstract suspend fun upsert(list: List<ChannelEntity>)
+    /** As the movies' one. */
+    @Query("""SELECT id, remoteId, name, logo, number, tvgId, streamUrl, categoryId, drmType, drmKey, archiveDays, catchupSource FROM channel
+              WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit""")
+    abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredChannel>
     /** Provider columns only, so a sync never writes back a stale copy of the user's own columns. */
     @Update(entity = ChannelEntity::class) abstract suspend fun updateFromProvider(list: List<ChannelFromProvider>)
     @Update abstract suspend fun update(c: ChannelEntity)
@@ -359,6 +363,9 @@ abstract class MovieDao {
     @Query("SELECT categoryId, count(*) AS n FROM movie WHERE providerId = :providerId GROUP BY categoryId")
     abstract fun observeCounts(providerId: Long): Flow<List<CategoryCount>>
     @Upsert abstract suspend fun upsert(list: List<MovieEntity>)
+    /** For a sync, [limit] at a time by id. The + keeps SQLite walking ids rather than sorting the playlist's rows for each page. */
+    @Query("SELECT id, remoteId, name, poster, year, rating, streamUrl, categoryId, addedAt FROM movie WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit")
+    abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredMovie>
 
     @Query("DELETE FROM movie WHERE providerId = :providerId") abstract suspend fun deleteForProvider(providerId: Long)
     @Query("DELETE FROM movie WHERE id IN (:ids)")
@@ -404,6 +411,9 @@ abstract class SeriesDao {
     @Query("SELECT categoryId, count(*) AS n FROM series WHERE providerId = :providerId GROUP BY categoryId")
     abstract fun observeCounts(providerId: Long): Flow<List<CategoryCount>>
     @Upsert abstract suspend fun upsert(list: List<SeriesEntity>)
+    /** As the movies' one. */
+    @Query("SELECT id, remoteId, name, poster, year, rating, categoryId, addedAt FROM series WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit")
+    abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredSeries>
 
     @Query("SELECT * FROM episode WHERE seriesId = :seriesId ORDER BY season, number")
     abstract suspend fun episodes(seriesId: Long): List<EpisodeEntity>
@@ -702,6 +712,10 @@ abstract class RecentDao {
     abstract fun observe(providerId: Long): Flow<List<ChannelEntity>>
 }
 
+/** A stored row as a sync compares it. */
+data class StoredChannel(val remoteId: String, @androidx.room.Embedded val row: ChannelFromProvider)
+data class StoredMovie(val remoteId: String, @androidx.room.Embedded val row: MovieFromProvider)
+data class StoredSeries(val remoteId: String, @androidx.room.Embedded val row: SeriesFromProvider)
 data class ChannelFromProvider(val id: Long, val name: String, val logo: String?, val number: Int?, val tvgId: String?, val streamUrl: String, val categoryId: Long?,
                                val drmType: String? = null, val drmKey: String? = null, val archiveDays: Int? = null, val catchupSource: String? = null)
 data class MovieFromProvider(val id: Long, val name: String, val poster: String?, val year: Int?, val rating: Double?, val streamUrl: String?, val categoryId: Long?, val addedAt: Long)
