@@ -97,13 +97,15 @@ class CatalogueSync(
         onProgress("Downloading movies…" + if (liveSaved.isEmpty()) "" else " · $liveSaved saved")
         val vod = kind(Kind.MOVIE, source::vodCategories) { cats ->
             val lib = byLibrary(cats, { db.movieDao().byCategory(providerId) }, since, { it.remoteId }, { d, t -> step(Kind.MOVIE, "Downloading movies", d, t, liveSaved) }) { c, s, f -> source.moviesIn(c, s, f) }
-            syncMovies(providerId, cats, (lib?.items ?: source.movies()).map { it.copy(name = cleanTitle(it.name, titleStrip(providerId))) }, keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.MOVIE, "Saving movies", d, t, liveSaved) }
+            val strip = titleStrip(providerId) // read once: asking for each title took most of a big playlist's update
+            syncMovies(providerId, cats, (lib?.items ?: source.movies()).map { it.copy(name = cleanTitle(it.name, strip)) }, keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.MOVIE, "Saving movies", d, t, liveSaved) }
         }
         val vodSaved = listOf(liveSaved, if (vod.items > 0) "${n(vod.items)} movies" else "").filter { it.isNotEmpty() }.joinToString(", ")
         onProgress("Downloading series…" + if (vodSaved.isEmpty()) "" else " · $vodSaved saved")
         val ser = kind(Kind.SERIES, source::seriesCategories) { cats ->
             val lib = byLibrary(cats, { db.seriesDao().byCategory(providerId) }, since, { it.remoteId }, { d, t -> step(Kind.SERIES, "Downloading series", d, t, vodSaved) }) { c, s, f -> source.seriesIn(c, s, f) }
-            syncSeries(providerId, cats, (lib?.items ?: source.series()).map { it.copy(name = cleanTitle(it.name, titleStrip(providerId))) }, keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.SERIES, "Saving series", d, t, vodSaved) }
+            val strip = titleStrip(providerId) // once, as for films
+            syncSeries(providerId, cats, (lib?.items ?: source.series()).map { it.copy(name = cleanTitle(it.name, strip)) }, keepAll(source, cats, lib?.keep)) { d, t -> step(Kind.SERIES, "Saving series", d, t, vodSaved) }
         }
         Kind.entries.forEach { if (!loads(it)) clear(providerId, it) } // switched off mid-sync; cheap when already empty
         return SyncResult(
