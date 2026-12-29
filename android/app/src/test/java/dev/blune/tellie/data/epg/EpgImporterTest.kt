@@ -40,6 +40,17 @@ class EpgImporterTest {
     private fun importer(sink: ((List<ProgrammeEntity>) -> Unit)? = null) =
         EpgImporter(db, OkHttpClient(), XmltvParser(), now = { now }, programmeSink = sink)
 
+    /** Programmes are written by a hand-built statement, so each column is checked to arrive. */
+    @Test fun everyColumnOfAProgrammeIsStored() = runTest {
+        server.enqueue(MockResponse().setBody("<tv><channel id=\"a\"><display-name>A</display-name></channel><programme start=\"20261108180000 +0000\" stop=\"20261108190000 +0000\" channel=\"a\">" +
+            "<title>It's \"News\"</title><desc>All of it.</desc><episode-num system=\"onscreen\">S1E2</episode-num><icon src=\"http://i/1.png\"/><rating system=\"BBFC\"><value>15</value></rating></programme></tv>"))
+        val src = source("/one.xml")
+        assertEquals(1, importer().import(src, daysToKeep = 7, pastDays = 1))
+        val p = db.programmeDao().window(listOf(ProgrammeEntity.key(src.id, "a")), 0, Long.MAX_VALUE).single()
+        assertEquals(listOf(src.id, "It's \"News\"", "All of it.", "S1E2", "http://i/1.png", 15, Instant.parse("2026-11-08T18:00:00Z").toEpochMilli(), Instant.parse("2026-11-08T19:00:00Z").toEpochMilli()),
+            listOf(p.sourceId, p.title, p.desc, p.episodeNum, p.icon, p.ageRating, p.start, p.stop))
+    }
+
     private fun fixture() = javaClass.getResource("/xmltv/guide.xml")!!.readBytes()
 
     private fun gzip(bytes: ByteArray) = ByteArrayOutputStream().also { GZIPOutputStream(it).use { g -> g.write(bytes) } }.toByteArray()

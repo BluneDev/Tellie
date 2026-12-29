@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import dev.blune.tellie.data.db.AppDatabase
+import dev.blune.tellie.data.db.insertRowsBlocking
 import dev.blune.tellie.data.db.EpgChannelEntity
 import dev.blune.tellie.data.db.EpgSourceEntity
 import dev.blune.tellie.data.db.ProgrammeEntity
@@ -46,7 +47,10 @@ class EpgImporter(
     /** Test seam: receives each programme batch. Defaults to inserting it. */
     programmeSink: ((List<ProgrammeEntity>) -> Unit)? = null,
 ) {
-    private val sink: (List<ProgrammeEntity>) -> Unit = programmeSink ?: { db.programmeDao().insertAllBlocking(it) }
+    private val sink: (List<ProgrammeEntity>) -> Unit = programmeSink ?: { l ->
+        db.insertRowsBlocking("programme", listOf("sourceId", "epgChannelKey", "start", "stop", "title", "desc", "episodeNum", "icon", "gen", "ageRating"),
+            l.map { arrayOf(it.sourceId, it.epgChannelKey, it.start, it.stop, it.title, it.desc, it.episodeNum, it.icon, it.gen, it.ageRating) })
+    }
 
     /** Returns the number of programmes stored. */
     suspend fun import(source: EpgSourceEntity, daysToKeep: Int, pastDays: Int, batchSize: Int = 2000, /** Keep catch-up channels' programmes as far back as their archive goes (#75). */ catchUp: Boolean = false,
