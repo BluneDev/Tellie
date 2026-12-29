@@ -210,6 +210,7 @@ class SyncManager(
         // The same port every time where possible: a box paired by typing the address has nothing else to find us by.
         private val socket = runCatching { ServerSocket(SYNC_PORT, 4, addr) }.getOrElse { ServerSocket(0, 4, addr) }
         val port get() = socket.localPort
+        private val workers = java.util.concurrent.Executors.newFixedThreadPool(8) { r -> Thread(r, "sync-request").apply { isDaemon = true } }
         private val reg = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) = Log.i(TAG, "Advertised as ${info.serviceName}").let { }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) = Log.w(TAG, "NSD register failed $code").let { }
@@ -218,19 +219,12 @@ class SyncManager(
         }
 
         init {
-            Thread({ loop() }, "sync-server").apply { isDaemon = true }.start()
+            Thread({ serveEach(socket, workers, ::handle) }, "sync-server").apply { isDaemon = true }.start()
             nsd.registerService(NsdServiceInfo().apply { serviceName = boxName + SERVICE_SUFFIX; serviceType = SYNC_SERVICE; port = socket.localPort },
                 NsdManager.PROTOCOL_DNS_SD, reg)
         }
 
-        fun stop() { runCatching { nsd.unregisterService(reg) }; runCatching { socket.close() } }
-
-        private fun loop() {
-            while (!socket.isClosed) {
-                try { socket.accept().use { handle(it) } } catch (e: IOException) { /* closed, or a client went away */ }
-                catch (e: Exception) { Log.w(TAG, "Sync request failed", e) }
-            }
-        }
+        fun stop() { runCatching { nsd.unregisterService(reg) }; runCatching { socket.close() }; workers.shutdown() }
 
         private fun handle(c: Socket) {
             c.soTimeout = 5000

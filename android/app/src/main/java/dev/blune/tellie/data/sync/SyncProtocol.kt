@@ -71,3 +71,19 @@ class Pairing(val followerName: String, val code: String = newPairCode(), privat
 
 fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 fun String.unhex(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+/**
+ * Answers the connections to [socket] on [workers] until it is closed: one at a time let a history merge that waited behind a
+ * guide import hold up every other box's pairing and pull.
+ */
+internal fun serveEach(socket: java.net.ServerSocket, workers: java.util.concurrent.Executor, handle: (java.net.Socket) -> Unit) {
+    while (!socket.isClosed) {
+        val c = try { socket.accept() } catch (e: java.io.IOException) { continue /* closed */ }
+        try {
+            workers.execute {
+                try { c.use(handle) } catch (e: java.io.IOException) { /* a client went away */ }
+                catch (e: Exception) { android.util.Log.w("Sync", "Sync request failed", e) }
+            }
+        } catch (e: java.util.concurrent.RejectedExecutionException) { c.close() } // stopped as it arrived
+    }
+}
