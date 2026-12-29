@@ -457,6 +457,10 @@ data class AppSettings(
     val vodAudioLanguage: String? = null,
     /** Hide tags such as "TOP -" or "UK:" at the start of film and series titles. */
     val removeTitlePrefixes: Boolean = false,
+    /** Remote buttons the user gave an action (RemoteButtons.kt): "keycode:ACTION,…". */
+    val remoteButtons: String = "",
+    /** Typing a channel number changes channel; off, the number buttons can be given actions. */
+    val numberButtonsForChannels: Boolean = true,
 ) {
     /** The per-theme appearance: colour, mode, guide rows, header size, preview fade. */
     fun look() = listOf(themeColour.name, themeDark, guideRows, headerSize.name, previewFade).joinToString(";")

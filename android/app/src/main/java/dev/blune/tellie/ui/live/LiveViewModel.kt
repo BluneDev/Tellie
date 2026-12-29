@@ -674,7 +674,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun numberKey(e: KeyEvent, fullScreen: Boolean): Boolean {
         val down = e.type == KeyEventType.KeyDown
         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
-        val d = digitOf(e.key)
+        val d = digitOf(e.key)?.takeIf { settings.value.numberButtonsForChannels }
         if (d == null) {
             if (!ok) return false
             if (!down && swallowOkUp) { swallowOkUp = false; return true }

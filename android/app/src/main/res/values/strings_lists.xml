@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Hides tags such as “TOP -”, “NF -” or “UK:” at the start of movie and series titles</string>
     <string name="set_b_self_signed">Accept a Self-Signed Certificate</string>
     <string name="set_b_self_signed_expl">Only if this server\'s https address is refused. Its certificate is not checked, so someone on your network could pose as it</string>
+    <string name="set_h_remote_buttons">Remote Buttons</string>
+    <string name="set_b_btn_last_channel">Last Channel</string>
+    <string name="set_b_btn_record">Record</string>
+    <string name="set_b_btn_expl">What this button does anywhere in the app</string>
+    <string name="set_b_btn_remove">Remove</string>
+    <string name="set_b_btn_add">Add a Button</string>
+    <string name="set_b_btn_add_expl">Give a remote button (Guide, Info, a colour button, Record…) its own action</string>
+    <string name="set_b_btn_press">Press the button on your remote now… (Back to cancel)</string>
+    <string name="set_b_number_buttons">Number Buttons Change Channel</string>
+    <string name="set_b_number_buttons_expl">Type a channel number, e.g. 101, in the guide or full screen. Off: number buttons can be given actions below</string>
 </resources>

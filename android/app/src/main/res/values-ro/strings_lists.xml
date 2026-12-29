@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Ascunde etichete precum „TOP -”, „NF -” sau „UK:” de la începutul titlurilor de filme și seriale</string>
     <string name="set_b_self_signed">Acceptă un certificat autosemnat</string>
     <string name="set_b_self_signed_expl">Doar dacă adresa https a acestui server este refuzată. Certificatul nu este verificat, așa că cineva din rețeaua dvs. s-ar putea da drept server</string>
+    <string name="set_h_remote_buttons">Butoanele telecomenzii</string>
+    <string name="set_b_btn_last_channel">Ultimul canal</string>
+    <string name="set_b_btn_record">Înregistrează</string>
+    <string name="set_b_btn_expl">Ce face acest buton în toată aplicația</string>
+    <string name="set_b_btn_remove">Elimină</string>
+    <string name="set_b_btn_add">Adaugă un buton</string>
+    <string name="set_b_btn_add_expl">Dă unui buton (Ghid, Info, colorat, Înregistrare…) o acțiune proprie</string>
+    <string name="set_b_btn_press">Apasă acum butonul de pe telecomandă… (Înapoi pentru anulare)</string>
+    <string name="set_b_number_buttons">Butoanele numerice schimbă canalul</string>
+    <string name="set_b_number_buttons_expl">Tastează un număr de canal, ex. 101, în ghid sau pe tot ecranul. Oprit: butoanelor numerice li se pot da acțiuni mai jos</string>
 </resources>

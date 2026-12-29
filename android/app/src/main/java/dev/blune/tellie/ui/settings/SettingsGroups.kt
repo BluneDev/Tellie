@@ -153,6 +153,7 @@ internal fun RemoteRows(vm: SettingsViewModel, s: AppSettings, first: Modifier, 
         if (!s.railHoldJump) 0 else if (s.railHoldSides) 2 else 1,
         { stringResource(when (it) { 2 -> R.string.set_a_rail_hold_sides; 1 -> R.string.set_a_rail_hold_updown; else -> R.string.set_b_off }) }, default = 1,
     ) { v -> vm.update { it.copy(railHoldJump = v != 0, railHoldSides = v == 2) } }
+    RemoteButtonRows(vm, s)
     SettingsHeading(R.string.set_h_app)
     SwitchRow(stringResource(R.string.set_b_confirm_exit), stringResource(R.string.set_b_confirm_exit_expl), s.confirmExit) { on ->
         vm.update { it.copy(confirmExit = on) }

@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">映画とシリーズのタイトル先頭の「TOP -」「NF -」「UK:」などのタグを隠します</string>
     <string name="set_b_self_signed">自己署名証明書を許可</string>
     <string name="set_b_self_signed_expl">このサーバーの https アドレスが拒否される場合のみ。証明書は確認されないため、ネットワーク内の誰かがサーバーになりすます可能性があります</string>
+    <string name="set_h_remote_buttons">リモコンのボタン</string>
+    <string name="set_b_btn_last_channel">前のチャンネル</string>
+    <string name="set_b_btn_record">録画</string>
+    <string name="set_b_btn_expl">アプリ内でこのボタンが行う操作</string>
+    <string name="set_b_btn_remove">削除</string>
+    <string name="set_b_btn_add">ボタンを追加</string>
+    <string name="set_b_btn_add_expl">リモコンのボタン（番組表、情報、カラーボタン、録画など）に操作を割り当てます</string>
+    <string name="set_b_btn_press">リモコンのボタンを押してください…（戻るでキャンセル）</string>
+    <string name="set_b_number_buttons">数字ボタンでチャンネルを変更</string>
+    <string name="set_b_number_buttons_expl">番組表や全画面でチャンネル番号（例：101）を入力します。オフ：数字ボタンに下で操作を割り当てられます</string>
 </resources>

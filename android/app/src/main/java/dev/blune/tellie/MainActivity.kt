@@ -443,7 +443,50 @@ class MainActivity : ComponentActivity() {
             if (!down) skipKey = 0
             return true
         }
+        if (remoteButton(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    private var buttonKey = 0 // a button handled below: its release (and repeats) mustn't reach the screen either
+
+    /** Settings › Remote: "press the button" first, then any button the user gave an action. */
+    private fun remoteButton(event: android.view.KeyEvent): Boolean {
+        val code = event.keyCode
+        if (event.action != android.view.KeyEvent.ACTION_DOWN) return (code == buttonKey).also { if (it && event.action == android.view.KeyEvent.ACTION_UP) buttonKey = 0 }
+        if (event.repeatCount > 0) return code == buttonKey
+        val settings = app.settings.value
+        dev.blune.tellie.data.settings.RemoteCapture.listener?.let { listener ->
+            if (code == android.view.KeyEvent.KEYCODE_BACK) { listener(-1); buttonKey = code; return true } // -1: cancelled
+            if (!dev.blune.tellie.data.settings.assignableKey(code, settings.numberButtonsForChannels)) return false
+            listener(code); buttonKey = code; return true
+        }
+        val action = dev.blune.tellie.data.settings.activeRemoteButtons(settings)[code] ?: return false
+        // Not while a playlist is being added: there is nowhere to go yet.
+        if (app.stack.value.any { it is dev.blune.tellie.ui.Screen.Setup }) return false
+        buttonKey = code
+        runRemoteAction(action)
+        return true
+    }
+
+    private fun runRemoteAction(action: dev.blune.tellie.data.settings.RemoteAction) {
+        fun go(tab: dev.blune.tellie.ui.Tab) {
+            if (tab != dev.blune.tellie.ui.Tab.SETTINGS || app.stack.value.last() !is dev.blune.tellie.ui.Screen.Settings) app.selectTab(tab)
+        }
+        when (action) {
+            dev.blune.tellie.data.settings.RemoteAction.LAST_CHANNEL -> {
+                if (app.stack.value.last() !is dev.blune.tellie.ui.Screen.Player) go(dev.blune.tellie.ui.Tab.LIVE)
+                live.lastChannel()
+            }
+            dev.blune.tellie.data.settings.RemoteAction.RECORD -> live.focused.value?.let(live::recordNow)
+            dev.blune.tellie.data.settings.RemoteAction.LIVE_TV -> go(dev.blune.tellie.ui.Tab.LIVE)
+            dev.blune.tellie.data.settings.RemoteAction.HOME -> go(dev.blune.tellie.ui.Tab.HOME)
+            dev.blune.tellie.data.settings.RemoteAction.MOVIES -> go(dev.blune.tellie.ui.Tab.MOVIES)
+            dev.blune.tellie.data.settings.RemoteAction.SERIES -> go(dev.blune.tellie.ui.Tab.SERIES)
+            dev.blune.tellie.data.settings.RemoteAction.SPORTS -> go(dev.blune.tellie.ui.Tab.SPORTS)
+            dev.blune.tellie.data.settings.RemoteAction.SEARCH -> go(dev.blune.tellie.ui.Tab.SEARCH)
+            dev.blune.tellie.data.settings.RemoteAction.RECORDINGS -> go(dev.blune.tellie.ui.Tab.RECORDINGS)
+            dev.blune.tellie.data.settings.RemoteAction.SETTINGS -> go(dev.blune.tellie.ui.Tab.SETTINGS)
+        }
     }
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {

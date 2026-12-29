@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Film ve dizi başlıklarının başındaki “TOP -”, “NF -” veya “UK:” gibi etiketleri gizler</string>
     <string name="set_b_self_signed">Kendinden imzalı sertifikayı kabul et</string>
     <string name="set_b_self_signed_expl">Yalnızca bu sunucunun https adresi reddediliyorsa. Sertifikası denetlenmez; ağınızdaki biri sunucu gibi davranabilir</string>
+    <string name="set_h_remote_buttons">Kumanda tuşları</string>
+    <string name="set_b_btn_last_channel">Son kanal</string>
+    <string name="set_b_btn_record">Kaydet</string>
+    <string name="set_b_btn_expl">Bu tuşun uygulamanın her yerinde yaptığı</string>
+    <string name="set_b_btn_remove">Kaldır</string>
+    <string name="set_b_btn_add">Tuş ekle</string>
+    <string name="set_b_btn_add_expl">Bir kumanda tuşuna (Rehber, Bilgi, renkli tuş, Kayıt…) kendi işlevini verin</string>
+    <string name="set_b_btn_press">Şimdi kumandadaki tuşa basın… (İptal için Geri)</string>
+    <string name="set_b_number_buttons">Sayı tuşları kanal değiştirir</string>
+    <string name="set_b_number_buttons_expl">Rehberde veya tam ekranda kanal numarası yazın, örn. 101. Kapalı: sayı tuşlarına aşağıda işlev atanabilir</string>
 </resources>

@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Oculta etiquetas como «TOP -», «NF -» o «UK:» al inicio de los títulos de películas y series</string>
     <string name="set_b_self_signed">Aceptar un certificado autofirmado</string>
     <string name="set_b_self_signed_expl">Solo si se rechaza la dirección https de este servidor. Su certificado no se comprueba: alguien en tu red podría hacerse pasar por él</string>
+    <string name="set_h_remote_buttons">Botones del mando</string>
+    <string name="set_b_btn_last_channel">Último canal</string>
+    <string name="set_b_btn_record">Grabar</string>
+    <string name="set_b_btn_expl">Lo que hace este botón en toda la app</string>
+    <string name="set_b_btn_remove">Quitar</string>
+    <string name="set_b_btn_add">Añadir un botón</string>
+    <string name="set_b_btn_add_expl">Da a un botón del mando (Guía, Info, de color, Grabar…) su propia acción</string>
+    <string name="set_b_btn_press">Pulsa ahora el botón del mando… (Atrás para cancelar)</string>
+    <string name="set_b_number_buttons">Los números cambian de canal</string>
+    <string name="set_b_number_buttons_expl">Escribe un número de canal, p. ej. 101, en la guía o a pantalla completa. Desactivado: los números pueden tener acciones abajo</string>
 </resources>

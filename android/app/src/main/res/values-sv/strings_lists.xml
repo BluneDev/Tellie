@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Döljer taggar som ”TOP -”, ”NF -” eller ”UK:” i början av film- och serietitlar</string>
     <string name="set_b_self_signed">Godkänn ett självsignerat certifikat</string>
     <string name="set_b_self_signed_expl">Endast om serverns https-adress nekas. Certifikatet kontrolleras inte, så någon i ditt nätverk kan utge sig för att vara servern</string>
+    <string name="set_h_remote_buttons">Fjärrkontrollens knappar</string>
+    <string name="set_b_btn_last_channel">Senaste kanal</string>
+    <string name="set_b_btn_record">Spela in</string>
+    <string name="set_b_btn_expl">Vad knappen gör i hela appen</string>
+    <string name="set_b_btn_remove">Ta bort</string>
+    <string name="set_b_btn_add">Lägg till en knapp</string>
+    <string name="set_b_btn_add_expl">Ge en knapp (Guide, Info, färgknapp, Spela in…) en egen funktion</string>
+    <string name="set_b_btn_press">Tryck nu på knappen på fjärrkontrollen… (Tillbaka för att avbryta)</string>
+    <string name="set_b_number_buttons">Sifferknappar byter kanal</string>
+    <string name="set_b_number_buttons_expl">Skriv ett kanalnummer, t.ex. 101, i guiden eller i helskärm. Av: sifferknapparna kan få funktioner nedan</string>
 </resources>

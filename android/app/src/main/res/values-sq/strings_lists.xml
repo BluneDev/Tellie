@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Fsheh etiketa si “TOP -”, “NF -” ose “UK:” në fillim të titujve të filmave dhe serialeve</string>
     <string name="set_b_self_signed">Prano një certifikatë të vetënënshkruar</string>
     <string name="set_b_self_signed_expl">Vetëm nëse adresa https e këtij serveri refuzohet. Certifikata e tij nuk kontrollohet, ndaj dikush në rrjetin tuaj mund të hiqet si ai</string>
+    <string name="set_h_remote_buttons">Butonat e telekomandës</string>
+    <string name="set_b_btn_last_channel">Kanali i fundit</string>
+    <string name="set_b_btn_record">Regjistro</string>
+    <string name="set_b_btn_expl">Çfarë bën ky buton në të gjithë aplikacionin</string>
+    <string name="set_b_btn_remove">Hiq</string>
+    <string name="set_b_btn_add">Shto një buton</string>
+    <string name="set_b_btn_add_expl">Jepini një butoni (Udhëzuesi, Info, me ngjyrë, Regjistro…) veprimin e vet</string>
+    <string name="set_b_btn_press">Shtypni tani butonin në telekomandë… (Prapa për të anuluar)</string>
+    <string name="set_b_number_buttons">Butonat me numra ndryshojnë kanalin</string>
+    <string name="set_b_number_buttons_expl">Shkruani numrin e kanalit, p.sh. 101, në udhëzues ose në ekran të plotë. Joaktiv: butonave me numra mund t\'u jepni veprime më poshtë</string>
 </resources>

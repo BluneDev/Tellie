@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Blendet Kürzel wie „TOP -“, „NF -“ oder „UK:“ am Anfang von Film- und Serientiteln aus</string>
     <string name="set_b_self_signed">Selbst signiertes Zertifikat akzeptieren</string>
     <string name="set_b_self_signed_expl">Nur, wenn die https-Adresse dieses Servers abgelehnt wird. Sein Zertifikat wird nicht geprüft, jemand in Ihrem Netzwerk könnte sich als dieser Server ausgeben</string>
+    <string name="set_h_remote_buttons">Fernbedienungstasten</string>
+    <string name="set_b_btn_last_channel">Letzter Sender</string>
+    <string name="set_b_btn_record">Aufnehmen</string>
+    <string name="set_b_btn_expl">Was diese Taste überall in der App tut</string>
+    <string name="set_b_btn_remove">Entfernen</string>
+    <string name="set_b_btn_add">Taste hinzufügen</string>
+    <string name="set_b_btn_add_expl">Einer Taste (Guide, Info, Farbtaste, Aufnahme…) eine eigene Aktion geben</string>
+    <string name="set_b_btn_press">Drücke jetzt die Taste auf der Fernbedienung… (Zurück zum Abbrechen)</string>
+    <string name="set_b_number_buttons">Zifferntasten wechseln den Sender</string>
+    <string name="set_b_number_buttons_expl">Senderzahl eingeben, z. B. 101, im Guide oder Vollbild. Aus: Zifferntasten können unten Aktionen bekommen</string>
 </resources>

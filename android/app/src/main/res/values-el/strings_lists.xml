@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Κρύβει ετικέτες όπως «TOP -», «NF -» ή «UK:» στην αρχή των τίτλων ταινιών και σειρών</string>
     <string name="set_b_self_signed">Αποδοχή αυτο-υπογεγραμμένου πιστοποιητικού</string>
     <string name="set_b_self_signed_expl">Μόνο αν απορρίπτεται η διεύθυνση https αυτού του διακομιστή. Το πιστοποιητικό του δεν ελέγχεται, οπότε κάποιος στο δίκτυό σας θα μπορούσε να τον υποδυθεί</string>
+    <string name="set_h_remote_buttons">Κουμπιά τηλεχειριστηρίου</string>
+    <string name="set_b_btn_last_channel">Τελευταίο κανάλι</string>
+    <string name="set_b_btn_record">Εγγραφή</string>
+    <string name="set_b_btn_expl">Τι κάνει αυτό το κουμπί σε όλη την εφαρμογή</string>
+    <string name="set_b_btn_remove">Αφαίρεση</string>
+    <string name="set_b_btn_add">Προσθήκη κουμπιού</string>
+    <string name="set_b_btn_add_expl">Δώστε σε ένα κουμπί (Οδηγός, Πληροφορίες, έγχρωμο, Εγγραφή…) δική του ενέργεια</string>
+    <string name="set_b_btn_press">Πατήστε τώρα το κουμπί στο τηλεχειριστήριο… (Πίσω για ακύρωση)</string>
+    <string name="set_b_number_buttons">Τα αριθμητικά κουμπιά αλλάζουν κανάλι</string>
+    <string name="set_b_number_buttons_expl">Πληκτρολογήστε αριθμό καναλιού, π.χ. 101, στον οδηγό ή σε πλήρη οθόνη. Off: τα αριθμητικά κουμπιά μπορούν να πάρουν ενέργειες παρακάτω</string>
 </resources>

@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Nasconde etichette come “TOP -”, “NF -” o “UK:” all’inizio dei titoli di film e serie</string>
     <string name="set_b_self_signed">Accetta un certificato autofirmato</string>
     <string name="set_b_self_signed_expl">Solo se l’indirizzo https di questo server viene rifiutato. Il certificato non è verificato: qualcuno sulla tua rete potrebbe spacciarsi per il server</string>
+    <string name="set_h_remote_buttons">Tasti del telecomando</string>
+    <string name="set_b_btn_last_channel">Ultimo canale</string>
+    <string name="set_b_btn_record">Registra</string>
+    <string name="set_b_btn_expl">Cosa fa questo tasto in tutta l\'app</string>
+    <string name="set_b_btn_remove">Rimuovi</string>
+    <string name="set_b_btn_add">Aggiungi un tasto</string>
+    <string name="set_b_btn_add_expl">Dai a un tasto (Guida, Info, colorato, Registra…) un\'azione tutta sua</string>
+    <string name="set_b_btn_press">Premi ora il tasto sul telecomando… (Indietro per annullare)</string>
+    <string name="set_b_number_buttons">I numeri cambiano canale</string>
+    <string name="set_b_number_buttons_expl">Digita un numero di canale, es. 101, nella guida o a schermo intero. Disattivato: ai numeri si possono dare azioni qui sotto</string>
 </resources>

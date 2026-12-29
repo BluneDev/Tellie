@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Masque les étiquettes comme « TOP - », « NF - » ou « UK: » au début des titres de films et séries</string>
     <string name="set_b_self_signed">Accepter un certificat auto-signé</string>
     <string name="set_b_self_signed_expl">Seulement si l’adresse https de ce serveur est refusée. Son certificat n’est pas vérifié : quelqu’un sur votre réseau pourrait se faire passer pour lui</string>
+    <string name="set_h_remote_buttons">Touches de la télécommande</string>
+    <string name="set_b_btn_last_channel">Dernière chaîne</string>
+    <string name="set_b_btn_record">Enregistrer</string>
+    <string name="set_b_btn_expl">Ce que fait cette touche partout dans l\'app</string>
+    <string name="set_b_btn_remove">Retirer</string>
+    <string name="set_b_btn_add">Ajouter une touche</string>
+    <string name="set_b_btn_add_expl">Donner une action à une touche (Guide, Info, couleur, Enregistrer…)</string>
+    <string name="set_b_btn_press">Appuyez maintenant sur la touche de la télécommande… (Retour pour annuler)</string>
+    <string name="set_b_number_buttons">Les chiffres changent de chaîne</string>
+    <string name="set_b_number_buttons_expl">Tapez un numéro de chaîne, ex. 101, dans le guide ou en plein écran. Désactivé : les chiffres peuvent recevoir des actions ci-dessous</string>
 </resources>

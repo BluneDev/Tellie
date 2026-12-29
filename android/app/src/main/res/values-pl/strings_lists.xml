@@ -23,4 +23,14 @@
     <string name="set_b_vod_tidy_expl">Ukrywa oznaczenia takie jak „TOP -”, „NF -” czy „UK:” na początku tytułów filmów i seriali</string>
     <string name="set_b_self_signed">Akceptuj samopodpisany certyfikat</string>
     <string name="set_b_self_signed_expl">Tylko gdy adres https tego serwera jest odrzucany. Certyfikat nie jest sprawdzany, więc ktoś w Twojej sieci mógłby się pod niego podszyć</string>
+    <string name="set_h_remote_buttons">Przyciski pilota</string>
+    <string name="set_b_btn_last_channel">Poprzedni kanał</string>
+    <string name="set_b_btn_record">Nagraj</string>
+    <string name="set_b_btn_expl">Co ten przycisk robi w całej aplikacji</string>
+    <string name="set_b_btn_remove">Usuń</string>
+    <string name="set_b_btn_add">Dodaj przycisk</string>
+    <string name="set_b_btn_add_expl">Przypisz przyciskowi pilota (Przewodnik, Info, kolorowy, Nagraj…) własną akcję</string>
+    <string name="set_b_btn_press">Naciśnij teraz przycisk na pilocie… (Wstecz, aby anulować)</string>
+    <string name="set_b_number_buttons">Przyciski numeryczne zmieniają kanał</string>
+    <string name="set_b_number_buttons_expl">Wpisz numer kanału, np. 101, w przewodniku lub na pełnym ekranie. Wył.: przyciskom numerycznym można przypisać akcje poniżej</string>
 </resources>
