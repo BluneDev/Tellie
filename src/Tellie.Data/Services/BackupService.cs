@@ -104,10 +104,28 @@ public sealed class BackupService
         return file;
     }
 
-    /// <summary>This list's channels by the id used here, each with its address (without any "|Header=" ending).</summary>
-    private static async Task<Dictionary<string, string>> AddressesAsync(SqliteConnection c, long providerId) =>
-        (await c.QueryAsync<(string Id, string Url)>("SELECT remoteId, streamUrl FROM channel WHERE providerId=@providerId", new { providerId }))
-            .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Url.Split('|')[0]);
+    /// <summary>
+    /// This list's channels by the id used here, each with the id Android gives it: its address (without any "|Header=" ending), and
+    /// "address#in=category" for the same address listed again in another category.
+    /// </summary>
+    private static async Task<Dictionary<string, string>> AddressesAsync(SqliteConnection c, long providerId)
+    {
+        var rows = await c.QueryAsync<(string Id, string Url, string? Group)>("""
+            SELECT ch.remoteId, ch.streamUrl, cat.remoteId FROM channel ch LEFT JOIN category cat ON cat.id=ch.categoryId
+            WHERE ch.providerId=@providerId ORDER BY ch.id
+            """, new { providerId });
+        var first = new Dictionary<string, string?>(StringComparer.Ordinal); // address -> the category that has the plain one
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (id, url, group) in rows)
+        {
+            var address = url.Split('|')[0];
+            var named = id.IndexOf("#in=", StringComparison.Ordinal);
+            if (named >= 0) { ids[id] = address + id[named..]; continue; }
+            if (!first.TryGetValue(address, out var plain)) first[address] = plain = group;
+            ids[id] = plain == group ? address : $"{address}#in={(group == "Uncategorised" ? "" : group)}";
+        }
+        return ids;
+    }
 
     // Plain classes with setters: Dapper maps them whatever type SQLite infers for expression columns.
     private sealed class EpgRow { public string Url { get; set; } = ""; public string? Name { get; set; } public int Priority { get; set; } public int OffsetMinutes { get; set; } }

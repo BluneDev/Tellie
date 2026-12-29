@@ -21,6 +21,39 @@ public class M3uParserTests
         http://orphan.example/no-extinf.ts
         """;
 
+    private static string Entry(string group, string url, string? id = null) =>
+        $"#EXTINF:-1{(id == null ? "" : $" tvg-id=\"{id}\"")} group-title=\"{group}\",BBC One\n{url}\n";
+
+    [Fact]
+    public async Task A_channel_listed_in_two_categories_is_in_both()
+    {
+        const string url = "http://h/live/1.ts";
+        var r = await M3uParser.ParseAsync("#EXTM3U\n" + Entry("UK", url) + Entry("UK", url) + Entry("Favourites", url) + Entry("Favourites", url));
+        // The same pair twice is one channel; the first listing keeps the plain address, and so the person's favourites.
+        Assert.Equal(new[] { (url, "UK"), (url + "#in=Favourites", "Favourites") },
+            r.Channels.Select(c => (c.RemoteId, c.CategoryRemoteId!)).Distinct());
+        Assert.All(r.Channels, c => Assert.Equal(url, c.StreamUrl));
+    }
+
+    [Fact]
+    public async Task With_a_guide_id_the_ids_already_in_use_stay_as_they_were()
+    {
+        const string url = "http://h/live/1.ts";
+        var r = await M3uParser.ParseAsync("#EXTM3U\n" + Entry("A", url, "bbc1") + Entry("B", url, "bbc1") + Entry("C", url, "bbc1"));
+        Assert.Equal(new[] { "bbc1", url, url + "#in=C" }, r.Channels.Select(c => c.RemoteId));
+    }
+
+    [Fact]
+    public async Task A_list_of_sixty_thousand_channels_reads_in_seconds()
+    {
+        var text = new System.Text.StringBuilder("#EXTM3U\n");
+        for (var i = 0; i < 60_000; i++) text.Append($"#EXTINF:-1 tvg-id=\"c{i}.uk\" group-title=\"G{i % 200}\",Channel {i}\nhttp://h.example/live/{i}.ts\n");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var r = await M3uParser.ParseAsync(text.ToString());
+        Assert.Equal(60_000, r.Channels.Count);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"took {clock.Elapsed}");
+    }
+
     [Fact]
     public async Task Parses_channels_attributes_and_commas_inside_quotes()
     {

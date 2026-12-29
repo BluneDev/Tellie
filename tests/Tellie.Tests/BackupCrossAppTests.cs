@@ -25,6 +25,32 @@ public class BackupCrossAppTests
     }
 
     [Fact]
+    public async Task A_channel_listed_in_two_categories_has_Androids_id_in_both()
+    {
+        var f = new Fixture();
+        using var _ = f;
+        var id = await f.Providers.SaveAsync(new Provider { Name = "List", Type = ProviderType.M3u, Url = "http://h/list.m3u" });
+        var list = await Tellie.Core.Parsing.M3uParser.ParseAsync(
+            "#EXTM3U\n#EXTINF:-1 tvg-id=\"bbc1\" group-title=\"UK\",BBC One\nhttp://h/live/1.ts\n#EXTINF:-1 tvg-id=\"bbc1\" group-title=\"Mine\",BBC One\nhttp://h/live/1.ts\n");
+        var d = new CatalogueData { Kinds = { Kind.Live } };
+        d.Categories.AddRange(list.Categories);
+        d.Channels.AddRange(list.Channels);
+        await f.Cat.SaveCatalogueAsync(id, d);
+        await using (var c = await f.Db.OpenAsync())
+            await c.ExecuteAsync("INSERT INTO favourite(providerId,kind,itemId,addedAt,sortOrder) SELECT @id,0,id,id,id FROM channel WHERE providerId=@id", new { id });
+
+        var backup = new BackupService(f.Db, f.Providers, f.Settings);
+        var path = Path.Combine(Path.GetTempPath(), "tellie-x-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            await backup.SaveForAndroidAsync(path);
+            var got = SyncConverter.FromAndroidBackup(File.ReadAllText(path)).Playlists[0].Playlist;
+            Assert.Equal(new[] { "http://h/live/1.ts", "http://h/live/1.ts#in=Mine" }, got.Favourites.Select(x => x.RemoteId).Order(StringComparer.Ordinal));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public async Task A_file_for_Android_names_M3U_channels_by_their_address()
     {
         var (f, id) = await M3u();

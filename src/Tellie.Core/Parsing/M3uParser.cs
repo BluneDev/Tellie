@@ -30,6 +30,7 @@ public static class M3uParser
     {
         var res = new M3uResult();
         var cats = new Dictionary<(Kind, string), Category>();
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal); // channel id -> the group it was given out in
         string? header = null;
         Pending? p = null;
         string? line;
@@ -59,7 +60,7 @@ public static class M3uParser
             }
             if (line.StartsWith('#')) continue;
             if (p == null) continue; // a URL with no #EXTINF is ignored
-            Emit(res, cats, p, line);
+            Emit(res, cats, ids, p, line);
             p = null;
         }
         foreach (var show in res.Episodes.Keys.ToList())
@@ -117,7 +118,20 @@ public static class M3uParser
         return dot >= 0 && VideoFiles.Contains(file[(dot + 1)..]) ? Kind.Movie : Kind.Live;
     }
 
-    private static void Emit(M3uResult res, Dictionary<(Kind, string), Category> cats, Pending p, string url)
+    /// <summary>
+    /// A channel is known by its guide id, or by its address when that is missing or taken. An address listed again in another
+    /// category is a channel there too, under "address#in=category" (the Android app's id for it); the first keeps the plain one.
+    /// </summary>
+    private static string ChannelId(Dictionary<string, string> ids, Pending p, string url)
+    {
+        var group = A(p, "group-title") ?? "";
+        var id = A(p, "tvg-id") is { } guide && !ids.ContainsKey(guide) ? guide : url;
+        if (id == url && ids.TryGetValue(url, out var first) && first != group) id = $"{url}#in={group}";
+        ids.TryAdd(id, group);
+        return id;
+    }
+
+    private static void Emit(M3uResult res, Dictionary<(Kind, string), Category> cats, Dictionary<string, string> ids, Pending p, string url)
     {
         var kind = Classify(url);
         var numbered = kind == Kind.Live ? null : SeasonEpisode.Match(p.Name) is { Success: true } m ? m : null;
@@ -162,7 +176,7 @@ public static class M3uParser
                 if (cuType != null || A(p, "catchup-source") != null) cu = $"{cuType ?? "default"}|{A(p, "catchup-source") ?? ""}";
                 res.Channels.Add(new Channel
                 {
-                    RemoteId = A(p, "tvg-id") is { } id && !res.Channels.Any(c => c.RemoteId == id) ? id : url,
+                    RemoteId = ChannelId(ids, p, url),
                     Name = p.Name,
                     Logo = logo,
                     Number = num,
