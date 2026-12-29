@@ -176,6 +176,14 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand] private void GoLive() => Rewind(86_400); // further forward than anything kept: stops at live
     [RelayCommand] private async Task NextChannel() { if (IsLive) await _play.ZapAsync(+1); }
     [RelayCommand] private async Task PreviousChannel() { if (IsLive) await _play.ZapAsync(-1); }
+    /// <summary>Back in full screen swaps to the channel watched before, when that is switched on; false = Back leaves as usual.</summary>
+    public bool FlipOnBack()
+    {
+        if (!IsLive || !HasContent || !_settings.Current.BackGoesToLastChannel || !_play.HasLastChannel) return false;
+        _ = _play.LastChannelAsync();
+        return true;
+    }
+
     // The slider can leave any number; a turn or key press goes to the next step of five.
     [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(150, (Volume / 5 + 1) * 5); Flash($"Volume {Volume}%"); }
     [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, (Volume - 1) / 5 * 5); Flash($"Volume {Volume}%"); }

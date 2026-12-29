@@ -59,6 +59,12 @@ public sealed class AppSettings
     // Behaviour
     public bool LastChannelOnStart { get; set; } = true;
     public long? LastLiveChannelId { get; set; }
+    /// <summary>With <see cref="LastChannelOnStart"/>: open on the first favourite instead of the last channel.</summary>
+    public bool StartOnFirstFavourite { get; set; }
+    /// <summary>In full screen Live TV, Back swaps between the last two channels.</summary>
+    public bool BackGoesToLastChannel { get; set; }
+    /// <summary>Sound language for films and series (a code from <see cref="AudioLanguages"/>); null = the file's own.</summary>
+    public string? VodAudioLanguage { get; set; }
     public bool ConfirmExit { get; set; }
     public bool CheckForUpdates { get; set; } = true;
     public bool OkFullScreen { get; set; }

@@ -162,8 +162,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     private async Task RestoreLastAsync()
     {
         if (_parental.AppLocked) { _parental.AppLockChanged += RestoreOnceOpened; return; } // waits for the door to open
-        var s = _settings.Current;
-        if (!s.LastChannelOnStart || s.LastLiveChannelId is not long id) return;
+        if (await _play.StartChannelIdAsync() is not long id) return;
         var ch = await _index.ByIdAsync(id);
         if (ch == null || _play.Available == false) return;
         // Up and down zap through the category shown, and the player's heading names it: open on this channel's own category,

@@ -54,6 +54,9 @@ public sealed class CategoryChoice
     public bool Locked { get; set; }
 }
 
+/// <summary>What plays when the app opens.</summary>
+public enum StartPlay { LastChannel, FirstFavourite, Nothing }
+
 /// <summary>Every setting reads from and writes to the settings file straight away, so there is no Save button to forget.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -167,7 +170,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     public int ScoreboardOpacity { get => S.ScoreboardOpacity; set => Set(s => s.ScoreboardOpacity = value); }
     public int ScoreboardRefreshSeconds { get => S.ScoreboardRefreshSeconds; set => Set(s => s.ScoreboardRefreshSeconds = value); }
     public bool SportsTab { get => S.SportsTab; set => Set(s => s.SportsTab = value); }
-    public bool LastChannelOnStart { get => S.LastChannelOnStart; set => Set(s => s.LastChannelOnStart = value); }
+    public StartPlay PlayOnStart
+    {
+        get => !S.LastChannelOnStart ? StartPlay.Nothing : S.StartOnFirstFavourite ? StartPlay.FirstFavourite : StartPlay.LastChannel;
+        set => Set(s => { s.LastChannelOnStart = value != StartPlay.Nothing; s.StartOnFirstFavourite = value == StartPlay.FirstFavourite; });
+    }
+    public bool BackGoesToLastChannel { get => S.BackGoesToLastChannel; set => Set(s => s.BackGoesToLastChannel = value); }
+    public string VodAudioLanguage { get => S.VodAudioLanguage ?? ""; set => Set(s => s.VodAudioLanguage = value.Length == 0 ? null : value); }
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }
     public bool CheckForUpdates { get => S.CheckForUpdates; set => Set(s => s.CheckForUpdates = value); }
     public bool CloseToTray { get => S.CloseToTray; set => Set(s => s.CloseToTray = value); }

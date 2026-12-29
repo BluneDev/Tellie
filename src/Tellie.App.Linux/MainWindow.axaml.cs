@@ -552,6 +552,8 @@ public partial class MainWindow : Window
         _backDown = true;
         if (!repeat) return _heldBack = false;
         if (_heldBack) return true;
+        // A held Back must not swap channels over and over.
+        if (_vm.Mode == PlayerMode.Full && _settings.Current.BackGoesToLastChannel) return true;
         if (!_settings.Current.HoldBackFullScreen || _vm.Mode == PlayerMode.Full || _vm.Selected?.Key != "live"
             || _services.GetRequiredService<PlaybackService>().Current is not { Kind: PlaybackKind.Live }) return false;
         _vm.ShowFull();

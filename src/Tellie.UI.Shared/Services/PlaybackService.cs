@@ -108,6 +108,22 @@ public sealed class PlaybackService : ObservableObject, IDisposable
 
     // ---- Live ---------------------------------------------------------------------------------------------
 
+    private Channel? _liveNow, _liveBefore;
+
+    /// <summary>Whether a different live channel was watched before this one.</summary>
+    public bool HasLastChannel => _liveBefore != null;
+
+    public async Task<bool> LastChannelAsync() => _liveBefore is { } before && await PlayChannelAsync(before);
+
+    /// <summary>The channel to open on when the app starts, or null to open on none.</summary>
+    public async Task<long?> StartChannelIdAsync()
+    {
+        var s = _settings.Current;
+        if (!s.LastChannelOnStart) return null;
+        if (s.StartOnFirstFavourite && (await _user.GetFavouriteChannelsAsync()).FirstOrDefault() is { } first) return first.Id;
+        return s.LastLiveChannelId;
+    }
+
     public async Task<bool> PlayChannelAsync(Channel ch)
     {
         if (_parental.AppLocked) return false;
@@ -167,6 +183,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var s = _settings.Current;
         _pictureCame = false;
         SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, ChannelLogos.For(shown), shown, null, shown.ProviderId, shown.Id));
+        if (_liveNow?.Id != shown.Id) (_liveBefore, _liveNow) = (_liveNow, shown);
         Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s, automatic: 1000), s.HardwareDecoding)); // a channel starts after one second of buffer
         ApplyViewSettings();
         if (_alternates.Count > 1) _ = LearnSmoothnessAsync(source.Id, epoch);
@@ -372,7 +389,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         if (await TargetAsync(m.StreamUrl, provider, m.Name) is not { } target) return false;
         if (epoch != _epoch) return false;
         SetCurrent(new NowPlaying(PlaybackKind.Movie, m.Name, m.Year?.ToString(), m.Poster, null, null, m.ProviderId, m.Id));
-        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding));
+        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(s.VodAudioLanguage)));
         ApplyViewSettings();
         if (start > 0) _status.Info($"Resuming at {TimeSpan.FromMilliseconds(start):h\\:mm\\:ss}");
         return true;
@@ -394,7 +411,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var label = $"S{ep.Season:00}E{ep.Number:00}";
         SetCurrent(new NowPlaying(PlaybackKind.Episode, string.IsNullOrWhiteSpace(ep.Title) ? $"{series.Name} {label}" : ep.Title, $"{series.Name} · {label}",
             series.Poster, null, null, series.ProviderId, series.Id, ep.RemoteId, series, all));
-        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding));
+        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(s.VodAudioLanguage)));
         ApplyViewSettings();
         if (start > 0) _status.Info($"Resuming at {TimeSpan.FromMilliseconds(start):h\\:mm\\:ss}");
         return true;
@@ -411,7 +428,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         SetCurrent(new NowPlaying(PlaybackKind.Recording, title));
         _serverFile?.Dispose();
         _serverFile = new HeaderRelay(Tellie.Core.Dispatcharr.DispatcharrClient.NoRedirects, url, headers);
-        Engine.Play(new PlayRequest(_serverFile.Url.AbsoluteUri, false, null, 0, 1500, _settings.Current.HardwareDecoding));
+        Engine.Play(new PlayRequest(_serverFile.Url.AbsoluteUri, false, null, 0, 1500, _settings.Current.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(_settings.Current.VodAudioLanguage)));
         ApplyViewSettings();
     }
 

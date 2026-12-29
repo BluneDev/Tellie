@@ -371,7 +371,8 @@ public partial class SettingsView : UserControl, ITvPage
 
             case "live":
                 Heading("Playing");
-                Toggle("Last Channel on Start", "Play the last live channel in the guide when the app opens", vm.LastChannelOnStart, v => vm.LastChannelOnStart = v);
+                Choice("Play on Start", "What plays in the guide when the app opens", new[] { ("Last channel", StartPlay.LastChannel), ("First favourite", StartPlay.FirstFavourite), ("Nothing", StartPlay.Nothing) }, vm.PlayOnStart, v => vm.PlayOnStart = v);
+                Toggle("Back Goes to Last Channel", "In full screen Live TV, Backspace or a remote's Back swaps your last two channels. Esc leaves", vm.BackGoesToLastChannel, v => vm.BackGoesToLastChannel = v);
                 Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
                 Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
                 Toggle("Minimise on Pop-Out", "Opening the pop-out window minimises Tellie. Going back from it brings Tellie up again", vm.MinimiseOnPopOut, v => vm.MinimiseOnPopOut = v);
@@ -465,6 +466,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Subtitles");
                 Toggle("Show Subtitles", "Turn them on automatically when a stream has them", vm.SubtitlesOn, v => vm.SubtitlesOn = v);
                 Ask("Subtitle Language", "Preferred language code, for example eng", vm.SubtitleLanguage, v => vm.SubtitleLanguage = v);
+                Choice("Film and Series Audio", "Play this language when the film or episode has it", AudioLanguages.All.Select(l => (l.Name, l.Code)).Prepend(("The file's own", "")), vm.VodAudioLanguage, v => vm.VodAudioLanguage = v);
                 break;
 
             case "appearance":

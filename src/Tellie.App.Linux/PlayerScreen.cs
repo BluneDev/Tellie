@@ -301,6 +301,7 @@ public sealed partial class PlayerScreen : Panel
         {
             if (_volumeOpen) { CloseVolume(); _muteButton?.Focus(NavigationMethod.Directional); return true; }
             if (_shown && !_vm.IsPaused && _vm.HasContent) { HideControls(); return true; }
+            if (key != Key.Escape && _vm.FlipOnBack()) return true;
             _vm.CloseCommand.Execute(null);
             return true;
         }

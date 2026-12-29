@@ -12,7 +12,8 @@ public sealed record PlayRequest(
     long StartMs = 0,
     int NetworkCachingMs = 1500,
     bool HardwareDecoding = true,
-    bool KeepLiveConnectionAlive = true);
+    bool KeepLiveConnectionAlive = true,
+    string? AudioLanguage = null);
 
 public sealed record TrackInfo(int Id, string Name);
 
@@ -243,6 +244,7 @@ public sealed class PlayerService : IDisposable
     {
         media.AddOption($":network-caching={Math.Clamp(req.NetworkCachingMs, 300, 30000)}");
         media.AddOption(":http-reconnect");
+        if (!string.IsNullOrEmpty(req.AudioLanguage)) media.AddOption(":audio-language=" + req.AudioLanguage);
         if (!req.IsLive && req.StartMs > 1000) media.AddOption($":start-time={req.StartMs / 1000.0:0.###}".Replace(',', '.'));
         Player.EnableHardwareDecoding = req.HardwareDecoding;
         if (OutputWindow != IntPtr.Zero)

@@ -143,6 +143,7 @@ public partial class PlayerView : UserControl
         {
             if (_volumeOpen) { CloseVolume(); _muteButton?.Focus(); return true; }
             if (_shown && !_vm.IsPaused && _vm.HasContent) { Hide(); return true; }
+            if (key != Key.Escape && _vm.FlipOnBack()) return true;
             _vm.CloseCommand.Execute(null);
             return true;
         }

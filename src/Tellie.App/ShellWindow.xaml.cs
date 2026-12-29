@@ -562,6 +562,8 @@ public partial class ShellWindow : Window
         }
 
         if (key is Key.Escape or Key.Back or Key.BrowserBack && HeldBack(e.IsRepeat)) { e.Handled = true; return; }
+        // A held Back must not swap channels over and over.
+        if (e.IsRepeat && _vm.Mode == PlayerMode.Full && _settings.Current.BackGoesToLastChannel && key is Key.Back or Key.BrowserBack) { e.Handled = true; return; }
 
         if (_vm.Mode == PlayerMode.Full) { if (PlayerHost.HandleKey(key, mods)) e.Handled = true; return; }
 
