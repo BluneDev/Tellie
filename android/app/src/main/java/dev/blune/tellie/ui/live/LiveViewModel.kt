@@ -142,6 +142,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     // Keyed on the provider too: "fav" is the same key in every playlist.
     private val hideHeaders = c.settings.settings.map { it.hideHeaderChannels }.distinctUntilChanged()
 
+    /** A merged channel shows catch-up when any copy merged into it has it (days by its id). */
+    private val mergedArchive = c.db.channelDao().observeMergedArchive().map { l -> l.associate { it.categoryId!! to it.n } }.distinctUntilChanged()
+
     /** How the selected entry is sorted (Sort by); a channel moves only in a Manual one. */
     val selectedSort: StateFlow<SortBy> = combine(providerId, entry) { p, e -> p to e }
         .flatMapLatest { (p, e) -> if (e == null) flowOf(SortBy.PLAYLIST) else ChannelSort.observe(c.db, c.settings, p, e) }
@@ -151,8 +154,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .distinctUntilChangedBy { (p, e, by) -> Triple(p, e?.key, by) }
         .flatMapLatest { (p, e, by) ->
             if (e == null) flowOf(null to emptyList())
-            else combine(railRepo.channels(p, e), hideHeaders, strip) { list, hide, s ->
+            else combine(railRepo.channels(p, e), hideHeaders, strip, mergedArchive) { list, hide, s, days ->
                 e.key to ChannelSort.sorted(if (hide) list.filterNot { isHeaderChannel(it.name) } else list, by, s)
+                    .let { l -> if (days.isEmpty()) l else l.map { ch -> days[ch.id]?.let { ch.copy(archiveDays = it) } ?: ch } }
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyList())

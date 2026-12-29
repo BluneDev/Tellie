@@ -50,10 +50,10 @@ public sealed class UserDataRepository
     public async Task<List<Channel>> GetFavouriteChannelsAsync(long? providerId = null)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Channel>("""
+        return await MergedCatchUp.LendAsync(c, await c.QueryAsync<Channel>("""
             SELECT ch.* FROM favourite f JOIN channel ch ON ch.id=f.itemId JOIN provider p ON p.id=ch.providerId
             WHERE f.kind=0 AND p.enabled=1 AND ch.mergedInto IS NULL AND (@pid IS NULL OR ch.providerId=@pid) ORDER BY f.sortOrder, f.addedAt DESC
-            """, new { pid = providerId })).ToList();
+            """, new { pid = providerId }));
     }
 
     public async Task<List<Movie>> GetFavouriteMoviesAsync(long? providerId = null)
@@ -80,7 +80,7 @@ public sealed class UserDataRepository
     public async Task<List<Channel>> GetRecentChannelsAsync(int limit = 30)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Channel>("SELECT ch.* FROM recent_channel r JOIN channel ch ON ch.id=r.channelId ORDER BY r.watchedAt DESC LIMIT @limit", new { limit })).ToList();
+        return await MergedCatchUp.LendAsync(c, await c.QueryAsync<Channel>("SELECT ch.* FROM recent_channel r JOIN channel ch ON ch.id=r.channelId ORDER BY r.watchedAt DESC LIMIT @limit", new { limit }));
     }
 
     // ---------- history shared with another box ----------
@@ -272,7 +272,7 @@ public sealed class UserDataRepository
     public async Task<List<Channel>> GetGroupChannelsAsync(long groupId)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Channel>("SELECT ch.* FROM custom_group_channel g JOIN channel ch ON ch.id=g.channelId WHERE g.groupId=@groupId AND ch.mergedInto IS NULL ORDER BY g.sortOrder", new { groupId })).ToList();
+        return await MergedCatchUp.LendAsync(c, await c.QueryAsync<Channel>("SELECT ch.* FROM custom_group_channel g JOIN channel ch ON ch.id=g.channelId WHERE g.groupId=@groupId AND ch.mergedInto IS NULL ORDER BY g.sortOrder", new { groupId }));
     }
 
     public async Task<List<long>> GroupsContainingAsync(long channelId)

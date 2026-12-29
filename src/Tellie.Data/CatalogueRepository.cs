@@ -273,22 +273,33 @@ public sealed class CatalogueRepository
     public async Task<List<Channel>> GetChannelsAsync(long categoryId, bool includeHidden = false, CancellationToken ct = default)
     {
         await using var c = await _db.OpenAsync(ct);
-        return (await c.QueryAsync<Channel>(
+        return await MergedCatchUp.LendAsync(c, await c.QueryAsync<Channel>(
             "SELECT * FROM channel WHERE categoryId=@categoryId AND mergedInto IS NULL AND (@all=1 OR hidden=0) ORDER BY COALESCE(customNumber,number,2147483647), id",
-            new { categoryId, all = includeHidden ? 1 : 0 })).ToList();
+            new { categoryId, all = includeHidden ? 1 : 0 }));
     }
 
     public async Task<List<Channel>> GetAllChannelsAsync(long? providerId = null, CancellationToken ct = default)
     {
         await using var c = await _db.OpenAsync(ct);
-        return (await c.QueryAsync<Channel>(
-            "SELECT ch.* FROM channel ch JOIN provider p ON p.id=ch.providerId WHERE p.enabled=1 AND (@pid IS NULL OR ch.providerId=@pid)", new { pid = providerId })).ToList();
+        return await MergedCatchUp.LendAsync(c, await c.QueryAsync<Channel>(
+            "SELECT ch.* FROM channel ch JOIN provider p ON p.id=ch.providerId WHERE p.enabled=1 AND (@pid IS NULL OR ch.providerId=@pid)", new { pid = providerId }));
     }
 
     public async Task<Channel?> GetChannelAsync(long id)
     {
         await using var c = await _db.OpenAsync();
-        return await c.QuerySingleOrDefaultAsync<Channel>("SELECT * FROM channel WHERE id=@id", new { id });
+        var found = await c.QuerySingleOrDefaultAsync<Channel>("SELECT * FROM channel WHERE id=@id", new { id });
+        return found == null ? null : (await MergedCatchUp.LendAsync(c, new[] { found }))[0];
+    }
+
+    /// <summary>The channel whose catch-up [ch] plays: its own, or for a merged channel the copy with the longest archive.</summary>
+    public async Task<Channel> CatchUpSourceAsync(Channel ch)
+    {
+        await using var c = await _db.OpenAsync();
+        var own = await c.QuerySingleOrDefaultAsync<Channel>("SELECT * FROM channel WHERE id=@Id", new { ch.Id }); // as saved: nothing lent
+        if (own == null || own.HasCatchUp || !own.MergeHead) return own ?? ch;
+        return (await c.QueryAsync<Channel>("SELECT * FROM channel WHERE mergedInto=@Id ORDER BY COALESCE(archiveDays, 7) DESC, id", new { own.Id }))
+            .FirstOrDefault(m => m.HasCatchUp) ?? own;
     }
 
     /// <summary>Sources merged into a head channel, best quality first (the head plays first, then these as fallbacks).</summary>

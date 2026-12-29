@@ -184,6 +184,18 @@ abstract class ChannelDao {
     @Query("SELECT id, remoteId FROM channel WHERE providerId = :providerId") abstract suspend fun remoteIds(providerId: Long): List<RemoteRow>
 
     @Query("SELECT * FROM channel WHERE id = :id") abstract suspend fun get(id: Long): ChannelEntity?
+
+    /** A merged channel without catch-up of its own has that of the copy with the longest archive; others are their own. */
+    open suspend fun catchUpSource(ch: ChannelEntity): ChannelEntity {
+        val own = get(ch.id) ?: return ch // as saved: [ch] may carry days borrowed for the guide
+        if (own.archiveDays != null || !own.mergeHead) return own
+        return mergedInto(own.id).filter { it.archiveDays != null }.maxByOrNull { it.archiveDays!! } ?: own
+    }
+
+    /** Merged channels without catch-up of their own that a copy has, and that copy's days, by the merged channel's id. */
+    @Query("""SELECT m.mergedInto AS categoryId, max(m.archiveDays) AS n FROM channel m JOIN channel h ON h.id = m.mergedInto
+              WHERE h.archiveDays IS NULL AND m.archiveDays IS NOT NULL GROUP BY m.mergedInto""")
+    abstract fun observeMergedArchive(): Flow<List<CategoryCount>>
     @Query("SELECT * FROM channel WHERE id IN (:ids)") abstract suspend fun byIds(ids: List<Long>): List<ChannelEntity>
 
     /** Search: visible channels in visible (or no) categories, slim rows. */

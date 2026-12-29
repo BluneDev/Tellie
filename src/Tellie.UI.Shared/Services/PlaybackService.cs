@@ -322,9 +322,10 @@ public sealed class PlaybackService : ObservableObject, IDisposable
             if (!_parental.RequestUnlock($"\"{ch.DisplayName}\" is locked.")) return false;
         }
         else if (!AllowProgramme(ch, p)) return false;
-        var provider = await _providers.GetAsync(ch.ProviderId);
+        var source = await _cat.CatchUpSourceAsync(ch); // a merged channel's catch-up may be a copy's
+        var provider = await _providers.GetAsync(source.ProviderId);
         if (provider == null) return false;
-        var template = CatchUp.Build(provider, ch, p.StartTime, p.StopTime, now);
+        var template = CatchUp.Build(provider, source, p.StartTime, p.StopTime, now);
         if (template == null) { _status.Error("Catch-up is not set up for this channel."); return false; }
         if (!ConnectionOk(provider, ch.Id)) return false;
         var s = _settings.Current;
@@ -339,8 +340,9 @@ public sealed class PlaybackService : ObservableObject, IDisposable
     /// <summary>The address of a catch-up programme with login tokens, for recording it.</summary>
     public async Task<string?> CatchUpTemplateAsync(Channel ch, Programme p)
     {
-        var provider = await _providers.GetAsync(ch.ProviderId);
-        return provider == null ? null : CatchUp.Build(provider, ch, p.StartTime, p.StopTime, DateTimeOffset.UtcNow);
+        var source = await _cat.CatchUpSourceAsync(ch);
+        var provider = await _providers.GetAsync(source.ProviderId);
+        return provider == null ? null : CatchUp.Build(provider, source, p.StartTime, p.StopTime, DateTimeOffset.UtcNow);
     }
 
     // ---- Movies and series ----------------------------------------------------------------------------------

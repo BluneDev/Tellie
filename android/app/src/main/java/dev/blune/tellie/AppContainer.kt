@@ -178,7 +178,8 @@ class AppContainer(context: Context) {
      *  marked xc) asks in the server's time zone (the TV's when it doesn't say), on the panel's own clock. Its archive is indexed by its
      *  own guide, so when that guide needs an offset (-60: an hour ahead, a UK provider 7 Dec), the programme is asked for at its time
      *  on that guide; otherwise catch-up played the hour before. */
-    suspend fun catchUpLinks(prov: ProviderEntity, ch: dev.blune.tellie.data.db.ChannelEntity, start: Long, stop: Long): List<String> {
+    suspend fun catchUpLinks(prov: ProviderEntity, channel: dev.blune.tellie.data.db.ChannelEntity, start: Long, stop: Long): List<String> {
+        val ch = db.channelDao().catchUpSource(channel) // a merged channel's catch-up may be a copy's
         if (prov.type == dev.blune.tellie.data.db.ProviderType.M3U) {
             val own = prov.catchUpOffsetMinutes * 60_000L
             dev.blune.tellie.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, start + own, stop + own, System.currentTimeMillis())?.let { return listOf(it) }

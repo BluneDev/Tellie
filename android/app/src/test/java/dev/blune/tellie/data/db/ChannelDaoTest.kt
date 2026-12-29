@@ -33,6 +33,21 @@ class ChannelDaoTest {
     }
 
     @Test
+    fun aMergedChannelHasTheCatchUpOfItsCopies() = runTest {
+        val p = db.insertTestProvider()
+        fun ch(id: String, days: Int?, into: Long? = null, head: Boolean = false) = ChannelEntity(providerId = p, categoryId = null, remoteId = id, name = id,
+            logo = null, number = null, tvgId = null, streamUrl = "http://x/$id", archiveDays = days, mergedInto = into, mergeHead = head)
+        db.channelDao().upsert(listOf(ch("head", null, head = true)))
+        val head = db.channelDao().byProvider(p).single()
+        db.channelDao().upsert(listOf(ch("short", 2, head.id), ch("long", 5, head.id), ch("none", null, head.id)))
+        val copies = db.channelDao().byProvider(p).associateBy { it.remoteId }
+
+        assertEquals(listOf(head.id to 5), db.channelDao().observeMergedArchive().first().map { it.categoryId to it.n })
+        assertEquals("long", db.channelDao().catchUpSource(head.copy(archiveDays = 5)).remoteId) // as shown in the guide, days borrowed
+        assertEquals("short", db.channelDao().catchUpSource(copies.getValue("short")).remoteId) // its own, when it has one
+    }
+
+    @Test
     fun observeByCategoryOrdersByEffectiveNumberAndExcludesHidden() = runTest {
         val p = db.insertTestProvider()
         db.categoryDao().upsert(listOf(CategoryEntity(providerId = p, kind = Kind.LIVE, remoteId = "1", name = "News", sortOrder = 0)))
