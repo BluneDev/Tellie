@@ -27,7 +27,7 @@ Free and open source, with no ads, accounts or tracking.</p>
 
 <p align="center"><strong>On your TV:</strong> install Downloader from the Play Store and enter code <code>2914122</code></p>
 
-<p align="center"><img src="screenshots/bento-androidtv.png" alt="Tellie on Android TV, Google TV, Windows, Linux and Android phones: the 7-day guide, SportsHub, film pages, Multi-Watch and the sources it plays" width="100%"></p>
+<p align="center"><img src="screenshots/bento-androidtv.png" alt="Tellie, a free IPTV player with no ads: the TV guide, films and series, recording and sport, on Android TV, Google TV, Windows, Linux and Android phones. Downloader code 2914122. No channels or content included" width="100%"></p>
 
 > **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 > or M3U) from a source you are entitled to use. It is a personal-use project.
