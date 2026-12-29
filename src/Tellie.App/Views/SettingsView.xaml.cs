@@ -714,6 +714,7 @@ public partial class SettingsView : UserControl, ITvPage
         }
 
         Heading("More Options");
+        Toggle("Accept a Self-Signed Certificate", "Only if this server's https address is refused. Its certificate is not checked, so someone on your network could pose as it", f.AllowSelfSigned, v => f.AllowSelfSigned = v);
         Label("Player identity (User-Agent), if your provider needs one");
         Field(f.UserAgent, "agent", v => f.UserAgent = v);
         if (!f.IsMediaServer)

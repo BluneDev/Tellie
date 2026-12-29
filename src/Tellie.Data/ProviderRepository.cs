@@ -45,7 +45,15 @@ public sealed class ProviderRepository
     {
         await using var c = await _db.OpenAsync(ct);
         var p = await c.QuerySingleOrDefaultAsync<Provider>("SELECT * FROM provider WHERE id=@id", new { id });
+        await TrustAsync(c);
         return p == null ? null : Unprotect(p);
+    }
+
+    /// <summary>The hosts whose own certificates are accepted: those of the playlists that say so.</summary>
+    private async Task TrustAsync(System.Data.IDbConnection c)
+    {
+        var allowed = (await c.QueryAsync<Provider>("SELECT * FROM provider WHERE allowSelfSigned=1")).Select(Unprotect);
+        Tellie.Core.Net.CertificateTrust.Set(_db, allowed.SelectMany(p => p.EpgUrls.Split('\n').Append(p.Url)));
     }
 
     public async Task<long> SaveAsync(Provider p, CancellationToken ct = default)
@@ -57,13 +65,13 @@ public sealed class ProviderRepository
             Username = p.Username == null ? null : _protector.Protect(p.Username),
             Password = p.Password == null ? null : _protector.Protect(p.Password),
             p.UserAgent, StreamFormat = (int)p.StreamFormat, p.EpgUrls, p.LastSync, p.NameStrip, p.CategoryStrip,
-            p.MaxConnections, p.ContentOff, p.Enabled, p.MergeOn, p.CatchUpOffsetMinutes, p.HideNewCategories,
+            p.MaxConnections, p.ContentOff, p.Enabled, p.MergeOn, p.CatchUpOffsetMinutes, p.HideNewCategories, p.AllowSelfSigned,
         };
         if (p.Id == 0)
         {
             p.Id = await c.ExecuteScalarAsync<long>("""
-                INSERT INTO provider(name,type,url,username,password,userAgent,streamFormat,epgUrls,lastSync,nameStrip,categoryStrip,maxConnections,contentOff,enabled,mergeOn,catchUpOffsetMinutes,hideNewCategories,position)
-                VALUES(@Name,@Type,@Url,@Username,@Password,@UserAgent,@StreamFormat,@EpgUrls,@LastSync,@NameStrip,@CategoryStrip,@MaxConnections,@ContentOff,@Enabled,@MergeOn,@CatchUpOffsetMinutes,@HideNewCategories,(SELECT COALESCE(MAX(position),0)+1 FROM provider));
+                INSERT INTO provider(name,type,url,username,password,userAgent,streamFormat,epgUrls,lastSync,nameStrip,categoryStrip,maxConnections,contentOff,enabled,mergeOn,catchUpOffsetMinutes,hideNewCategories,allowSelfSigned,position)
+                VALUES(@Name,@Type,@Url,@Username,@Password,@UserAgent,@StreamFormat,@EpgUrls,@LastSync,@NameStrip,@CategoryStrip,@MaxConnections,@ContentOff,@Enabled,@MergeOn,@CatchUpOffsetMinutes,@HideNewCategories,@AllowSelfSigned,(SELECT COALESCE(MAX(position),0)+1 FROM provider));
                 SELECT last_insert_rowid();
                 """, args);
         }
@@ -73,10 +81,11 @@ public sealed class ProviderRepository
                 UPDATE provider SET name=@Name,type=@Type,url=@Url,username=@Username,password=@Password,userAgent=@UserAgent,
                   streamFormat=@StreamFormat,epgUrls=@EpgUrls,lastSync=@LastSync,nameStrip=@NameStrip,categoryStrip=@CategoryStrip,
                   maxConnections=@MaxConnections,contentOff=@ContentOff,enabled=@Enabled,mergeOn=@MergeOn,catchUpOffsetMinutes=@CatchUpOffsetMinutes,
-                  hideNewCategories=@HideNewCategories
+                  hideNewCategories=@HideNewCategories,allowSelfSigned=@AllowSelfSigned
                 WHERE id=@Id
                 """, args);
         }
+        await TrustAsync(c);
         return p.Id;
     }
 
@@ -85,6 +94,7 @@ public sealed class ProviderRepository
         await using var c = await _db.OpenAsync(ct);
         await c.ExecuteAsync("DELETE FROM provider WHERE id=@id", new { id });
         await c.ExecuteAsync("DELETE FROM search_fts WHERE providerId=@id", new { id });
+        await TrustAsync(c);
     }
 
     public async Task SetMaxConnectionsAsync(long id, int? max)

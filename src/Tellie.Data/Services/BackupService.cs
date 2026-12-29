@@ -31,7 +31,7 @@ public sealed class BackupService
             var b = new BPlaylist
             {
                 Name = p.Name, Type = p.Type.ToString(), UserAgent = p.UserAgent, StreamFormat = p.StreamFormat.ToString(),
-                NameStrip = p.NameStrip, CategoryStrip = p.CategoryStrip, ContentOff = p.ContentOff, Enabled = p.Enabled, MergeOn = p.MergeOn,
+                NameStrip = p.NameStrip, CategoryStrip = p.CategoryStrip, ContentOff = p.ContentOff, Enabled = p.Enabled, MergeOn = p.MergeOn, AllowSelfSigned = p.AllowSelfSigned,
                 CatchUpOffsetMinutes = p.CatchUpOffsetMinutes, HideNewCategories = p.HideNewCategories,
                 // Xtream: the server address only. M3U: the address with username=/password= replaced by tokens.
                 Url = p.Type == ProviderType.Xtream ? Tellie.Core.Xtream.XtreamClient.NormaliseBase(p.Url) : UrlLogin.Strip(p.Url),
@@ -162,7 +162,7 @@ public sealed class BackupService
         {
             Name = b.Name, Type = type, Url = url, Username = type is not (ProviderType.M3u or ProviderType.Dispatcharr) ? username : null, Password = type is ProviderType.Xtream or ProviderType.Jellyfin or ProviderType.Emby or ProviderType.Dispatcharr ? password : null,
             UserAgent = b.UserAgent, StreamFormat = Enum.TryParse<StreamFormat>(b.StreamFormat, out var f) ? f : StreamFormat.Ts,
-            NameStrip = b.NameStrip, CategoryStrip = b.CategoryStrip, ContentOff = b.ContentOff, Enabled = b.Enabled, MergeOn = b.MergeOn,
+            NameStrip = b.NameStrip, CategoryStrip = b.CategoryStrip, ContentOff = b.ContentOff, Enabled = b.Enabled, MergeOn = b.MergeOn, AllowSelfSigned = b.AllowSelfSigned,
             CatchUpOffsetMinutes = b.CatchUpOffsetMinutes, HideNewCategories = b.HideNewCategories, EpgUrls = string.Join('\n', b.EpgSources.Select(e => UrlLogin.Fill(e.Url, username ?? "", password ?? ""))),
         };
         return await _providers.SaveAsync(p, ct);

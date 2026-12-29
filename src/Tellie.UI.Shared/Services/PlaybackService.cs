@@ -184,7 +184,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         _pictureCame = false;
         SetCurrent(new NowPlaying(PlaybackKind.Live, shown.DisplayName, null, ChannelLogos.For(shown), shown, null, shown.ProviderId, shown.Id));
         if (_liveNow?.Id != shown.Id) (_liveBefore, _liveNow) = (_liveNow, shown);
-        Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s, automatic: 1000), s.HardwareDecoding)); // a channel starts after one second of buffer
+        Engine.Play(new PlayRequest(target.Url, true, target.UserAgent, 0, NetworkCaching(s, automatic: 1000), s.HardwareDecoding, AllowSelfSigned: provider.AllowSelfSigned)); // a channel starts after one second of buffer
         ApplyViewSettings();
         if (_alternates.Count > 1) _ = LearnSmoothnessAsync(source.Id, epoch);
         _ = WatchPictureAsync(source, shown, epoch);
@@ -359,7 +359,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var epoch = ++_epoch;
         _alternates = new();
         SetCurrent(new NowPlaying(PlaybackKind.CatchUp, p.Title, $"{ch.DisplayName} · {p.StartTime.LocalDateTime:ddd d MMM HH:mm}", ChannelLogos.For(ch), ch, p, ch.ProviderId, ch.Id));
-        Engine.Play(new PlayRequest(UrlTokens.Resolve(template, provider), false, provider.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding));
+        Engine.Play(new PlayRequest(UrlTokens.Resolve(template, provider), false, provider.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding, AllowSelfSigned: provider.AllowSelfSigned));
         ApplyViewSettings();
         return epoch == _epoch;
     }

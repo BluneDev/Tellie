@@ -191,5 +191,7 @@ public sealed class Database
         "ALTER TABLE recording ADD COLUMN serverId INTEGER; ALTER TABLE recording_rule ADD COLUMN server INTEGER NOT NULL DEFAULT 0;",
         // 10: a playlist whose new categories arrive switched off
         "ALTER TABLE provider ADD COLUMN hideNewCategories INTEGER NOT NULL DEFAULT 0;",
+        // 11: a playlist whose server's own certificate is accepted
+        "ALTER TABLE provider ADD COLUMN allowSelfSigned INTEGER NOT NULL DEFAULT 0;",
     };
 }

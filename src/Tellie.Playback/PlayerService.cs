@@ -13,7 +13,8 @@ public sealed record PlayRequest(
     int NetworkCachingMs = 1500,
     bool HardwareDecoding = true,
     bool KeepLiveConnectionAlive = true,
-    string? AudioLanguage = null);
+    string? AudioLanguage = null,
+    bool AllowSelfSigned = false);
 
 public sealed record TrackInfo(int Id, string Name);
 
@@ -105,6 +106,7 @@ public sealed class PlayerService : IDisposable
             // The name the desktop's sound mixer shows. The second part is what LibVLC calls itself to a server anyway.
             if (OperatingSystem.IsLinux()) { var v = _vlc.Version.Split(' ')[0]; _vlc.SetUserAgent("Tellie", $"VLC/{v} LibVLC/{v}"); }
             _vlc.Log += OnEngineLog;
+            AnswerCertificateQuestions(_vlc);
             Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };
             Player.Playing += (_, _) => Heard(() => Set(PlayerState.Playing));
             Player.Paused += (_, _) => Heard(() => Set(PlayerState.Paused));
@@ -164,6 +166,21 @@ public sealed class PlayerService : IDisposable
         LastError = "This stream could not be played.";
         Set(PlayerState.Error);
     }
+
+    /// <summary>
+    /// LibVLC asks before it goes on with a certificate nobody signed: first "View certificate", then "Accept 24 hours". Both
+    /// are the first answer. It is given only for a playlist that allows it; anything else LibVLC asks is turned down.
+    /// </summary>
+    private void AnswerCertificateQuestions(LibVLC vlc) => vlc.SetDialogHandlers(
+        (_, _) => Task.CompletedTask,
+        (dialog, _, _, _, _, _) => { dialog.Dismiss(); return Task.CompletedTask; },
+        (dialog, _, _, _, _, _, _, _) =>
+        {
+            if (_current?.AllowSelfSigned == true) dialog.PostAction(1); else dialog.Dismiss();
+            return Task.CompletedTask;
+        },
+        (_, _, _, _, _, _, _) => Task.CompletedTask,
+        (_, _, _) => Task.CompletedTask);
 
     public void Play(PlayRequest request)
     {
@@ -229,7 +246,7 @@ public sealed class PlayerService : IDisposable
         if (UsesReconnectingInput(req))
         {
             var uri = new Uri(req.Url);
-            _liveStream = new LoopbackRelay(new ReconnectingStream(ct => OpenHttpAsync(uri, req.UserAgent, ct), log: _log));
+            _liveStream = new LoopbackRelay(new ReconnectingStream(ct => OpenHttpAsync(uri, req.UserAgent, req.AllowSelfSigned, ct), log: _log));
             media = new Media(_vlc, _liveStream.Url);
         }
         else
@@ -264,11 +281,21 @@ public sealed class PlayerService : IDisposable
     }
 
     // No draining: leaving a channel must close its connection at once, not after reading more of it.
-    private static readonly HttpClient LiveHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2), AutomaticDecompression = System.Net.DecompressionMethods.None, MaxResponseDrainSize = 0 }) { Timeout = Timeout.InfiniteTimeSpan };
+    private static readonly HttpClient LiveHttp = new(LiveHandler()) { Timeout = Timeout.InfiniteTimeSpan };
+    // For a playlist that allows it: a stream often moves to another server by address, so this one accepts whatever it lands on.
+    private static readonly HttpClient LiveHttpAnyCertificate = new(AnyCertificate(LiveHandler())) { Timeout = Timeout.InfiniteTimeSpan };
 
-    private static async Task<Stream> OpenHttpAsync(Uri uri, string? userAgent, CancellationToken ct)
+    private static SocketsHttpHandler LiveHandler() => new() { PooledConnectionLifetime = TimeSpan.FromMinutes(2), AutomaticDecompression = System.Net.DecompressionMethods.None, MaxResponseDrainSize = 0 };
+
+    private static SocketsHttpHandler AnyCertificate(SocketsHttpHandler handler)
     {
-        var (resp, _) = await Redirects.SendAsync(LiveHttp, uri, address =>
+        handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, _) => certificate != null;
+        return handler;
+    }
+
+    private static async Task<Stream> OpenHttpAsync(Uri uri, string? userAgent, bool allowSelfSigned, CancellationToken ct)
+    {
+        var (resp, _) = await Redirects.SendAsync(allowSelfSigned ? LiveHttpAnyCertificate : LiveHttp, uri, address =>
         {
             var req = new HttpRequestMessage(HttpMethod.Get, address);
             req.Headers.TryAddWithoutValidation("User-Agent", string.IsNullOrWhiteSpace(userAgent) ? "VLC/3.0.20 LibVLC/3.0.20" : userAgent);

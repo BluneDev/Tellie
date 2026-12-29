@@ -48,6 +48,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
 
     // Add / edit form
     [ObservableProperty] private bool _formOpen;
+    [ObservableProperty] private bool _allowSelfSigned;
     [ObservableProperty] private long _editingId;
     [ObservableProperty] private string _name = "";
     /// <summary>What the form is for. The form shows only the fields that type needs.</summary>
@@ -92,6 +93,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     {
         EditingId = 0; Name = ""; SourceType = ProviderType.Xtream; Url = ""; Username = ""; Password = ""; UserAgent = ""; Hls = false;
         Serial = DeviceId = DeviceId2 = Model = "";
+        AllowSelfSigned = false;
         ExtraGuides = ""; LoadLive = LoadMovies = LoadSeries = true; CatchUpOffset = 0; FormError = ""; FormOpen = true;
     }
 
@@ -111,6 +113,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         else if (p.Type is ProviderType.Jellyfin or ProviderType.Emby) { Username = ""; Password = ""; }
         UserAgent = p.UserAgent ?? ""; Hls = p.StreamFormat == StreamFormat.Hls; ExtraGuides = p.EpgUrls;
         LoadLive = p.Loads(Kind.Live); LoadMovies = p.Loads(Kind.Movie); LoadSeries = p.Loads(Kind.Series); CatchUpOffset = p.CatchUpOffsetMinutes;
+        AllowSelfSigned = p.AllowSelfSigned;
         FormError = ""; FormOpen = true;
     }
 
@@ -183,6 +186,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         p.UserAgent = string.IsNullOrWhiteSpace(UserAgent) ? null : UserAgent.Trim();
         p.StreamFormat = IsXtream && Hls ? StreamFormat.Hls : StreamFormat.Ts;
         p.EpgUrls = ExtraGuides.Trim(); p.ContentOff = string.Join(",", off); p.CatchUpOffsetMinutes = CatchUpOffset;
+        p.AllowSelfSigned = AllowSelfSigned;
         var firstSource = existing == null && Items.Count == 0;
         var id = await _repo.SaveAsync(p);
         FormOpen = false;

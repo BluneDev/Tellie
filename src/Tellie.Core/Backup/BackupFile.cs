@@ -64,6 +64,7 @@ public sealed class BPlaylist
     public string ContentOff { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public bool MergeOn { get; set; } = true;
+    public bool AllowSelfSigned { get; set; }
     public bool HideNewCategories { get; set; }
     /// <summary>The login, only in a backup made with Include Logins; <see cref="Url"/> keeps its place-holders all the same.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Username { get; set; }

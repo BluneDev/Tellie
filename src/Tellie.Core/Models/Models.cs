@@ -39,6 +39,8 @@ public sealed class Provider
     public string ContentOff { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public bool MergeOn { get; set; } = true;
+    /// <summary>Accept this playlist's server even when nobody signed its certificate.</summary>
+    public bool AllowSelfSigned { get; set; }
     /// <summary>Categories the provider adds from now on arrive switched off.</summary>
     public bool HideNewCategories { get; set; }
     public int CatchUpOffsetMinutes { get; set; }

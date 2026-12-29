@@ -29,7 +29,7 @@ public static class LinuxServices
         s.AddSingleton(_ =>
         {
             var handler = new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5), ConnectTimeout = TimeSpan.FromSeconds(20) };
-            var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) };
+            var http = new HttpClient(Tellie.Core.Net.CertificateTrust.Apply(handler)) { Timeout = TimeSpan.FromMinutes(5) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (X11; Linux x86_64) Tellie/1.0");
             return http;
         });
