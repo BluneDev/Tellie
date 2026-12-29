@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Kanali i fundit</string>
     <string name="set_b_play_favourite">I preferuari i parë</string>
     <string name="set_b_play_nothing">Asgjë</string>
+    <string name="set_b_vod_tidy">Hiq parashtesat e titujve</string>
+    <string name="set_b_vod_tidy_expl">Fsheh etiketa si “TOP -”, “NF -” ose “UK:” në fillim të titujve të filmave dhe serialeve</string>
 </resources>

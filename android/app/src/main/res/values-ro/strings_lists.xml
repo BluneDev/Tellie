@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Ultimul canal</string>
     <string name="set_b_play_favourite">Primul favorit</string>
     <string name="set_b_play_nothing">Nimic</string>
+    <string name="set_b_vod_tidy">Elimină prefixele din titluri</string>
+    <string name="set_b_vod_tidy_expl">Ascunde etichete precum „TOP -”, „NF -” sau „UK:” de la începutul titlurilor de filme și seriale</string>
 </resources>

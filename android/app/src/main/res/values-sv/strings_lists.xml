@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Senaste kanalen</string>
     <string name="set_b_play_favourite">Första favoriten</string>
     <string name="set_b_play_nothing">Ingenting</string>
+    <string name="set_b_vod_tidy">Ta bort titelprefix</string>
+    <string name="set_b_vod_tidy_expl">Döljer taggar som ”TOP -”, ”NF -” eller ”UK:” i början av film- och serietitlar</string>
 </resources>

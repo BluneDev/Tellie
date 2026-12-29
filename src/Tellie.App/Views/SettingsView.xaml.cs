@@ -401,6 +401,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Browsing");
                 Choice("Sort By", "The order of posters", All<VodSort>().Select(o => (VodView.SortName(o.Item2), o.Item2)), vm.VodSort, v => vm.VodSort = v);
                 Choice("Poster Size", "Smaller posters show more at once", All<PosterSize>().Select(o => (o.Item1, o.Item2)), vm.PosterSize, v => vm.PosterSize = v);
+                Toggle("Remove Title Prefixes", "Hide tags such as \"TOP -\", \"NF -\" or \"UK:\" at the start of titles", vm.RemoveTitlePrefixes, v => vm.RemoveTitlePrefixes = v);
                 Heading("Watching");
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
                 Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);

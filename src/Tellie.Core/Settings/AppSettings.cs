@@ -142,6 +142,8 @@ public sealed class AppSettings
     /// <summary>Merged channels' sources seen to run at about 50 frames a second, learned while watching.</summary>
     public List<long> SmoothSources { get; set; } = new();
     public bool RemoveNameSymbols { get; set; }
+    /// <summary>Hide tags such as "TOP -" or "UK:" at the start of film and series titles.</summary>
+    public bool RemoveTitlePrefixes { get; set; }
     /// <summary>Show channel names written all in capitals in ordinary case.</summary>
     public bool CapitaliseNames { get; set; }
     public bool HideHeaderChannels { get; set; }
@@ -273,6 +275,7 @@ public sealed class SettingsStore
         _path = path;
         Load();
         Channels.NameCase.On = Current.CapitaliseNames;
+        Channels.VodTitles.Tidy = Current.RemoveTitlePrefixes;
     }
 
     private void Load()
@@ -303,6 +306,7 @@ public sealed class SettingsStore
             File.Move(tmp, _path, overwrite: true);
         }
         Channels.NameCase.On = Current.CapitaliseNames;
+        Channels.VodTitles.Tidy = Current.RemoveTitlePrefixes;
         Changed?.Invoke(Current);
     }
 }

@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Dernière chaîne</string>
     <string name="set_b_play_favourite">Premier favori</string>
     <string name="set_b_play_nothing">Rien</string>
+    <string name="set_b_vod_tidy">Retirer les préfixes des titres</string>
+    <string name="set_b_vod_tidy_expl">Masque les étiquettes comme « TOP - », « NF - » ou « UK: » au début des titres de films et séries</string>
 </resources>

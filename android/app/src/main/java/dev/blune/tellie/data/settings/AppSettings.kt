@@ -455,6 +455,8 @@ data class AppSettings(
     val subtitleBackground: Boolean = true,
     /** Sound language for films and series; null = the file's own. */
     val vodAudioLanguage: String? = null,
+    /** Hide tags such as "TOP -" or "UK:" at the start of film and series titles. */
+    val removeTitlePrefixes: Boolean = false,
 ) {
     /** The per-theme appearance: colour, mode, guide rows, header size, preview fade. */
     fun look() = listOf(themeColour.name, themeDark, guideRows, headerSize.name, previewFade).joinToString(";")

@@ -94,9 +94,9 @@ public sealed partial class SearchViewModel : ObservableObject
                 if (h.Kind == Kind.Live && chans.TryGetValue(h.ItemId, out var c))
                     list.Add(new SearchResult { Group = "Channels", Title = c.DisplayName, Detail = From(c.DisplayNumber is int num ? "Channel " + num : "", c.ProviderId), Logo = ChannelLogos.For(c), Badge = "LIVE", Target = c });
                 else if (h.Kind == Kind.Movie && await _cat.GetMovieAsync(h.ItemId) is { } m)
-                    list.Add(new SearchResult { Group = "Movies", Title = m.Name, Detail = From(TitleYear.Resolve(m.Year, m.Name)?.ToString() ?? "", m.ProviderId), Logo = m.Poster, Badge = "MOVIE", Target = m });
+                    list.Add(new SearchResult { Group = "Movies", Title = Tellie.Core.Channels.VodTitles.Shown(m.Name), Detail = From(TitleYear.Resolve(m.Year, m.Name)?.ToString() ?? "", m.ProviderId), Logo = m.Poster, Badge = "MOVIE", Target = m });
                 else if (h.Kind == Kind.Series && await _cat.GetSeriesByIdAsync(h.ItemId) is { } s)
-                    list.Add(new SearchResult { Group = "Series", Title = s.Name, Detail = From(TitleYear.Resolve(s.Year, s.Name)?.ToString() ?? "", s.ProviderId), Logo = s.Poster, Badge = "SERIES", Target = s });
+                    list.Add(new SearchResult { Group = "Series", Title = Tellie.Core.Channels.VodTitles.Shown(s.Name), Detail = From(TitleYear.Resolve(s.Year, s.Name)?.ToString() ?? "", s.ProviderId), Logo = s.Poster, Badge = "SERIES", Target = s });
             }
             if (IncludeGuide)
             {

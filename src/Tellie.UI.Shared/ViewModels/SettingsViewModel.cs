@@ -175,6 +175,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         get => !S.LastChannelOnStart ? StartPlay.Nothing : S.StartOnFirstFavourite ? StartPlay.FirstFavourite : StartPlay.LastChannel;
         set => Set(s => { s.LastChannelOnStart = value != StartPlay.Nothing; s.StartOnFirstFavourite = value == StartPlay.FirstFavourite; });
     }
+    public bool RemoveTitlePrefixes { get => S.RemoveTitlePrefixes; set => Set(s => s.RemoveTitlePrefixes = value); }
     public bool BackGoesToLastChannel { get => S.BackGoesToLastChannel; set => Set(s => s.BackGoesToLastChannel = value); }
     public string VodAudioLanguage { get => S.VodAudioLanguage ?? ""; set => Set(s => s.VodAudioLanguage = value.Length == 0 ? null : value); }
     public bool ConfirmExit { get => S.ConfirmExit; set => Set(s => s.ConfirmExit = value); }

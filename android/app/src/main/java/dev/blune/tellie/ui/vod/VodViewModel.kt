@@ -62,8 +62,8 @@ data class VodDetail(
     val durationSecs: Int?, val episodes: List<Episode> = emptyList(), val height: Int? = null,
 )
 
-fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, titleYear(year, name), rating, categoryId, streamUrl, providerId)
-fun SeriesEntity.item() = VodItem(id, Kind.SERIES, remoteId, name, poster, titleYear(year, name), rating, categoryId, null, providerId)
+fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, dev.blune.tellie.data.catalogue.VodTitles.shown(name), poster, titleYear(year, name), rating, categoryId, streamUrl, providerId)
+fun SeriesEntity.item() = VodItem(id, Kind.SERIES, remoteId, dev.blune.tellie.data.catalogue.VodTitles.shown(name), poster, titleYear(year, name), rating, categoryId, null, providerId)
 
 /** In-category matches: null for a blank query (normal view), else [search] of the scope (kind, category or null = all) after a 300 ms pause. */
 @OptIn(kotlinx.coroutines.FlowPreview::class, ExperimentalCoroutinesApi::class)

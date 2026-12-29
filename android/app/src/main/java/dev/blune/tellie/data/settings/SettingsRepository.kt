@@ -28,6 +28,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val backLastChannel = booleanPreferencesKey("back_last_channel")
     private val subtitleBackground = booleanPreferencesKey("subtitle_background")
     private val vodAudioLanguage = stringPreferencesKey("vod_audio_language")
+    private val removeTitlePrefixes = booleanPreferencesKey("remove_title_prefixes")
     private val confirmExit = booleanPreferencesKey("confirm_exit")
     private val zapLeftRight = booleanPreferencesKey("zap_left_right")
     private val dpadKeys = stringPreferencesKey("dpad_keys")
@@ -219,6 +220,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             backLastChannel = this[backLastChannel] ?: d.backLastChannel,
             subtitleBackground = this[subtitleBackground] ?: d.subtitleBackground,
             vodAudioLanguage = this[vodAudioLanguage],
+            removeTitlePrefixes = this[removeTitlePrefixes] ?: d.removeTitlePrefixes,
             confirmExit = this[confirmExit] ?: d.confirmExit,
             zapLeftRight = this[zapLeftRight] ?: d.zapLeftRight,
             dpadKeys = this[dpadKeys] ?: d.dpadKeys,
@@ -360,6 +362,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[backLastChannel] = s.backLastChannel
         this[subtitleBackground] = s.subtitleBackground
         s.vodAudioLanguage?.let { this[vodAudioLanguage] = it } ?: remove(vodAudioLanguage)
+        this[removeTitlePrefixes] = s.removeTitlePrefixes
         this[confirmExit] = s.confirmExit
         this[zapLeftRight] = s.zapLeftRight
         this[dpadKeys] = s.dpadKeys

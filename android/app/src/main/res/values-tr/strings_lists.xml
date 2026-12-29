@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Son kanal</string>
     <string name="set_b_play_favourite">İlk favori</string>
     <string name="set_b_play_nothing">Hiçbiri</string>
+    <string name="set_b_vod_tidy">Başlık öneklerini kaldır</string>
+    <string name="set_b_vod_tidy_expl">Film ve dizi başlıklarının başındaki “TOP -”, “NF -” veya “UK:” gibi etiketleri gizler</string>
 </resources>

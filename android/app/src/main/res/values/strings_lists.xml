@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Last Channel</string>
     <string name="set_b_play_favourite">First Favourite</string>
     <string name="set_b_play_nothing">Nothing</string>
+    <string name="set_b_vod_tidy">Remove Title Prefixes</string>
+    <string name="set_b_vod_tidy_expl">Hides tags such as “TOP -”, “NF -” or “UK:” at the start of movie and series titles</string>
 </resources>

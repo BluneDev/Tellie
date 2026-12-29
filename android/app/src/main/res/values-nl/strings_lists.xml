@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Laatste zender</string>
     <string name="set_b_play_favourite">Eerste favoriet</string>
     <string name="set_b_play_nothing">Niets</string>
+    <string name="set_b_vod_tidy">Titelvoorvoegsels verwijderen</string>
+    <string name="set_b_vod_tidy_expl">Verbergt labels zoals “TOP -”, “NF -” of “UK:” aan het begin van film- en serietitels</string>
 </resources>

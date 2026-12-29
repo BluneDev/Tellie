@@ -19,4 +19,6 @@
     <string name="set_b_play_last">最後に見たチャンネル</string>
     <string name="set_b_play_favourite">最初のお気に入り</string>
     <string name="set_b_play_nothing">なし</string>
+    <string name="set_b_vod_tidy">タイトルの接頭辞を削除</string>
+    <string name="set_b_vod_tidy_expl">映画とシリーズのタイトル先頭の「TOP -」「NF -」「UK:」などのタグを隠します</string>
 </resources>

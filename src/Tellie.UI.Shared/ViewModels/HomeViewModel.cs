@@ -94,8 +94,8 @@ public sealed class HomeViewModel : IReloadable, IHistoryAware
         {
             if (!seen.Add((p.Kind, p.ItemId))) continue;
             var (name, year, poster) = p.Kind == Kind.Movie
-                ? await _cat.GetMovieAsync(p.ItemId) is { } m ? (m.Name, m.Year, m.Poster) : (null, null, null)
-                : await _cat.GetSeriesByIdAsync(p.ItemId) is { } s ? (s.Name, s.Year, s.Poster) : (null, null, null);
+                ? await _cat.GetMovieAsync(p.ItemId) is { } m ? (Tellie.Core.Channels.VodTitles.Shown(m.Name), m.Year, m.Poster) : (null, null, null)
+                : await _cat.GetSeriesByIdAsync(p.ItemId) is { } s ? (Tellie.Core.Channels.VodTitles.Shown(s.Name), s.Year, s.Poster) : (null, null, null);
             if (name == null || !once.Add(p.Kind + TitleYear.Key(name, year))) continue;
             var (kind, id) = (p.Kind, p.ItemId);
             watching.Add(new HomeCard(name, kind == Kind.Movie ? "Film" : "Series", poster, p.DurationMs > 0 ? Math.Clamp((double)p.PositionMs / p.DurationMs, 0, 1) : 0,

@@ -19,7 +19,7 @@ public sealed partial class VodItem : ObservableObject
     public VodItem(object model, bool fav) { Model = model; _isFavourite = fav; }
     public long Id => Model is Movie m ? m.Id : ((Series)Model).Id;
     public long ProviderId => Model is Movie m ? m.ProviderId : ((Series)Model).ProviderId;
-    public string Name => Model is Movie m ? m.Name : ((Series)Model).Name;
+    public string Name => VodTitles.Shown(Model is Movie m ? m.Name : ((Series)Model).Name);
     public string? Poster => Model is Movie m ? m.Poster : ((Series)Model).Poster;
     public int? Year => Model is Movie m ? TitleYear.Resolve(m.Year, m.Name) : TitleYear.Resolve(((Series)Model).Year, ((Series)Model).Name);
     /// <summary>TMDB's score when ratings are on and it knows the title.</summary>

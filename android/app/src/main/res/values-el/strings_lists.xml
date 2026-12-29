@@ -19,4 +19,6 @@
     <string name="set_b_play_last">Τελευταίο κανάλι</string>
     <string name="set_b_play_favourite">Πρώτο αγαπημένο</string>
     <string name="set_b_play_nothing">Τίποτα</string>
+    <string name="set_b_vod_tidy">Αφαίρεση προθεμάτων τίτλων</string>
+    <string name="set_b_vod_tidy_expl">Κρύβει ετικέτες όπως «TOP -», «NF -» ή «UK:» στην αρχή των τίτλων ταινιών και σειρών</string>
 </resources>
