@@ -265,20 +265,32 @@ public sealed class RecordingService : IDisposable
         await _repo.SaveAsync(r);
         Changed?.Invoke(); UpdateAwake();
         _status.Info($"Recording started: {r.Title}");
-        _ = Task.Run(() => RunAsync(r, target.Url, path, target.UserAgent, cts));
+        // A merged channel's other sources, tried when this one will not start. Only its own playlist: that is the limit checked above.
+        var others = r.StreamUrl == null && ch is { MergeHead: true }
+            ? (await _cat.GetMergeSourcesAsync(ch.Id)).Where(x => x.ProviderId == provider.Id && !x.IsDrm && !x.Hidden).Select(x => x.StreamUrl).ToList()
+            : new List<string>();
+        _ = Task.Run(() => RunAsync(r, target.Url, path, target.UserAgent, cts, provider, others));
     }
 
-    private async Task RunAsync(Rec r, string url, string path, string? ua, CancellationTokenSource cts)
+    private async Task RunAsync(Rec r, string url, string path, string? ua, CancellationTokenSource cts, Provider provider, List<string> others)
     {
         var lastSaved = Environment.TickCount64; long lastBytes = 0;
         RecordOutcome outcome;
+        var end = DateTimeOffset.FromUnixTimeMilliseconds(r.ScheduledEnd);
+        Task<RecordOutcome> Record(string from, string? agent) => _recorder.RecordAsync(from, path, end, agent, cts.Token, bytes =>
+        {
+            lastBytes = bytes;
+            if (Environment.TickCount64 - lastSaved > 5000) { lastSaved = Environment.TickCount64; _ = _repo.SetBytesAsync(r.Id, bytes); }
+        });
         try
         {
-            outcome = await _recorder.RecordAsync(url, path, DateTimeOffset.FromUnixTimeMilliseconds(r.ScheduledEnd), ua, cts.Token, bytes =>
+            outcome = await Record(url, ua);
+            foreach (var other in others)
             {
-                lastBytes = bytes;
-                if (Environment.TickCount64 - lastSaved > 5000) { lastSaved = Environment.TickCount64; _ = _repo.SetBytesAsync(r.Id, bytes); }
-            });
+                if (outcome.Bytes > 0 || outcome.Problem == null || cts.IsCancellationRequested || DateTimeOffset.UtcNow >= end) break;
+                try { var next = await _links.ResolveAsync(other, provider); outcome = await Record(next.Url, next.UserAgent); }
+                catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException) { _log?.LogWarning(ex, "A merged source gave no address"); }
+            }
         }
         catch (Exception ex) { _log?.LogError(ex, "Recording crashed"); outcome = new RecordOutcome(lastBytes, 0, false, ex.Message); }
 
