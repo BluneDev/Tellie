@@ -385,4 +385,23 @@
     <string name="set_a_sources_open">Burim i hapur</string>
     <string name="set_a_capitalise">Emra me shkrim normal</string>
     <string name="set_a_capitalise_expl">Shfaq me shkrim normal emrat e shkruar vetëm me shkronja të mëdha</string>
+    <string name="set_a_scroll_text">Lëviz tekstin e gjatë</string>
+    <string name="set_a_scroll_text_expl">Titujt dhe përshkrimet shumë të gjata lëvizin që të mund të lexohen. Fikur: përfundojnë me …, dhe Info i shfaq të plota</string>
+    <string name="set_a_opening">Animacioni i hapjes</string>
+    <string name="set_a_opening_expl">Shfaqet kur niset Tellie, përveç kur hapet drejt te kanali i fundit</string>
+    <string name="set_a_opening_sound">Tingulli i hapjes</string>
+    <string name="set_a_opening_sound_expl">Luaj një tingull me animacionin</string>
+    <string name="set_a_sound_which">Cili tingull</string>
+    <string name="set_a_sound_which_expl">Zgjedhja e luan</string>
+    <string name="set_a_sound_swell">Valë</string>
+    <string name="set_a_sound_marimba">Marimbë</string>
+    <string name="set_a_sound_sparkle">Shkëlqim</string>
+    <string name="set_a_sound_whoosh">Fëshfërimë</string>
+    <string name="set_a_sound_oldtv">Televizor i vjetër</string>
+    <string name="set_a_opening_switch">Ndezje</string>
+    <string name="set_a_opening_broadcast">Transmetim</string>
+    <string name="set_a_opening_comet">Kometë</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Shkëndijë</string>
+    <string name="set_a_opening_mosaic">Mozaik</string>
 </resources>

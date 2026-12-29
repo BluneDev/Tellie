@@ -159,6 +159,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
         if (liveVm != null) PictureCover(player, liveVm, failed = error != null)
+        if (!live) SkipTotal(player, Modifier.align(Alignment.Center))
         if (inIntro && intro != null) Text(androidx.compose.ui.res.stringResource(dev.blune.tellie.R.string.vod_skip_intro), fontSize = 15.sp, color = Color.Black,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 110.dp).background(Color.White, RoundedCornerShape(8.dp))
                 .onTouchTap { skip.value?.invoke() }.padding(horizontal = 18.dp, vertical = 9.dp))
@@ -402,6 +403,30 @@ fun keepFocusWhenControlsHide(view: PlayerView) {
 }
 
 
+
+/** "+30 s" in the middle of a film while back or forward is pressed, whether on the remote or the player's own buttons. */
+@Composable
+private fun SkipTotal(player: PlayerManager, modifier: Modifier) {
+    var total by remember { mutableStateOf<Int?>(null) }
+    androidx.compose.runtime.DisposableEffect(player) {
+        val tally = dev.blune.tellie.player.SkipTally(android.os.SystemClock::uptimeMillis)
+        val on = player.player
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: androidx.media3.common.Player.PositionInfo, newPosition: androidx.media3.common.Player.PositionInfo, reason: Int) {
+                if (reason != androidx.media3.common.Player.DISCONTINUITY_REASON_SEEK) return
+                val step = if (player.isCatchUp) dev.blune.tellie.player.SkipStep.catchUpMs else dev.blune.tellie.player.SkipStep.ms
+                total = tally.add(dev.blune.tellie.player.skipSeconds(newPosition.positionMs - oldPosition.positionMs, step) ?: return)
+            }
+        }
+        on.addListener(listener)
+        onDispose { on.removeListener(listener) }
+    }
+    LaunchedEffect(total) { if (total != null) { delay(dev.blune.tellie.player.SKIP_SHOWN_MS); total = null } }
+    total?.let {
+        Text(if (it < 0) "−${-it} s" else "+$it s", fontSize = 22.sp, color = Color.White,
+            modifier = modifier.background(Color(0xB0000000), RoundedCornerShape(10.dp)).padding(horizontal = 18.dp, vertical = 9.dp))
+    }
+}
 
 /** OK presses [skip] while it's offered and the controls are hidden: the view keeps the focus, which the D-pad needs to bring the controls back. */
 private class VodPlayerView(context: android.content.Context, private val catchUp: () -> Boolean, private val skip: () -> (() -> Unit)?) : PlayerView(context) {

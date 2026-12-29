@@ -83,6 +83,10 @@ public partial class App : Application
             Services.GetRequiredService<PlaybackService>().NowPlayingChanged += np => _playing = np?.Title;
             Services.GetRequiredService<VideoStage>();
             DemoSeed.Run(Services, e.Args);
+            // Over the screens from the first frame; not when opening out of sight in the tray, nor in a screenshot (unless asked).
+            var opening = (!e.Args.Contains("--shot") || e.Args.Contains("--opening")) && !settings.Current.StartMinimisedToTray;
+            // Before the window is built: building it restores the last channel, and sound already on its way cannot be held back.
+            if (opening) Services.GetRequiredService<Tellie.Playback.PlayerService>().Held = true;
             var shell = Services.GetRequiredService<ShellWindow>();
             MainWindow = shell;
             // Screenshots can be taken without a window appearing over whatever is being watched.
@@ -94,6 +98,7 @@ public partial class App : Application
             // Not for an off-screen screenshot: maximising would bring it onto a real monitor.
             else if (settings.Current.StartMaximised) shell.WindowState = WindowState.Maximized;
             SessionEnding += (_, _) => shell.ReallyClose = true;
+            if (opening) shell.PlayOpening(settings.Current.OpeningStyle); // lets the sound go when it has finished
             shell.Show();
             var lifecycle = Services.GetRequiredService<AppLifecycle>();
             lifecycle.Start(shell);

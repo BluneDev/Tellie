@@ -181,4 +181,6 @@
     <string name="tt_fastext_menu">Mbrapa Menu</string>
     <string name="live_menu_source">Burimi</string>
     <string name="live_menu_channels">Kanalet</string>
+    <string name="live_menu_info">Informacion për programin</string>
+    <string name="live_info_none">Nuk ka përshkrim për këtë program</string>
 </resources>

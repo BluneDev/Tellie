@@ -33,7 +33,8 @@ public static class SelfShot
             t.Stop();
             try
             {
-                var shot = Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault() as Window ?? w;
+                var shot = Application.Current.Windows.OfType<Tellie.App.Views.InputDialog>().FirstOrDefault() as Window
+                    ?? Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault() as Window ?? w;
                 var dpi = VisualTreeHelper.GetDpi(shot);
                 var wpx = (int)Math.Ceiling(shot.ActualWidth * dpi.DpiScaleX); var hpx = (int)Math.Ceiling(shot.ActualHeight * dpi.DpiScaleY);
                 var rtb = new RenderTargetBitmap(wpx, hpx, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
@@ -57,6 +58,15 @@ public static class SelfShot
             var step = steps.Dequeue();
             if (step.StartsWith("go=")) navigate?.Invoke(step[3..]);  // switch page, as a tab click does
             else if (step == "tabs") ((ShellWindow)w).GoToNav();   // highlight the current tab
+            // The opening animation: intro=Neon plays it, intro=Neon@900 holds one moment.
+            else if (step.StartsWith("frames=")) OpeningAnimation.Frames(Enum.Parse<Tellie.Core.Settings.OpeningStyle>(step[7..], true), path + "-" + step[7..]);
+            else if (step.StartsWith("intro="))
+            {
+                var parts = step[6..].Split('@');
+                ((ShellWindow)w).PlayOpening(Enum.Parse<Tellie.Core.Settings.OpeningStyle>(parts[0], true));
+                if (parts.Length > 1) ((ShellWindow)w).Opening?.Freeze(double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
+            }
+            else if (step == "introstate") File.AppendAllText(path + ".state.txt", $"opening {(((ShellWindow)w).Opening is { } o ? o.Ending ? "fading" : "playing" : "gone")}{Environment.NewLine}");
             else if (step == "rail") ((ShellWindow)w).OpenCategories(); // the guide's category list, as the logo opens it
             else if (step == "popout") ((ShellWindow)w).PopOut();
             else if (step == "popbar") Application.Current.Windows.OfType<Tellie.App.Views.PopOutWindow>().FirstOrDefault()?.ShowControls();

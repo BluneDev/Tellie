@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Tellie.App.Linux.MainWindow"
         Title="Tellie" Icon="avares://Tellie/Assets/logo.png" Width="1280" Height="720" MinWidth="720" MinHeight="405"
         SystemDecorations="None" Background="Black" FontFamily="{DynamicResource UiFont}" Foreground="{DynamicResource TvText}" FontSize="12">
-  <Panel>
+  <Panel x:Name="Root">
     <!-- Everything is laid out in the original's dp on a canvas of at least 960x540 and scaled to the window, as on Windows. -->
     <LayoutTransformControl x:Name="Stage" ClipToBounds="True">
       <Panel>

@@ -15,7 +15,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.blune.tellie.R
+import dev.blune.tellie.data.settings.OpeningStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,34 +32,51 @@ import org.robolectric.annotation.GraphicsMode
 class OpeningLogoTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    private val background = 0xFF1A39A6.toInt()
     private val logo by lazy {
         BitmapFactory.decodeResource(rule.activity.resources, R.drawable.opening_logo, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap()
     }
+    private val size = Size(960f, 540f)
 
-    private fun frame(ms: Float): android.graphics.Bitmap {
+    private fun frame(style: OpeningStyle, ms: Float): android.graphics.Bitmap {
         val image = ImageBitmap(960, 540)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(960f, 540f)) {
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size) {
             drawRect(Color(0xFF1A39A6))
-            drawOpening(logo, openingFrame(ms))
+            drawOpening(style, logo, ms)
         }
         return image.asAndroidBitmap()
     }
 
-    @Test fun endsOnTheLogoAtRest() {
-        val f = openingFrame(OPENING_MS.toFloat())
-        assertEquals(OpeningFrame(1f, 1f), f)
-        assertEquals(f, openingFrame(9_999f))
-        assertEquals(0f, openingFrame(0f).alpha, 0f)
-    }
+    @Test fun noLongerThanACoupleOfSeconds() = assertTrue(OPENING_MS <= 2_000)
 
     @Test fun nothingShowsAtTheStart() {
-        val b = frame(0f)
-        for (x in 0 until 960 step 3) for (y in 0 until 540 step 3) assertEquals("$x,$y", 0xFF1A39A6.toInt(), b.getPixel(x, y))
+        for (style in OpeningStyle.entries) {
+            val b = frame(style, 0f)
+            for (x in 0 until 960 step 3) for (y in 0 until 540 step 3) assertEquals("$style $x,$y", background, b.getPixel(x, y))
+        }
     }
 
-    @Test fun theLogoShowsAtTheCentreWhenDone() {
-        val b = frame(OPENING_MS.toFloat())
-        assertTrue(b.getPixel(480, 270) != 0xFF1A39A6.toInt() || b.getPixel(470, 260) != 0xFF1A39A6.toInt())
+    @Test fun everyStyleEndsStillOnTheLogoAlone() {
+        val side = openingSize(size, logo.width)
+        for (style in OpeningStyle.entries) {
+            val b = frame(style, OPENING_MS.toFloat())
+            assertTrue("$style is at rest", b.sameAs(frame(style, 9_999f)))
+            val white = (0 until 960).filter { x -> (200 until 340 step 2).any { y -> b.getPixel(x, y) == 0xFFFFFFFF.toInt() } }
+            val centre = (white.first() + white.last()) / 2
+            assertTrue("$style centred: $centre", centre in 440..520)
+            assertTrue("$style shows the logo and nothing beside it", white.last() - white.first() < side)
+        }
+    }
+
+    @Test fun eachStyleLooksDifferentOnTheWay() {
+        val frames = OpeningStyle.entries.map { frame(it, 500f) }
+        for (i in frames.indices) for (j in i + 1 until frames.size) assertFalse("${OpeningStyle.entries[i]} and ${OpeningStyle.entries[j]}", frames[i].sameAs(frames[j]))
+    }
+
+    @Test fun switchOnStartsWithALineOfLight() {
+        val b = frame(OpeningStyle.SWITCH_ON, 330f)
+        assertTrue("on the middle line", b.getPixel(480, 270) != background)
+        assertEquals("not above it", background, b.getPixel(440, 225))
     }
 
     @Test fun theScreensWaitForTheLogoAndASkipBringsThem() {

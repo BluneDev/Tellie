@@ -181,4 +181,6 @@
     <string name="tt_fastext_menu">Înapoi Meniu</string>
     <string name="live_menu_source">Sursă</string>
     <string name="live_menu_channels">Canale</string>
+    <string name="live_menu_info">Informații despre program</string>
+    <string name="live_info_none">Nu există descriere pentru acest program</string>
 </resources>

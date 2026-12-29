@@ -384,4 +384,23 @@
     <string name="set_a_sources_open">Öppen källkod</string>
     <string name="set_a_capitalise">Normal versalisering av namn</string>
     <string name="set_a_capitalise_expl">Visa namn skrivna med bara versaler på vanligt sätt</string>
+    <string name="set_a_scroll_text">Rulla lång text</string>
+    <string name="set_a_scroll_text_expl">För långa titlar och beskrivningar rullar så att de kan läsas. Av: de slutar med …, och Info visar allt</string>
+    <string name="set_a_opening">Startanimation</string>
+    <string name="set_a_opening_expl">Spelas när Tellie startar, om den inte öppnar direkt på senaste kanalen</string>
+    <string name="set_a_opening_sound">Startljud</string>
+    <string name="set_a_opening_sound_expl">Spela ett ljud med animationen</string>
+    <string name="set_a_sound_which">Vilket ljud</string>
+    <string name="set_a_sound_which_expl">Välj ett så spelas det</string>
+    <string name="set_a_sound_swell">Svall</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Gnistrande</string>
+    <string name="set_a_sound_whoosh">Svisch</string>
+    <string name="set_a_sound_oldtv">Gammal tv</string>
+    <string name="set_a_opening_switch">Påslagning</string>
+    <string name="set_a_opening_broadcast">Sändning</string>
+    <string name="set_a_opening_comet">Komet</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Gnista</string>
+    <string name="set_a_opening_mosaic">Mosaik</string>
 </resources>

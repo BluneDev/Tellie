@@ -78,7 +78,7 @@ public sealed class AppLifecycle
         if (active > 0)
             return Dialogs.Confirm("Recording in progress", $"{active} recording(s) are running. Closing Tellie will stop them. Close anyway?", "Close and stop", "Keep running");
         if (_downloads.Busy) return Dialogs.Confirm("Download in progress", "A download is running. Closing Tellie will stop it; you can carry on by choosing Download again. Close anyway?", "Close", "Keep downloading");
-        if (s.ConfirmExit) return Dialogs.Confirm("Exit Tellie", "Close Tellie?", "Exit", "Stay");
+        if (s.ConfirmExit) return Dialogs.Confirm("Close Tellie?", "", "Exit", "Stay");
         return true;
     }
 

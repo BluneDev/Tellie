@@ -16,7 +16,6 @@ public static class SettingsSections
         new("live", "Live TV", "What plays, and how", Icons.Live),
         new("guide", "TV Guide", "Listings and reminders", "F0 M3,4 h18 v17 H3 z M5,9 v10 h14 V9 z M6,11 h7 v2 H6 z M10,15 h8 v2 h-8 z"),
         new("vod", "Movies & Series", "Posters and playback", Icons.Movies),
-        new("tmdb", "TMDB", "Ratings, cast, trending", "M12,2 l3,6.5 7,0.8 -5.2,4.8 1.4,7 L12,17.6 5.8,21.1 7.2,14.1 2,9.3 9,8.5 z"),
         new("sports", "SportsHub", "Scores and teams", Icons.Sports),
         new("recording", "Recording", "Folder and timing", Icons.Recordings),
         new("picture", "Picture & Sound", "Shape, audio, subtitles", Icons.Volume),
@@ -25,6 +24,7 @@ public static class SettingsSections
         new("app", "App", "Start, close, update", Icons.Settings),
         new("backup", "Backup", "Save and restore", "M5,19 h14 v2 H5 z M9,3 h6 v7 h4 l-7,7 -7,-7 h4 z"),
         new("sync", "Sync", "Between your devices", "M12,4 V1 L8,5 l4,4 V6 a6,6 0 0 1 5.2,9 l1.5,1.5 A8,8 0 0 0 12,4 z M12,18 a6,6 0 0 1 -5.2,-9 L5.3,7.5 A8,8 0 0 0 12,20 v3 l4,-4 -4,-4 z"),
+        new("tmdb", "TMDB", "Ratings, cast, trending", "M12,2 l3,6.5 7,0.8 -5.2,4.8 1.4,7 L12,17.6 5.8,21.1 7.2,14.1 2,9.3 9,8.5 z"),
         new("about", "About", "Version and logs", "F0 M12,2 a10,10 0 1 0 0.001,0 z M11,10 h2 v7 h-2 z M11,7 h2 v2 h-2 z"),
     };
 }

@@ -82,6 +82,30 @@ public partial class MainWindow : Window
         };
     }
 
+    private OpeningAnimation? _opening;
+    public OpeningAnimation? Opening => _opening;
+
+    /// <summary>
+    /// The animation from Settings, over everything but the window's buttons; a click ends it. Nothing playing is heard until it
+    /// has finished.
+    /// </summary>
+    public void PlayOpening(OpeningStyle style)
+    {
+        if (_opening != null) { _opening.Silence(); Root.Children.Remove(_opening); }
+        var settings = _settings.Current;
+        var opening = _opening = new OpeningAnimation(style,
+            settings.OpeningSoundOn && settings.Volume > 0 ? OpeningAnimation.Chime(_engine, settings.OpeningTune) : null);
+        _engine.Held = true;
+        opening.Finished += () =>
+        {
+            Root.Children.Remove(opening);
+            if (_opening != opening) return; // another has taken its place
+            _opening = null;
+            _engine.Held = false;
+        };
+        Root.Children.Insert(Root.Children.IndexOf(CaptionButtons), opening);
+    }
+
     public bool VideoAvailable => _video != null;
     public string VideoMessage => _videoMessage;
     public ITvPage? CurrentPage => _page as ITvPage;
@@ -127,7 +151,7 @@ public partial class MainWindow : Window
         {
             if (!s.TabShown(item.Key) || item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
             var icon = Tv.Icon(item.Icon, side ? 17 : 14);
-            var label = Tv.Text(s.TabName(item.Key, item.Title), side ? 9 : 12, FontWeight.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0), v: VerticalAlignment.Center);
+            var label = Tv.Text(item.Title, side ? 9 : 12, FontWeight.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0), v: VerticalAlignment.Center);
             if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
             // Search is just the magnifying glass.
             Control content = item.Key == "search" ? icon : side ? Tv.Column(icon, label) : Tv.Row(icon, label);

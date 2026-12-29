@@ -179,6 +179,19 @@ fun parseChannelDelays(s: String): Map<String, Int> = s.lines().mapNotNull { l -
 fun Map<String, Int>.encodeChannelDelays() = entries.joinToString("\n") { "${it.key}=${it.value}" }
 
 /** Settings › Movies & Series › Sort by: one order for every movie and series list (issue #11). */
+/** Appearance › Opening animation. */
+enum class OpeningStyle(@StringRes val labelRes: Int) {
+    SWITCH_ON(R.string.set_a_opening_switch), BROADCAST(R.string.set_a_opening_broadcast), COMET(R.string.set_a_opening_comet),
+    NEON(R.string.set_a_opening_neon), SPARK(R.string.set_a_opening_spark), MOSAIC(R.string.set_a_opening_mosaic),
+}
+
+/** The sounds for the opening animation; Windows reads these names from a backup. */
+enum class OpeningSound(@StringRes val labelRes: Int, @androidx.annotation.RawRes val raw: Int) {
+    SWELL(R.string.set_a_sound_swell, R.raw.opening_swell), MARIMBA(R.string.set_a_sound_marimba, R.raw.opening_marimba),
+    SPARKLE(R.string.set_a_sound_sparkle, R.raw.opening_sparkle), WHOOSH(R.string.set_a_sound_whoosh, R.raw.opening_whoosh),
+    SWITCH_ON(R.string.set_a_opening_switch, R.raw.opening_switch_on), OLD_TV(R.string.set_a_sound_oldtv, R.raw.opening_old_tv),
+}
+
 enum class VodSort(@StringRes val labelRes: Int) { PLAYLIST(R.string.set_b_vod_sort_playlist), AZ(R.string.set_b_vod_sort_az), ADDED(R.string.set_b_vod_sort_added) }
 
 data class AppSettings(
@@ -461,6 +474,13 @@ data class AppSettings(
     val remoteButtons: String = "",
     /** Typing a channel number changes channel; off, the number buttons can be given actions. */
     val numberButtonsForChannels: Boolean = true,
+    /** Titles and descriptions too long for their space move; off, they end in "…". */
+    val scrollLongText: Boolean = true,
+    /** What plays when the app opens from cold. */
+    val openingStyle: OpeningStyle = OpeningStyle.SWITCH_ON,
+    /** Whether a sound is heard with the opening animation, and which. */
+    val openingSoundOn: Boolean = false,
+    val openingTune: OpeningSound = OpeningSound.SWELL,
 ) {
     /** The per-theme appearance: colour, mode, guide rows, header size, preview fade. */
     fun look() = listOf(themeColour.name, themeDark, guideRows, headerSize.name, previewFade).joinToString(";")

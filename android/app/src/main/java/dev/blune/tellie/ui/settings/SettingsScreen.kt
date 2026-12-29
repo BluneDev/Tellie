@@ -69,14 +69,14 @@ enum class SettingsGroup(val title: String, @StringRes val labelRes: Int, @andro
     APPEARANCE("Appearance", R.string.set_b_group_appearance, R.drawable.ic_set_appearance),
     PLAYLISTS("Playlists & servers", R.string.set_b_group_playlists_servers, R.drawable.ic_set_playlists), LIVE("Live TV", R.string.set_b_live_tv, R.drawable.ic_set_live),
     EPG("TV guide (EPG)", R.string.set_b_group_epg, R.drawable.ic_set_guide),
-    CHANNELS("Channels & categories", R.string.set_b_group_channels, R.drawable.ic_set_channels), VOD("Movies & Series", R.string.set_b_group_vod, R.drawable.ic_set_vod),
-    TMDB("TMDB", R.string.v13_tmdb_group, R.drawable.ic_set_tmdb),
+    CHANNELS("Channels & categories", R.string.set_b_group_channels, R.drawable.ic_set_channels), VOD("Movies & Series", R.string.set_b_group_vod, R.drawable.ic_set_vod),
     RECORDING("Recording & live pause", R.string.set_b_group_recording, R.drawable.ic_set_recording), PICTURE("Picture & sound", R.string.set_b_group_picture, R.drawable.ic_set_picture),
     REMOTE("Remote control", R.string.set_b_group_remote, R.drawable.ic_set_remote),
     PARENTAL("Parental controls", R.string.set_b_parental, R.drawable.ic_set_parental), SPORTS("SportsHub", R.string.live_tab_sports, R.drawable.ic_set_sports),
     SYSTEM("App", R.string.set_b_group_system, R.drawable.ic_set_app),
     // User, 15 Dec: Backup & sync and About back in groups of their own.
-    BACKUP("Backup & sync", R.string.set_b_group_backup, R.drawable.ic_set_backup), ABOUT("About", R.string.set_b_group_about, R.drawable.ic_set_about),
+    BACKUP("Backup & sync", R.string.set_b_group_backup, R.drawable.ic_set_backup),
+    TMDB("TMDB", R.string.v13_tmdb_group, R.drawable.ic_set_tmdb), ABOUT("About", R.string.set_b_group_about, R.drawable.ic_set_about),
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

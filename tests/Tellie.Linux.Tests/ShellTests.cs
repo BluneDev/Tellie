@@ -1111,8 +1111,8 @@ public class KeepPlayingTests
             var movies = Assert.IsType<VodScreen>(window.CurrentPage);
             for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
             Assert.True(movies.PreviewShown);
-            Assert.Equal((320.0, 180.0), (movies.PreviewBox.Width, movies.PreviewBox.Height));
-            Assert.Equal(new Avalonia.Thickness(0, 60, 0, 0), movies.PreviewBox.Margin); // its foot on the line where the rows start
+            Assert.Equal((530.0, 300.0), (movies.PreviewBox.Width, movies.PreviewBox.Height));
+            Assert.Equal(new Avalonia.Thickness(0), movies.PreviewBox.Margin); // where Live TV has it
             Avalonia.Rect On(Control c) => new(Avalonia.VisualExtensions.TranslatePoint(c, default, window)!.Value, c.Bounds.Size);
             var picture = On(movies.PreviewBox);
             var pills = movies.Pills.GetVisualDescendantsOf<Button>().ToList();
@@ -1129,7 +1129,40 @@ public class KeepPlayingTests
             vm.Selected = vm.Pages.First(p => p.Key == "live");
             for (var i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
             var live = Assert.IsType<LiveScreen>(window.CurrentPage);
-            Assert.Equal((530.0, 300.0), (live.PreviewBox.Width, live.PreviewBox.Height)); // Live TV keeps its bigger picture
+            Assert.Equal((530.0, 300.0), (live.PreviewBox.Width, live.PreviewBox.Height)); // the same on Live TV
+        }
+        finally
+        {
+            playback.Stop(); window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_titles_own_page_shows_the_picture_as_big_as_Live_TVs()
+    {
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        try
+        {
+            vm.Selected = vm.Pages.First(p => p.Key == "movies");
+            vm.ShowFull(); Dispatcher.UIThread.RunJobs();
+            vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+            var vod = Assert.IsType<VodViewModel>(movies.ViewModel);
+            await vod.Open(new VodItem(new Movie { Id = 3, Name = "Another Film", Plot = "A story.", StreamUrl = "http://127.0.0.1:9/a.mp4" }, false));
+            for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            Assert.Equal((530.0, 300.0), (movies.PreviewBox.Width, movies.PreviewBox.Height));
+            Assert.Equal(new Avalonia.Thickness(0), movies.PreviewBox.Margin); // where Live TV has it
+            var boxLeft = Avalonia.VisualExtensions.TranslatePoint(movies.PreviewBox, default, movies)!.Value.X;
+            var buttons = movies.DetailHead.GetVisualDescendantsOf<Button>().ToList();
+            Assert.True(buttons.Count >= 3);
+            foreach (var b in buttons)
+                Assert.True(Avalonia.VisualExtensions.TranslatePoint(b, new Avalonia.Point(b.Bounds.Width, 0), movies)!.Value.X <= boxLeft, $"{b.Content} is behind the picture");
+
+            vod.CloseDetailCommand.Execute(null); // back among the posters, the same size
+            for (var i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            Assert.Equal((530.0, 300.0), (movies.PreviewBox.Width, movies.PreviewBox.Height));
+            Assert.Equal(new Avalonia.Thickness(0), movies.PreviewBox.Margin); // where Live TV has it
         }
         finally
         {

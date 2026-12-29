@@ -6,10 +6,10 @@ namespace Tellie.Tests;
 public class AnimationSpeedTests
 {
     [Theory]
-    [InlineData(AnimationSpeed.Short, 320)]
-    [InlineData(AnimationSpeed.Medium, 420)]
-    [InlineData(AnimationSpeed.Long, 560)]
-    [InlineData(AnimationSpeed.VeryLong, 800)]
+    [InlineData(AnimationSpeed.Short, 420)]
+    [InlineData(AnimationSpeed.Medium, 560)]
+    [InlineData(AnimationSpeed.Long, 750)]
+    [InlineData(AnimationSpeed.VeryLong, 1000)]
     public void Each_choice_is_a_length_of_time(AnimationSpeed speed, int milliseconds) =>
         Assert.Equal(milliseconds, AnimationTimes.Of(speed));
 

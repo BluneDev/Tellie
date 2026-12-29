@@ -384,4 +384,23 @@
     <string name="set_a_sources_open">Açık kaynak</string>
     <string name="set_a_capitalise">Adları normal yaz</string>
     <string name="set_a_capitalise_expl">Tamamı büyük harfle yazılmış adları normal biçimde göster</string>
+    <string name="set_a_scroll_text">Uzun metni kaydır</string>
+    <string name="set_a_scroll_text_expl">Alana sığmayan başlık ve açıklamalar okunabilmesi için kayar. Kapalı: … ile biterler, Info tamamını gösterir</string>
+    <string name="set_a_opening">Açılış animasyonu</string>
+    <string name="set_a_opening_expl">Tellie açılırken oynar; doğrudan son kanala açılıyorsa oynamaz</string>
+    <string name="set_a_opening_sound">Açılış sesi</string>
+    <string name="set_a_opening_sound_expl">Animasyonla birlikte ses çal</string>
+    <string name="set_a_sound_which">Hangi ses</string>
+    <string name="set_a_sound_which_expl">Seçince çalar</string>
+    <string name="set_a_sound_swell">Dalga</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Parıltı</string>
+    <string name="set_a_sound_whoosh">Esinti</string>
+    <string name="set_a_sound_oldtv">Eski televizyon</string>
+    <string name="set_a_opening_switch">Açma</string>
+    <string name="set_a_opening_broadcast">Yayın</string>
+    <string name="set_a_opening_comet">Kuyruklu yıldız</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Kıvılcım</string>
+    <string name="set_a_opening_mosaic">Mozaik</string>
 </resources>

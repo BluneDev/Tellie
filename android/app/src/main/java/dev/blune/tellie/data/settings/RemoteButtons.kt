@@ -9,6 +9,7 @@ enum class RemoteAction(@StringRes val labelRes: Int) {
     LAST_CHANNEL(R.string.set_b_btn_last_channel), LIVE_TV(R.string.live_tab_live), HOME(R.string.v13_tab_home),
     MOVIES(R.string.live_tab_movies), SERIES(R.string.live_tab_series), SPORTS(R.string.live_tab_sports), SEARCH(R.string.live_tab_search),
     RECORDINGS(R.string.live_tab_recordings), RECORD(R.string.set_b_btn_record), SETTINGS(R.string.live_tab_settings),
+    PROGRAMME_INFO(R.string.live_menu_info), GUIDE(R.string.live_tv_guide),
 }
 
 /** [AppSettings.remoteButtons]: "keycode:ACTION,…"; unknown actions are dropped. */
@@ -42,6 +43,8 @@ fun suggestedAction(code: Int): RemoteAction = when (code) {
     KeyEvent.KEYCODE_DVR, KeyEvent.KEYCODE_MEDIA_RECORD -> RemoteAction.RECORD
     KeyEvent.KEYCODE_SEARCH -> RemoteAction.SEARCH
     KeyEvent.KEYCODE_SETTINGS -> RemoteAction.SETTINGS
+    KeyEvent.KEYCODE_INFO -> RemoteAction.PROGRAMME_INFO
+    KeyEvent.KEYCODE_GUIDE -> RemoteAction.GUIDE
     else -> RemoteAction.LIVE_TV
 }
 

@@ -59,8 +59,6 @@
     <string name="v13_home_page_expl">The first tab: what you were watching, your channels and today\'s sport. Off: the app opens on Live</string>
     <string name="v13_menu_show">Show %1$s in the menu</string>
     <string name="v13_menu_show_expl">Turn off to take it off the top menu</string>
-    <string name="v13_menu_rename">Rename %1$s</string>
-    <string name="v13_menu_rename_expl">The name shown in the top menu. Leave empty for the usual one</string>
     <string name="v13_tmdb_heading">The Movie Database</string>
     <string name="v13_tmdb_group" translatable="false">TMDB</string>
     <string name="v13_tmdb_cast">Cast Photos</string>

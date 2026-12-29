@@ -395,4 +395,23 @@
     <string name="set_a_sources_open">Open-source</string>
     <string name="set_a_capitalise">Nume cu majuscule normale</string>
     <string name="set_a_capitalise_expl">Afișează normal numele scrise numai cu majuscule</string>
+    <string name="set_a_scroll_text">Derulează textul lung</string>
+    <string name="set_a_scroll_text_expl">Titlurile și descrierile prea lungi se derulează ca să poată fi citite. Oprit: se termină cu …, iar Info arată tot</string>
+    <string name="set_a_opening">Animație de pornire</string>
+    <string name="set_a_opening_expl">Rulează când pornește Tellie, dacă nu se deschide direct pe ultimul canal</string>
+    <string name="set_a_opening_sound">Sunet de pornire</string>
+    <string name="set_a_opening_sound_expl">Redă un sunet odată cu animația</string>
+    <string name="set_a_sound_which">Ce sunet</string>
+    <string name="set_a_sound_which_expl">Alegerea îl redă</string>
+    <string name="set_a_sound_swell">Val</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Sclipire</string>
+    <string name="set_a_sound_whoosh">Suflu</string>
+    <string name="set_a_sound_oldtv">Televizor vechi</string>
+    <string name="set_a_opening_switch">Pornire</string>
+    <string name="set_a_opening_broadcast">Transmisie</string>
+    <string name="set_a_opening_comet">Cometă</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Scânteie</string>
+    <string name="set_a_opening_mosaic">Mozaic</string>
 </resources>

@@ -34,11 +34,15 @@ public sealed class AvaloniaUiBackend : IUiThread, IDialogHost
         var done = new TaskCompletionSource<object?>();
         var body = new StackPanel();
         var heading = new TextBlock { Text = title, FontSize = 15, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
-        heading.Classes.Add("ink-dim");
+        if (message.Length > 0) heading.Classes.Add("ink-dim"); // with nothing under it, the heading is the question itself
         body.Children.Add(heading);
         if (message.Length > 0) body.Children.Add(new TextBlock { Text = message, FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         if (box != null) body.Children.Add(box);
-        var frame = new Border { Width = 420, Padding = new Thickness(20), CornerRadius = new CornerRadius(12), Child = body };
+        // A question on its own is a narrow box with everything down its middle; one asking for text keeps the room to type.
+        var asks = box == null;
+        if (asks)
+            foreach (var text in body.Children.OfType<TextBlock>()) text.TextAlignment = Avalonia.Media.TextAlignment.Center;
+        var frame = new Border { Width = asks ? 300 : 420, Padding = new Thickness(20), CornerRadius = new CornerRadius(12), Child = body };
         frame.Bind(Border.BackgroundProperty, frame.GetResourceObservable("Menu"));
 
         object? answer = null;
@@ -48,6 +52,7 @@ public sealed class AvaloniaUiBackend : IUiThread, IDialogHost
         {
             var b = new Button { Content = label, Padding = new Thickness(14, 7), Margin = new Thickness(0, first == null ? 12 : 2, 0, 0), CornerRadius = new CornerRadius(8) };
             b.Classes.Add("tv"); b.Classes.Add("item");
+            if (asks) (b.HorizontalAlignment, b.HorizontalContentAlignment) = (Avalonia.Layout.HorizontalAlignment.Stretch, Avalonia.Layout.HorizontalAlignment.Center);
             b.Click += (_, _) => { answer = value is Func<object?> f ? f() : value; layer?.Close(); };
             body.Children.Add(b);
             first ??= b;

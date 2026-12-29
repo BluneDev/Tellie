@@ -177,4 +177,6 @@
     <string name="tt_fastext_menu">戻る メニュー</string>
     <string name="live_menu_source">配信元</string>
     <string name="live_menu_channels">チャンネル</string>
+    <string name="live_menu_info">番組情報</string>
+    <string name="live_info_none">この番組の説明はありません</string>
 </resources>

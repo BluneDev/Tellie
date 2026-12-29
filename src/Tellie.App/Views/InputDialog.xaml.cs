@@ -15,9 +15,17 @@ public partial class InputDialog : Window
         InitializeComponent();
         _secret = secret;
         Heading.Text = title; Body.Text = message; Body.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+        if (string.IsNullOrEmpty(message)) Heading.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "TvText"); // the question itself: not dimmed
         Yes.Content = yes;
         if (no == null) No.Visibility = Visibility.Collapsed; else No.Content = no;
         FrameworkElement focus = Yes;
+        // A question on its own is a narrow box with everything down its middle; one asking for text keeps the room to type.
+        if (!showInput)
+        {
+            Panel.Width = 300;
+            Heading.TextAlignment = Body.TextAlignment = TextAlignment.Center;
+            Yes.HorizontalContentAlignment = No.HorizontalContentAlignment = HorizontalAlignment.Center;
+        }
         if (showInput)
         {
             focus = secret ? Secret : Box;

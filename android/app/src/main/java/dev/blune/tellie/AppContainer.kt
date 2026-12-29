@@ -180,6 +180,8 @@ class AppContainer(context: Context) {
     }
     /** First access must be on the main thread. */
     val playerManager: PlayerManager by player
+    /** The player, if anything has asked for it yet. */
+    val playerIfMade: PlayerManager? get() = if (player.isInitialized()) player.value else null
     /** First access on the main thread, like the player (first played movie or episode). */
     val watchProgress by lazy { dev.blune.tellie.player.WatchProgress(playerManager, db.progressDao(), background,
         report = { providerRepository.reportProgress(it) }, left = { sync.shareHistoryNow() }) }

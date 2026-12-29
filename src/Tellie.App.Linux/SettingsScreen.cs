@@ -541,6 +541,12 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Go("Theme", vm.SelectedTheme?.Name, () => Open("themes"), "themes");
                 Choice("Accent Colour", "Highlights and switches", All<ThemeColour>(), vm.ThemeColour, v => vm.ThemeColour = v);
                 Choice("Animation Speed", "How long pages, panels and pictures take to fade and slide", new[] { ("Short", AnimationSpeed.Short), ("Medium", AnimationSpeed.Medium), ("Long", AnimationSpeed.Long), ("Very long", AnimationSpeed.VeryLong) }, vm.AnimationSpeed, v => vm.AnimationSpeed = v);
+                Choice("Opening Animation", "Plays as Tellie opens. Picking one shows it", new[] { ("Switch-on", OpeningStyle.SwitchOn), ("Broadcast", OpeningStyle.Broadcast), ("Comet", OpeningStyle.Comet), ("Neon", OpeningStyle.Neon), ("Spark", OpeningStyle.Spark), ("Mosaic", OpeningStyle.Mosaic) },
+                    vm.OpeningStyle, v => { vm.OpeningStyle = v; (TopLevel.GetTopLevel(this) as MainWindow)?.PlayOpening(v); });
+                Toggle("Opening Sound", "Play a sound with the animation", vm.OpeningSoundOn, v => { vm.OpeningSoundOn = v; if (v) (TopLevel.GetTopLevel(this) as MainWindow)?.PlayOpening(vm.OpeningStyle); });
+                if (vm.OpeningSoundOn)
+                    Choice("Which Sound", "Picking one plays it", new[] { ("Swell", OpeningSound.Swell), ("Marimba", OpeningSound.Marimba), ("Sparkle", OpeningSound.Sparkle), ("Whoosh", OpeningSound.Whoosh), ("Switch-on", OpeningSound.SwitchOn), ("Old TV", OpeningSound.OldTv) },
+                        vm.OpeningTune, v => { vm.OpeningTune = v; (TopLevel.GetTopLevel(this) as MainWindow)?.PlayOpening(vm.OpeningStyle); });
                 // Offered only where they change something.
                 if (vm.ThemeColour == ThemeColour.Custom) Ask("Custom Accent", "A colour code, for example #FF66AA", vm.CustomColours, v => vm.CustomColours = v);
                 if (vm.SelectedTheme is { } chosen && ScreenPalettes.For(chosen.Id) == null && !ThemeCatalogue.Spec(chosen.Id).Dark)
@@ -554,9 +560,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                         p => p == 0 ? "Off" : p == 1 ? "Top" : $"Row {p}", place, p => vm.PlaceHomeRow(key, p));
                 Heading("Top Menu");
                 foreach (var (key, usual) in new[] { ("movies", "Movies"), ("series", "Series"), ("sports", "SportsHub"), ("recordings", "Recordings"), ("search", "Search") })
-                    Toggle(vm.TabName(key, usual), "Show this in the top menu", vm.TabShown(key), v => vm.ShowTab(key, v));
-                foreach (var (key, usual) in new[] { ("home", "Home"), ("live", "Live"), ("movies", "Movies"), ("series", "Series"), ("sports", "SportsHub"), ("recordings", "Recordings"), ("settings", "Settings") })
-                    Ask("Rename " + usual, "The name shown in the top menu. Leave empty for the usual one", vm.TabName(key, ""), v => vm.RenameTab(key, v));
+                    Toggle(usual, "Show this in the top menu", vm.TabShown(key), v => vm.ShowTab(key, v));
                 Heading("Menu Style");
                 Toggle("Alternative UI", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
                 Toggle("Settings in the Category List", "Move Settings out of the menu bar into the guide's category list (click the logo). Turn off to have it in the menu bar", vm.SettingsInCategoryList, v => vm.SettingsInCategoryList = v);

@@ -927,6 +927,22 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         return guide.programmes(ch.providerId, listOf(ch), t, t + 24 * 3_600_000L)[ch.id].orEmpty().take(8)
     }
 
+    /** Shown by [ProgrammeInfoDialog]; null: closed. */
+    val info = MutableStateFlow<ProgrammeDetails?>(null)
+
+    /** The guide's highlighted time: now, or a later (or catch-up) one after Left and Right. */
+    fun highlightedTime(): Long = Timeline.cursorAt(cursor.value, System.currentTimeMillis(), inPast.value)
+
+    fun showInfo(ch: ChannelEntity, at: Long = System.currentTimeMillis()) {
+        viewModelScope.launch {
+            fun List<GuideProgramme>.on() = firstOrNull { it.start <= at && at < it.stop }
+            val p = (programmes.value[ch.id] ?: recentProgrammes.value[ch.id]).orEmpty().on() ?: upcoming(ch).on()
+            info.value = ProgrammeDetails(ch.displayName(strip.value), p?.takeUnless { it.fromName })
+        }
+    }
+
+    fun showInfo(ch: ChannelEntity, p: GuideProgramme) { info.value = ProgrammeDetails(ch.displayName(strip.value), p) }
+
     fun recordNow(ch: ChannelEntity) {
         viewModelScope.launch {
             val t = System.currentTimeMillis()

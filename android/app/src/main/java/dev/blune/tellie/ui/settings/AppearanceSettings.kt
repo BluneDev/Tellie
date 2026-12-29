@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import dev.blune.tellie.data.settings.AppSettings
+import dev.blune.tellie.data.settings.OpeningSound
+import dev.blune.tellie.data.settings.OpeningStyle
 import dev.blune.tellie.data.settings.DateFormat
 import dev.blune.tellie.data.settings.guideRowChoices
 import dev.blune.tellie.data.settings.HeaderSize
@@ -58,6 +60,27 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     if (s.theme == ThemeId.DAYLIGHT) ChoiceRow(stringResource(R.string.set_a_theme_mode), stringResource(R.string.set_a_theme_mode_expl), listOf(false, true), s.themeDark, { if (it) stringResource(R.string.set_a_mode_dark) else stringResource(R.string.set_a_mode_light) }, default = AppSettings().themeDark, onPick = { d -> vm.update { it.copy(themeDark = d) } })
     // Straight under the theme, as on Windows: at the foot of the guide rows nobody found it (tester, 22 Dec).
     ChoiceRow(stringResource(R.string.set_a_interface_size), stringResource(R.string.set_a_interface_size_expl), dev.blune.tellie.data.settings.INTERFACE_SIZES, s.interfaceSizePercent, { if (it == 100) stringResource(R.string.set_a_interface_normal) else "$it%" }, default = 100, onPick = { v -> vm.update { it.copy(interfaceSizePercent = v) } })
+    // The animation to show and its sound, taken as picked: the saved settings may not have caught up when it starts.
+    var opening by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Pair<OpeningStyle, OpeningSound?>?>(null) }
+    fun show(style: OpeningStyle = s.openingStyle, sound: OpeningSound? = s.openingTune.takeIf { s.openingSoundOn }) { opening = style to sound }
+    ChoiceRow(stringResource(R.string.set_a_opening), stringResource(R.string.set_a_opening_expl), OpeningStyle.entries, s.openingStyle, { stringResource(it.labelRes) },
+        default = AppSettings().openingStyle, onPick = { v -> vm.update { it.copy(openingStyle = v) }; show(style = v) })
+    SwitchRow(stringResource(R.string.set_a_opening_sound), stringResource(R.string.set_a_opening_sound_expl), s.openingSoundOn) { on ->
+        vm.update { it.copy(openingSoundOn = on) }; if (on) show(sound = s.openingTune)
+    }
+    if (s.openingSoundOn) ChoiceRow(stringResource(R.string.set_a_sound_which), stringResource(R.string.set_a_sound_which_expl), OpeningSound.entries, s.openingTune, { stringResource(it.labelRes) },
+        default = AppSettings().openingTune, onPick = { v -> vm.update { it.copy(openingTune = v) }; show(sound = v) })
+    opening?.let { (style, sound) ->
+        // Nothing else is heard until it has finished.
+        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as dev.blune.tellie.IptvApp
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            val player = app.container.playerIfMade?.player
+            val before = player?.volume
+            player?.volume = 0f
+            onDispose { if (before != null) player.volume = before }
+        }
+        dev.blune.tellie.ui.OpeningPreview(style, sound) { opening = null }
+    }
     SettingsHeading(R.string.set_h_menu_top_bar)
     TopMenuRows(s, vm)
 
@@ -101,7 +124,8 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
     ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_live_expl), TitleSize.entries, s.titleSize, { stringResource(it.labelRes) }, default = AppSettings().titleSize, onPick = { v -> vm.update { it.copy(titleSize = v) } })
     ChoiceRow(stringResource(R.string.set_a_logo_size), stringResource(R.string.set_a_logo_size_expl), dev.blune.tellie.data.settings.LogoSize.entries, s.logoSize, { stringResource(it.labelRes) }, default = AppSettings().logoSize, onPick = { v -> vm.update { it.copy(logoSize = v) } })
     ChoiceRow(stringResource(R.string.set_a_epg_text_size), stringResource(R.string.set_a_epg_text_size_expl), dev.blune.tellie.data.settings.EpgTextSize.entries, s.epgTextSize, { stringResource(it.labelRes) }, default = AppSettings().epgTextSize, onPick = { v -> vm.update { it.copy(epgTextSize = v) } })
-    ChoiceRow(stringResource(R.string.set_a_desc_scroll), stringResource(R.string.set_a_desc_scroll_expl), listOf(5, 3, 2), s.descScrollSec, { stringResource(R.string.set_a_desc_scroll_sec, it) }, default = AppSettings().descScrollSec, onPick = { v -> vm.update { it.copy(descScrollSec = v) } })
+    SwitchRow(stringResource(R.string.set_a_scroll_text), stringResource(R.string.set_a_scroll_text_expl), s.scrollLongText) { on -> vm.update { it.copy(scrollLongText = on) } }
+    if (s.scrollLongText) ChoiceRow(stringResource(R.string.set_a_desc_scroll), stringResource(R.string.set_a_desc_scroll_expl), listOf(5, 3, 2), s.descScrollSec, { stringResource(R.string.set_a_desc_scroll_sec, it) }, default = AppSettings().descScrollSec, onPick = { v -> vm.update { it.copy(descScrollSec = v) } })
     }
 }
 
@@ -212,22 +236,10 @@ private fun TopMenuRows(s: AppSettings, vm: SettingsViewModel) {
             }
         }
     }
-    var renaming by remember { mutableStateOf<dev.blune.tellie.ui.Tab?>(null) }
-    val names = dev.blune.tellie.ui.tabNames(s)
     for (tab in listOf(dev.blune.tellie.ui.Tab.MOVIES, dev.blune.tellie.ui.Tab.SERIES, dev.blune.tellie.ui.Tab.SPORTS, dev.blune.tellie.ui.Tab.RECORDINGS, dev.blune.tellie.ui.Tab.SEARCH)) {
-        val label = names[tab] ?: stringResource(tab.labelRes)
+        val label = stringResource(tab.labelRes)
         SwitchRow(stringResource(R.string.v13_menu_show, label), stringResource(R.string.v13_menu_show_expl), dev.blune.tellie.ui.tabSwitchOn(s, tab)) { on ->
             vm.update { dev.blune.tellie.ui.withTabShown(it, tab, on) }
         }
-    }
-    for (tab in dev.blune.tellie.ui.Tab.entries.filter { it != dev.blune.tellie.ui.Tab.SEARCH }) {
-        SettingRow(stringResource(R.string.v13_menu_rename, stringResource(tab.labelRes)), stringResource(R.string.v13_menu_rename_expl), names[tab] ?: "›") { renaming = tab }
-    }
-    renaming?.let { tab ->
-        val usual = stringResource(tab.labelRes)
-        dev.blune.tellie.ui.TextPrompt(stringResource(R.string.v13_menu_rename, usual), names[tab].orEmpty(), usual, onSave = { name ->
-            vm.update { it.copy(tabNames = it.tabNames.filterNot { e -> e.startsWith("${tab.name}=") }.toSet() + if (name.isBlank()) emptySet() else setOf("${tab.name}=$name")) }
-            renaming = null
-        }) { renaming = null }
     }
 }

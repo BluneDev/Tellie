@@ -232,7 +232,7 @@ public sealed class LiveScreen : Panel, ITvPage
 
     private void ArrangePicture(bool card, double guideTop)
     {
-        var (wide, high) = card ? PictureCard.Size(Service<SettingsStore>().Current.GuideRows, Bounds.Height) : (PictureCard.LiveFlushWidth, PictureCard.LiveFlushHeight);
+        var (wide, high) = card ? PictureCard.Size(Service<SettingsStore>().Current.GuideRows, Bounds.Height) : (PictureCard.FlushWidth, PictureCard.FlushHeight);
         _preview.Width = wide;
         _preview.Height = high;
         _preview.Margin = card ? new Thickness(0, 38, 14, 0) : new Thickness(0);

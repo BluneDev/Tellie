@@ -384,4 +384,23 @@
     <string name="set_a_sources_open">Ανοιχτού κώδικα</string>
     <string name="set_a_capitalise">Κανονική γραφή ονομάτων</string>
     <string name="set_a_capitalise_expl">Εμφάνιση ονομάτων με όλα κεφαλαία σε κανονική γραφή</string>
+    <string name="set_a_scroll_text">Κύλιση μεγάλου κειμένου</string>
+    <string name="set_a_scroll_text_expl">Οι μεγάλοι τίτλοι και περιγραφές κινούνται για να διαβάζονται. Ανενεργό: τελειώνουν με … και το Info τα δείχνει ολόκληρα</string>
+    <string name="set_a_opening">Κινούμενη εισαγωγή</string>
+    <string name="set_a_opening_expl">Παίζει στην εκκίνηση του Tellie, εκτός αν ανοίγει κατευθείαν στο τελευταίο κανάλι</string>
+    <string name="set_a_opening_sound">Ήχος εκκίνησης</string>
+    <string name="set_a_opening_sound_expl">Ήχος μαζί με το κινούμενο σχέδιο</string>
+    <string name="set_a_sound_which">Ποιος ήχος</string>
+    <string name="set_a_sound_which_expl">Παίζει μόλις τον διαλέξετε</string>
+    <string name="set_a_sound_swell">Κύμα</string>
+    <string name="set_a_sound_marimba">Μαρίμπα</string>
+    <string name="set_a_sound_sparkle">Λάμψη</string>
+    <string name="set_a_sound_whoosh">Φύσημα</string>
+    <string name="set_a_sound_oldtv">Παλιά τηλεόραση</string>
+    <string name="set_a_opening_switch">Άναμμα</string>
+    <string name="set_a_opening_broadcast">Εκπομπή</string>
+    <string name="set_a_opening_comet">Κομήτης</string>
+    <string name="set_a_opening_neon">Νέον</string>
+    <string name="set_a_opening_spark">Σπίθα</string>
+    <string name="set_a_opening_mosaic">Ψηφιδωτό</string>
 </resources>

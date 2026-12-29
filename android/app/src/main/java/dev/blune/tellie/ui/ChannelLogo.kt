@@ -44,6 +44,8 @@ val LocalVodTitleScale = androidx.compose.runtime.staticCompositionLocalOf { 1f 
 /** Appearance › Live TV › Channel logo size (#80). */
 /** Pause at each end of a scrolling description (Appearance › Live TV). */
 val LocalDescScrollMs = androidx.compose.runtime.staticCompositionLocalOf { 3_000L }
+/** Appearance › Scroll long text. */
+val LocalScrollLongText = androidx.compose.runtime.staticCompositionLocalOf { true }
 val LocalLogoScale = androidx.compose.runtime.staticCompositionLocalOf { 1f }
 
 /** Playback › Catch-up; off hides every catch-up control (clock icons, past programmes, Restart, held Left). */

@@ -135,6 +135,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ShowChannelNumbers { get => S.ShowChannelNumbers; set => Set(s => s.ShowChannelNumbers = value); }
     public bool NumberPerCategory { get => S.NumberPerCategory; set => Set(s => s.NumberPerCategory = value); }
     public bool ModernLayout { get => S.ModernLayout; set => Set(s => s.ModernLayout = value); }
+    public OpeningStyle OpeningStyle { get => S.OpeningStyle; set => Set(s => s.OpeningStyle = value); }
+    public bool OpeningSoundOn { get => S.OpeningSoundOn; set => Set(s => s.OpeningSoundOn = value); }
+    public OpeningSound OpeningTune { get => S.OpeningTune; set => Set(s => s.OpeningTune = value); }
     public bool SettingsInCategoryList { get => S.SettingsInCategoryList; set => Set(s => s.SettingsInCategoryList = value); }
     public int InterfaceSizePercent { get => S.InterfaceSizePercent; set => Set(s => s.InterfaceSizePercent = value); }
     public bool ShowClock { get => S.ShowClock; set => Set(s => s.ShowClock = value); }
@@ -153,9 +156,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     });
     public bool TabShown(string key) => S.TabShown(key);
     public void ShowTab(string key, bool show) => Set(s => { s.HiddenTabs.Remove(key); if (!show) s.HiddenTabs.Add(key); });
-    public string TabName(string key, string usual) => S.TabName(key, usual);
     /// <summary>An empty name puts the usual one back.</summary>
-    public void RenameTab(string key, string name) => Set(s => { if (name.Trim().Length == 0) s.TabNames.Remove(key); else s.TabNames[key] = name.Trim(); });
     public bool AutoGuideCategories { get => S.AutoGuideCategories; set => Set(s => s.AutoGuideCategories = value); }
     public bool PlayerRecent { get => S.PlayerRecent; set => Set(s => s.PlayerRecent = value); }
     public bool ScoreboardButton { get => S.ScoreboardButton; set => Set(s => s.ScoreboardButton = value); }

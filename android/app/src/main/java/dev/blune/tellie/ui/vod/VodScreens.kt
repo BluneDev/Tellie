@@ -200,7 +200,8 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
     Box(Modifier.sportsBackground()) {
         // A film left playing takes the backdrop's place; drawn first, so the menu and the pills lie over it.
         if (kept == null) Backdrop(focused?.let { details[it.detailKey]?.backdrop ?: it.poster })
-        else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(455.dp, 256.dp), keptFocus)
+        // Live TV's size, in the same place.
+        else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(530.dp, 300.dp), keptFocus)
         Box(Modifier.padding(start = 24.dp, top = 22.dp)) { nav() }
         // On the search bar's line: the nav's clock and ping take the top right.
         Row(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 50.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +229,8 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
         val openRail = { railOpen = true }
         val railLeft = rememberRailLeft(openRail)
         val rowToTop = with(androidx.compose.ui.platform.LocalDensity.current) { remember { rowToTop(6.dp.toPx()) } }
-        Box(Modifier.padding(start = 50.dp, top = 260.dp).fillMaxSize()) {
+        // Under the picture, when a film is left playing.
+        Box(Modifier.padding(start = 50.dp, top = if (kept != null) 300.dp else 260.dp).fillMaxSize()) {
             val found = matches
             if (found != null) {
                 if (found.isEmpty()) Text(stringResource(R.string.vod_no_matches), fontSize = 15.sp, color = LocalTheme.current.colors.muted)
@@ -490,8 +492,8 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
                     .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp)) {
                     val fg = if (f) onInk else ink
                     Text(rc?.category?.name?.ifEmpty { stringResource(R.string.vod_uncategorised) } ?: stringResource(R.string.vod_all), fontSize = 14.sp, color = fg, maxLines = 1,
-                        overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(3) else Modifier)) // bounded, as the Live rail (#36)
+                        overflow = if (f && dev.blune.tellie.ui.LocalScrollLongText.current) TextOverflow.Clip else TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).then(if (f && dev.blune.tellie.ui.LocalScrollLongText.current) Modifier.marquee(3) else Modifier)) // bounded, as the Live rail (#36)
                     rc?.let { Text(it.count.toString(), fontSize = 11.sp, color = if (f) fg else LocalTheme.current.colors.muted) }
                 }
             }
@@ -526,6 +528,16 @@ internal fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Uni
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
+}
+
+/** A title's buttons: in one line, which may run past the column; beside a kept picture they wrap short of it (960 - 530 - 50). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DetailButtons(besidePicture: Boolean, content: @Composable () -> Unit) {
+    val top = Modifier.padding(top = 16.dp)
+    if (besidePicture) androidx.compose.foundation.layout.FlowRow(top.width(380.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    else Row(top.wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 /** Movie detail (mockup 02 screen 3) and series detail with season tabs and episode cards (screen 2). */
@@ -566,14 +578,15 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
     val kept = LocalKeptPicture.current
     Box(Modifier.sportsBackground()) {
         if (kept == null) Backdrop(d?.backdrop ?: item.poster)
-        else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(368.dp, 207.dp))
+        // Live TV's size, in the same place: a title's page has no rows of posters to leave room for.
+        else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(530.dp, 300.dp))
         if (item.kind == Kind.MOVIE) {
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, extra = playlist, resolution = resolution)
                 d?.director?.takeIf { it.isNotBlank() }?.let {
                     Text(stringResource(R.string.vod_director, it), fontSize = 10.5.sp, color = LocalTheme.current.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
+                DetailButtons(besidePicture = kept != null) {
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
                     PlayButtons(if (at > 0) stringResource(R.string.vod_btn_resume_from, duration(at)) else stringResource(R.string.vod_btn_play), play,
@@ -598,7 +611,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, extra = listOfNotNull(seasons.size.takeIf { it > 0 }?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.vod_seasons, it, it) }, playlist)
                     .joinToString("  ·  ").ifEmpty { null }, resolution = resolution)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
+                DetailButtons(besidePicture = kept != null) {
                     val ne = next?.episode
                     val ntitle = ne?.let { episodeTitle(it) }
                     PlayButtons(when {

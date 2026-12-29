@@ -151,9 +151,10 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
  *  Keyed on the text: each new title gets its own scrolls. */
 @Composable
 private fun HeaderTitle(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, fontWeight: FontWeight? = null) = androidx.compose.runtime.key(text) {
+    val scrolls = dev.blune.tellie.ui.LocalScrollLongText.current && android.os.Build.VERSION.SDK_INT >= 29
     Text(text, fontSize = fontSize, fontWeight = fontWeight, color = ink, maxLines = 1,
-        overflow = if (android.os.Build.VERSION.SDK_INT >= 29) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        modifier = modifier.marquee(MARQUEE_TIMES))
+        overflow = if (scrolls) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = if (scrolls) modifier.marquee(MARQUEE_TIMES) else modifier)
 }
 
 @Composable

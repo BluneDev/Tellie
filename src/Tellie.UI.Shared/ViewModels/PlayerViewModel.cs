@@ -19,6 +19,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     private readonly StatusService _status;
     private readonly UiTimer _epgTimer = new() { Interval = TimeSpan.FromSeconds(20) };
     private readonly UiTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private readonly Tellie.Core.Playback.SkipTally _skipped = new(() => DateTimeOffset.UtcNow, TimeSpan.FromSeconds(2.5)); // for as long as its message shows
     private string _digits = "";
     private readonly UiTimer _digitTimer = new() { Interval = TimeSpan.FromMilliseconds(1600) };
 
@@ -166,8 +167,14 @@ public sealed partial class PlayerViewModel : ObservableObject
         PlaybackKind.CatchUp => _settings.Current.SkipSecondsCatchUp,
         _ => 0,
     }, _settings.Current.SkipSeconds);
-    [RelayCommand] private void SeekBack() { if (CanSeek) { Engine.SeekBy(-Skip * 1000L); Flash($"−{Skip} s"); } else Rewind(-Skip); }
-    [RelayCommand] private void SeekForward() { if (CanSeek) { Engine.SeekBy(Skip * 1000L); Flash($"+{Skip} s"); } else Rewind(Skip); }
+    [RelayCommand] private void SeekBack() { if (CanSeek) SkipBy(-Skip); else Rewind(-Skip); }
+    [RelayCommand] private void SeekForward() { if (CanSeek) SkipBy(Skip); else Rewind(Skip); }
+    private void SkipBy(int seconds)
+    {
+        Engine.SeekBy(seconds * 1000L);
+        var total = _skipped.Add(seconds);
+        Flash($"{(total < 0 ? "−" : "+")}{Math.Abs(total)} s");
+    }
     private void Rewind(int seconds)
     {
         if (Engine.Rewind(TimeSpan.FromSeconds(seconds)) is { } behind) Flash(LiveDelay.IsLive(behind) ? "Live" : $"{behind.TotalSeconds:0} s behind live");

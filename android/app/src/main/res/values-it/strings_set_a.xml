@@ -384,4 +384,23 @@
     <string name="set_a_sources_open">Open source</string>
     <string name="set_a_capitalise">Nomi in formato normale</string>
     <string name="set_a_capitalise_expl">Mostra in formato normale i nomi scritti tutto in maiuscole</string>
+    <string name="set_a_scroll_text">Scorri i testi lunghi</string>
+    <string name="set_a_scroll_text_expl">Titoli e descrizioni troppo lunghi scorrono per poterli leggere. Disattivato: finiscono con … e Info mostra tutto</string>
+    <string name="set_a_opening">Animazione di apertura</string>
+    <string name="set_a_opening_expl">Si vede all’avvio di Tellie, a meno che non apra subito l’ultimo canale</string>
+    <string name="set_a_opening_sound">Suono di apertura</string>
+    <string name="set_a_opening_sound_expl">Riproduci un suono con l\'animazione</string>
+    <string name="set_a_sound_which">Quale suono</string>
+    <string name="set_a_sound_which_expl">Sceglilo per ascoltarlo</string>
+    <string name="set_a_sound_swell">Onda</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Scintillio</string>
+    <string name="set_a_sound_whoosh">Soffio</string>
+    <string name="set_a_sound_oldtv">Vecchia TV</string>
+    <string name="set_a_opening_switch">Accensione</string>
+    <string name="set_a_opening_broadcast">Trasmissione</string>
+    <string name="set_a_opening_comet">Cometa</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Scintilla</string>
+    <string name="set_a_opening_mosaic">Mosaico</string>
 </resources>

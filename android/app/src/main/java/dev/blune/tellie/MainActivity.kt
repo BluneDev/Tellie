@@ -137,14 +137,19 @@ class MainActivity : ComponentActivity() {
             }
         }
         // Cold start only: not on coming back, a language change or the crash screen.
-        opening = dev.blune.tellie.ui.Opening(play = savedInstanceState == null && !opened)
+        val stored = (application as IptvApp).container.settings.settings
+        opening = dev.blune.tellie.ui.Opening(play = savedInstanceState == null && !opened, style = { stored.first().openingStyle }, sound = { stored.first().let { if (it.openingSoundOn) it.openingTune else null } })
         opened = true
         // Where to start is known a moment later (settings and playlists are read from storage).
-        if (opening.playing) lifecycleScope.launch {
-            val start = app.stack.first { it != listOf(dev.blune.tellie.ui.Screen.Loading) }
-            if (!dev.blune.tellie.ui.opensWithLogo(start)) opening.skip()
+        if (opening.playing) {
+            opening.waiting = true
+            lifecycleScope.launch {
+                val start = app.stack.first { it != listOf(dev.blune.tellie.ui.Screen.Loading) }
+                if (!dev.blune.tellie.ui.opensWithLogo(start)) opening.skip()
+                opening.waiting = false
+            }
         }
-        setContentAfterLogo(opening) {
+        setContentAfterLogo(opening, onShown = { app.player.fadeIn() }) {
             val themeId = app.settings.collectAsState().value.theme
             val themeColour = app.settings.collectAsState().value.themeColour
             val themeDark = app.settings.collectAsState().value.themeDark
@@ -166,6 +171,7 @@ class MainActivity : ComponentActivity() {
                 dev.blune.tellie.ui.LocalRailHoldSides provides app.settings.collectAsState().value.let { it.railHoldJump && it.railHoldSides },
                 dev.blune.tellie.ui.LocalLogoScale provides app.settings.collectAsState().value.logoSize.scale,
                 dev.blune.tellie.ui.LocalDescScrollMs provides app.settings.collectAsState().value.descScrollSec * 1000L,
+                dev.blune.tellie.ui.LocalScrollLongText provides app.settings.collectAsState().value.scrollLongText,
                 dev.blune.tellie.ui.LocalTitleScale provides app.settings.collectAsState().value.titleSize.scale,
                 dev.blune.tellie.ui.LocalVodTitleScale provides app.settings.collectAsState().value.vodTitleSize.scale) {
             val catchUp = app.settings.collectAsState().value.catchUpOn
@@ -173,7 +179,7 @@ class MainActivity : ComponentActivity() {
             val vodTabs = app.settings.collectAsState().value.vodTabs
             androidx.compose.runtime.SideEffect { dev.blune.tellie.ui.vodTabsOn = vodTabs }
             val menu = app.settings.collectAsState().value
-            androidx.compose.runtime.SideEffect { dev.blune.tellie.ui.hiddenTabsNow = dev.blune.tellie.ui.hiddenTabs(menu); dev.blune.tellie.ui.tabNamesNow = dev.blune.tellie.ui.tabNames(menu) }
+            androidx.compose.runtime.SideEffect { dev.blune.tellie.ui.hiddenTabsNow = dev.blune.tellie.ui.hiddenTabs(menu) }
             MaterialTheme(colorScheme = darkColorScheme()) {
             // Celestial Glass and Liquid Glass: every TV Text in Inter (the website's font). Inside MaterialTheme, which
             // otherwise sets its own sans-serif text style over anything provided outside it.
@@ -363,6 +369,7 @@ class MainActivity : ComponentActivity() {
                     } }
                     }
                     screens()
+                    dev.blune.tellie.ui.live.ProgrammeInfoDialog(live)
                     // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
                     (top as? Screen.Player ?: leaving)?.let { p -> androidx.compose.runtime.key(p) { PlayerScreen(app.player, p.title, live.takeIf { p.live }, onGuide = { app.back() }, matchFrameRate = settings.matchFrameRate, clockCorner = settings.playerClockCorner, showClock = settings.playerClock == dev.blune.tellie.data.settings.PlayerClock.ALL ||
                             settings.playerClock == dev.blune.tellie.data.settings.PlayerClock.LIVE && p.live, aspect = settings.videoAspect,
@@ -461,13 +468,20 @@ class MainActivity : ComponentActivity() {
             if (!dev.blune.tellie.data.settings.assignableKey(code, settings.numberButtonsForChannels)) return false
             listener(code); buttonKey = code; return true
         }
-        val action = dev.blune.tellie.data.settings.activeRemoteButtons(settings)[code] ?: return false
+        // Info shows the programme without being set up, where there is one to show, and Guide opens the guide.
+        val action = dev.blune.tellie.data.settings.activeRemoteButtons(settings)[code]
+            ?: dev.blune.tellie.data.settings.RemoteAction.PROGRAMME_INFO.takeIf { code == android.view.KeyEvent.KEYCODE_INFO && onLive() }
+            ?: dev.blune.tellie.data.settings.RemoteAction.GUIDE.takeIf { code == android.view.KeyEvent.KEYCODE_GUIDE }
+            ?: return false
         // Not while a playlist is being added: there is nowhere to go yet.
         if (app.stack.value.any { it is dev.blune.tellie.ui.Screen.Setup }) return false
         buttonKey = code
         runRemoteAction(action)
         return true
     }
+
+    /** The guide, or a channel full screen. */
+    private fun onLive() = app.stack.value.last().let { it == dev.blune.tellie.ui.Screen.Live || (it as? dev.blune.tellie.ui.Screen.Player)?.live == true }
 
     private fun runRemoteAction(action: dev.blune.tellie.data.settings.RemoteAction) {
         fun go(tab: dev.blune.tellie.ui.Tab) {
@@ -479,7 +493,12 @@ class MainActivity : ComponentActivity() {
                 live.lastChannel()
             }
             dev.blune.tellie.data.settings.RemoteAction.RECORD -> live.focused.value?.let(live::recordNow)
-            dev.blune.tellie.data.settings.RemoteAction.LIVE_TV -> go(dev.blune.tellie.ui.Tab.LIVE)
+            // In the guide, the programme highlighted; full screen, what is on now.
+            dev.blune.tellie.data.settings.RemoteAction.PROGRAMME_INFO -> if (onLive()) live.focused.value?.let {
+                if (app.stack.value.last() == dev.blune.tellie.ui.Screen.Live) live.showInfo(it, live.highlightedTime()) else live.showInfo(it)
+            }
+            // The guide is Live's page: from a channel full screen it closes back to it, the channel still playing.
+            dev.blune.tellie.data.settings.RemoteAction.LIVE_TV, dev.blune.tellie.data.settings.RemoteAction.GUIDE -> go(dev.blune.tellie.ui.Tab.LIVE)
             dev.blune.tellie.data.settings.RemoteAction.HOME -> go(dev.blune.tellie.ui.Tab.HOME)
             dev.blune.tellie.data.settings.RemoteAction.MOVIES -> go(dev.blune.tellie.ui.Tab.MOVIES)
             dev.blune.tellie.data.settings.RemoteAction.SERIES -> go(dev.blune.tellie.ui.Tab.SERIES)

@@ -46,12 +46,14 @@ public class CertificateTrustTests
 /// <summary>An HTTPS server on this machine with a certificate nobody signed, answering "ok".</summary>
 internal sealed class SelfSignedServer : IDisposable
 {
+    private readonly byte[] _body;
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly X509Certificate2 _certificate;
     public string Url { get; }
 
-    public SelfSignedServer()
+    public SelfSignedServer(byte[]? body = null)
     {
+        _body = body ?? "ok"u8.ToArray();
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var made = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
@@ -75,7 +77,8 @@ internal sealed class SelfSignedServer : IDisposable
                 {
                     await tls.AuthenticateAsServerAsync(_certificate);
                     await tls.ReadAsync(new byte[4096]);
-                    await tls.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"));
+                    await tls.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {_body.Length}\r\nConnection: close\r\n\r\n"));
+                    await tls.WriteAsync(_body);
                 }
             }
             catch (Exception ex) when (ex is IOException or System.Security.Authentication.AuthenticationException) { } // the client refused the certificate

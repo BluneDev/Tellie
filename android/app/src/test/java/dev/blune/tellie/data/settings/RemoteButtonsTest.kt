@@ -22,6 +22,20 @@ class RemoteButtonsTest {
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE).forEach { assertFalse("key $it", assignableKey(it)) }
     }
 
+    @Test fun infoButtonCanOpenProgrammeInfo() {
+        assertTrue(assignableKey(KeyEvent.KEYCODE_INFO))
+        assertEquals(RemoteAction.PROGRAMME_INFO, suggestedAction(KeyEvent.KEYCODE_INFO))
+        val buttons = mapOf(KeyEvent.KEYCODE_PROG_BLUE to RemoteAction.PROGRAMME_INFO)
+        assertEquals(buttons, parseRemoteButtons(encodeRemoteButtons(buttons)))
+    }
+
+    @Test fun guideButtonCanOpenTheTvGuide() {
+        assertTrue(assignableKey(KeyEvent.KEYCODE_GUIDE))
+        assertEquals(RemoteAction.GUIDE, suggestedAction(KeyEvent.KEYCODE_GUIDE))
+        val buttons = mapOf(KeyEvent.KEYCODE_PROG_RED to RemoteAction.GUIDE)
+        assertEquals(buttons, parseRemoteButtons(encodeRemoteButtons(buttons)))
+    }
+
     @Test fun numberButtonsAreAssignableOnlyWhenTheyDoNotChangeChannel() {
         val s = AppSettings(remoteButtons = "${KeyEvent.KEYCODE_1}:HOME")
         assertEquals(emptyMap<Int, RemoteAction>(), activeRemoteButtons(s.copy(numberButtonsForChannels = true)))

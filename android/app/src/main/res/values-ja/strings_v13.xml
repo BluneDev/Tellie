@@ -59,8 +59,6 @@
     <string name="v13_home_page_expl">最初のタブ：視聴中の番組、チャンネル、今日のスポーツ。オフ：ライブから開始します</string>
     <string name="v13_menu_show">メニューに %1$s を表示</string>
     <string name="v13_menu_show_expl">オフにすると上部メニューから外します</string>
-    <string name="v13_menu_rename">%1$s の名前を変更</string>
-    <string name="v13_menu_rename_expl">上部メニューに表示する名前。空欄なら標準の名前になります</string>
     <string name="v13_tmdb_heading">The Movie Database</string>
     <string name="v13_tmdb_cast">キャストの写真</string>
     <string name="v13_tmdb_cast_expl">映画のページに写真、名前、役名を表示</string>

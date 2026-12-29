@@ -187,8 +187,8 @@ internal fun Rail(
                         val fg = if (f || isMoving) LocalTheme.current.colors.onFocus else ink
                         Text((if (isMoving) "↕ " else "") + rc.entry.titleText(), fontSize = 14.sp, color = fg, maxLines = 1,
                             fontWeight = if (docked && rc.entry.key == selectedKey) FontWeight.SemiBold else null,
-                            overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(RAIL_MARQUEE_TIMES) else Modifier))
+                            overflow = if (f && dev.blune.tellie.ui.LocalScrollLongText.current) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).then(if (f && dev.blune.tellie.ui.LocalScrollLongText.current) Modifier.marquee(RAIL_MARQUEE_TIMES) else Modifier))
                         if (dev.blune.tellie.ui.LocalShowChannelCount.current) Text(rc.count.toString(), fontSize = 11.sp, color = if (f || isMoving) fg else LocalTheme.current.colors.muted)
                     }
                 }
@@ -301,9 +301,10 @@ internal fun SectionRowBox(title: String, trailing: String, header: Boolean, nes
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val fg = if (f) focusFg else ink
+            val scrolls = f && dev.blune.tellie.ui.LocalScrollLongText.current
             Text(title, fontSize = 14.sp, fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal, color = fg, maxLines = 1,
-                overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(RAIL_MARQUEE_TIMES) else Modifier))
+                overflow = if (scrolls) TextOverflow.Clip else TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).then(if (scrolls) Modifier.marquee(RAIL_MARQUEE_TIMES) else Modifier))
             Text(trailing, fontSize = if (header) 14.sp else 11.sp, color = if (f) fg else LocalTheme.current.colors.muted)
         }
     }

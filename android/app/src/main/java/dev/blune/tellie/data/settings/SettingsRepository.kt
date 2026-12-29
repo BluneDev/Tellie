@@ -29,6 +29,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val subtitleBackground = booleanPreferencesKey("subtitle_background")
     private val vodAudioLanguage = stringPreferencesKey("vod_audio_language")
     private val removeTitlePrefixes = booleanPreferencesKey("remove_title_prefixes")
+    private val scrollLongText = booleanPreferencesKey("scroll_long_text")
+    private val openingStyle = stringPreferencesKey("opening_style")
+    private val openingSoundOn = androidx.datastore.preferences.core.booleanPreferencesKey("opening_sound_on")
+    private val openingTune = stringPreferencesKey("opening_tune")
     private val remoteButtons = stringPreferencesKey("remote_buttons")
     private val numberButtonsForChannels = booleanPreferencesKey("number_buttons_for_channels")
     private val confirmExit = booleanPreferencesKey("confirm_exit")
@@ -223,6 +227,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             subtitleBackground = this[subtitleBackground] ?: d.subtitleBackground,
             vodAudioLanguage = this[vodAudioLanguage],
             removeTitlePrefixes = this[removeTitlePrefixes] ?: d.removeTitlePrefixes,
+            scrollLongText = this[scrollLongText] ?: d.scrollLongText,
+            openingStyle = OpeningStyle.entries.find { it.name == this[openingStyle] } ?: d.openingStyle,
+            openingSoundOn = this[openingSoundOn] ?: d.openingSoundOn,
+            openingTune = OpeningSound.entries.find { it.name == this[openingTune] } ?: d.openingTune,
             remoteButtons = this[remoteButtons] ?: d.remoteButtons,
             numberButtonsForChannels = this[numberButtonsForChannels] ?: d.numberButtonsForChannels,
             confirmExit = this[confirmExit] ?: d.confirmExit,
@@ -367,6 +375,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[subtitleBackground] = s.subtitleBackground
         s.vodAudioLanguage?.let { this[vodAudioLanguage] = it } ?: remove(vodAudioLanguage)
         this[removeTitlePrefixes] = s.removeTitlePrefixes
+        this[scrollLongText] = s.scrollLongText
+        this[openingStyle] = s.openingStyle.name
+        this[openingSoundOn] = s.openingSoundOn
+        this[openingTune] = s.openingTune.name
         this[remoteButtons] = s.remoteButtons
         this[numberButtonsForChannels] = s.numberButtonsForChannels
         this[confirmExit] = s.confirmExit

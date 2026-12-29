@@ -27,6 +27,7 @@ public static class VlcLibraries
     {
         if (!OperatingSystem.IsLinux() || Interlocked.Exchange(ref _installed, 1) == 1) return;
         NativeLibrary.SetDllImportResolver(typeof(LibVLCSharp.Shared.LibVLC).Assembly, Resolve);
+        NativeLibrary.SetDllImportResolver(typeof(VlcLibraries).Assembly, Resolve); // VlcDialogs calls libvlc itself
     }
 
     private static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? path)

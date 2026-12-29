@@ -181,4 +181,6 @@
     <string name="tt_fastext_menu">Geri Menü</string>
     <string name="live_menu_source">Kaynak</string>
     <string name="live_menu_channels">Kanallar</string>
+    <string name="live_menu_info">Program bilgisi</string>
+    <string name="live_info_none">Bu program için açıklama yok</string>
 </resources>

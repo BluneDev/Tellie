@@ -453,7 +453,7 @@ private fun GuideRow(
                 val fg = if (moving) onInk else if (onAir) Color.White else if (fill) colors.onFocus else ink
                 val weight = if (onAir) FontWeight.Bold else style.font
                 // The focused row scrolls a name too long for its box (issue #5); multi-line names wrap instead.
-                val marquee = f && style.lines == 1 && android.os.Build.VERSION.SDK_INT >= 29 // see Modifier.marquee
+                val marquee = f && style.lines == 1 && dev.blune.tellie.ui.LocalScrollLongText.current && android.os.Build.VERSION.SDK_INT >= 29 // see Modifier.marquee
                 val number = (ch.customNumber ?: ch.number)?.takeIf { dev.blune.tellie.ui.LocalShowNumbers.current }
                 val nameText = @Composable { Text(name, fontSize = style.sp(14f) * dev.blune.tellie.ui.LocalTitleScale.current, fontWeight = weight, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (logo != null && display == dev.blune.tellie.data.settings.GuideChannelDisplay.BOTH) {

@@ -103,11 +103,10 @@ public sealed class AppSettings
     /// <summary>The Home page's rows in the order wanted (see <see cref="HomeRows"/>), and those switched off.</summary>
     public List<string> HomeRowOrder { get; set; } = new();
     public List<string> HiddenHomeRows { get; set; } = new();
-    /// <summary>Tabs taken off the top menu, by key ("movies"), and names given to them.</summary>
+    /// <summary>Tabs taken off the top menu, by key ("movies"). Tabs can no longer be renamed; old names are only carried.</summary>
     public List<string> HiddenTabs { get; set; } = new();
     public Dictionary<string, string> TabNames { get; set; } = new();
     public bool TabShown(string key) => key switch { "live" or "settings" => true, "home" => HomePage, _ => !HiddenTabs.Contains(key) };
-    public string TabName(string key, string usual) => TabNames.TryGetValue(key, out var own) && own.Length > 0 ? own : usual;
     /// <summary>All sports, All news and so on in the guide, picked from category names.</summary>
     public bool AutoGuideCategories { get; set; } = true;
     /// <summary>Movies and Series show a row of what was added to the playlists last.</summary>
@@ -169,6 +168,11 @@ public sealed class AppSettings
     public bool MarkWatchedButtons { get; set; }
     /// <summary>How long pages, panels and pictures take to fade and slide.</summary>
     public AnimationSpeed AnimationSpeed { get; set; } = AnimationSpeed.Long;
+    /// <summary>The animation shown while the app opens.</summary>
+    public OpeningStyle OpeningStyle { get; set; } = OpeningStyle.SwitchOn;
+    /// <summary>Whether a sound is heard with the opening animation, and which.</summary>
+    public bool OpeningSoundOn { get; set; }
+    public OpeningSound OpeningTune { get; set; } = OpeningSound.Swell;
 
     // Recording
     public bool RecordingOn { get; set; } = true;
@@ -254,11 +258,33 @@ public sealed class AppSettings
 
 public enum AnimationSpeed { Short, Medium, Long, VeryLong }
 
+/// <summary>The Android app's choices, under its names, so a backup made there reads here.</summary>
+public enum OpeningStyle
+{
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("SWITCH_ON")] SwitchOn,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("BROADCAST")] Broadcast,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("COMET")] Comet,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("NEON")] Neon,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("SPARK")] Spark,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("MOSAIC")] Mosaic,
+}
+
+/// <summary>The sounds for the opening animation, under the Android app's names.</summary>
+public enum OpeningSound
+{
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("SWELL")] Swell,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("MARIMBA")] Marimba,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("SPARKLE")] Sparkle,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("WHOOSH")] Whoosh,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("SWITCH_ON")] SwitchOn,
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("OLD_TV")] OldTv,
+}
+
 public static class AnimationTimes
 {
     public static int Of(AnimationSpeed speed) => speed switch
     {
-        AnimationSpeed.Short => 320, AnimationSpeed.Medium => 420, AnimationSpeed.VeryLong => 800, _ => 560,
+        AnimationSpeed.Short => 420, AnimationSpeed.Medium => 560, AnimationSpeed.VeryLong => 1000, _ => 750,
     };
 }
 

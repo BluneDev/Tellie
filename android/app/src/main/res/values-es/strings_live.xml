@@ -181,4 +181,6 @@
     <string name="tt_fastext_menu">Atrás Menú</string>
     <string name="live_menu_source">Fuente</string>
     <string name="live_menu_channels">Canales</string>
+    <string name="live_menu_info">Información del programa</string>
+    <string name="live_info_none">Este programa no tiene descripción</string>
 </resources>

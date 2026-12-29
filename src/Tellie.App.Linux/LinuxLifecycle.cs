@@ -130,7 +130,7 @@ public sealed class LinuxLifecycle
                 {
                     var yes = active > 0 ? Dialogs.Confirm("Recording in progress", $"{active} recording(s) are running. Closing Tellie will stop them. Close anyway?", "Close and stop", "Keep running")
                         : downloading ? Dialogs.Confirm("Download in progress", "A download is running. Closing Tellie will stop it; you can carry on by choosing Download again. Close anyway?", "Close", "Keep downloading")
-                        : Dialogs.Confirm("Exit Tellie", "Close Tellie?", "Exit", "Stay");
+                        : Dialogs.Confirm("Close Tellie?", "", "Exit", "Stay");
                     if (yes) Exit();
                 }
                 finally { _asking = false; }

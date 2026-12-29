@@ -12,11 +12,13 @@ public static class PictureCard
         return Math.Clamp(height - 12 - 25 - guideRows * RowPitch, 236, Math.Max(236, height - 12 - 25 - 4 * RowPitch));
     }
 
-    /// <summary>The normal view's picture, flush top right and faded into the page. Smaller on Movies and Series, to leave the page its room.</summary>
-    public const double FlushWidth = 320, FlushHeight = 180;
-    public const double LiveFlushWidth = 530, LiveFlushHeight = 300;
-    /// <summary>While something plays on, the rows of posters start here and the flush picture stands on that line.</summary>
-    public const double VodListTop = 240, VodFlushTop = VodListTop - FlushHeight;
+    /// <summary>
+    /// The normal view's picture, flush top right and faded into the page: one size, in one place, on Live TV, Movies, Series
+    /// and a title's own page.
+    /// </summary>
+    public const double FlushWidth = 530, FlushHeight = 300;
+    /// <summary>While something plays on, the rows of posters start here, under the flush picture.</summary>
+    public const double VodListTop = FlushHeight;
 
     /// <summary>
     /// The box, 16:9: no taller than about a third of the screen, nor than what the guide leaves. It is the same on Live TV,

@@ -181,4 +181,6 @@
     <string name="tt_fastext_menu">Tillbaka Meny</string>
     <string name="live_menu_source">Källa</string>
     <string name="live_menu_channels">Kanaler</string>
+    <string name="live_menu_info">Programinformation</string>
+    <string name="live_info_none">Ingen beskrivning för det här programmet</string>
 </resources>

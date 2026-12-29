@@ -384,4 +384,23 @@
     <string name="set_a_sources_open">Open Source</string>
     <string name="set_a_capitalise">Namen normal schreiben</string>
     <string name="set_a_capitalise_expl">Nur in Großbuchstaben geschriebene Namen in normaler Schreibweise zeigen</string>
+    <string name="set_a_scroll_text">Langen Text durchlaufen lassen</string>
+    <string name="set_a_scroll_text_expl">Zu lange Titel und Beschreibungen laufen durch, damit man sie lesen kann. Aus: Sie enden mit …, und Info zeigt alles</string>
+    <string name="set_a_opening">Startanimation</string>
+    <string name="set_a_opening_expl">Läuft beim Start von Tellie, außer wenn direkt der letzte Sender geöffnet wird</string>
+    <string name="set_a_opening_sound">Startton</string>
+    <string name="set_a_opening_sound_expl">Zur Animation einen Ton abspielen</string>
+    <string name="set_a_sound_which">Welcher Ton</string>
+    <string name="set_a_sound_which_expl">Beim Auswählen wird er abgespielt</string>
+    <string name="set_a_sound_swell">Klangwoge</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Funkeln</string>
+    <string name="set_a_sound_whoosh">Luftzug</string>
+    <string name="set_a_sound_oldtv">Alter Fernseher</string>
+    <string name="set_a_opening_switch">Einschalten</string>
+    <string name="set_a_opening_broadcast">Funksignal</string>
+    <string name="set_a_opening_comet">Komet</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Funke</string>
+    <string name="set_a_opening_mosaic">Mosaik</string>
 </resources>

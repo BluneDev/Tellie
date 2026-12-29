@@ -384,4 +384,23 @@
     <string name="set_a_sources_open">Open source</string>
     <string name="set_a_capitalise">Namen normaal schrijven</string>
     <string name="set_a_capitalise_expl">Namen in alleen hoofdletters gewoon weergeven</string>
+    <string name="set_a_scroll_text">Lange tekst laten lopen</string>
+    <string name="set_a_scroll_text_expl">Te lange titels en beschrijvingen schuiven zodat je ze kunt lezen. Uit: ze eindigen op …, en Info toont alles</string>
+    <string name="set_a_opening">Openingsanimatie</string>
+    <string name="set_a_opening_expl">Speelt bij het starten van Tellie, tenzij meteen je laatste zender opent</string>
+    <string name="set_a_opening_sound">Opstartgeluid</string>
+    <string name="set_a_opening_sound_expl">Een geluid afspelen bij de animatie</string>
+    <string name="set_a_sound_which">Welk geluid</string>
+    <string name="set_a_sound_which_expl">Kies er een om het te horen</string>
+    <string name="set_a_sound_swell">Golf</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Fonkeling</string>
+    <string name="set_a_sound_whoosh">Zoef</string>
+    <string name="set_a_sound_oldtv">Oude tv</string>
+    <string name="set_a_opening_switch">Inschakelen</string>
+    <string name="set_a_opening_broadcast">Uitzending</string>
+    <string name="set_a_opening_comet">Komeet</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Vonk</string>
+    <string name="set_a_opening_mosaic">Mozaïek</string>
 </resources>

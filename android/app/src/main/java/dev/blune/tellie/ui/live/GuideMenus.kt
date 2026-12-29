@@ -108,6 +108,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 if (fav && entry == RailEntry.Favourites) state.refocusOnChange = true
                 vm.toggleFavourite(m.ch); state.menu = null
             })
+            add(stringResource(R.string.live_menu_info) to { state.menu = null; if (state.hasGrid) vm.showInfo(m.ch, vm.highlightedTime()) else vm.showInfo(m.ch) })
             add(stringResource(R.string.live_menu_add_to_category) to { state.menu = GuideMenu.AddTo(m.ch) })
             (entry as? RailEntry.Custom)?.let { e ->
                 add(stringResource(R.string.live_menu_remove_from_group, e.group.name) to { state.refocusOnChange = true; vm.removeFromGroup(m.ch, e.group.id); state.menu = null })
@@ -149,6 +150,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 // Stays open: the label shows the new state.
                 val stats = vm.player.showStats.collectAsState().value
                 add(stringResource(if (stats) R.string.live_menu_stats_on else R.string.live_menu_stats_off) to { vm.player.showStats.value = !stats }) // #139
+                add(stringResource(R.string.live_menu_info) to { state.menu = null; vm.showInfo(m.ch) })
                 add(stringResource(R.string.live_menu_channels) to { state.menu = GuideMenu.Quick(m.ch) })
                 if (m.ch.mergeHead) add(stringResource(R.string.live_menu_source) to { state.menu = GuideMenu.Source(m.ch) })
                 add((if (subtitles) stringResource(R.string.live_menu_subtitles_on) else stringResource(R.string.live_menu_subtitles_off)) to { vm.setLiveSubtitles(!subtitles) })
@@ -296,6 +298,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 // A popup shortly before the start, while the app is in front (#18).
                 if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p); state.menu = null }
                 else stringResource(R.string.live_menu_remind) to { vm.remind(m.ch, m.p); state.menu = null },
+                stringResource(R.string.live_menu_info) to { state.menu = null; vm.showInfo(m.ch, m.p) },
             )) { state.menu = null }
         }
         is GuideMenu.Keyword -> TextPrompt(stringResource(R.string.v13_record_keyword), m.text, stringResource(R.string.v13_record_keyword_hint),

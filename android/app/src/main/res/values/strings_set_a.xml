@@ -410,4 +410,23 @@
     <string name="set_a_sources_open">Open-source</string>
     <string name="set_a_capitalise">Capitalise Names</string>
     <string name="set_a_capitalise_expl">Show names written all in capitals in ordinary case</string>
+    <string name="set_a_scroll_text">Scroll long text</string>
+    <string name="set_a_scroll_text_expl">Titles and descriptions too long for their space move so they can be read. Off: they end in …, and Info shows it all</string>
+    <string name="set_a_opening">Opening animation</string>
+    <string name="set_a_opening_expl">Plays when Tellie starts, unless it opens straight onto your last channel</string>
+    <string name="set_a_opening_sound">Opening sound</string>
+    <string name="set_a_opening_sound_expl">Play a sound with the animation</string>
+    <string name="set_a_sound_which">Which sound</string>
+    <string name="set_a_sound_which_expl">Picking one plays it</string>
+    <string name="set_a_sound_swell">Swell</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Sparkle</string>
+    <string name="set_a_sound_whoosh">Whoosh</string>
+    <string name="set_a_sound_oldtv">Old TV</string>
+    <string name="set_a_opening_switch">Switch-on</string>
+    <string name="set_a_opening_broadcast">Broadcast</string>
+    <string name="set_a_opening_comet">Comet</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Spark</string>
+    <string name="set_a_opening_mosaic">Mosaic</string>
 </resources>

@@ -67,6 +67,29 @@ public partial class ShellWindow : Window
     }
 
     private readonly LockCover _lock;
+    private OpeningAnimation? _opening;
+    public OpeningAnimation? Opening => _opening;
+
+    /// <summary>
+    /// Plays an opening animation over the whole window, under its buttons. A key or a click ends it early. Nothing else is
+    /// heard until it has finished.
+    /// </summary>
+    public void PlayOpening(Tellie.Core.Settings.OpeningStyle style)
+    {
+        if (_opening != null) { _opening.Silence(); Root.Children.Remove(_opening); }
+        var settings = _settings.Current;
+        var opening = _opening = new OpeningAnimation(style, settings.OpeningSoundOn && settings.Volume > 0 ? settings.OpeningTune : null);
+        var engine = _vm.Player.Engine;
+        engine.Held = true;
+        opening.Finished += () =>
+        {
+            Root.Children.Remove(opening);
+            if (_opening != opening) return; // another has taken its place
+            _opening = null;
+            engine.Held = false;
+        };
+        Root.Children.Insert(Root.Children.IndexOf(CaptionButtons), opening);
+    }
 
     /// <summary>Puts the lock screen over everything, or takes it away.</summary>
     private void ShowLock()
@@ -130,7 +153,7 @@ public partial class ShellWindow : Window
         {
             if (!s.TabShown(item.Key) || item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
             var icon = Tv.Icon(item.Icon, side ? 17 : 14);
-            var label = Tv.Text(s.TabName(item.Key, item.Title), side ? 9 : 12, FontWeights.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0));
+            var label = Tv.Text(item.Title, side ? 9 : 12, FontWeights.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0));
             if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
             // Search is just the magnifying glass.
             var content = item.Key == "search" ? (UIElement)icon : side ? Tv.Column(icon, label) : Tv.Row(icon, label);
@@ -546,6 +569,8 @@ public partial class ShellWindow : Window
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
+        // The key that ends the opening does nothing else. Alt+F4 still closes.
+        if (_opening is { Ending: false } opening && !mods.HasFlag(ModifierKeys.Alt)) { opening.End(); e.Handled = true; return; }
         // Locked: the number pad has the keys, and nothing behind it hears them.
         if (_vm.Lock.Locked) { if (_lock.HandleKey(key)) e.Handled = true; return; }
         if (TvMenu.IsOpen) { if (TvMenu.HandleKey(key)) e.Handled = true; return; }

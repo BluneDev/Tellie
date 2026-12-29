@@ -77,7 +77,6 @@ var vodTabsOn by androidx.compose.runtime.mutableStateOf(true)
 
 /** Appearance › Top menu: the tabs taken off it and the names given to them, kept in step with the settings by MainActivity. */
 var hiddenTabsNow by androidx.compose.runtime.mutableStateOf(emptySet<String>())
-var tabNamesNow by androidx.compose.runtime.mutableStateOf(emptyMap<Tab, String>())
 
 /** The tabs off the menu: Live and Settings are always on it. */
 fun hiddenTabs(s: dev.blune.tellie.data.settings.AppSettings): Set<String> =
@@ -95,12 +94,8 @@ fun withTabShown(s: dev.blune.tellie.data.settings.AppSettings, t: Tab, on: Bool
     else -> s.copy(hiddenTabs = s.hiddenTabs - t.name)
 }
 
-fun tabNames(s:dev.blune.tellie.data.settings.AppSettings): Map<Tab, String> = s.tabNames.mapNotNull { e ->
-    Tab.entries.find { it.name == e.substringBefore('=') }?.let { it to e.substringAfter('=') }
-}.toMap()
-
 @Composable
-fun tabLabel(t: Tab): String = tabNamesNow[t] ?: stringResource(t.labelRes)
+fun tabLabel(t: Tab): String = stringResource(t.labelRes)
 
 fun visibleTabs(recordingOn: Boolean, sportsOn: Boolean = false): List<Tab> =
     Tab.entries.filter { (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) && (vodTabsOn || (it != Tab.MOVIES && it != Tab.SERIES)) && it.name !in hiddenTabsNow }
@@ -348,6 +343,11 @@ fun InfoBar(text: String, modifier: Modifier = Modifier) = InfoBar(AnnotatedStri
 @androidx.compose.runtime.Composable
 fun ScrollingText(text: String, maxLines: Int, fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit,
                   color: androidx.compose.ui.graphics.Color, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+    if (!LocalScrollLongText.current) {
+        androidx.tv.material3.Text(text, modifier = modifier, fontSize = fontSize, lineHeight = lineHeight, color = color,
+            maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        return
+    }
     val scroll = androidx.compose.foundation.rememberScrollState()
     val maxHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (lineHeight * maxLines).toDp() }
     val pause = LocalDescScrollMs.current

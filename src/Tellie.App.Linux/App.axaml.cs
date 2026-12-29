@@ -43,7 +43,11 @@ public partial class App : Application
             ThemeApplier.Apply(this, settings.Current);
             Motion.Standard = AnimationTimes.Of(settings.Current.AnimationSpeed);
             settings.Changed += s => Ui.Post(() => { ThemeApplier.Apply(this, s); Motion.Standard = AnimationTimes.Of(s.AnimationSpeed); });
+            // Held before the window is made: making it already asks for the last channel, which must not be heard over the animation.
+            var opening = !settings.Current.StartMinimisedToTray && !(desktop.Args ?? Array.Empty<string>()).Contains("--play");
+            if (opening) Services.GetRequiredService<Tellie.Playback.PlayerService>().Held = true;
             var window = new MainWindow(Services.GetRequiredService<ShellViewModel>(), Services.GetRequiredService<Tellie.Playback.PlayerService>(), Services);
+            if (opening) window.PlayOpening(settings.Current.OpeningStyle);
             desktop.MainWindow = window;
             var lifecycle = new LinuxLifecycle(Services);
             lifecycle.Start(window);

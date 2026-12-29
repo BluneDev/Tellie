@@ -181,4 +181,6 @@
     <string name="tt_fastext_menu">Retour Menu</string>
     <string name="live_menu_source">Source</string>
     <string name="live_menu_channels">Chaînes</string>
+    <string name="live_menu_info">Infos sur le programme</string>
+    <string name="live_info_none">Aucune description pour ce programme</string>
 </resources>

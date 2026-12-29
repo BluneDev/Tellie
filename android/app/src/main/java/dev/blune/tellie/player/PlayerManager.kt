@@ -642,6 +642,23 @@ class PlayerManager(private val context: Context) {
     }
 
     /** Moves the picture by [ms] (- = back), within what is kept; forward at most to live. */
+    /** After the opening animation: silent until something is really playing, then up to full over [FADE_IN_MS]. */
+    fun fadeIn() {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val asked = android.os.SystemClock.uptimeMillis()
+        var from = 0L
+        player.volume = 0f
+        handler.post(object : Runnable {
+            override fun run() {
+                val now = android.os.SystemClock.uptimeMillis()
+                // A stream that never gets going must not leave the next one silent.
+                if (from == 0L && (player.isPlaying || now - asked > 15_000)) from = now
+                player.volume = if (from == 0L) 0f else fadeLevel(now - from)
+                if (player.volume < 1f) handler.postDelayed(this, 30)
+            }
+        })
+    }
+
     fun shiftBy(ms: Long) {
         stopScan()
         // A step back at the oldest moment kept goes on into catch-up, as rewinding does.

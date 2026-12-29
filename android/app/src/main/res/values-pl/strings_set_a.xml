@@ -406,4 +406,23 @@
     <string name="set_a_sources_open">Open source</string>
     <string name="set_a_capitalise">Zwykła pisownia nazw</string>
     <string name="set_a_capitalise_expl">Pokazuj nazwy pisane samymi wielkimi literami w zwykłej pisowni</string>
+    <string name="set_a_scroll_text">Przewijaj długi tekst</string>
+    <string name="set_a_scroll_text_expl">Zbyt długie tytuły i opisy przesuwają się, aby można je było przeczytać. Wył.: kończą się na …, a Info pokazuje całość</string>
+    <string name="set_a_opening">Animacja startowa</string>
+    <string name="set_a_opening_expl">Odtwarzana przy uruchomieniu Tellie, chyba że otwiera się od razu ostatni kanał</string>
+    <string name="set_a_opening_sound">Dźwięk przy starcie</string>
+    <string name="set_a_opening_sound_expl">Odtwarzaj dźwięk razem z animacją</string>
+    <string name="set_a_sound_which">Który dźwięk</string>
+    <string name="set_a_sound_which_expl">Wybór od razu go odtwarza</string>
+    <string name="set_a_sound_swell">Fala</string>
+    <string name="set_a_sound_marimba">Marimba</string>
+    <string name="set_a_sound_sparkle">Iskry</string>
+    <string name="set_a_sound_whoosh">Podmuch</string>
+    <string name="set_a_sound_oldtv">Stary telewizor</string>
+    <string name="set_a_opening_switch">Włączanie</string>
+    <string name="set_a_opening_broadcast">Nadawanie</string>
+    <string name="set_a_opening_comet">Kometa</string>
+    <string name="set_a_opening_neon">Neon</string>
+    <string name="set_a_opening_spark">Iskra</string>
+    <string name="set_a_opening_mosaic">Mozaika</string>
 </resources>

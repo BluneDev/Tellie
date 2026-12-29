@@ -31,6 +31,7 @@ public sealed class PlayerService : IDisposable
 
     private readonly ILogger? _log;
     private LibVLC? _vlc;
+    private IDisposable? _dialogs;
     private LoopbackRelay? _liveStream;
     private readonly LiveDelay _delay = new();
     private PlayRequest? _current;
@@ -106,7 +107,7 @@ public sealed class PlayerService : IDisposable
             // The name the desktop's sound mixer shows. The second part is what LibVLC calls itself to a server anyway.
             if (OperatingSystem.IsLinux()) { var v = _vlc.Version.Split(' ')[0]; _vlc.SetUserAgent("Tellie", $"VLC/{v} LibVLC/{v}"); }
             _vlc.Log += OnEngineLog;
-            AnswerCertificateQuestions(_vlc);
+            _dialogs = VlcDialogs.Answer(_vlc.NativeReference, () => _current?.AllowSelfSigned == true);
             Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };
             Player.Playing += (_, _) => Heard(() => Set(PlayerState.Playing));
             Player.Paused += (_, _) => Heard(() => Set(PlayerState.Paused));
@@ -167,23 +168,102 @@ public sealed class PlayerService : IDisposable
         Set(PlayerState.Error);
     }
 
-    /// <summary>
-    /// LibVLC asks before it goes on with a certificate nobody signed: first "View certificate", then "Accept 24 hours". Both
-    /// are the first answer. It is given only for a playlist that allows it; anything else LibVLC asks is turned down.
-    /// </summary>
-    private void AnswerCertificateQuestions(LibVLC vlc) => vlc.SetDialogHandlers(
-        (_, _) => Task.CompletedTask,
-        (dialog, _, _, _, _, _) => { dialog.Dismiss(); return Task.CompletedTask; },
-        (dialog, _, _, _, _, _, _, _) =>
-        {
-            if (_current?.AllowSelfSigned == true) dialog.PostAction(1); else dialog.Dismiss();
-            return Task.CompletedTask;
-        },
-        (_, _, _, _, _, _, _) => Task.CompletedTask,
-        (_, _, _) => Task.CompletedTask);
 
     /// <summary>The last stream asked for, whether or not the engine could start it.</summary>
     public PlayRequest? Requested { get; private set; }
+
+    private bool _held;
+    private (PlayRequest Request, int Generation)? _waiting;
+    private int _fade;
+
+    /// <summary>How long the sound takes to come up once <see cref="Held"/> goes off.</summary>
+    public const int FadeInMs = 600;
+
+    /// <summary>How much of the level the viewer chose is let through: nothing while held, then rising to all of it (1).</summary>
+    public double Loudness { get; private set; } = 1;
+
+    /// <summary>
+    /// Nothing is heard while this is on (the opening animation): a stream asked for now is only opened when it goes off, and
+    /// one already going is silenced until then; either way the sound then fades in. Silencing alone would not do, as each new
+    /// stream starts a new sound output, so this has to be on before the stream is asked for.
+    /// </summary>
+    /// <summary>A short sound of the app's own, beside whatever is playing. Stops when disposed; null if it cannot be played.</summary>
+    public IDisposable? Chime(Stream sound)
+    {
+        if (Initialise() != null || _vlc == null) return null;
+        var input = new StreamMediaInput(sound);
+        var media = new Media(_vlc, input);
+        var player = new MediaPlayer(media);
+        player.Play();
+        return new Chiming(player, media, input);
+    }
+
+    private sealed class Chiming(MediaPlayer player, Media media, StreamMediaInput input) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) != 0) return;
+            // Stopping waits for LibVLC's own threads, so not on the caller's.
+            Task.Run(() => { player.Stop(); player.Dispose(); media.Dispose(); input.Dispose(); });
+        }
+    }
+
+    public bool Held
+    {
+        get => _held;
+        set
+        {
+            if (_held == value) return;
+            _held = value;
+            if (value)
+            {
+                _fade++;
+                Loudness = 0;
+                ApplyVolume();
+                return;
+            }
+            var next = _waiting;
+            _waiting = null;
+            if (next is null && State is PlayerState.Idle or PlayerState.Ended or PlayerState.Error) { Loudness = 1; ApplyVolume(); return; }
+            FadeIn();
+            if (next is { } open) OpenAfter(TimeSpan.Zero, open.Request, open.Generation);
+        }
+    }
+
+    /// <summary>Brings the sound up from nothing once the stream is really running.</summary>
+    private async void FadeIn()
+    {
+        var fade = ++_fade;
+        long? from = null;
+        var asked = Environment.TickCount64;
+        try
+        {
+            while (fade == _fade && !_disposed)
+            {
+                var now = Environment.TickCount64;
+                // A stream that never gets going must not leave the next one silent.
+                if (from == null && (State is PlayerState.Playing && Player is { Time: > 0 } || now - asked > 15000 || State is PlayerState.Error or PlayerState.Ended)) from = now;
+                Loudness = from is { } start ? Math.Min(1, (now - start) / (double)FadeInMs) : 0;
+                ApplyVolume(); // every time: a stream just opened has a new sound output, which starts at a level of its own
+                if (Loudness >= 1) return;
+                await Task.Delay(30);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log?.LogDebug(ex, "The sound could not be faded in");
+            Loudness = 1;
+        }
+    }
+
+    private int Level => (int)Math.Round((_volume ?? 100) * Loudness);
+
+    private void ApplyVolume()
+    {
+        if (Player != null && !_disposed && Player.Volume != Level) Player.Volume = Level;
+    }
 
     public void Play(PlayRequest request)
     {
@@ -232,7 +312,9 @@ public sealed class PlayerService : IDisposable
         try
         {
             if (wait > TimeSpan.Zero) await Task.Delay(wait); // carries on where it was called from
-            if (generation == _generation) Open(req);
+            if (generation != _generation) return;
+            if (_held) _waiting = (req, generation);
+            else Open(req);
         }
         catch (Exception ex)
         {
@@ -353,7 +435,7 @@ public sealed class PlayerService : IDisposable
     public long PositionMs => Player?.Time ?? 0;
     public long LengthMs => Player?.Length ?? 0;
 
-    public int Volume { get => Player.Volume; set { _volume = Math.Clamp(value, 0, 150); Player.Volume = _volume.Value; } }
+    public int Volume { get => Player.Volume; set { _volume = Math.Clamp(value, 0, 150); Player.Volume = Level; } }
 
     /// <summary>
     /// Every stream, and every rewind, opens a new sound output. It ignores a level set before it existed and starts at
@@ -368,7 +450,7 @@ public sealed class PlayerService : IDisposable
         // Not from inside the engine's own event.
         ThreadPool.QueueUserWorkItem(_ =>
         {
-            try { if (!_disposed && _volume is { } v && Player.Volume != v) Player.Volume = v; }
+            try { if (_volume != null) ApplyVolume(); }
             catch (Exception ex) { _log?.LogDebug(ex, "The volume could not be set"); }
         });
     }
@@ -500,6 +582,7 @@ public sealed class PlayerService : IDisposable
             try { player.Media?.Dispose(); player.Dispose(); } catch { }
         }
         try { vlc?.Dispose(); } catch { }
+        _dialogs?.Dispose(); // after the engine, which holds its address
         Frames.Dispose();
     }
 }

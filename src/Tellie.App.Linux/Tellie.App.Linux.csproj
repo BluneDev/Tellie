@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- The opening animation's sounds, the same files as the Windows app's. -->
+    <AvaloniaResource Include="..\Tellie.App\Resources\Sounds\*.wav" Link="Sounds\%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Tellie.Linux.Tests" />
   </ItemGroup>
 

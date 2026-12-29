@@ -187,7 +187,7 @@ public partial class VodView : UserControl, ITvPage
     {
         switch (e.PropertyName)
         {
-            case nameof(VodViewModel.DetailOpen): if (_vm!.DetailOpen) ShowDetail(); else HideDetail(); ShowPreviewBadge(); break;
+            case nameof(VodViewModel.DetailOpen): if (_vm!.DetailOpen) ShowDetail(); else HideDetail(); ShowPreviewBadge(); ArrangePicture(); break;
             case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.People) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
                 if (_vm!.DetailOpen) QueueDetail(); break;
             case nameof(VodViewModel.NoContent): ShowList(); break;
@@ -221,16 +221,19 @@ public partial class VodView : UserControl, ITvPage
         var settings = Service<SettingsStore>().Current;
         var playing = Playback.IsOnDemand;
         var card = settings.ModernLayout;
+        // In the normal view it is Live TV's picture, in the same place, among the posters and on a title's own page alike.
         var (width, height) = card ? PictureCard.Size(settings.GuideRows, ActualHeight) : (PictureCard.FlushWidth, PictureCard.FlushHeight);
         Picture.Feather = !card;
         Picture.Corner = card ? PictureCard.Corner : 0;
+        var onTitle = !card && _vm?.DetailOpen == true;
         Preview.Width = width;
         Preview.Height = height;
-        PreviewShade.Height = PictureCard.ShadeHeight(height);
-        Preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : new Thickness(0, PictureCard.VodFlushTop, 0, 0);
+        PreviewShade.Height = 96;
+        Preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : new Thickness(0);
         Preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, width, height), PictureCard.Corner, PictureCard.Corner) : null;
-        PreviewShade.Visibility = Visibility.Collapsed; // it darkened the picture's head for the menu, which is now above it
-        PreviewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 100 - PictureCard.VodFlushTop, 30, 0);
+        // The tabs and the window's buttons run across the flush picture.
+        PreviewShade.Visibility = card ? Visibility.Collapsed : Visibility.Visible;
+        PreviewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 52, 45, 0);
 
         // The box is solid, so what stood over the faded picture moves below it.
         var boxed = playing && card;
@@ -242,7 +245,8 @@ public partial class VodView : UserControl, ITvPage
             : beside ? new Thickness(50, PictureCard.PillsBesideTop, 0, 0) : new Thickness(0, 66, 50, 0);
         Hero.Width = boxed && ActualWidth > 0 ? Math.Clamp(ActualWidth - width - PictureCard.Right - 24 - 16, 360, 410) : 410;
         // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
-        _buttonRoom = boxed && ActualWidth > 0 ? ActualWidth - width - PictureCard.Right : double.PositiveInfinity;
+        _buttonRoom = ActualWidth <= 0 || !playing ? double.PositiveInfinity
+            : boxed ? ActualWidth - width - PictureCard.Right : onTitle ? ActualWidth - width : double.PositiveInfinity;
         FitDetailButtons();
         ListArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : PictureCard.VodListTop, 0, 0);
     }

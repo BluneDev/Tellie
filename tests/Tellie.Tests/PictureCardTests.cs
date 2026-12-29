@@ -27,4 +27,8 @@ public class PictureCardTests
     [InlineData(80, 188)] // never higher than the posters usually start
     public void The_posters_start_below_the_buttons_under_the_box(double height, double top) =>
         Assert.Equal(top, PictureCard.ListTop(height));
+
+    [Fact] // Live TV, Movies, Series and a title's page show the picture at one size, and the posters start under it
+    public void The_flush_picture_is_one_size_everywhere() =>
+        Assert.Equal((530d, 300d, 300d), (PictureCard.FlushWidth, PictureCard.FlushHeight, PictureCard.VodListTop));
 }

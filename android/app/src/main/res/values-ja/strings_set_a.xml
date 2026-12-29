@@ -398,4 +398,23 @@
     <string name="set_a_sources_open">オープンソース</string>
     <string name="set_a_capitalise">名前の大文字を整える</string>
     <string name="set_a_capitalise_expl">すべて大文字の名前を通常の表記で表示します</string>
+    <string name="set_a_scroll_text">長い文章をスクロール</string>
+    <string name="set_a_scroll_text_expl">収まらないタイトルや説明は、読めるようにスクロールします。オフ：末尾が「…」になり、Infoで全文を表示します</string>
+    <string name="set_a_opening">起動アニメーション</string>
+    <string name="set_a_opening_expl">Tellieの起動時に再生します（最後のチャンネルを直接開く場合を除く）</string>
+    <string name="set_a_opening_sound">起動音</string>
+    <string name="set_a_opening_sound_expl">アニメーションと一緒に音を鳴らします</string>
+    <string name="set_a_sound_which">音の種類</string>
+    <string name="set_a_sound_which_expl">選ぶと再生します</string>
+    <string name="set_a_sound_swell">うねり</string>
+    <string name="set_a_sound_marimba">マリンバ</string>
+    <string name="set_a_sound_sparkle">きらめき</string>
+    <string name="set_a_sound_whoosh">風切り音</string>
+    <string name="set_a_sound_oldtv">ブラウン管テレビ</string>
+    <string name="set_a_opening_switch">電源オン</string>
+    <string name="set_a_opening_broadcast">電波</string>
+    <string name="set_a_opening_comet">彗星</string>
+    <string name="set_a_opening_neon">ネオン</string>
+    <string name="set_a_opening_spark">スパーク</string>
+    <string name="set_a_opening_mosaic">モザイク</string>
 </resources>

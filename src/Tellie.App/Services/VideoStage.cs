@@ -33,7 +33,11 @@ public sealed class VideoStage
     private const long SettleMs = 150;
     private double? _sourceAspect;
     private string? _appliedAspect = "";
-    private readonly Dictionary<FrameworkElement, (Rect Hole, Size Size, bool Feather, double Corner)> _masks = new();
+    private readonly Dictionary<FrameworkElement, (Rect Hole, Size Size, bool Feather, double Corner, byte Veil)> _masks = new();
+    // Where the preview last stood, and how far a fade-in to a new place has got.
+    private (VideoSurface? Surface, Size Window, Size Picture) _at;
+    private long _revealFrom;
+    private bool _revealing;
 
     public VideoStage(PlayerService engine)
     {
@@ -186,8 +190,29 @@ public sealed class VideoStage
 
         surface.Hole = hole;
         foreach (var other in _surfaces) if (other != surface) other.Hole = Rect.Empty;
-        foreach (var backdrop in _backdrops) Cut(backdrop, surface, hole);
+        var veil = Veil(surface, window, hole.Size);
+        foreach (var backdrop in _backdrops) Cut(backdrop, surface, hole, veil);
     }
+
+    /// <summary>How much of the background still lies over the picture: all of it as the picture arrives somewhere new, then none.</summary>
+    private byte Veil(VideoSurface surface, Window window, Size picture)
+    {
+        var size = new Size(window.ActualWidth, window.ActualHeight);
+        // Full screen and the pop-out arrive behind fades of their own.
+        if (surface.Priority == 0 && Motion.Enabled &&
+            PictureReveal.Needed(surface != _at.Surface, size != _at.Window, _at.Picture.Width, _at.Picture.Height, picture.Width, picture.Height))
+        {
+            _revealFrom = Environment.TickCount64;
+            if (!_revealing) { _revealing = true; CompositionTarget.Rendering += OnReveal; }
+        }
+        _at = (surface, size, picture);
+        if (!_revealing) return 0;
+        var shown = surface.Priority == 0 ? PictureReveal.Shown(Environment.TickCount64 - _revealFrom, Motion.Standard) : 1;
+        if (shown >= 1) { _revealing = false; CompositionTarget.Rendering -= OnReveal; }
+        return (byte)Math.Round((1 - shown) * 255);
+    }
+
+    private void OnReveal(object? sender, EventArgs e) => Update();
 
     private void Hide()
     {
@@ -195,10 +220,12 @@ public sealed class VideoStage
         foreach (var s in _surfaces) s.Hole = Rect.Empty;
         foreach (var b in _backdrops) b.OpacityMask = null;
         _masks.Clear();
+        _at = default;
+        if (_revealing) { _revealing = false; CompositionTarget.Rendering -= OnReveal; }
     }
 
     /// <summary>Makes a background see-through where the picture is.</summary>
-    private void Cut(FrameworkElement backdrop, VideoSurface surface, Rect hole)
+    private void Cut(FrameworkElement backdrop, VideoSurface surface, Rect hole, byte veil)
     {
         var window = Window.GetWindow(surface);
         if (window == null || Window.GetWindow(backdrop) != window || !backdrop.IsVisible || backdrop.ActualWidth < 1)
@@ -211,15 +238,15 @@ public sealed class VideoStage
         var here = window.TransformToDescendant(backdrop).TransformBounds(onWindow);
         var size = new Size(backdrop.ActualWidth, backdrop.ActualHeight);
         var corner = surface.Corner * (hole.Width > 0 ? here.Width / hole.Width : 1);
-        var key = (here, size, surface.Feather, corner);
+        var key = (here, size, surface.Feather, corner, veil);
         if (_masks.TryGetValue(backdrop, out var old) && old == key && backdrop.OpacityMask != null) return;
         _masks[backdrop] = key;
 
-        backdrop.OpacityMask = Mask(size, here, surface.Feather, corner);
+        backdrop.OpacityMask = Mask(size, here, surface.Feather, corner, veil);
     }
 
     /// <summary>A background's opacity: solid everywhere but <paramref name="here"/>, where the picture shows through.</summary>
-    internal static Brush Mask(Size size, Rect here, bool feather, double corner)
+    internal static Brush Mask(Size size, Rect here, bool feather, double corner, byte veil = 0)
     {
         var all = new Rect(size);
         var drawing = new DrawingGroup();
@@ -232,6 +259,8 @@ public sealed class VideoStage
             drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(1, 0), (1, 0), (0, 0.45)), null, new RectangleGeometry(here)));
             drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(0, 1), (0, 0.6), (1, 1)), null, new RectangleGeometry(here)));
         }
+        // Still coming in: the background lies partly over the picture.
+        if (veil > 0) drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromArgb(veil, 0, 0, 0)), null, new RectangleGeometry(open, corner, corner)));
         return new DrawingBrush(drawing)
         {
             ViewboxUnits = BrushMappingMode.Absolute, Viewbox = all, ViewportUnits = BrushMappingMode.Absolute, Viewport = all, Stretch = Stretch.None,
