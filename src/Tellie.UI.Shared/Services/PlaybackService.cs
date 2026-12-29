@@ -389,7 +389,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         if (await TargetAsync(m.StreamUrl, provider, m.Name) is not { } target) return false;
         if (epoch != _epoch) return false;
         SetCurrent(new NowPlaying(PlaybackKind.Movie, m.Name, m.Year?.ToString(), m.Poster, null, null, m.ProviderId, m.Id));
-        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(s.VodAudioLanguage)));
+        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(s.VodAudioLanguage), AllowSelfSigned: provider.AllowSelfSigned));
         ApplyViewSettings();
         if (start > 0) _status.Info($"Resuming at {TimeSpan.FromMilliseconds(start):h\\:mm\\:ss}");
         return true;
@@ -411,7 +411,7 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         var label = $"S{ep.Season:00}E{ep.Number:00}";
         SetCurrent(new NowPlaying(PlaybackKind.Episode, string.IsNullOrWhiteSpace(ep.Title) ? $"{series.Name} {label}" : ep.Title, $"{series.Name} · {label}",
             series.Poster, null, null, series.ProviderId, series.Id, ep.RemoteId, series, all));
-        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(s.VodAudioLanguage)));
+        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, start, NetworkCaching(s), s.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(s.VodAudioLanguage), AllowSelfSigned: provider.AllowSelfSigned));
         ApplyViewSettings();
         if (start > 0) _status.Info($"Resuming at {TimeSpan.FromMilliseconds(start):h\\:mm\\:ss}");
         return true;

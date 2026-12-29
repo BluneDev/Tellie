@@ -182,8 +182,12 @@ public sealed class PlayerService : IDisposable
         (_, _, _, _, _, _, _) => Task.CompletedTask,
         (_, _, _) => Task.CompletedTask);
 
+    /// <summary>The last stream asked for, whether or not the engine could start it.</summary>
+    public PlayRequest? Requested { get; private set; }
+
     public void Play(PlayRequest request)
     {
+        Requested = request;
         _triedDirect = false;
         Start(request, retry: false);
     }

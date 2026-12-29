@@ -10,7 +10,7 @@ namespace Tellie.Tests;
 /// <summary>Back to the last channel, starting on a favourite, and the language films are played in.</summary>
 public class PlaybackChoicesTests
 {
-    private static PlaybackService Playback(Fixture f)
+    internal static PlaybackService Playback(Fixture f)
     {
         var http = new HttpClient();
         var providers = new ProviderCache(f.Providers);
