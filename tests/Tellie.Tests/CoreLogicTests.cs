@@ -232,9 +232,10 @@ public class SettingsTests
     [Theory]
     [InlineData(100, 1.0)]
     [InlineData(115, 1.15)]
-    [InlineData(10, 0.8)]    // a hand-edited settings file cannot make the screens unusable
+    [InlineData(50, 0.5)]    // small, for a big monitor
+    [InlineData(10, 0.5)]    // a hand-edited settings file cannot make the screens unusable
     [InlineData(900, 1.15)]   // bigger than this pushes the top menu off the screen
-    [InlineData(0, 0.8)]
+    [InlineData(0, 0.5)]
     public void Interface_scale_is_kept_to_a_usable_range(int percent, double expected) =>
         Assert.Equal(expected, new AppSettings { InterfaceSizePercent = percent }.InterfaceScale, 3);
 

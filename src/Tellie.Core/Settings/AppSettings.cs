@@ -43,7 +43,7 @@ public sealed class AppSettings
     /// <summary>How big text and buttons are, as a percentage of the normal size. See <see cref="InterfaceScale"/>.</summary>
     public int InterfaceSizePercent { get; set; } = 100;
     /// <summary>The multiplier for <see cref="InterfaceSizePercent"/>, kept to a range the screens can still lay out in.</summary>
-    public double InterfaceScale => Math.Clamp(InterfaceSizePercent, 80, 115) / 100.0;
+    public double InterfaceScale => Math.Clamp(InterfaceSizePercent, 50, 115) / 100.0;
     /// <summary>A trial look: side menu, rounded picture and a simpler guide, in place of the original's layout.</summary>
     public bool ModernLayout { get; set; }
     /// <summary>Where the small pop-out window was left, so it opens there again (null: not moved yet).</summary>
@@ -222,7 +222,7 @@ public sealed class AppSettings
         PlaylistUpdateHours = new[] { 0, 6, 12, 24, 48, 72, 168 }.Contains(PlaylistUpdateHours) ? PlaylistUpdateHours : 24;
         EpgDaysToKeep = Math.Clamp(EpgDaysToKeep, 1, 14);
         EpgPastDays = Math.Clamp(EpgPastDays, 0, 7);
-        GuideRows = Math.Clamp(GuideRows, 4, 15);
+        GuideRows = Math.Clamp(GuideRows, 4, 20);
         StartEarlyMin = Math.Clamp(StartEarlyMin, 0, 30);
         EndLateMin = Math.Clamp(EndLateMin, 0, 60);
         AudioDelayMs = Math.Clamp(AudioDelayMs, -1000, 1000);

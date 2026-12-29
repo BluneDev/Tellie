@@ -380,7 +380,8 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Toggle("Favourites For Each Playlist", "With several playlists, also list the favourites of each one on its own", vm.FavouritesPerPlaylist, v => vm.FavouritesPerPlaylist = v);
                 Heading("Channels");
                 Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
-                Toggle("Channel Numbers", "Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
+                Numbers("Guide Rows", "Channels on screen in the TV guide. For many rows, also lower Interface Size", new[] { 5, 7, 9, 11, 13, 15, 18, 20 }, r => $"{r}", vm.GuideRows, v => vm.GuideRows = v);
+                Toggle("Channel Numbers","Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
                 Choice("Channel Name Width", "How much of the guide the channel names get", new[] { ("Small", ChannelNameWidth.Small), ("Medium", ChannelNameWidth.Medium), ("Large", ChannelNameWidth.Large), ("X-Large", ChannelNameWidth.XLarge) }, vm.NameWidth, v => vm.NameWidth = v);
                 Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
                 Heading("Channel Logos");
@@ -508,7 +509,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                 if (vm.SelectedTheme is { } chosen && ScreenPalettes.For(chosen.Id) == null && !ThemeCatalogue.Spec(chosen.Id).Dark)
                     Toggle("Dark Variant", "A dark version of this theme", vm.ThemeDark, v => vm.ThemeDark = v);
                 Heading("Layout");
-                Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 80, 90, 100, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
+                Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 50, 60, 70, 80, 90, 100, 110, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
                 Toggle("Home Page", "The first tab: what you were watching, your channels and today's sport. Off: the app opens on Live", vm.HomePage, v => vm.HomePage = v);
                 Heading("Home Rows");
                 foreach (var (key, title, place) in vm.HomeRowPlaces)

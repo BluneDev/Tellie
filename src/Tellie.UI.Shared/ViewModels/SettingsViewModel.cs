@@ -128,6 +128,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public ThemeColour ThemeColour { get => S.ThemeColour; set => Set(s => s.ThemeColour = value); }
     public bool ThemeDark { get => S.ThemeDark; set => Set(s => s.ThemeDark = value); }
     public string CustomColours { get => S.CustomColours; set => Set(s => s.CustomColours = value ?? ""); }
+    public int GuideRows { get => S.GuideRows; set => Set(s => s.GuideRows = value); }
     public bool ShowChannelNumbers { get => S.ShowChannelNumbers; set => Set(s => s.ShowChannelNumbers = value); }
     public bool ModernLayout { get => S.ModernLayout; set => Set(s => s.ModernLayout = value); }
     public bool SettingsInCategoryList { get => S.SettingsInCategoryList; set => Set(s => s.SettingsInCategoryList = value); }
