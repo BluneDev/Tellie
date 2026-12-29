@@ -111,6 +111,21 @@ class PlayerManagerTest {
         assertEquals("http://x/1.ts", manager.player.currentMediaItem?.localConfiguration?.uri.toString())
     }
 
+    /** The screensaver only comes on over a paused film, which then started playing by itself on waking. */
+    @Test
+    fun aPausedFilmStaysPausedOnReturnAndLiveTvPlaysOn() {
+        manager.play("http://x/film.mkv", null, vod = true)
+        manager.player.pause()
+        manager.toBackground(); manager.toForeground()
+        assertFalse(manager.player.playWhenReady)
+
+        manager.play("http://x/1.ts", null)
+        assertTrue(manager.player.playWhenReady) // the pause does not carry to what is opened next
+        manager.player.pause()
+        manager.toBackground(); manager.toForeground()
+        assertTrue(manager.player.playWhenReady)
+    }
+
     @Test
     fun foregroundWithoutBackgroundDoesNothing() {
         manager.toForeground()

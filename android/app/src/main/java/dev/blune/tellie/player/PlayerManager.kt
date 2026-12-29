@@ -792,7 +792,7 @@ class PlayerManager(private val context: Context) {
     /** The stream playing now, or the one [toForeground] will resume. */
     val currentUrl: String? get() = url ?: resume?.url
 
-    private data class Resume(val url: String, val userAgent: String?, val login: Login?, val positionMs: Long?, val vod: Boolean, val drm: Drm?)
+    private data class Resume(val url: String, val userAgent: String?, val login: Login?, val positionMs: Long?, val vod: Boolean, val drm: Drm?, val paused: Boolean)
     private var login: Login? = null
     private var drm: Drm? = null
     private var resume: Resume? = null
@@ -801,15 +801,16 @@ class PlayerManager(private val context: Context) {
     fun toBackground() {
         val u = url ?: return
         val vod = player.isCurrentMediaItemSeekable && player.duration != C.TIME_UNSET
-        resume = Resume(u, userAgent, login, if (vod) player.currentPosition else null, this.vod, drm)
+        resume = Resume(u, userAgent, login, if (vod) player.currentPosition else null, this.vod, drm, paused = this.vod && !player.playWhenReady)
         stop()
     }
 
-    /** Live restarts at the live edge; VOD continues where it was. */
+    /** Live restarts at the live edge; VOD continues where it was, paused if it was (the screensaver only comes on then). */
     fun toForeground() {
         val r = resume ?: return
         resume = null
         reload(r.url, r.userAgent, r.login, r.vod, r.drm, r.positionMs)
+        if (r.paused) player.playWhenReady = false
     }
 
     /** Called before every stop (Back, the app leaving the screen, a tab change) while the stream is still loaded. */
