@@ -27,6 +27,11 @@ public partial class SportsView : UserControl, ITvPage
     /// <summary>Brings the home page's scores up to date while it stays open: a live score left alone would only show what it was on arrival.</summary>
     private readonly System.Windows.Threading.DispatcherTimer _liveRefresh = new() { Interval = TimeSpan.FromSeconds(60) };
     private League? _tableLeague, _teamLeague;
+    private readonly System.Windows.Threading.DispatcherTimer _matchRefresh = new() { Interval = TimeSpan.FromSeconds(30) };
+    private GameItem? _match;
+    private string _matchBack = "home";
+    private StackPanel? _matchInfo;
+    private TextBlock? _matchScore, _matchStatus;
     private bool _later;                 // the Games page is showing the fortnight ahead rather than one day
     private League? _gamesLeague;        // null for every competition shown on the Games page
     private League? _upcomingLeague;    // null for all the followed competitions
@@ -41,7 +46,8 @@ public partial class SportsView : UserControl, ITvPage
         _typing.Tick += (_, _) => { _typing.Stop(); _ = _search?.Invoke(); };
         // Home only: the other pages are cleared and redrawn from nothing, which would flicker once a minute.
         _liveRefresh.Tick += (_, _) => { if (IsVisible && _vm != null && _page == "home") _ = ShowAsync(keepFocus: true); };
-        IsVisibleChanged += (_, _) => { if (IsVisible) _liveRefresh.Start(); else _liveRefresh.Stop(); };
+        _matchRefresh.Tick += (_, _) => { if (IsVisible && _page == "match") _ = FillMatchAsync(_ticket); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) { _liveRefresh.Start(); _matchRefresh.Start(); } else { _liveRefresh.Stop(); _matchRefresh.Stop(); } };
         DataContextChanged += (_, _) =>
         {
             if (_vm != null || DataContext is not SportsViewModel vm) return;
@@ -171,6 +177,7 @@ public partial class SportsView : UserControl, ITvPage
         {
             case "home": await ShowHomeAsync(ticket); break;
             case "team": await ShowTeamAsync(ticket); break;
+            case "match": await ShowMatchAsync(ticket); break;
             case "games": await ShowGamesAsync(ticket); break;
             case "standings": await ShowStandingsAsync(ticket); break;
             case "settings": await ShowSettingsAsync(ticket); break;
@@ -296,11 +303,7 @@ public partial class SportsView : UserControl, ITvPage
         Grid.SetColumn(status, 2); Grid.SetRowSpan(status, 2);
         grid.Children.Add(status);
 
-        var card = Tv.Button("TvBase", grid, () =>
-        {
-            if (g.IsLive && g.HasChannels) _ = _vm!.WatchCommand.ExecuteAsync(g);
-            else GameMenu(g);
-        });
+        var card = Tv.Button("TvBase", grid, () => Press(g));
         card.SetResourceReference(BackgroundProperty, "TvCell");
         Tv.SetRadius(card, new CornerRadius(10));
         card.Width = 217; card.Height = 56; card.Padding = new Thickness(9, 6, 9, 6); card.Margin = new Thickness(0, 0, 6, 0);
@@ -378,10 +381,133 @@ public partial class SportsView : UserControl, ITvPage
         _hero.Children.Add(text);
     }
 
+    /// <summary>A game that has started opens its match screen; one still to come offers what can be done with it.</summary>
+    private void Press(GameItem g)
+    {
+        if (_vm!.HasMatch(g)) OpenMatch(g);
+        else GameMenu(g);
+    }
+
+    // ---- Match ------------------------------------------------------------------------------------------------------
+
+    private void OpenMatch(GameItem g)
+    {
+        if (_page != "match") _matchBack = _page;
+        _match = g;
+        _page = "match";
+        _ = ShowAsync(keepFocus: false);
+    }
+
+    private void LeaveMatch()
+    {
+        var id = _match?.Game.Id;
+        Go(_matchBack);
+        _ = Dispatcher.BeginInvoke(() => Tv.Descendant<Button>(Body, b => (b.Tag as string)?.EndsWith(id ?? "?") == true)?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private async Task ShowMatchAsync(int ticket)
+    {
+        if (_match is not { } g) return;
+        var page = new StackPanel { MaxWidth = 900 };
+        page.Children.Add(Tv.Muted(g.League, 11).With(h: HorizontalAlignment.Center));
+
+        var top = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        top.ColumnDefinitions.Add(new ColumnDefinition());
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+        top.ColumnDefinitions.Add(new ColumnDefinition());
+        void Put(UIElement child, int column) { Grid.SetColumn(child, column); top.Children.Add(child); }
+        Put(Tv.Text(g.Home, 20, g.HomeFavourite ? FontWeights.Bold : FontWeights.SemiBold).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Right), 0);
+        _matchScore = Tv.Text($"{g.HomeScore} – {g.AwayScore}", 30, FontWeights.Bold).With(h: HorizontalAlignment.Center);
+        Put(_matchScore, 1);
+        Put(Tv.Text(g.Away, 20, g.AwayFavourite ? FontWeights.Bold : FontWeights.SemiBold).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Left), 2);
+        page.Children.Add(top);
+        _matchStatus = Tv.Text(g.When, 14, FontWeights.Medium, g.IsLive ? "TvAccent" : "TvMuted").With(h: HorizontalAlignment.Center);
+        page.Children.Add(_matchStatus);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 6) };
+        Button? first = null;
+        Button Action(string label, string tag, Action click)
+        {
+            var b = Tv.Button("TvPill", label, click);
+            b.Tag = tag;
+            actions.Children.Add(b);
+            first ??= b;
+            return b;
+        }
+        if (g.IsLive && g.HasChannels) Action("Watch", "matchwatch", () => _ = _vm!.WatchCommand.ExecuteAsync(g));
+        if (g.ScoreHidden) Action("Show score", "matchreveal", () => { g.ScoreHidden = false; _ = ShowAsync(keepFocus: false); });
+        Action("More", "matchmore", () => GameMenu(g));
+        Action("Back", "matchback", LeaveMatch);
+        page.Children.Add(actions);
+
+        _matchInfo = new StackPanel();
+        page.Children.Add(_matchInfo);
+        Body.Children.Add(Scroll(page));
+        _firstCard = first;
+        Tv.FocusLater(first!);
+        await FillMatchAsync(ticket);
+    }
+
+    /// <summary>The score and lists, read again while the screen stays open; the list is only redrawn when it has changed.</summary>
+    private async Task FillMatchAsync(int ticket)
+    {
+        if (_match is not { } g || _matchInfo is not { } into) return;
+        var detail = await _vm!.MatchAsync(g);
+        if (ticket != _ticket || _page != "match" || into != _matchInfo) return;
+        if (detail == null)
+        {
+            if (into.Children.Count == 0) into.Children.Add(Tv.Muted(_vm.ScoresProblem ?? "No match details for this game.", 12).With(h: HorizontalAlignment.Center));
+            return;
+        }
+        _matchScore!.Text = g.ScoreHidden ? "– – –" : $"{detail.HomeScore} – {detail.AwayScore}";
+        _matchStatus!.Text = detail.State == GameState.Post ? "Full time" : detail.Status;
+        var sections = MatchSections.Of(detail, g.ScoreHidden);
+        var drawn = string.Join("|", sections.SelectMany(s => s.Rows.Select(r => s.Title + r.Home + r.Middle + r.Away)));
+        if (into.Tag as string == drawn) return;
+        var had = (Keyboard.FocusedElement as FrameworkElement)?.Tag as string;
+        into.Tag = drawn;
+        into.Children.Clear();
+        if (sections.Count == 0) into.Children.Add(Tv.Muted("Nothing to show yet.", 12).With(h: HorizontalAlignment.Center));
+        foreach (var section in sections)
+        {
+            var rows = new StackPanel();
+            rows.Children.Add(Tv.Text(section.Title, 13, FontWeights.SemiBold).With(h: HorizontalAlignment.Center, margin: new Thickness(0, 0, 0, 4)));
+            foreach (var row in section.Rows)
+            {
+                var line = new Grid { Margin = new Thickness(0, 1, 0, 1) };
+                line.ColumnDefinitions.Add(new ColumnDefinition());
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+                line.ColumnDefinitions.Add(new ColumnDefinition());
+                void Cell(string text, int column, HorizontalAlignment side, string? brush = null)
+                {
+                    var t = Tv.Text(text, 12, FontWeights.Normal, brush).With(h: side);
+                    t.TextWrapping = TextWrapping.Wrap;
+                    Grid.SetColumn(t, column);
+                    line.Children.Add(t);
+                }
+                Cell(row.Home, 0, HorizontalAlignment.Right);
+                Cell(row.Middle, 1, HorizontalAlignment.Center, "TvMuted");
+                Cell(row.Away, 2, HorizontalAlignment.Left);
+                rows.Children.Add(line);
+            }
+            // A button, so the arrows walk down the page and it scrolls with them.
+            var card = Tv.Button("TvBase", rows, () => { });
+            card.SetResourceReference(BackgroundProperty, "TvCell");
+            Tv.SetRadius(card, new CornerRadius(10));
+            card.Padding = new Thickness(14, 10, 14, 10);
+            card.Margin = new Thickness(0, 0, 0, 8);
+            card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            card.Tag = "match" + section.Title;
+            into.Children.Add(card);
+        }
+        if (had != null) _ = Dispatcher.BeginInvoke(() => Tv.Descendant<Button>(into, b => b.Tag as string == had)?.Focus(), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private void GameMenu(GameItem g)
     {
         var vm = _vm!;
         var entries = g.Channels.Take(12).Select(c => new MenuEntry("Watch on " + c.DisplayName, () => _ = vm.WatchChannelCommand.ExecuteAsync(c))).ToList();
+        if (vm.HasMatch(g) && _page != "match") entries.Insert(0, new MenuEntry("Match details", () => OpenMatch(g)));
         if (entries.Count == 0 && g.Game.State != GameState.Post) entries.Add(new MenuEntry("None of your channels shows this game"));
         if (g.CanRemind) entries.Add(new MenuEntry("Remind me", () => _ = vm.RemindCommand.ExecuteAsync(g)));
         if (g.ScoreHidden) entries.Add(new MenuEntry("Show score", () => { g.ScoreHidden = false; _ = ShowAsync(keepFocus: true); }));
@@ -717,11 +843,7 @@ public partial class SportsView : UserControl, ITvPage
             Put(under, 0, 1);
         }
 
-        var button = Tv.Button("TvBase", grid, () =>
-        {
-            if (g.IsLive && g.HasChannels) _ = _vm!.WatchCommand.ExecuteAsync(g);
-            else GameMenu(g);
-        });
+        var button = Tv.Button("TvBase", grid, () => Press(g));
         button.SetResourceReference(BackgroundProperty, "TvCell");
         Tv.SetRadius(button, new CornerRadius(8));
         button.Padding = new Thickness(10, 6, 10, 6); button.Margin = new Thickness(0, 0, 0, 4);
@@ -822,11 +944,7 @@ public partial class SportsView : UserControl, ITvPage
             Tv.Text(string.Join(" · ", new[] { g.League, g.Venue }.Where(s => s.Length > 0)), 11, opacity: 0.75).With(margin: new Thickness(0, 4, 0, 0)),
             Tv.Text(on, 11, opacity: 0.75).With(margin: new Thickness(0, 3, 0, 0))));
 
-        var card = Tv.Button("TvBase", content, () =>
-        {
-            if (g.IsLive && g.HasChannels) _ = _vm!.WatchCommand.ExecuteAsync(g);
-            else GameMenu(g);
-        });
+        var card = Tv.Button("TvBase", content, () => Press(g));
         card.SetResourceReference(BackgroundProperty, "TvCell");
         Tv.SetRadius(card, new CornerRadius(12));
         card.Padding = new Thickness(16, 12, 16, 12); card.Margin = new Thickness(0, 0, 6, 8);
@@ -1207,6 +1325,7 @@ public partial class SportsView : UserControl, ITvPage
     public bool HandleBack()
     {
         if (_page == "home") return false;
+        if (_page == "match") { LeaveMatch(); return true; }
         if (_page == "team") { LeaveTeam(); return true; }
         Go("home");
         Tv.FocusLater(_pills["home"]);

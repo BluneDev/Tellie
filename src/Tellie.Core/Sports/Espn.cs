@@ -214,9 +214,9 @@ public sealed class EspnClient
     /// <summary>Why the last request brought nothing back, in words for the screen; null when it was answered.</summary>
     public string? Problem { get; private set; }
 
-    private async Task<string?> TryGet(string url, CancellationToken ct)
+    private async Task<string?> TryGet(string url, CancellationToken ct, TimeSpan? fresh = null)
     {
-        if (_recent.TryGetValue(url, out var had) && had.At > DateTime.UtcNow.AddMinutes(-1)) return had.Json;
+        if (_recent.TryGetValue(url, out var had) && had.At > DateTime.UtcNow - (fresh ?? TimeSpan.FromMinutes(1))) return had.Json;
         if (_savedOnly.Value) return await ReadSaved(url, ct).ConfigureAwait(false);
         try
         {
@@ -233,6 +233,14 @@ public sealed class EspnClient
             Problem = "The scores service could not be reached.";
             return await ReadSaved(url, CancellationToken.None).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Scorers, cards, substitutions, stats and line-ups of one game; null when the service has none for it.</summary>
+    public async Task<MatchDetail?> GetMatchAsync(Game game, CancellationToken ct = default)
+    {
+        if (game.LeagueKey.StartsWith(DartsPrefix, StringComparison.Ordinal)) return null;
+        var json = await TryGet($"{SiteApi}/site/v2/sports/{game.LeagueKey}/summary?event={Uri.EscapeDataString(game.Id)}", ct, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+        return json == null ? null : MatchSummary.Parse(json);
     }
 
     /// <summary>Football clubs whose name matches, from any country and division.</summary>

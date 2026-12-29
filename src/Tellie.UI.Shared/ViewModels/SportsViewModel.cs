@@ -351,6 +351,11 @@ public sealed partial class SportsViewModel : ObservableObject
 
     public void ShowPlayer() => _host.ShowFull();
 
+    /// <summary>A game that has started has a match screen; the score service has none for darts.</summary>
+    public bool HasMatch(GameItem g) => g.Game.State != GameState.Pre && !g.Game.LeagueKey.StartsWith(EspnClient.DartsPrefix, StringComparison.Ordinal);
+
+    public Task<MatchDetail?> MatchAsync(GameItem g) => _espn.GetMatchAsync(g.Game);
+
     [RelayCommand]
     private async Task Remind(GameItem? g)
     {
