@@ -116,8 +116,8 @@
     <string name="set_b_allow_overlay">他のアプリの上に重ねて表示を許可</string>
     <string name="set_b_allow_overlay_expl">「他のアプリの上に重ねて表示」を許可するまで Android がブロックします。OK で設定を開きます</string>
     <string name="set_b_sync_limits">• 両方の端末の電源が入り、Tellie が開いているか最近使われている必要があります。\n• フォロワーは、マスターに接続できれば、次に Tellie を開いたとき（または 6 時間以内）に変更を受け取ります。\n• フォロワーで行った変更は次の同期で上書きされます。\n• ログイン情報は、このネットワーク内でペアリングした端末にのみ送られます。</string>
-    <string name="set_b_master_steps">この端末はマスターになりました。フォロワーを追加するには、もう一方の端末で：\n1. Tellie › 設定 › システム › 同期 を開きます。\n2. 役割を「フォロワー」にし、「オンにする」を選んで OK を押します。\n3. 同じ端末で「マスター」を選び、一覧からこの端末を選びます。\n4. この画面に 6 桁のコードが表示されます。もう一方の端末に入力して「ペアリング」を選びます。\n何台でも繰り返せます。追加した端末は下の「フォロワー」に表示されます。</string>
-    <string name="set_b_follower_steps">この端末はフォロワーになりました。ペアリングするには：\n1. コピー元の端末で Tellie › 設定 › システム › 同期 を開き、役割を「マスター」にします。\n2. この端末に戻り、「マスター」を選んで一覧からその端末を選びます。\n3. その端末の画面に 6 桁のコードが表示されます。ここに入力して「ペアリング」を選びます。\nその後この端末は、Tellie を開くたび、および 6 時間ごとにマスターをコピーします。</string>
+    <string name="set_b_master_steps">この端末はマスターになりました。フォロワーを追加するには、もう一方の端末で：\n1. Tellie › 設定 › バックアップと同期 › 同期 を開きます。\n2. 役割を「フォロワー」にし、「オンにする」を選んで OK を押します。\n3. 同じ端末で「マスター」を選び、一覧からこの端末を選びます。\n4. この画面に 6 桁のコードが表示されます。もう一方の端末に入力して「ペアリング」を選びます。\n何台でも繰り返せます。追加した端末は下の「フォロワー」に表示されます。</string>
+    <string name="set_b_follower_steps">この端末はフォロワーになりました。ペアリングするには：\n1. コピー元の端末で Tellie › 設定 › バックアップと同期 › 同期 を開き、役割を「マスター」にします。\n2. この端末に戻り、「マスター」を選んで一覧からその端末を選びます。\n3. その端末の画面に 6 桁のコードが表示されます。ここに入力して「ペアリング」を選びます。\nその後この端末は、Tellie を開くたび、および 6 時間ごとにマスターをコピーします。</string>
     <string name="set_b_role_off">オフ</string>
     <string name="set_b_role_master">マスター</string>
     <string name="set_b_role_follower">フォロワー</string>
@@ -451,6 +451,7 @@
     <string name="set_h_add_update">追加と更新</string>
     <string name="set_h_android_tv">Android TV</string>
     <string name="set_h_app">アプリ</string>
+    <string name="set_h_reminders">リマインダー</string>
     <string name="set_h_category_list">カテゴリ一覧</string>
     <string name="set_h_channel_names">チャンネル名</string>
     <string name="set_h_clock">時計</string>

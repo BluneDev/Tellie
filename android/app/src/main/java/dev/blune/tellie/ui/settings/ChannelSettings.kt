@@ -103,6 +103,8 @@ private fun LogoKind.short() = stringResource(when (this) { LogoKind.PLAYLIST ->
 fun ChannelGroupRows(vm: SettingsViewModel, first: Modifier, openers: Map<ChannelPage, FocusRequester>, onOpen: (ChannelPage) -> Unit) {
     SettingRow(stringResource(ChannelPage.CHANNELS.titleRes), stringResource(ChannelPage.CHANNELS.explanationRes), "›", first.focusRequester(openers.getValue(ChannelPage.CHANNELS))) { onOpen(ChannelPage.CHANNELS) }
     SettingRow(stringResource(ChannelPage.CATEGORIES.titleRes), stringResource(ChannelPage.CATEGORIES.explanationRes), "›", Modifier.focusRequester(openers.getValue(ChannelPage.CATEGORIES))) { onOpen(ChannelPage.CATEGORIES) }
+    val s by vm.settings.collectAsState()
+    SwitchRow(stringResource(R.string.v13_channel_count), stringResource(R.string.v13_channel_count_expl), s.showChannelCount) { on -> vm.update { it.copy(showChannelCount = on) } }
 }
 
 /** Channels: Channel logos ›, Channel name clean-up ›, Hide header channels. */

@@ -140,6 +140,8 @@ fun EpgGroupRows(vm: SettingsViewModel, first: Modifier, sourcesOpener: Modifier
     SwitchRow(stringResource(R.string.set_a_borrow_guide), stringResource(R.string.set_a_borrow_guide_expl),
         s.borrowSiblingGuide) { on -> vm.setBorrowSiblingGuide(on) }
     SwitchRow(stringResource(R.string.set_a_name_guide), stringResource(R.string.set_a_name_guide_expl), s.nameGuideAuto) { on -> vm.update { it.copy(nameGuideAuto = on) } }
+    SettingsHeading(R.string.set_h_reminders)
+    SwitchRow(stringResource(R.string.v13_reminder_switch), stringResource(R.string.v13_reminder_switch_expl), s.reminderSwitchesChannel) { on -> vm.update { it.copy(reminderSwitchesChannel = on) } }
     SettingsHeading(R.string.set_h_updates)
     SettingRow(stringResource(R.string.set_a_update_now), if (waiting != null) dev.blune.tellie.ui.live.guideWaitText(waiting!!).trim() else if (updating) vm.guideProgress.collectAsState().value?.let { guideProgressText(it) } ?: stringResource(R.string.set_a_updating_guide) else guideStatus(sources, s.guidesOff) ?: stringResource(R.string.set_a_download_guide),
         null, busy = updating) { vm.refreshGuide() }

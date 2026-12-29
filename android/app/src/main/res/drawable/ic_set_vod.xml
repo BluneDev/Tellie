@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings panel: vod -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="nonZero" android:pathData="M4,3 h16 a1,1 0 0 1 1,1 v16 a1,1 0 0 1 -1,1 H4 a1,1 0 0 1 -1,-1 V4 a1,1 0 0 1 1,-1 z M5,5 v2 h2 V5 z M17,5 v2 h2 V5 z M5,9 v2 h2 V9 z M17,9 v2 h2 V9 z M5,13 v2 h2 v-2 z M17,13 v2 h2 v-2 z M5,17 v2 h2 v-2 z M17,17 v2 h2 v-2 z M9,5 v14 h6 V5 z" />
+</vector>

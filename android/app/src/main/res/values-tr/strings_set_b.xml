@@ -116,8 +116,8 @@
     <string name="set_b_allow_overlay">Diğer uygulamaların üzerinde görüntülemeye izin ver</string>
     <string name="set_b_allow_overlay_expl">Android, Diğer uygulamaların üzerinde görüntülemeye izin verene kadar bunu engeller — o ayarı açmak için OK</string>
     <string name="set_b_sync_limits">• Her iki kutu da açık olmalı ve Tellie açık ya da yakın zamanda kullanılmış olmalı.\n• Takipçi kutu, ana kutuya ulaşılabildiği sürece değişiklikleri Tellie\'yi bir sonraki açışında (veya 6 saat içinde) alır.\n• Takipçi kutuda yapılan değişiklikler sonraki eşitlemesinde değiştirilir.\n• Giriş bilgileri yalnızca bu ağda eşleştirdiğiniz kutulara gönderilir.</string>
-    <string name="set_b_master_steps">Bu kutu artık ana kutu. Takipçi eklemek için diğer kutuya gidin:\n1. Diğer kutuda Tellie › Ayarlar › Sistem › Eşitleme bölümünü açın.\n2. Rol\'ü Takipçi yapın, sonra Aç\'ı seçip OK\'a basın.\n3. Yine diğer kutuda Ana kutu\'yu seçin ve listeden bu kutuyu seçin.\n4. Bu ekranda altı haneli bir kod görünür. Kodu diğer kutuya yazın ve Eşleştir\'i seçin.\nİstediğiniz kadar kutu için tekrarlayın; burada Takipçiler altında listelenirler.</string>
-    <string name="set_b_follower_steps">Bu kutu artık bir takipçi. Eşleştirmek için:\n1. Kopyalanacak kutuda Tellie › Ayarlar › Sistem › Eşitleme bölümünü açın ve Rol\'ü Ana kutu yapın.\n2. Bu kutuya dönüp Ana kutu\'yu seçin ve listeden o kutuyu seçin.\n3. O kutunun ekranında altı haneli bir kod görünür. Kodu buraya yazın ve Eşleştir\'i seçin.\nBu kutu, Tellie her açıldığında ve her 6 saatte bir ana kutuyu kopyalar.</string>
+    <string name="set_b_master_steps">Bu kutu artık ana kutu. Takipçi eklemek için diğer kutuya gidin:\n1. Diğer kutuda Tellie › Ayarlar › Yedekleme &amp; eşitleme › Eşitleme bölümünü açın.\n2. Rol\'ü Takipçi yapın, sonra Aç\'ı seçip OK\'a basın.\n3. Yine diğer kutuda Ana kutu\'yu seçin ve listeden bu kutuyu seçin.\n4. Bu ekranda altı haneli bir kod görünür. Kodu diğer kutuya yazın ve Eşleştir\'i seçin.\nİstediğiniz kadar kutu için tekrarlayın; burada Takipçiler altında listelenirler.</string>
+    <string name="set_b_follower_steps">Bu kutu artık bir takipçi. Eşleştirmek için:\n1. Kopyalanacak kutuda Tellie › Ayarlar › Yedekleme &amp; eşitleme › Eşitleme bölümünü açın ve Rol\'ü Ana kutu yapın.\n2. Bu kutuya dönüp Ana kutu\'yu seçin ve listeden o kutuyu seçin.\n3. O kutunun ekranında altı haneli bir kod görünür. Kodu buraya yazın ve Eşleştir\'i seçin.\nBu kutu, Tellie her açıldığında ve her 6 saatte bir ana kutuyu kopyalar.</string>
     <string name="set_b_role_off">Kapalı</string>
     <string name="set_b_role_master">Ana kutu</string>
     <string name="set_b_role_follower">Takipçi</string>
@@ -447,6 +447,7 @@
     <string name="set_h_add_update">Ekle &amp; güncelle</string>
     <string name="set_h_android_tv">Android TV</string>
     <string name="set_h_app">Uygulama</string>
+    <string name="set_h_reminders">Hatırlatıcılar</string>
     <string name="set_h_category_list">Kategori listesi</string>
     <string name="set_h_channel_names">Kanal adları</string>
     <string name="set_h_clock">Saat</string>

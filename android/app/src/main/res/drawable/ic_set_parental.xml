@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings panel: parental -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M6,10 V8 a6,6 0 0 1 12,0 v2 h1 v11 H5 V10 z M8,10 h8 V8 a4,4 0 0 0 -8,0 z" />
+</vector>

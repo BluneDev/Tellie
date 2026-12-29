@@ -42,7 +42,10 @@ sealed interface Screen {
     data object Home : Screen
     /** Add a playlist, or edit [editId]. */
     data class Setup(val editId: Long? = null) : Screen
-    data class Settings(val group: dev.blune.tellie.ui.settings.SettingsGroup = dev.blune.tellie.ui.settings.SettingsGroup.APPEARANCE) : Screen
+    data class Settings(val group: dev.blune.tellie.ui.settings.SettingsGroup? = null) : Screen {
+        /** The group showing (null: the panels), kept here so a rebuild of the screen (a theme change) comes back to it. */
+        var open: dev.blune.tellie.ui.settings.SettingsGroup? = group
+    }
     data object Live : Screen
     data object Vod : Screen
     data object Search : Screen

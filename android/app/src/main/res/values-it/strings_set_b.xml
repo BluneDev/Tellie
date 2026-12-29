@@ -116,8 +116,8 @@
     <string name="set_b_allow_overlay">Consenti visualizzazione sopra altre app</string>
     <string name="set_b_allow_overlay_expl">Android lo blocca finché non consenti la visualizzazione sopra altre app: OK per aprire quell\'impostazione</string>
     <string name="set_b_sync_limits">• Entrambi i box devono essere accesi, con Tellie aperto o usato di recente.\n• Un follower riceve le modifiche del master alla prossima apertura di Tellie (o entro 6 ore) finché il master è raggiungibile.\n• Le modifiche fatte su un follower vengono sostituite alla sua prossima sincronizzazione.\n• I login vengono inviati solo ai box che associ, su questa rete.</string>
-    <string name="set_b_master_steps">Questo box è ora il master. Per aggiungere un follower, vai all\'altro box:\n1. Sull\'altro box apri Tellie › Impostazioni › Sistema › Sincronizzazione.\n2. Imposta Ruolo su Follower, poi scegli Attiva e OK.\n3. Sempre sull\'altro box scegli Master, poi seleziona questo box dall\'elenco.\n4. Su questo schermo compare un codice di sei cifre. Digitalo sull\'altro box e scegli Associa.\nRipeti per tutti i box che vuoi; qui sono elencati sotto Follower.</string>
-    <string name="set_b_follower_steps">Questo box è ora un follower. Per associarlo:\n1. Sul box da copiare apri Tellie › Impostazioni › Sistema › Sincronizzazione e imposta Ruolo su Master.\n2. Tornato su questo box, scegli Master, poi seleziona quel box dall\'elenco.\n3. Sullo schermo di quel box compare un codice di sei cifre. Digitalo qui e scegli Associa.\nQuesto box copia poi il master a ogni apertura di Tellie e ogni 6 ore.</string>
+    <string name="set_b_master_steps">Questo box è ora il master. Per aggiungere un follower, vai all\'altro box:\n1. Sull\'altro box apri Tellie › Impostazioni › Backup &amp; sincronizzazione › Sincronizzazione.\n2. Imposta Ruolo su Follower, poi scegli Attiva e OK.\n3. Sempre sull\'altro box scegli Master, poi seleziona questo box dall\'elenco.\n4. Su questo schermo compare un codice di sei cifre. Digitalo sull\'altro box e scegli Associa.\nRipeti per tutti i box che vuoi; qui sono elencati sotto Follower.</string>
+    <string name="set_b_follower_steps">Questo box è ora un follower. Per associarlo:\n1. Sul box da copiare apri Tellie › Impostazioni › Backup &amp; sincronizzazione › Sincronizzazione e imposta Ruolo su Master.\n2. Tornato su questo box, scegli Master, poi seleziona quel box dall\'elenco.\n3. Sullo schermo di quel box compare un codice di sei cifre. Digitalo qui e scegli Associa.\nQuesto box copia poi il master a ogni apertura di Tellie e ogni 6 ore.</string>
     <string name="set_b_role_off">No</string>
     <string name="set_b_role_master">Master</string>
     <string name="set_b_role_follower">Follower</string>
@@ -447,6 +447,7 @@
     <string name="set_h_add_update">Aggiungi &amp; aggiorna</string>
     <string name="set_h_android_tv">Android TV</string>
     <string name="set_h_app">App</string>
+    <string name="set_h_reminders">Promemoria</string>
     <string name="set_h_category_list">Elenco categorie</string>
     <string name="set_h_channel_names">Nomi dei canali</string>
     <string name="set_h_clock">Orologio</string>

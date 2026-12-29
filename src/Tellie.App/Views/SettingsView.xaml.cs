@@ -381,7 +381,6 @@ public partial class SettingsView : UserControl, ITvPage
                 Go("Series Categories", "Show, hide and rename", () => _ = OpenCategoriesAsync("seriescategories"), "seriescategories");
                 Toggle("Recently Watched", "Add a Live TV category of the channels you watched last", vm.ShowRecent, v => vm.ShowRecent = v);
                 Toggle("Genres", "Adds All Sports, All News, All Kids and more to Live TV, each gathering the playlist's categories with that in the name", vm.AutoGuideCategories, v => vm.AutoGuideCategories = v);
-                Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
                 Toggle("Channel Count In Categories", "Show how many channels each category has", vm.ShowChannelCount, v => vm.ShowChannelCount = v);
                 Toggle("Favourites For Each Playlist", "With several playlists, also list the favourites of each one on its own", vm.FavouritesPerPlaylist, v => vm.FavouritesPerPlaylist = v);
                 Heading("Channels");
@@ -416,8 +415,8 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
                 Toggle("Minimise on Pop-Out", "Opening the pop-out window minimises Tellie. Going back from it brings Tellie up again", vm.MinimiseOnPopOut, v => vm.MinimiseOnPopOut = v);
                 Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
-                Numbers("Skip Step: Catch-Up", "The same while watching catch-up", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsCatchUp, v => vm.SkipSecondsCatchUp = v);
-                Numbers("Skip Step: Paused Live TV", "The same when you are behind live", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsLive, v => vm.SkipSecondsLive = v);
+                Numbers("Skip Step: Catch-Up", "How far the skip buttons and Left and Right jump while watching catch-up", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsCatchUp, v => vm.SkipSecondsCatchUp = v);
+                Numbers("Skip Step: Paused Live TV", "How far the skip buttons and Left and Right jump when you are behind live", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsLive, v => vm.SkipSecondsLive = v);
                 break;
 
             case "guide":
@@ -454,6 +453,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Numbers("Skip Step: Films and Series", "How far the skip buttons and Left and Right jump", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);
                 Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);
                 Toggle("Mark Watched Buttons", "Show Mark watched on films and episodes. What you watch to the end is marked without it", vm.MarkWatchedButtons, v => vm.MarkWatchedButtons = v);
+                Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
                 Note("To show, hide or rename categories, go to Channels & Categories.");
                 break;
 

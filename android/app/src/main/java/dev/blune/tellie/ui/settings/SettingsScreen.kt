@@ -65,28 +65,34 @@ import dev.blune.tellie.ui.AppLogo
 import dev.blune.tellie.ui.FocusBox
 
 /** The left list, in the order a new user meets them (layout agreed 15 Dec, private/SETTINGS-LAYOUT-PROPOSAL.md). */
-enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
-    APPEARANCE("Appearance", R.string.set_b_group_appearance),
-    PLAYLISTS("Playlists & servers", R.string.set_b_group_playlists_servers), LIVE("Live TV", R.string.set_b_live_tv), EPG("TV guide (EPG)", R.string.set_b_group_epg),
-    CHANNELS("Channels & categories", R.string.set_b_group_channels), VOD("Movies & Series", R.string.set_b_group_vod), TMDB("TMDB", R.string.v13_tmdb_group),
-    RECORDING("Recording & live pause", R.string.set_b_group_recording), PICTURE("Picture & sound", R.string.set_b_group_picture),
-    REMOTE("Remote control", R.string.set_b_group_remote),
-    PARENTAL("Parental controls", R.string.set_b_parental), SPORTS("SportsHub", R.string.live_tab_sports), SYSTEM("App", R.string.set_b_group_system),
+enum class SettingsGroup(val title: String, @StringRes val labelRes: Int, @androidx.annotation.DrawableRes val icon: Int) {
+    APPEARANCE("Appearance", R.string.set_b_group_appearance, R.drawable.ic_set_appearance),
+    PLAYLISTS("Playlists & servers", R.string.set_b_group_playlists_servers, R.drawable.ic_set_playlists), LIVE("Live TV", R.string.set_b_live_tv, R.drawable.ic_set_live),
+    EPG("TV guide (EPG)", R.string.set_b_group_epg, R.drawable.ic_set_guide),
+    CHANNELS("Channels & categories", R.string.set_b_group_channels, R.drawable.ic_set_channels), VOD("Movies & Series", R.string.set_b_group_vod, R.drawable.ic_set_vod),
+    TMDB("TMDB", R.string.v13_tmdb_group, R.drawable.ic_set_tmdb),
+    RECORDING("Recording & live pause", R.string.set_b_group_recording, R.drawable.ic_set_recording), PICTURE("Picture & sound", R.string.set_b_group_picture, R.drawable.ic_set_picture),
+    REMOTE("Remote control", R.string.set_b_group_remote, R.drawable.ic_set_remote),
+    PARENTAL("Parental controls", R.string.set_b_parental, R.drawable.ic_set_parental), SPORTS("SportsHub", R.string.live_tab_sports, R.drawable.ic_set_sports),
+    SYSTEM("App", R.string.set_b_group_system, R.drawable.ic_set_app),
     // User, 15 Dec: Backup & sync and About back in groups of their own.
-    BACKUP("Backup & sync", R.string.set_b_group_backup), ABOUT("About", R.string.set_b_group_about),
+    BACKUP("Backup & sync", R.string.set_b_group_backup, R.drawable.ic_set_backup), ABOUT("About", R.string.set_b_group_about, R.drawable.ic_set_about),
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-/** Left: groups. Right: the focused group's rows. Back in the rows returns to the groups; Back there pops the screen. */
+/** A square panel for each group, then that group's rows. Back returns to the panels; Back there pops the screen. */
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlaylist: (Long) -> Unit, onDeletePlaylist: (Long) -> Unit, onUsePlaylist: (Long) -> Unit,
-                   initialGroup: SettingsGroup = SettingsGroup.APPEARANCE) {
+                   initialGroup: SettingsGroup? = null, onShown: (SettingsGroup?) -> Unit = {}) {
     val s by vm.settings.collectAsState()
     // Back from Edit playlist (Settings left composition meanwhile): reopen that playlist's page.
     val editedPlaylist = remember { vm.playlistToReopen.also { vm.playlistToReopen = null } }
     // A media server's playlist is edited from (and reopens under) its Media servers page; it isn't listed in Playlists.
     val editedServer = remember { vm.providers.value.firstOrNull { it.id == editedPlaylist }?.type?.takeIf { it in SERVER_TYPES } }
-    var group by remember { mutableStateOf(if (editedPlaylist != null) SettingsGroup.PLAYLISTS else initialGroup) }
+    var group by remember { mutableStateOf(if (editedPlaylist != null) SettingsGroup.PLAYLISTS else initialGroup ?: SettingsGroup.APPEARANCE) }
+    var home by remember { mutableStateOf(editedPlaylist == null && initialGroup == null) }
+    val tileFocus = remember { SettingsGroup.entries.associateWith { FocusRequester() } }
+    val backPresses = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     // Playlists & servers › Media servers: a page of its own; a server's pages open over it.
     var mediaOpen by remember { mutableStateOf(editedServer != null) }
     // Playlists & servers › Playlists: nested too (user, 15 Dec: several playlists above Media servers looked clunky). A playlist's page opens over it.
@@ -95,10 +101,9 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     val playlistsOpener = remember { FocusRequester() }
     var reopenMedia by remember { mutableStateOf(false) }
     val mediaOpener = remember { FocusRequester() }
-    var inRows by remember { mutableStateOf(false) }
-    // Focus parked on the group while a page swaps: don't draw it focused (it flashed white).
+    // Focus parked on the title while a page swaps: don't draw it focused (it flashed white).
     var parked by remember { mutableStateOf(false) }
-    LaunchedEffect(parked) { if (parked) { repeat(15) { withFrameNanos { } }; parked = false } } // fallback if focus stays on the group
+    LaunchedEffect(parked) { if (parked) { repeat(15) { withFrameNanos { } }; parked = false } } // fallback if focus stays on the title
     var page by remember { mutableStateOf<ChannelPage?>(null) }
     var reopen by remember { mutableStateOf<ChannelPage?>(null) }
     val groupFocus = remember { FocusRequester() }
@@ -190,58 +195,57 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         enterTarget.value = null
         reopenPlaylist = null
     }
-    // Opened on a group (Gamestation XMB): focus its rows; otherwise the group list.
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { if (initialGroup != SettingsGroup.APPEARANCE || editedPlaylist != null) rowsFocus.requestFocus() else groupFocus.requestFocus() } }
-    BackHandler(enabled = inRows) { runCatching { groupFocus.requestFocus() } }
+    fun closePages() { page = null; playlist = null; sourcesOpen = false; mediaOpen = false; playlistsOpen = false; syncOpen = false; backupOpen = false; server = null }
+    fun showHome() { closePages(); home = true; onShown(null) }
+    fun open(g: SettingsGroup) { closePages(); group = g; home = false; onShown(g) }
+    val pageOpen = { page != null || playlist != null || server != null || sourcesOpen || mediaOpen || playlistsOpen || syncOpen || backupOpen }
+    // Left from the rows: back to the panels; with a page open inside a group, up to the title (nothing is closed by accident).
+    fun leaveLeft() { if (pageOpen()) runCatching { groupFocus.requestFocus() } else showHome() }
+    // The panels take the one last opened; a group its first row. Either may need a few frames to appear.
+    LaunchedEffect(home) {
+        for (i in 0 until 10) { withFrameNanos { }; if (runCatching { (if (home) tileFocus.getValue(group) else rowsFocus).requestFocus() }.isSuccess) break }
+    }
+    BackHandler(enabled = !home) { showHome() }
 
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
         // Header (#112): Settings | the open group | logo. The columns start below it, so the logo never covers a row.
         Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 48.dp)) {
         val glassy = LocalGlassBackdrop.current != null // titles line up with the text inside the glass panels
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.set_b_settings), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = ink,
-                modifier = Modifier.width(292.dp).padding(start = if (glassy) 12.dp else 0.dp))
-            Text(stringResource(group.labelRes), fontSize = 20.sp, color = ink, modifier = Modifier.weight(1f).padding(start = if (glassy) 16.dp else 0.dp))
-            AppLogo(Modifier.size(64.dp))
-        }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            // Scrolls: Xcube's short frame clipped the last group (About).
-            Column(Modifier.width(260.dp).glass().padding(if (LocalGlassBackdrop.current != null) 12.dp else 0.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SettingsGroup.entries.forEach { g ->
-                    FocusBox(
-                        onClick = { runCatching { rowsFocus.requestFocus() } },
-                        modifier = if (g == group) Modifier.focusRequester(groupFocus) else Modifier,
-                        onFocused = { if (g != group) { page = null; playlist = null; sourcesOpen = false; mediaOpen = false; playlistsOpen = false; syncOpen = false; backupOpen = false; server = null }; group = g },
-                    ) { f ->
-                        Text(
-                            stringResource(g.labelRes), fontSize = 15.sp, color = if (f && !parked) onInk else if (g == group) ink else LocalTheme.current.colors.muted,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .background(if (f && !parked) ink else if (g == group) ink.copy(alpha = 0.12f) else Color.Transparent)
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                        )
-                    }
+            Box(Modifier.weight(1f)) {
+                if (home) Text(stringResource(R.string.set_b_settings), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = ink,
+                    modifier = Modifier.padding(start = if (glassy) 12.dp else 0.dp))
+                // The group's name is also the way back, for a finger or the pointer.
+                else FocusBox(onClick = { backPresses?.onBackPressed() }, modifier = Modifier.focusRequester(groupFocus)) { f ->
+                    Text("‹  " + stringResource(group.labelRes), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = if (f && !parked) onInk else ink,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (f && !parked) ink else Color.Transparent)
+                            .padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
-            val pane = Modifier.weight(1f).glass().padding(if (LocalGlassBackdrop.current != null) 16.dp else 0.dp).onFocusChanged { inRows = it.hasFocus; if (it.hasFocus) parked = false }
-                    // Enter on the first row; Up/Down past the ends stay put instead of jumping into the group list.
+            AppLogo(Modifier.size(64.dp))
+        }
+        if (home) SettingsTiles(tileFocus, onFocused = { group = it }, onOpen = { open(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
+        else Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            val pane = Modifier.weight(1f).glass().padding(if (LocalGlassBackdrop.current != null) 16.dp else 0.dp).onFocusChanged { if (it.hasFocus) parked = false }
+                    // Enter on the first row; Down past the end stays put. Up from the first row reaches the title.
                     .focusProperties {
                         enter = { enterTarget.value ?: rowsFocus }
                         exit = {
                             when (it) {
-                                FocusDirection.Up, FocusDirection.Down -> FocusRequester.Cancel
-                                FocusDirection.Left -> groupFocus
+                                FocusDirection.Down -> FocusRequester.Cancel
+                                FocusDirection.Left -> if (pageOpen()) groupFocus else { showHome(); FocusRequester.Cancel }
                                 else -> FocusRequester.Default // Back's requestFocus must still leave
                             }
                         }
                     }
                     .focusGroup()
-                    // #157: a Left nobody handled, whose search finds nothing (rows lower than the last group), still goes back to the groups
+                    // #157: a Left nobody handled, whose search finds nothing, still goes back
                     .onKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown || e.key != Key.DirectionLeft) return@onKeyEvent false
-                        if (!focusManager.moveFocus(FocusDirection.Left)) runCatching { groupFocus.requestFocus() }
+                        if (!focusManager.moveFocus(FocusDirection.Left)) leaveLeft()
                         true
                     }
-            // Removing the focused node hands focus to the first focusable (Playlists), so park it on this group first.
+            // Removing the focused node hands focus to the first focusable, so park it on the title first.
             fun park() { parked = true; runCatching { groupFocus.requestFocus() } }
             page?.let { p ->
                 key(p) {
@@ -280,7 +284,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                 syncNow.master?.takeIf { syncNow.role == dev.blune.tellie.data.sync.SyncRole.FOLLOWER }?.let {
                     Text(stringResource(R.string.set_b_following, it.name), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
                 }
-                // The first row of a group takes rowsFocus, so OK/Right on a group lands on it.
+                // The first row of a group takes rowsFocus, so opening a group lands on it.
                 val first = Modifier.focusRequester(rowsFocus)
                 when (group) {
                     SettingsGroup.PLAYLISTS -> {

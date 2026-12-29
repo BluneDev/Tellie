@@ -337,7 +337,8 @@ class MainActivity : ComponentActivity() {
                         Screen.Loading -> Unit
                         is Screen.Setup -> Box(Modifier.sportsBackground()) { ProviderFormScreen(app, settingsVm, top.editId) }
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
-                            onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.group)
+                            onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.open,
+                            onShown = { top.open = it })
                         // The small picture tapped: whatever it is showing goes full screen.
                         Screen.Live -> LiveGuideScreen(live, nav, full, menuFocus, pingMs, onPreviewTap = {
                             if (kept != null) kept.onFull() else if (live.previewing != null) guideToFull() else app.watchCatchUp()

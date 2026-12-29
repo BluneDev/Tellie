@@ -69,6 +69,7 @@ public class SettingsTilesTests
     [InlineData("guide", "Send a Test Reminder")]
     [InlineData("channels", "Channel Count In Categories")]
     [InlineData("vod", "Skip Step: Films and Series")]
+    [InlineData("vod", "Recently Added Row")]
     [InlineData("live", "Skip Step: Catch-Up")]
     [InlineData("live", "Skip Step: Paused Live TV")]
     [InlineData("picture", "Dolby And DTS Passthrough")]
