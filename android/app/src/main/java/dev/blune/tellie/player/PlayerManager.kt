@@ -535,7 +535,7 @@ class PlayerManager(private val context: Context) {
         // #50: a live .ts whose PMT declares no captions (IPTV restreams drop it) got no caption track; HLS already gets CC1.
         val factory = if (vod) DefaultMediaSourceFactory(DefaultDataSource.Factory(context, upstream))
             else DefaultMediaSourceFactory(DefaultDataSource.Factory(context, upstream),
-                androidx.media3.extractor.DefaultExtractorsFactory().setTsSubtitleFormats(LIVE_CAPTIONS))
+                liveExtractors(LIVE_CAPTIONS))
         spec?.let { factory.setDrmSessionManagerProvider(drmSessions(it, http)) }
         // A stream format with no module in the app (e.g. Smooth Streaming) throws here: report it, don't crash.
         val source = try {
@@ -754,7 +754,8 @@ class PlayerManager(private val context: Context) {
             else if (remote) DefaultHttpDataSource.Factory().setDefaultRequestProperties(recordingHeaders)
             else DefaultDataSource.Factory(context)
         val uri = if (smb || remote) android.net.Uri.parse(location) else android.net.Uri.fromFile(java.io.File(location))
-        player.setMediaSource(androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(uri)))
+        // A recorded channel has its tracks as they were broadcast, so it needs the same filter as the channel.
+        player.setMediaSource(androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(factory, liveExtractors(emptyList())).createMediaSource(MediaItem.fromUri(uri)))
         player.prepare()
         if (startMs > 0) player.seekTo(startMs)
     }
