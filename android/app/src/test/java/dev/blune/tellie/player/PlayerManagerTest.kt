@@ -31,6 +31,26 @@ class PlayerManagerTest {
         assertEquals(10_000L, VOD_SKIP_MS)
     }
 
+    /** As rewinding does: a step back with nothing older kept carries on into the channel's catch-up. */
+    @Test
+    fun aStepBackAtTheOldestMomentKeptGoesOnIntoCatchUp() {
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.enqueue(okhttp3.mockwebserver.MockResponse().setBody(okio.Buffer().write(ByteArray(188 * 100) { 0x47 })))
+        server.start()
+        var behind: Long? = null
+        manager.onRewindPastStart = { behind = it }
+        manager.timeshiftMinutes = 30
+        try {
+            manager.play(server.url("/live/1.ts").toString(), null)
+            val until = System.currentTimeMillis() + 5_000
+            while (manager.shiftState() == null && System.currentTimeMillis() < until) Thread.sleep(20)
+            manager.shiftBy(10_000) // forward never leaves the channel
+            assertNull(behind)
+            manager.shiftBy(-10_000)
+            assertTrue(behind != null)
+        } finally { manager.stop(); server.shutdown() }
+    }
+
     @Test
     fun playingSameUrlTwiceDoesNotReprepare() {
         manager.play("http://x/1.ts", null)

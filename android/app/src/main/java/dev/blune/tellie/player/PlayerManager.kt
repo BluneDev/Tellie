@@ -618,6 +618,8 @@ class PlayerManager(private val context: Context) {
     /** Moves the picture by [ms] (- = back), within what is kept; forward at most to live. */
     fun shiftBy(ms: Long) {
         stopScan()
+        // A step back at the oldest moment kept goes on into catch-up, as rewinding does.
+        if (ms < 0) shiftState()?.let { (behind, most) -> if (behind >= most - 5_000) { onRewindPastStart?.invoke(behind); return } }
         moveBy(ms)
     }
     private fun moveBy(ms: Long) {
