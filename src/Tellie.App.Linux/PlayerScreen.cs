@@ -107,6 +107,8 @@ public sealed partial class PlayerScreen : Panel
         SetUpScoreboard();
         PointerMoved += OnPointerMovedHere;
         PointerPressed += OnClicked;
+        // Volume. With Shift the wheel is left to the row of recent channels.
+        PointerWheelChanged += (_, e) => { if (e.KeyModifiers == KeyModifiers.None) { _vm.Wheel(e.Delta.Y); e.Handled = true; } };
         AddHandler(PointerPressedEvent, OnPressOutsideVolume, RoutingStrategies.Tunnel);
         SizeChanged += (_, _) => { UpdatePosition(); _liveFill.Width = Bounds.Width * _progress; };
 

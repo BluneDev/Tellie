@@ -179,6 +179,16 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand] private void VolumeUp() { Muted = false; Volume = Math.Min(150, Volume + 5); Flash($"Volume {Volume}%"); }
     [RelayCommand] private void VolumeDown() { Volume = Math.Max(0, Volume - 5); Flash($"Volume {Volume}%"); }
 
+    private double _wheel;
+
+    /// <summary>The mouse wheel over the picture, in notches (up is louder). A touchpad sends parts of one, which add up.</summary>
+    public void Wheel(double notches)
+    {
+        if (!HasContent) return;
+        for (_wheel += notches; _wheel >= 1; _wheel--) VolumeUp();
+        for (; _wheel <= -1; _wheel++) VolumeDown();
+    }
+
     /// <summary>Whether what is playing is being recorded, even from another entry of the same channel.</summary>
     private async Task RefreshRecordingAsync()
     {

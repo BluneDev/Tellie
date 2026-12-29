@@ -45,7 +45,7 @@ public sealed partial class PlayerScreen
 
     private void SetSlider()
     {
-        if (_slider.IsKeyboardFocusWithin || _slider.IsPointerOver) return;
+        // Always, even while it has the focus or the pointer: the wheel changes the volume then too.
         _settingSlider = true;
         _slider.Value = _vm.Muted ? 0 : _vm.Volume;
         _settingSlider = false;

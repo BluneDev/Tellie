@@ -1,5 +1,7 @@
 using Xunit;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -426,6 +428,21 @@ public class PlayerScreenTests
         Press(player, Key.Escape);
         Assert.False(player.VolumeOpen);
         Assert.True(player.ControlsShown);
+    }
+
+    [AvaloniaFact]
+    public void The_scroll_wheel_changes_the_volume()
+    {
+        var (player, vm) = Open();
+        vm.HasContent = true; vm.Volume = 50;
+        var window = (Window)TopLevel.GetTopLevel(player)!;
+        void Turn(double notches) { window.MouseWheel(new Point(480, 150), new Vector(0, notches)); Dispatcher.UIThread.RunJobs(); }
+        Turn(1);
+        Assert.Equal(55, vm.Volume);
+        Turn(-0.5); // a touchpad sends parts of a notch
+        Assert.Equal(55, vm.Volume);
+        Turn(-0.5);
+        Assert.Equal(50, vm.Volume);
     }
 
     [AvaloniaFact]

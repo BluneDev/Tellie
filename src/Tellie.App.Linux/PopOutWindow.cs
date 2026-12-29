@@ -68,6 +68,7 @@ public sealed class PopOutWindow : Window
             _ => Cursor.Default,
         };
         KeyDown += OnKey;
+        PointerWheelChanged += (_, e) => _player.Wheel(e.Delta.Y);
         RestorePlace();
     }
 

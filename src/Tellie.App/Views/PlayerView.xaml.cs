@@ -40,6 +40,7 @@ public partial class PlayerView : UserControl
         MouseMove += OnMouseMoved;
         PreviewMouseDown += OnPressOutsideVolume;
         MouseLeftButtonDown += OnClick;
+        MouseWheel += (_, e) => { _vm?.Wheel(e.Delta / (double)Mouse.MouseWheelDeltaForOneLine); e.Handled = true; };
         BackButton.Click += (_, _) => _vm?.CloseCommand.Execute(null);
         BackButton.MouseLeave += LetGo;
         Seek.MouseLeftButtonDown += (_, e) =>
@@ -178,6 +179,7 @@ public partial class PlayerView : UserControl
             case nameof(PlayerViewModel.StatsText): ShowStats(); break;
             case nameof(PlayerViewModel.IsBuffering): ShowBuffering(_vm!.IsBuffering); break;
             case nameof(PlayerViewModel.PositionMs) or nameof(PlayerViewModel.LengthMs) or nameof(PlayerViewModel.CanSeek): if (_shown) UpdatePosition(); break;
+            case nameof(PlayerViewModel.Volume): RefreshButtons(); break; // the slider, if it is out
             case nameof(PlayerViewModel.IsPaused) or nameof(PlayerViewModel.Muted) or nameof(PlayerViewModel.IsRecording) or nameof(PlayerViewModel.IsBehindLive): RefreshButtons(); if (_vm!.IsPaused && _active) Show(); break;
         }
     }
@@ -387,7 +389,7 @@ public partial class PlayerView : UserControl
             else _recordButton.ClearValue(BackgroundProperty);
         }
         StyleScoreboardButton();
-        if (_slider != null && !_slider.IsKeyboardFocusWithin && !_slider.IsMouseCaptureWithin)
+        if (_slider != null && !_slider.IsMouseCaptureWithin) // not while it is being dragged
         {
             _settingSlider = true;
             _slider.Value = _vm.Muted ? 0 : _vm.Volume;

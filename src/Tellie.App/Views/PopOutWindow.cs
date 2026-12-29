@@ -66,6 +66,7 @@ public sealed class PopOutWindow : Window
             else DragMove();
         };
         KeyDown += OnKey;
+        MouseWheel += (_, e) => _player.Wheel(e.Delta / (double)Mouse.MouseWheelDeltaForOneLine);
     }
 
     // ---- Remembering where it was left ---------------------------------------------------------------------------

@@ -109,7 +109,7 @@ remove them too.
 - **TV guide:** 7-day grid with catch-up, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
 - **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
 - **Movies and series:** resume, continue watching, favourites, sorting and downloads (episode lists need an Xtream playlist). Film pages show the cast; with your own free TMDB key (Settings → TMDB) they get photos and roles, and scores, genres and Trending
-- **Player:** video decoded on the graphics card where it can be, picture-in-picture (PiP) mode in a small pop-out window that stays on top of your other apps and can be resized, subtitles, audio track and picture shape. Opening the pop-out window minimises Tellie (can be turned off)
+- **Player:** video decoded on the graphics card where it can be, picture-in-picture (PiP) mode in a small pop-out window that stays on top of your other apps and can be resized, subtitles, audio track and picture shape, volume on the mouse wheel. Opening the pop-out window minimises Tellie (can be turned off)
 - **Home page:** an optional first tab with what you were watching, your channels and today's sport (off until you turn it on)
 - **Multi-Watch (Android only):** up to four live channels at once, with sound from the one you have selected
 - **Search:** channels, films, series and the guide in one place
