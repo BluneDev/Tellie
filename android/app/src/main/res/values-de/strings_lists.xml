@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Nichts</string>
     <string name="set_b_vod_tidy">Titel-Präfixe entfernen</string>
     <string name="set_b_vod_tidy_expl">Blendet Kürzel wie „TOP -“, „NF -“ oder „UK:“ am Anfang von Film- und Serientiteln aus</string>
+    <string name="set_b_self_signed">Selbst signiertes Zertifikat akzeptieren</string>
+    <string name="set_b_self_signed_expl">Nur, wenn die https-Adresse dieses Servers abgelehnt wird. Sein Zertifikat wird nicht geprüft, jemand in Ihrem Netzwerk könnte sich als dieser Server ausgeben</string>
 </resources>

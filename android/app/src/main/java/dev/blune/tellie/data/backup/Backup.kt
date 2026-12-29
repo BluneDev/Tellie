@@ -66,6 +66,7 @@ data class BPlaylist(
     val mergeOn: Boolean = true,
     /** #149: catch-up offset in minutes (older backups: 0). */
     val catchUpOffsetMinutes: Int = 0,
+    val allowSelfSigned: Boolean = false,
     /** Guides picked or removed by hand per channel (older backups have none). */
     val guideLinks: List<BGuideLink> = emptyList(),
     val hideNewCategories: Boolean = false,

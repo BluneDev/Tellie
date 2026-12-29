@@ -80,7 +80,7 @@ class BackupRepository(
             channelEdits = chans.filter { it.customName != null || it.epgOffsetMinutes != null || webLogo(it.customLogo) != null }
                 .map { BChannelEdit(it.remoteId, it.customName, it.epgOffsetMinutes, webLogo(it.customLogo)) },
             guideLinks = guideLinks(p, own, login, remoteOf),
-            merges = chans.filter { !it.mergedAuto }.mapNotNull { c -> c.mergedInto?.let(remoteOf::get)?.let { BMerge(c.remoteId, it) } }, mergeOn = p.mergeOn, catchUpOffsetMinutes = p.catchUpOffsetMinutes, hideNewCategories = p.hideNewCategories,
+            merges = chans.filter { !it.mergedAuto }.mapNotNull { c -> c.mergedInto?.let(remoteOf::get)?.let { BMerge(c.remoteId, it) } }, mergeOn = p.mergeOn, catchUpOffsetMinutes = p.catchUpOffsetMinutes, hideNewCategories = p.hideNewCategories, allowSelfSigned = p.allowSelfSigned,
             progress = db.progressDao().all(p.id).let { rows ->
                 val movies = rows.filter { it.kind == Kind.MOVIE }.map { it.itemId }.distinct().chunked(900).flatMap { db.movieDao().byIds(it) }.associate { it.id to it.remoteId }
                 val series = rows.filter { it.kind == Kind.SERIES }.map { it.itemId }.distinct().chunked(900).flatMap { db.seriesDao().byIds(it) }.associate { it.id to it.remoteId }
@@ -298,6 +298,7 @@ class BackupRepository(
         db.channelDao().refreshMergeHeads(id) // merges above, or hand merges a mirror cleared
         db.providerDao().setMergeOn(id, b.mergeOn)
         db.providerDao().setCatchUpOffset(id, b.catchUpOffsetMinutes)
+        if (b.allowSelfSigned) db.providerDao().setAllowSelfSigned(id) // only ever on: a box that does not send it must not take it away
 
         val groups = db.customGroupDao().observe(id).first().associateBy { it.name }
         b.groups.sortedBy { it.sortOrder }.forEach { g ->

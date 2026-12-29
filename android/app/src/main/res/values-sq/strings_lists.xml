@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Asgjë</string>
     <string name="set_b_vod_tidy">Hiq parashtesat e titujve</string>
     <string name="set_b_vod_tidy_expl">Fsheh etiketa si “TOP -”, “NF -” ose “UK:” në fillim të titujve të filmave dhe serialeve</string>
+    <string name="set_b_self_signed">Prano një certifikatë të vetënënshkruar</string>
+    <string name="set_b_self_signed_expl">Vetëm nëse adresa https e këtij serveri refuzohet. Certifikata e tij nuk kontrollohet, ndaj dikush në rrjetin tuaj mund të hiqet si ai</string>
 </resources>

@@ -432,7 +432,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             previewed.value = null
             // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
             player.play(urls[0], prov.userAgent, prov.login(), vod = true, startMs = startMs, fallbackUrl = urls.getOrNull(1), lengthMs = p.stop - p.start,
-                channelAudioDelayMs = channelAudioDelay(ch))
+                channelAudioDelayMs = channelAudioDelay(ch), allowSelfSigned = prov.allowSelfSigned)
             openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
         }
     }
@@ -542,7 +542,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             val src = chosenSource?.let { c.db.channelDao().get(it.second) } ?: if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login()) else ch
             val from = if (src.providerId == p.id) p else c.db.providerDao().get(src.providerId) ?: p // a source from another playlist has its own login
-            if (previewed.value?.id == ch.id) { playedSource = src; previewedUrl.value = src.streamUrl; player.play(src.streamUrl, from.userAgent, from.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
+            if (previewed.value?.id == ch.id) { playedSource = src; previewedUrl.value = src.streamUrl; player.play(src.streamUrl, from.userAgent, from.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch), allowSelfSigned = from.allowSelfSigned) }
             saveLast(ch, key)
             if (ch.mergeHead) learnQuality(src)
         }
@@ -589,7 +589,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return false
         val p = c.db.providerDao().get(ch.providerId) ?: return false
         val src = if (ch.mergeHead) dev.blune.tellie.data.repo.ChannelMerge.pick(c.db, c.http, ch, settings.value.mergeBy, p.userAgent, p.login()) else ch
-        pm.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch))
+        pm.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch), allowSelfSigned = p.allowSelfSigned)
         return true
     }
 

@@ -39,7 +39,7 @@ class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
     val db: AppDatabase by lazy { AppDatabase.create(appContext) }
     val http: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        dev.blune.tellie.data.net.CertificateTrust.apply(OkHttpClient.Builder())
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
@@ -51,7 +51,7 @@ class AppContainer(context: Context) {
     }
 
     /** A fresh source per call: M3U caches its parse per instance, i.e. per sync. */
-    fun sourceFor(p: ProviderEntity): PlaylistSource = when (p.type) {
+    fun sourceFor(p: ProviderEntity): PlaylistSource = allowCertificate(p).let { when (p.type) {
         ProviderType.XTREAM -> XtreamSource(
             p.url, p.username.orEmpty(), p.password.orEmpty(), p.streamFormat, http, json, p.userAgent,
         )
@@ -67,6 +67,11 @@ class AppContainer(context: Context) {
                 p.name, p.skipLibraries.split(',').filter { it.isNotEmpty() }.toSet())
         }
         ProviderType.STREMIO -> dev.blune.tellie.data.source.StremioSource(p.password.orEmpty(), p.skipLibraries.split(',').filter { it.isNotEmpty() }.toSet(), stremioAuth, http, json)
+    } }
+
+    /** Ahead of loading [p]: its hosts are accepted at once, the database not having said so yet. */
+    private fun allowCertificate(p: ProviderEntity) {
+        if (p.allowSelfSigned) dev.blune.tellie.data.net.CertificateTrust.add(p.epgOverrideUrls + p.url)
     }
 
     /** Plex's X-Plex-Client-Identifier: this install's Android id (stable, needs no storage). */
@@ -147,6 +152,11 @@ class AppContainer(context: Context) {
     val search: dev.blune.tellie.data.search.SearchRepository by lazy { dev.blune.tellie.data.search.SearchRepository(db) }
     // After `settings` and `search` above: a property declared below an init block is still null when its coroutines start (a crash at first launch).
     init {
+        // The hosts whose own certificates are accepted: those of the playlists that say so.
+        background.launch {
+            db.providerDao().observeAll().map { all -> all.filter { it.allowSelfSigned }.flatMap { it.epgOverrideUrls + it.url } }.distinctUntilChanged()
+                .collect { dev.blune.tellie.data.net.CertificateTrust.set(it) }
+        }
         // Hide Adult Content: the lists and search read it from here; search runs its query again when it changes.
         background.launch { settings.settings.map { it.hideAdult }.distinctUntilChanged().collect { dev.blune.tellie.data.parental.AdultFilter.hide.value = it; search.version.update { v -> v + 1 } } }
         background.launch {

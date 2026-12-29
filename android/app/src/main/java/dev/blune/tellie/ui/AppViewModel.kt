@@ -345,7 +345,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var resumeLive: () -> Unit = {}
 
     /** A blank [name] keeps the automatic one: the URL's host. */
-    fun save(type: ProviderType, url: String, username: String, password: String, epgUrls: String, userAgent: String, editing: ProviderEntity? = null, name: String = "") {
+    fun save(type: ProviderType, url: String, username: String, password: String, epgUrls: String, userAgent: String, editing: ProviderEntity? = null, name: String = "",
+             allowSelfSigned: Boolean = false) {
         val trimmed = if (type == ProviderType.DISPATCHARR && url.isNotBlank()) dev.blune.tellie.data.source.dispatcharrBase(url) else url.trim().trimEnd('/')
         if (Uri.parse(trimmed).host.isNullOrEmpty()) {
             form.value = FormState(error = str(R.string.set_b_enter_full_url))
@@ -360,7 +361,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val pass = (if (type == ProviderType.DISPATCHARR) password.trim() else password).ifEmpty { null }
         val agent = userAgent.trim().ifEmpty { null }
         if (editing != null) {
-            saveEdit(editing, editing.copy(name = name.trim().ifEmpty { Uri.parse(trimmed).host ?: editing.name }, url = trimmed, username = login, password = pass, userAgent = agent))
+            saveEdit(editing, editing.copy(name = name.trim().ifEmpty { Uri.parse(trimmed).host ?: editing.name }, url = trimmed, username = login, password = pass, userAgent = agent, allowSelfSigned = allowSelfSigned))
             return
         }
         val entity = ProviderEntity(
@@ -368,7 +369,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             username = login, password = pass,
             userAgent = agent, streamFormat = StreamFormat.TS,
             epgOverrideUrls = epgUrls.split('\n', ',', ' ').map { it.trim() }.filter { it.isNotEmpty() },
-            lastSync = null,
+            lastSync = null, allowSelfSigned = allowSelfSigned,
         )
         startImport(FormState(busy = true, load = LoadState.of(), name = entity.name, m3u = type == ProviderType.M3U)) { show ->
             var id: Long? = null

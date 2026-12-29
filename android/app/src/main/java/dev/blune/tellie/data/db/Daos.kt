@@ -76,6 +76,7 @@ abstract class ProviderDao {
     @Query("UPDATE provider SET mergeOn = :on WHERE id = :id") abstract suspend fun setMergeOn(id: Long, on: Boolean)
     @Query("UPDATE provider SET hideNewCategories = :on WHERE id = :id") abstract suspend fun setHideNewCategories(id: Long, on: Boolean)
     @Query("UPDATE provider SET catchUpOffsetMinutes = :minutes WHERE id = :id") abstract suspend fun setCatchUpOffset(id: Long, minutes: Int)
+    @Query("UPDATE provider SET allowSelfSigned = 1 WHERE id = :id") abstract suspend fun setAllowSelfSigned(id: Long)
     @Query("UPDATE provider SET categoryStrip = :s WHERE id = :id") abstract suspend fun setCategoryStrip(id: Long, s: String)
     @Query("UPDATE provider SET contentOff = :s WHERE id = :id") abstract suspend fun setContentOff(id: Long, s: String)
     @Query("UPDATE provider SET enabled = :on WHERE id = :id") abstract suspend fun setEnabled(id: Long, on: Boolean)

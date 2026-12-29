@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Τίποτα</string>
     <string name="set_b_vod_tidy">Αφαίρεση προθεμάτων τίτλων</string>
     <string name="set_b_vod_tidy_expl">Κρύβει ετικέτες όπως «TOP -», «NF -» ή «UK:» στην αρχή των τίτλων ταινιών και σειρών</string>
+    <string name="set_b_self_signed">Αποδοχή αυτο-υπογεγραμμένου πιστοποιητικού</string>
+    <string name="set_b_self_signed_expl">Μόνο αν απορρίπτεται η διεύθυνση https αυτού του διακομιστή. Το πιστοποιητικό του δεν ελέγχεται, οπότε κάποιος στο δίκτυό σας θα μπορούσε να τον υποδυθεί</string>
 </resources>

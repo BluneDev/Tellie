@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Niets</string>
     <string name="set_b_vod_tidy">Titelvoorvoegsels verwijderen</string>
     <string name="set_b_vod_tidy_expl">Verbergt labels zoals “TOP -”, “NF -” of “UK:” aan het begin van film- en serietitels</string>
+    <string name="set_b_self_signed">Zelfondertekend certificaat accepteren</string>
+    <string name="set_b_self_signed_expl">Alleen als het https-adres van deze server wordt geweigerd. Het certificaat wordt niet gecontroleerd, dus iemand op uw netwerk kan zich als de server voordoen</string>
 </resources>

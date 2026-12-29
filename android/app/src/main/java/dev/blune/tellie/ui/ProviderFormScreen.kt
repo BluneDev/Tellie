@@ -83,6 +83,7 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
     var model by rememberSaveable { mutableStateOf(stalkerEdit?.model.orEmpty()) }
     var epg by rememberSaveable { mutableStateOf("") }
     var agent by rememberSaveable { mutableStateOf(editing?.userAgent.orEmpty()) }
+    var selfSigned by rememberSaveable { mutableStateOf(editing?.allowSelfSigned == true) }
 
     var name by rememberSaveable { mutableStateOf(editing?.name.orEmpty()) }
     var sendLogs by remember { mutableStateOf(false) }
@@ -204,13 +205,14 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
                     FormField(stringResource(R.string.set_b_epg_urls), epg, KeyboardType.Uri) { epg = it }
                 }
                 FormField(stringResource(R.string.set_b_user_agent), agent) { agent = it }
+                SelfSignedRow(url, selfSigned) { selfSigned = it }
                 dev.blune.tellie.ui.settings.EditRow(stringResource(R.string.set_b_name_optional), stringResource(R.string.set_b_name_expl),
                     // Down goes to Save: the nearest-below search picked "Refresh guide now".
                     modifier = Modifier.focusProperties { down = save },
                     value = name.ifBlank { stringResource(R.string.set_b_automatic) }, initial = name, saveLabel = stringResource(R.string.set_b_confirm)) { name = it } // "Save" here read as the form's Save (user, 2026-11-15)
                 FormButton(stringResource(R.string.set_b_save), Modifier.fillMaxWidth().focusRequester(save)) {
                     val secret = if (type == ProviderType.STALKER) dev.blune.tellie.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
-                    vm.save(type, url, user, secret, epg, agent, editing, name)
+                    vm.save(type, url, user, secret, epg, agent, editing, name, selfSigned)
                 }
                 // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
                 state.error?.let {
@@ -224,6 +226,13 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
             }
         }
     }
+}
+
+/** Offered for an https address only, so the form stays short for everyone else. Its own composable: the form's is large. */
+@Composable
+private fun SelfSignedRow(url: String, on: Boolean, set: (Boolean) -> Unit) {
+    if (on || url.trim().startsWith("https", ignoreCase = true))
+        dev.blune.tellie.ui.settings.SwitchRow(stringResource(R.string.set_b_self_signed), stringResource(R.string.set_b_self_signed_expl), on, onToggle = set)
 }
 
 /** A [Field] with its label on the left, so the form fits one screen. */

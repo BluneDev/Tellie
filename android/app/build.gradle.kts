@@ -96,6 +96,7 @@ dependencies {
     implementation(libs.media3.hls)
     implementation(libs.media3.dash) // DASH (.mpd) streams: iptv-org's BBC channels and some providers
     implementation(libs.media3.ui)
+    implementation(libs.media3.datasource.okhttp) // a playlist that accepts its server's own certificate plays through this
     implementation(libs.media3.ffmpeg)
     implementation(libs.work.runtime)
     implementation(libs.coil.compose)
@@ -107,6 +108,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
     testImplementation(libs.room.testing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test) // touch gesture tests (Robolectric)

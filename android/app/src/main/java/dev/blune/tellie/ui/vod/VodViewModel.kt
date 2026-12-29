@@ -532,7 +532,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun startPlay(p: ProviderEntity?, url: String, item: VodItem?, episode: String, startMs: Long,
                           subs: List<dev.blune.tellie.data.source.SideSubtitle> = emptyList()) {
-        player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs,
+        player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs, allowSelfSigned = p?.allowSelfSigned == true,
             parallel = p?.type == dev.blune.tellie.data.db.ProviderType.PLEX || p?.type == dev.blune.tellie.data.db.ProviderType.JELLYFIN || p?.type == dev.blune.tellie.data.db.ProviderType.EMBY)
         learn?.cancel()
         introJob?.cancel()

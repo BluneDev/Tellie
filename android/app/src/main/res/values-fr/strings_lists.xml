@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Rien</string>
     <string name="set_b_vod_tidy">Retirer les préfixes des titres</string>
     <string name="set_b_vod_tidy_expl">Masque les étiquettes comme « TOP - », « NF - » ou « UK: » au début des titres de films et séries</string>
+    <string name="set_b_self_signed">Accepter un certificat auto-signé</string>
+    <string name="set_b_self_signed_expl">Seulement si l’adresse https de ce serveur est refusée. Son certificat n’est pas vérifié : quelqu’un sur votre réseau pourrait se faire passer pour lui</string>
 </resources>

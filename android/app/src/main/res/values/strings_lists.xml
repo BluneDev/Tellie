@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Nothing</string>
     <string name="set_b_vod_tidy">Remove Title Prefixes</string>
     <string name="set_b_vod_tidy_expl">Hides tags such as “TOP -”, “NF -” or “UK:” at the start of movie and series titles</string>
+    <string name="set_b_self_signed">Accept a Self-Signed Certificate</string>
+    <string name="set_b_self_signed_expl">Only if this server\'s https address is refused. Its certificate is not checked, so someone on your network could pose as it</string>
 </resources>

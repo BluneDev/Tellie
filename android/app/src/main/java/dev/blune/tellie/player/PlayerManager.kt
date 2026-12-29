@@ -396,7 +396,9 @@ class PlayerManager(private val context: Context) {
     /** [lengthMs]: catch-up's programme length; the item is cut there (a server's .ts can claim ~25 h, and the bar showed it). */
     fun play(url: String, userAgent: String?, login: Login? = null, vod: Boolean = false, drm: Drm? = null, startMs: Long = 0,
              fallbackUrl: String? = null, parallel: Boolean = false, lengthMs: Long = 0,
-             subtitles: List<dev.blune.tellie.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null) {
+             subtitles: List<dev.blune.tellie.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null,
+             allowSelfSigned: Boolean = false) {
+        this.selfSigned = allowSelfSigned
         sideSubs = subtitles
         channelDelayMs = channelAudioDelayMs
         fallback = fallbackUrl
@@ -405,6 +407,8 @@ class PlayerManager(private val context: Context) {
         play(url, userAgent, login, vod, drm, guarded = true, startMs)
     }
     private var fallback: String? = null
+    /** The playlist of what is playing accepts its server's own certificate. */
+    private var selfSigned = false
     /** #47: a media server's external subtitle files for the title passed to [play]. */
     private var sideSubs: List<dev.blune.tellie.data.source.SideSubtitle> = emptyList()
     private var clipMs = 0L
@@ -508,10 +512,16 @@ class PlayerManager(private val context: Context) {
         // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
         val req = dev.blune.tellie.data.source.streamRequest(address, userAgent, login)
         // Some providers send live streams in bursts ~10 s apart: Media3's 8 s default dropped the connection in each gap.
-        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        val plain = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000).setReadTimeoutMs(READ_TIMEOUT_MS)
-        req.headers["User-Agent"]?.let { http.setUserAgent(it) }
-        (req.headers - "User-Agent").takeIf { it.isNotEmpty() }?.let { http.setDefaultRequestProperties(it) }
+        // Only for a playlist that says so: the player's usual connection cannot be told to accept a certificate.
+        val trusting = if (!selfSigned) null else androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(
+            dev.blune.tellie.data.net.CertificateTrust.anyCertificate(okhttp3.OkHttpClient.Builder())
+                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(READ_TIMEOUT_MS.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS).build())
+        req.headers["User-Agent"]?.let { plain.setUserAgent(it); trusting?.setUserAgent(it) }
+        (req.headers - "User-Agent").takeIf { it.isNotEmpty() }?.let { plain.setDefaultRequestProperties(it); trusting?.setDefaultRequestProperties(it) }
+        val http: androidx.media3.datasource.HttpDataSource.Factory = trusting ?: plain
         val spec = try { drm?.let(::drmSpec) } catch (e: DrmException) {
             return fail((e.uiText(context) ?: e.message!!), e, PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED)
         }
@@ -527,7 +537,7 @@ class PlayerManager(private val context: Context) {
         val upstream = when {
             keepBytes > 0 && liveHls -> {
                 val meter = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(context)
-                http.setTransferListener(meter)
+                plain.setTransferListener(meter); trusting?.setTransferListener(meter)
                 lateinit var hls: HlsShift
                 hls = HlsShift(newShiftFiles(), http, android.net.Uri.parse(req.url), timeshiftMinutes * 60_000L, keepBytes,
                     { meter.bitrateEstimate }, { handler.post { if (shift === hls) { Log.i(TAG, "live pause: not on this stream"); start() } } })
@@ -732,7 +742,7 @@ class PlayerManager(private val context: Context) {
     }.build()
 
     /** ClearKey keys from the playlist are answered locally; a licence server is asked with the stream's headers. */
-    private fun drmSessions(spec: DrmSpec, http: DefaultHttpDataSource.Factory): DrmSessionManagerProvider =
+    private fun drmSessions(spec: DrmSpec, http: androidx.media3.datasource.HttpDataSource.Factory): DrmSessionManagerProvider =
         spec.keysJson?.let { keys ->
             DrmSessionManagerProvider {
                 DefaultDrmSessionManager.Builder().setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)

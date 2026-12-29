@@ -58,6 +58,8 @@ data class ProviderEntity(
     @ColumnInfo(defaultValue = "0") val position: Int = 0,
     /** Categories the provider adds from now on arrive switched off. */
     @ColumnInfo(defaultValue = "0") val hideNewCategories: Boolean = false,
+    /** Accept this playlist's server even when nobody signed its certificate. */
+    @ColumnInfo(defaultValue = "0") val allowSelfSigned: Boolean = false,
 ) {
     fun loads(kind: dev.blune.tellie.data.model.Kind) = kind.name !in contentOff.split(',')
 }

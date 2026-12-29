@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Niente</string>
     <string name="set_b_vod_tidy">Rimuovi prefissi dai titoli</string>
     <string name="set_b_vod_tidy_expl">Nasconde etichette come “TOP -”, “NF -” o “UK:” all’inizio dei titoli di film e serie</string>
+    <string name="set_b_self_signed">Accetta un certificato autofirmato</string>
+    <string name="set_b_self_signed_expl">Solo se l’indirizzo https di questo server viene rifiutato. Il certificato non è verificato: qualcuno sulla tua rete potrebbe spacciarsi per il server</string>
 </resources>

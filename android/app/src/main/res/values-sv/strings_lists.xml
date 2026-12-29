@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Ingenting</string>
     <string name="set_b_vod_tidy">Ta bort titelprefix</string>
     <string name="set_b_vod_tidy_expl">Döljer taggar som ”TOP -”, ”NF -” eller ”UK:” i början av film- och serietitlar</string>
+    <string name="set_b_self_signed">Godkänn ett självsignerat certifikat</string>
+    <string name="set_b_self_signed_expl">Endast om serverns https-adress nekas. Certifikatet kontrolleras inte, så någon i ditt nätverk kan utge sig för att vara servern</string>
 </resources>

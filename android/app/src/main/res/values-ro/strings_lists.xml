@@ -21,4 +21,6 @@
     <string name="set_b_play_nothing">Nimic</string>
     <string name="set_b_vod_tidy">Elimină prefixele din titluri</string>
     <string name="set_b_vod_tidy_expl">Ascunde etichete precum „TOP -”, „NF -” sau „UK:” de la începutul titlurilor de filme și seriale</string>
+    <string name="set_b_self_signed">Acceptă un certificat autosemnat</string>
+    <string name="set_b_self_signed_expl">Doar dacă adresa https a acestui server este refuzată. Certificatul nu este verificat, așa că cineva din rețeaua dvs. s-ar putea da drept server</string>
 </resources>
