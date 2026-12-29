@@ -366,6 +366,10 @@ public sealed class StalkerClient
     /// <summary>Told how many rows each page brought, so a long import can show how far it has got.</summary>
     public Action<int>? RowsRead { get; set; }
 
+    /// <summary>How long to wait before asking for a failed page again (each try waits one more of these).</summary>
+    public TimeSpan PageRetryDelay { get; set; } = TimeSpan.FromSeconds(1);
+    private const int PageRetries = 3;
+
     /// <summary>Pages asked for at once; a slow page holds up only itself, not a whole batch.</summary>
     public const int PageConcurrency = 8;
 
@@ -379,7 +383,19 @@ public sealed class StalkerClient
     /// <summary>The first <paramref name="maxPages"/> pages of a paged get_ordered_list.</summary>
     public async Task<List<JsonElement>> PagedAsync(int maxPages, CancellationToken ct, params (string, string)[] p)
     {
-        async Task<JsonElement> Page(int n) => await CallAsync(ct, p.Concat(new[] { ("action", "get_ordered_list"), ("p", n.ToString()) }).ToArray()).ConfigureAwait(false);
+        async Task<JsonElement> Page(int n)
+        {
+            // One dropped connection among thousands of pages would lose the whole list, so the page is asked for again first.
+            // A portal that did not answer in time was already asked again, lower down.
+            for (var attempt = 1; ; attempt++)
+            {
+                try { return await CallAsync(ct, p.Concat(new[] { ("action", "get_ordered_list"), ("p", n.ToString()) }).ToArray()).ConfigureAwait(false); }
+                catch (Exception e) when (attempt <= PageRetries && (e is IOException || e is HttpRequestException { InnerException: not null } || e is HttpRequestException { StatusCode: >= System.Net.HttpStatusCode.InternalServerError }))
+                {
+                    await Task.Delay(PageRetryDelay * attempt, ct).ConfigureAwait(false);
+                }
+            }
+        }
         var first = await Page(1).ConfigureAwait(false);
         if (first.ValueKind != JsonValueKind.Object) return new();
         var rows = Rows(first);

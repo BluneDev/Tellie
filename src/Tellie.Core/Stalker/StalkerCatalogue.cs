@@ -132,11 +132,12 @@ public sealed class StalkerCatalogue(StalkerClient client, long providerId)
             });
             seriesCats["vod:" + c.RemoteId] = new Category { Kind = Kind.Series, RemoteId = "vod:" + c.RemoteId, Name = c.Name };
         }
-        else if (Field(r, "cmd") is { } cmd)
+        else
+            // Newer Ministra portals list films without a cmd and take this form of the film's id instead.
             movies.Add(new Movie
             {
                 RemoteId = id, CategoryRemoteId = c.RemoteId, Name = name, Poster = Logo(Field(r, "screenshot_uri")), Year = Year(Field(r, "year")),
-                Rating = Rating(r), StreamUrl = new StalkerLink(providerId, "vod", cmd).ToString(), AddedAt = AddedMs(Field(r, "added")) ?? 0,
+                Rating = Rating(r), StreamUrl = new StalkerLink(providerId, "vod", Field(r, "cmd") ?? $"/media/{id}.mpg").ToString(), AddedAt = AddedMs(Field(r, "added")) ?? 0,
             });
     }
 

@@ -84,6 +84,8 @@ public class StalkerPortalTests
         public bool NoAllChannels;
         public List<HttpRequestMessage> Requests { get; } = new();
         public Dictionary<string, string> Answers = new();
+        /// <summary>These requests fail this many times before they are answered.</summary>
+        public Dictionary<string, int> Fails = new();
 
         private static Dictionary<string, string> Query(Uri u) =>
             u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=', 2))
@@ -105,6 +107,7 @@ public class StalkerPortalTests
             if (action == "get_all_channels" && NoAllChannels) return Task.FromResult(Ok(Js("false")));
             var key = type + "/" + action + (q.TryGetValue("genre", out var g) ? "/g" + g : "") + (q.TryGetValue("category", out var c) ? "/c" + c : "")
                       + (q.TryGetValue("season_id", out var s) && type != "itv" ? "/s" + s : "") + (q.TryGetValue("p", out var p) && p != "1" ? "/p" + p : "");
+            if (Fails.TryGetValue(key, out var left) && left > 0) { Fails[key] = left - 1; return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway)); }
             return Task.FromResult(Answers.TryGetValue(key, out var body) ? Ok(Js(body)) : Ok(Js("""{"data":[]}""")));
         }
     }
@@ -168,6 +171,33 @@ public class StalkerPortalTests
         var rows = await c.PagedAsync(default, ("type", "vod"), ("category", "5"));
         Assert.Equal(Enumerable.Range(1, 30).Select(i => i.ToString()), rows.Select(r => StalkerClient.Field(r, "id")));
         Assert.Equal(30, seen);
+    }
+
+    [Fact]
+    public async Task A_page_that_fails_is_asked_again_before_the_list_is_given_up()
+    {
+        var (c, p) = Make();
+        c.PageRetryDelay = TimeSpan.Zero;
+        p.Answers["vod/get_ordered_list/c5"] = """{"max_page_items":"1","total_items":"3","data":[{"id":"1"}]}""";
+        p.Answers["vod/get_ordered_list/c5/p2"] = """{"max_page_items":"1","total_items":"3","data":[{"id":"2"}]}""";
+        p.Answers["vod/get_ordered_list/c5/p3"] = """{"max_page_items":"1","total_items":"3","data":[{"id":"3"}]}""";
+        p.Fails["vod/get_ordered_list/c5/p2"] = 2;
+        var rows = await c.PagedAsync(default, ("type", "vod"), ("category", "5"));
+        Assert.Equal(new[] { "1", "2", "3" }, rows.Select(r => StalkerClient.Field(r, "id")));
+
+        p.Fails["vod/get_ordered_list/c5/p2"] = 100; // never answers: it is said, not left out quietly
+        await Assert.ThrowsAsync<HttpRequestException>(() => c.PagedAsync(default, ("type", "vod"), ("category", "5")));
+        Assert.Equal(100 - 4, p.Fails["vod/get_ordered_list/c5/p2"]);
+    }
+
+    [Fact]
+    public async Task A_film_listed_without_a_cmd_plays_by_its_id()
+    {
+        var (c, p) = Make();
+        p.Answers["vod/get_categories"] = """[{"id":"5","title":"Films"}]""";
+        p.Answers["vod/get_ordered_list/c5"] = """{"max_page_items":"10","total_items":"1","data":[{"id":"3","o_name":"No cmd"}]}""";
+        var film = Assert.Single((await new StalkerCatalogue(c, 9).VodAsync()).Movies);
+        Assert.Equal(new StalkerLink(9, "vod", "/media/3.mpg"), StalkerLink.Parse(film.StreamUrl));
     }
 
     [Fact]
@@ -301,7 +331,7 @@ public class StalkerPortalTests
     {
         var (c, p) = Make();
         p.Answers["vod/get_categories"] = """[{"id":"5","title":"Films"}]""";
-        p.Answers["vod/get_ordered_list/c5"] = """{"max_page_items":"10","total_items":"3","data":[{"id":"1","name":"A Film","cmd":"/media/1.mpg","screenshot_uri":"http://i/1.jpg","year":"2001","rating_imdb":"7.1","added":"2024-05-01 18:30:00"},{"id":"2","name":"A Show","is_series":"1","screenshot_uri":"/s/2.jpg"},{"id":"3","o_name":"No cmd"}]}""";
+        p.Answers["vod/get_ordered_list/c5"] = """{"max_page_items":"10","total_items":"2","data":[{"id":"1","name":"A Film","cmd":"/media/1.mpg","screenshot_uri":"http://i/1.jpg","year":"2001","rating_imdb":"7.1","added":"2024-05-01 18:30:00"},{"id":"2","name":"A Show","is_series":"1","screenshot_uri":"/s/2.jpg"}]}""";
         var vod = await new StalkerCatalogue(c, 9).VodAsync();
         var film = Assert.Single(vod.Movies);
         Assert.Equal(("1", "5", 2001, 7.1), (film.RemoteId, film.CategoryRemoteId, film.Year, film.Rating));

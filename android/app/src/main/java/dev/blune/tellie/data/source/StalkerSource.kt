@@ -233,7 +233,15 @@ class StalkerClient(
 
     /** The first [maxPages] pages of a paged `get_ordered_list` (the newest titles, for `sortby=added`). */
     suspend fun pagedUpTo(maxPages: Int, vararg params: Pair<String, String>): List<JsonObject> {
-        suspend fun page(p: Int) = call(*params, "action" to "get_ordered_list", "p" to "$p") as? JsonObject
+        // One dropped connection among thousands of pages would lose the whole list, so the page is asked for again first.
+        // A portal that did not answer in time was already asked again, in call().
+        suspend fun page(p: Int): JsonObject? {
+            var tries = 0
+            while (true) try { return call(*params, "action" to "get_ordered_list", "p" to "$p") as? JsonObject } catch (e: IOException) {
+                if (e is StalkerException || e is java.net.SocketTimeoutException || ++tries > PAGE_RETRIES) throw e
+                kotlinx.coroutines.delay(1_000L * tries)
+            }
+        }
         val first = page(1) ?: return emptyList()
         val rows = first.rows().toMutableList()
         val perPage = first.str("max_page_items")?.toIntOrNull()?.takeIf { it > 0 } ?: rows.size.takeIf { it > 0 } ?: return rows
@@ -260,6 +268,7 @@ class StalkerClient(
 }
 
 internal const val RATE_LIMIT_RETRIES = 6
+private const val PAGE_RETRIES = 3
 /** Categories asked for their first page at the same time during an import (the portal limits more than a few). */
 internal const val FIRST_PAGE_CONCURRENCY = 4
 /** How many times a page that times out is asked again. */
@@ -354,7 +363,8 @@ class StalkerSource(
                 series += Series("vod:$id", "vod:${c.remoteId}", name, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf), r.str("rating_imdb")?.toDoubleOrNull(), addedMs(r.str("added")))
                 seriesCats += Category("vod:${c.remoteId}", c.name, Kind.SERIES)
             } else {
-                val cmd = r.str("cmd") ?: return@forEach
+                // Newer Ministra portals list films without a cmd and take this form of the film's id instead.
+                val cmd = r.str("cmd") ?: "/media/$id.mpg"
                 movies += Movie(id, c.remoteId, name, logo(r.str("screenshot_uri")), r.str("year")?.let(::yearOf),
                     r.str("rating_imdb")?.toDoubleOrNull(), StalkerLink(providerId, "vod", cmd).toString(), addedMs(r.str("added")))
             }

@@ -22,6 +22,9 @@ class StalkerSourceTest {
     private var expireOnce = false
     private var busy = 0 // answer this many requests after the login with 429 first (#161)
     private var silent = 0 // leave this many get_genres requests unanswered (a portal that hangs)
+    private var badPages = 0 // fail this many requests for page 2 of the video list
+    private var noCmdFilm = false // the video list also has a film with no cmd
+    private val bareFilm = """,{"id":"102","name":"Bare"}"""
     private var profile = """{"js":{"id":"77","name":"box","status":0}}"""
     private var allChannels = """{"js":{"data":[
         {"id":"1","name":"BBC One","number":"101","cmd":"ffmpeg http://localhost/ch/1_","logo":"/stalker_portal/misc/logos/1.png","tv_genre_id":"10","xmltv_id":"bbc1.uk"},
@@ -49,6 +52,7 @@ class StalkerSourceTest {
                 if (busy > 0 && action != "get_profile") { busy--; return MockResponse().setResponseCode(429).setHeader("Retry-After", "1") }
                 if (expireOnce && action != "get_profile") { expireOnce = false; return js("Authorization failed.") }
                 val type = u.queryParameter("type")
+                if (badPages > 0 && action == "get_ordered_list" && u.queryParameter("p") == "2") { badPages--; return MockResponse().setResponseCode(502) }
                 return js(when ("$type/$action") {
                     "stb/get_profile" -> profile
                     "itv/get_genres" -> genres
@@ -62,7 +66,7 @@ class StalkerSourceTest {
                         else -> when (u.queryParameter("p")) {
                             "1" -> """{"js":{"total_items":3,"max_page_items":2,"data":[
                                 {"id":"100","name":"Film A","cmd":"/media/100.mpg","year":"2019-01-01","rating_imdb":"7.1","screenshot_uri":"http://img/a.jpg"},
-                                {"id":"300","name":"Old Show","is_series":"1","cmd":"x"}]}}"""
+                                {"id":"300","name":"Old Show","is_series":"1","cmd":"x"}${if (noCmdFilm) bareFilm else ""}]}}"""
                             "2" -> """{"js":{"total_items":3,"max_page_items":2,"data":[{"id":"101","name":"Film B","cmd":"/media/101.mpg"}]}}"""
                             else -> """{"js":{"data":[]}}"""
                         }
@@ -175,6 +179,19 @@ class StalkerSourceTest {
         // a series category that came from a movie category reads the same pages and keeps only the series
         val fromMovies = s.completeCategory(dev.blune.tellie.data.model.Category("vod:5", "Films", dev.blune.tellie.data.model.Kind.SERIES))!!
         assertTrue(fromMovies.movies.isEmpty()); assertEquals(listOf("vod:300"), fromMovies.series.map { it.remoteId })
+    }
+
+    @Test fun aPageThatFailsIsAskedAgain() = runTest {
+        badPages = 2
+        val all = source().completeCategory(dev.blune.tellie.data.model.Category("5", "Films", dev.blune.tellie.data.model.Kind.MOVIE))!!
+        assertEquals(listOf("Film A", "Film B"), all.movies.map { it.name })
+    }
+
+    @Test fun aFilmListedWithoutACmdPlaysByItsId() = runTest {
+        noCmdFilm = true
+        val film = source().movies().single { it.name == "Bare" }
+        val link = film.streamUrl!!
+        assertTrue(link, "102.mpg" in link)
     }
 
     @Test fun vodPagesAndSplitsOldStyleSeries() = runTest {
