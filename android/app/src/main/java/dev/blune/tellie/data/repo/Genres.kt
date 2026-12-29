@@ -30,6 +30,6 @@ fun withGenres(items: List<RailItem>): List<RailItem> {
         if (hit.isEmpty()) null else RailItem(RailEntry.Genres(g, hit.map { it.first.category.id }), hit.sumOf { it.second })
     }
     if (genres.isEmpty()) return items
-    val at = items.indexOfLast { it.entry == RailEntry.CatchUp || it.entry == RailEntry.Recent || it.entry == RailEntry.Favourites } + 1
+    val at = items.indexOfLast { it.entry == RailEntry.CatchUp || it.entry == RailEntry.Recent || it.entry == RailEntry.Favourites || it.entry == RailEntry.All } + 1
     return items.take(at) + genres + items.drop(at)
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Todos os canais</string>
+    <string name="live_menu_sort_number">Número do canal</string>
+    <string name="set_a_number_per_category">Numerar a partir de 1 em cada categoria</string>
+    <string name="set_a_number_per_category_expl">Conta os canais pelo lugar na categoria em vez dos números da lista. Os botões numéricos seguem esta contagem</string>
+    <string name="set_a_all_channels">Todos os canais</string>
+    <string name="set_a_all_channels_expl">Adiciona uma categoria com todos os canais das categorias visíveis (até 5.000)</string>
+</resources>

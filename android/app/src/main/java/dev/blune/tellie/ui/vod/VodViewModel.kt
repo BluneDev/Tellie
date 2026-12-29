@@ -201,11 +201,17 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             }
         }
 
-    /** Continue watching, then TMDB's Trending and genres, then the playlist's own. */
-    val categories: StateFlow<List<RailCategory>> = combine(ownCategories, extra) { own, more ->
+    // Above [categories], which counts them: a property read before it is set up is null.
+    val favourites: StateFlow<List<VodItem>> = combine(providerId, kind) { p, k -> p to k }
+        .flatMapLatest { (p, k) -> c.db.favouriteDao().observeShown(p, k) }
+        .mapLatest { favs -> items(kind.value, favs.map(FavouriteEntity::itemId)) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Favourites, Continue watching, then TMDB's Trending and genres, then the playlist's own. */
+    val categories: StateFlow<List<RailCategory>> = combine(ownCategories, extra, favourites, providerId, kind) { own, more, favs, p, k ->
         val added = more?.takeIf { e -> own.firstOrNull()?.category?.kind == e.kind }?.categories?.map { it.first }.orEmpty()
-        val lead = own.takeWhile { it.category.id == CONTINUE_ID }
-        lead + added + own.drop(lead.size)
+        val starred = RailCategory(CategoryEntity(FAVOURITES_ID, p, k, "", app.getString(R.string.vod_favourites_row)), favs.count { it.kind == k })
+        vodCategoryOrder(starred, own, added)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Recently added row: the newest titles of this playlist, over the shown (not hidden, not adult) categories. Empty when the setting is off. */
@@ -218,11 +224,6 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 else c.db.seriesDao().inCategories(ids, 30, "ADDED").map { it.item() }.untagged()
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    val favourites: StateFlow<List<VodItem>> = combine(providerId, kind) { p, k -> p to k }
-        .flatMapLatest { (p, k) -> c.db.favouriteDao().observeShown(p, k) }
-        .mapLatest { favs -> items(kind.value, favs.map(FavouriteEntity::itemId)) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Category shown as a full poster grid (picked from the rail); null = home rows. */
     val gridCategory = MutableStateFlow<CategoryEntity?>(null)
@@ -256,7 +257,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Counts up each time opening a category added titles a first-pages-only import (Stalker) had left out, so the grid reads again. */
     private val filled = MutableStateFlow(0)
     val grid: StateFlow<List<VodItem>> = combine(gridCategory, allOneList, categories, filled) { cat, one, cats, _ -> Triple(cat, one, cats) }
-        .flatMapLatest { (cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else kotlinx.coroutines.flow.flow {
+        .flatMapLatest { (cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else if (cat?.id == FAVOURITES_ID) favourites else kotlinx.coroutines.flow.flow {
             emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: if (one) inCategories(cats.map { it.category.id }.filter { it > 0 }) else emptyList())
         } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -323,6 +324,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     suspend fun inCategory(categoryId: Long, limit: Int = ROW_LIMIT): List<VodItem> {
         if (categoryId == CONTINUE_ID) return continueWatching.value.take(limit)
+        if (categoryId == FAVOURITES_ID) return favourites.value.take(limit)
         if (categoryId < 0) return items(kind.value, extra.value?.categories?.firstOrNull { it.first.category.id == categoryId }?.second.orEmpty().take(limit))
         val sort = c.settings.settings.first().vodSort.name // Settings › Movies & Series › Sort by
         return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategory(categoryId, limit, sort).map { it.item() }.untagged()
@@ -556,6 +558,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         /** The Continue watching pseudo-category (not a row in the category table). */
         const val CONTINUE_ID = -2L
         const val TRENDING_ID = -3L
+        /** The Favourites pseudo-category of the category list (the rows view has its own Favourites row). */
+        const val FAVOURITES_ID = -4L
         fun genreCategory(genre: Int) = -(1000L + genre)
     }
 }
@@ -577,3 +581,9 @@ private val BRACKET_YEAR = Regex("""\((19|20)\d{2}\)""")
 /** The year the playlist gave, or failing that the one in brackets in the name ("Name (2025) (US)"): many playlists leave the year field empty. */
 fun titleYear(year: Int?, name: String): Int? =
     year?.takeIf { it > 0 } ?: BRACKET_YEAR.find(name)?.value?.substring(1, 5)?.toInt()
+
+/** The film and series category list: Favourites first (when there are any), Continue watching, TMDB's lists, then the playlist's own. */
+internal fun vodCategoryOrder(favourites: RailCategory, own: List<RailCategory>, added: List<RailCategory>): List<RailCategory> {
+    val lead = own.takeWhile { it.category.id == VodViewModel.CONTINUE_ID }
+    return listOfNotNull(favourites.takeIf { it.count > 0 }) + lead + added + own.drop(lead.size)
+}

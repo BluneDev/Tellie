@@ -18,7 +18,7 @@ enum class ProviderType {
 enum class GroupPlacement { TOP, NORMAL, BOTTOM }
 
 /** Sort by (issue #9): the playlist's order (the default), A–Z, or the order the user made (Move, Sort A–Z once). */
-enum class SortBy { PLAYLIST, AZ, MANUAL }
+enum class SortBy { PLAYLIST, AZ, MANUAL, NUMBER }
 
 enum class NameRuleType { BUILTIN, FIND_REPLACE, REGEX }
 

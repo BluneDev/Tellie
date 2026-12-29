@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Të gjitha kanalet</string>
+    <string name="live_menu_sort_number">Numri i kanalit</string>
+    <string name="set_a_number_per_category">Numëro nga 1 në çdo kategori</string>
+    <string name="set_a_number_per_category_expl">I numëron kanalet sipas vendit në kategori dhe jo sipas numrave të listës. Butonat me numra e ndjekin këtë</string>
+    <string name="set_a_all_channels">Të gjitha kanalet</string>
+    <string name="set_a_all_channels_expl">Shton një kategori me çdo kanal të kategorive që shfaq (deri në 5.000)</string>
+</resources>

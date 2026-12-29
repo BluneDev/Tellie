@@ -23,6 +23,8 @@ sealed interface RailEntry {
 
     data object Favourites : RailEntry { override val key = "fav"; override val title = "★ Favourites"; override val titleRes = dev.blune.tellie.R.string.live_rail_favourites }
     data object Recent : RailEntry { override val key = "recent"; override val title = "Recently watched"; override val titleRes = dev.blune.tellie.R.string.live_rail_recent }
+    /** Every channel of the shown categories (Settings › All Channels). */
+    data object All : RailEntry { override val key = "all"; override val title = "All channels"; override val titleRes = dev.blune.tellie.R.string.live_rail_all }
     /** Every channel with catch-up (#75), whatever its category. */
     data object CatchUp : RailEntry { override val key = "catchup"; override val title = "Catch-up"; override val titleRes = dev.blune.tellie.R.string.live_menu_catchup }
     data class Custom(val group: CustomGroupEntity) : RailEntry {
@@ -44,17 +46,20 @@ sealed interface RailEntry {
 
 data class RailItem(val entry: RailEntry, val count: Int)
 
+/** All Channels stops here: a much longer list can't be scrolled anyway, and loading it stalls a TV box. */
+const val ALL_LIMIT = 5_000
+
 class RailRepository(private val db: AppDatabase) {
     /**
-     * Top user categories, Favourites, Recently watched, Catch-up, normal user categories, visible provider categories, bottom
-     * user categories (each set in sortOrder, then name); empty entries are left out.
+     * Top user categories, Favourites, Recently watched, All channels (when [all]), Catch-up, normal user categories, visible
+     * provider categories, bottom user categories (each set in sortOrder, then name); empty entries are left out.
      */
-    fun rail(providerId: Long, globalGroups: Boolean = false): Flow<List<RailItem>> = combine(
+    fun rail(providerId: Long, globalGroups: Boolean = false, all: Boolean = false): Flow<List<RailItem>> = combine(
         db.providerDao().observe(providerId).map { parseStripList(it?.categoryStrip.orEmpty()) }.distinctUntilChanged(),
-        railRaw(providerId, globalGroups),
+        railRaw(providerId, globalGroups, all),
     ) { strip, items -> if (strip.isEmpty()) items else items.map { i -> (i.entry as? RailEntry.Provider)?.let { RailItem(RailEntry.Provider(it.category.cleaned(strip)), i.count) } ?: i } }
 
-    private fun railRaw(providerId: Long, globalGroups: Boolean): Flow<List<RailItem>> = combine(
+    private fun railRaw(providerId: Long, globalGroups: Boolean, all: Boolean): Flow<List<RailItem>> = combine(
         combine(db.channelDao().observeFavourites(providerId), db.recentDao().observe(providerId), db.channelDao().observeCatchUpCount(providerId).distinctUntilChanged(), ::Triple),
         if (globalGroups) db.customGroupDao().observeGlobal(providerId) else db.customGroupDao().observe(providerId),
         if (globalGroups) db.customGroupDao().observeCountsAll() else db.customGroupDao().observeCounts(providerId),
@@ -68,6 +73,7 @@ class RailRepository(private val db: AppDatabase) {
             groupsAt(GroupPlacement.TOP)
             add(RailItem(RailEntry.Favourites, favs.size))
             add(RailItem(RailEntry.Recent, recents.size))
+            if (all) add(RailItem(RailEntry.All, minOf(ALL_LIMIT, cats.sumOf { cn[it.id] ?: 0 })))
             add(RailItem(RailEntry.CatchUp, catchUp))
             groupsAt(GroupPlacement.NORMAL)
             cats.forEach { add(RailItem(RailEntry.Provider(it), cn[it.id] ?: 0)) }
@@ -78,6 +84,11 @@ class RailRepository(private val db: AppDatabase) {
     fun channels(providerId: Long, entry: RailEntry): Flow<List<ChannelEntity>> = when (entry) {
         RailEntry.Favourites -> db.channelDao().observeFavourites(providerId)
         RailEntry.Recent -> db.recentDao().observe(providerId)
+        // The shown categories again here: Hide Adult Content goes by name, which the query can't.
+        RailEntry.All -> combine(db.categoryDao().observeVisible(providerId, Kind.LIVE).hideAdult(), db.channelDao().observeAllShown(providerId, ALL_LIMIT)) { cats, channels ->
+            val shown = cats.mapTo(HashSet()) { it.id }
+            channels.filter { it.categoryId in shown }
+        }
         RailEntry.CatchUp -> db.channelDao().observeCatchUp(providerId)
         is RailEntry.Custom -> db.customGroupDao().observeChannels(entry.group.id)
         is RailEntry.Provider -> db.channelDao().observeByCategory(entry.category.id)

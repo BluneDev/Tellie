@@ -219,6 +219,10 @@ data class AppSettings(
     val showLiveBadge: Boolean = true,
     /** The "Recently watched" category in the TV guide. */
     val showRecent: Boolean = true,
+    /** The "All channels" category in the TV guide. */
+    val allChannels: Boolean = false,
+    /** Channels are numbered by their place in the list shown (1, 2, 3…), and the number buttons follow that. */
+    val numberPerCategory: Boolean = false,
     /** Holding Up/Down in a category rail jumps to the top/bottom or the next playlist (#35); off = it scrolls row by row. */
     val railHoldJump: Boolean = true,
     /** #129: the hold jump is on Left/Right instead of Up/Down (only with [railHoldJump]). */

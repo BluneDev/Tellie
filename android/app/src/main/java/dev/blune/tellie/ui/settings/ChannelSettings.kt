@@ -141,9 +141,21 @@ private fun ChannelsPageRows(vm: SettingsViewModel, first: FocusRequester, opene
             vm.update { it.copy(hideHeaderChannels = on) }
         }
         SwitchRow(stringResource(R.string.set_a_channel_numbers), stringResource(R.string.set_a_channel_numbers_expl), s.showChannelNumbers) { n -> vm.update { it.copy(showChannelNumbers = n) } }
+        NumberPerCategoryRow(vm, s)
         ChoiceRow(stringResource(R.string.set_a_guide_logos), stringResource(R.string.set_a_guide_logos_expl), dev.blune.tellie.data.settings.GuideChannelDisplay.entries, s.guideDisplay,
             { stringResource(it.labelRes) }, default = AppSettings().guideDisplay) { v -> vm.update { it.copy(guideDisplay = v) } }
     }
+}
+
+// Rows of their own: the pages above are near the size the box's verifier rejects.
+@Composable
+private fun NumberPerCategoryRow(vm: SettingsViewModel, s: AppSettings) {
+    SwitchRow(stringResource(R.string.set_a_number_per_category), stringResource(R.string.set_a_number_per_category_expl), s.numberPerCategory) { on -> vm.update { it.copy(numberPerCategory = on) } }
+}
+
+@Composable
+private fun AllChannelsRow(vm: SettingsViewModel, s: AppSettings) {
+    SwitchRow(stringResource(R.string.set_a_all_channels), stringResource(R.string.set_a_all_channels_expl), s.allChannels) { on -> vm.update { it.copy(allChannels = on) } }
 }
 
 /** A sub-page in the right pane. Back closes it (the categories page first cancels a move). */
@@ -172,6 +184,7 @@ fun ChannelPageView(
                     SwitchRow(stringResource(R.string.set_a_rail_other_playlists), stringResource(R.string.set_a_rail_other_playlists_expl), s.railOtherPlaylists) { on -> vm.update { it.copy(railOtherPlaylists = on) } }
                     SwitchRow(stringResource(R.string.set_a_global_groups), stringResource(R.string.set_a_global_groups_expl), s.globalGroups) { on -> vm.update { it.copy(globalGroups = on) } }
                     SwitchRow(stringResource(R.string.set_a_genre_groups), stringResource(R.string.set_a_genre_groups_expl), s.genreGroups) { on -> vm.update { it.copy(genreGroups = on) } }
+                    AllChannelsRow(vm, s)
                 }
             }
             ChannelPage.PROVIDER_CATEGORIES -> { BackHandler(onBack = onClose); PageRows(listOf(ChannelPage.LIVE_CATEGORIES, ChannelPage.MOVIE_CATEGORIES, ChannelPage.SERIES_CATEGORIES), vm, first, openers, onOpen) }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Alla kanaler</string>
+    <string name="live_menu_sort_number">Kanalnummer</string>
+    <string name="set_a_number_per_category">Numrera från 1 i varje kategori</string>
+    <string name="set_a_number_per_category_expl">Räknar kanalerna efter plats i kategorin i stället för spellistans nummer. Sifferknapparna följer detta</string>
+    <string name="set_a_all_channels">Alla kanaler</string>
+    <string name="set_a_all_channels_expl">Lägger till en kategori med alla kanaler från kategorierna du visar (upp till 5 000)</string>
+</resources>

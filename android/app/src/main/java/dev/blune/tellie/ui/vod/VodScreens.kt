@@ -141,7 +141,8 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
 @Composable
 private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodItem) -> Unit, twoRows: Boolean, onUsePlaylist: (CategoryEntity) -> Unit) {
     val kind by vm.kind.collectAsState()
-    val cats by vm.categories.collectAsState()
+    val railCats by vm.categories.collectAsState()
+    val cats = railCats.filterNot { it.category.id == VodViewModel.FAVOURITES_ID } // the rows have their own Favourites row
     val favs by vm.favourites.collectAsState()
     val recent by vm.recentlyAdded.collectAsState()
     val gridCat by vm.gridCategory.collectAsState()
@@ -299,7 +300,7 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
         val expanded by vm.expandedPlaylists.collectAsState()
         val activeTitle = vm.activeProvider.collectAsState().value?.railTitle()
         val rail = @Composable { inColumn: Boolean ->
-            VodRail(cats, gridCat?.id, railFocus, onLongPress = { c -> if (vm.parentalOn.value) lockMenu = c },
+            VodRail(railCats, gridCat?.id, railFocus, onLongPress = { c -> if (vm.parentalOn.value) lockMenu = c },
                 onPick = { vm.gridCategory.value = it; railOpen = false },
                 // Celestial Q: Left/Back fold the list back into the menu, as in its guide.
                 onClose = { if (inColumn) toMenu = true; railOpen = false; refocus++ },

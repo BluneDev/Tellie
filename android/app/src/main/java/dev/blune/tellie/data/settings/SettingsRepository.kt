@@ -135,6 +135,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val railHoldJump = booleanPreferencesKey("rail_hold_jump")
     private val railHoldSides = booleanPreferencesKey("rail_hold_sides")
     private val genreGroups = booleanPreferencesKey("genre_groups")
+    private val allChannels = booleanPreferencesKey("all_channels")
+    private val numberPerCategory = booleanPreferencesKey("number_per_category")
     private val onlineSubs = stringPreferencesKey("online_subs")
     private val globalGroups = booleanPreferencesKey("global_groups")
     private val customColours = stringPreferencesKey("custom_colours")
@@ -288,6 +290,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             railHoldJump = this[railHoldJump] ?: d.railHoldJump,
             railHoldSides = this[railHoldSides] ?: d.railHoldSides,
             genreGroups = this[genreGroups] ?: d.genreGroups,
+            allChannels = this[allChannels] ?: d.allChannels,
+            numberPerCategory = this[numberPerCategory] ?: d.numberPerCategory,
             onlineSubs = this[onlineSubs] ?: d.onlineSubs,
             globalGroups = this[globalGroups] ?: d.globalGroups,
             customColours = this[customColours] ?: d.customColours,
@@ -417,6 +421,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[railHoldJump] = s.railHoldJump
         this[railHoldSides] = s.railHoldSides
         this[genreGroups] = s.genreGroups
+        this[allChannels] = s.allChannels
+        this[numberPerCategory] = s.numberPerCategory
         this[onlineSubs] = s.onlineSubs
         this[globalGroups] = s.globalGroups
         this[customColours] = s.customColours

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Alle Sender</string>
+    <string name="live_menu_sort_number">Sendernummer</string>
+    <string name="set_a_number_per_category">Jede Kategorie ab 1 nummerieren</string>
+    <string name="set_a_number_per_category_expl">Zählt Sender nach ihrem Platz in der Kategorie statt nach den Nummern der Playlist. Die Zifferntasten richten sich danach</string>
+    <string name="set_a_all_channels">Alle Sender</string>
+    <string name="set_a_all_channels_expl">Fügt eine Kategorie mit allen Sendern deiner sichtbaren Kategorien hinzu (bis zu 5.000)</string>
+</resources>

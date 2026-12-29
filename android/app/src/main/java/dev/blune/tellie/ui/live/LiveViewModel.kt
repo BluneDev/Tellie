@@ -64,6 +64,9 @@ import dev.blune.tellie.data.repo.RailEntry
 import dev.blune.tellie.data.repo.RailItem
 import dev.blune.tellie.data.repo.RailRepository
 import dev.blune.tellie.data.repo.ChannelSort
+import dev.blune.tellie.data.repo.channelAtPlace
+import dev.blune.tellie.data.repo.numberAsIn
+import dev.blune.tellie.data.repo.numberedByPlace
 import dev.blune.tellie.data.db.SortBy
 import dev.blune.tellie.data.settings.AppSettings
 import dev.blune.tellie.data.settings.LogoKind
@@ -107,7 +110,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     // Counts are observed too: a background re-sync can add categories while the guide is open.
     /** Null until first loaded, so the guide can tell "everything hidden" from "not loaded yet". */
-    val rail: StateFlow<List<RailItem>?> = combine(globalGroupsOf(providerId).flatMapLatest { (p, g) -> railRepo.rail(p, g) }, c.settings.settings.map { listOf(it.showRecent, it.catchUpOn, it.categoriesAz, it.genreGroups) }.distinctUntilChanged()) { r, (recent, catchUp, az, genres) ->
+    val rail: StateFlow<List<RailItem>?> = combine(combine(globalGroupsOf(providerId), c.settings.settings.map { it.allChannels }.distinctUntilChanged()) { pg, all -> pg to all }
+        .flatMapLatest { (pg, all) -> railRepo.rail(pg.first, pg.second, all) }, c.settings.settings.map { listOf(it.showRecent, it.catchUpOn, it.categoriesAz, it.genreGroups) }.distinctUntilChanged()) { r, (recent, catchUp, az, genres) ->
         r.filter { (recent || it.entry != RailEntry.Recent) && (catchUp || it.entry != RailEntry.CatchUp) }
             .let { if (az) dev.blune.tellie.data.repo.providerCategoriesAz(it) else it }
             .let { if (genres) dev.blune.tellie.data.repo.withGenres(it) else it }
@@ -154,9 +158,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .distinctUntilChangedBy { (p, e, by) -> Triple(p, e?.key, by) }
         .flatMapLatest { (p, e, by) ->
             if (e == null) flowOf(null to emptyList())
-            else combine(railRepo.channels(p, e), hideHeaders, strip, mergedArchive) { list, hide, s, days ->
+            else combine(railRepo.channels(p, e), hideHeaders, strip, mergedArchive, c.settings.settings.map { it.numberPerCategory }.distinctUntilChanged()) { list, hide, s, days, fromOne ->
                 e.key to ChannelSort.sorted(if (hide) list.filterNot { isHeaderChannel(it.name) } else list, by, s)
                     .let { l -> if (days.isEmpty()) l else l.map { ch -> days[ch.id]?.let { ch.copy(archiveDays = it) } ?: ch } }
+                    .let { l -> if (fromOne) numberedByPlace(l) else l } // shown only, never saved: Change number is hidden meanwhile
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyList())
@@ -201,6 +206,15 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val focused = MutableStateFlow<ChannelEntity?>(null)
+
+    init {
+        viewModelScope.launch {
+            combine(listing, focused) { l, f -> f?.let { numberAsIn(it, l.second) } }.collect { numbered ->
+                // Only the number, and only if that channel is still the one on show.
+                focused.value?.takeIf { it.id == numbered?.id }?.let { focused.value = it.copy(customNumber = numbered?.customNumber) }
+            }
+        }
+    }
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
@@ -296,7 +310,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                     ?: entries.firstOrNull { it.key == entry.value?.key }
                     ?: entries.firstOrNull { it.key == saved }
                     ?: entries.firstOrNull { it is RailEntry.Provider && it.category.id == playing?.categoryId }
-                    ?: entries.firstOrNull { it != RailEntry.CatchUp } ?: entries.firstOrNull() // the guide still opens on a category, not on Catch-up
+                    ?: entries.firstOrNull { it != RailEntry.CatchUp && it != RailEntry.All } ?: entries.firstOrNull() // the guide still opens on a category, not on Catch-up or All channels
             }
         }
     }
@@ -573,7 +587,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The user's own list (a custom category or Favourites) [ch] plays from, so the guide reopens there (#63). */
     private fun ownListKey(ch: ChannelEntity): String? = entry.value
-        ?.takeIf { (it is RailEntry.Custom || it == RailEntry.Favourites) && channels.value.any { c -> c.id == ch.id } }?.key
+        ?.takeIf { (it is RailEntry.Custom || it == RailEntry.Favourites || it == RailEntry.All) && channels.value.any { c -> c.id == ch.id } }?.key
 
     private suspend fun saveLast(ch: ChannelEntity, key: String?) = c.settings.update { it.copy(lastLiveChannelId = ch.id, lastLiveEntryKey = key) }
 
@@ -641,6 +655,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Displayed number [n] (custom first) among the active playlist's visible channels; the selected list wins, else any category. */
     suspend fun channelByNumber(n: Int): ChannelEntity? {
+        // Counting from 1: the number is the place in the list open now.
+        if (c.settings.settings.first().numberPerCategory) return channelAtPlace(channels.value, n)
         val found = c.db.channelDao().byNumber(provider.value?.id ?: return null, n)
         val here = channels.value.mapTo(HashSet()) { it.id }
         return found.firstOrNull { it.id in here } ?: found.firstOrNull()
@@ -1005,7 +1021,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                     val all = c.db.channelDao().allByCategory(at.category.id)
                     CategoryRepository(c.db).moveChannel(at.category.id, ch.id, all.indexOfFirst { it.id == target.id } - all.indexOfFirst { it.id == ch.id })
                 }
-                RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> Unit
+                RailEntry.All, RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> Unit
             }
         } }
     }

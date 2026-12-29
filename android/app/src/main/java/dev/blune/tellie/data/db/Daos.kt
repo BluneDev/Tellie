@@ -171,6 +171,15 @@ abstract class ChannelDao {
     )
     abstract fun observeByCategory(categoryId: Long): Flow<List<ChannelEntity>>
 
+    /** Every channel of the playlist's shown categories, category by category (All Channels). */
+    @Query(
+        """SELECT ch.* FROM channel ch JOIN category k ON k.id = ch.categoryId
+           WHERE ch.providerId = :providerId AND ch.hidden = 0 AND ch.mergedInto IS NULL AND k.hidden = 0
+           ORDER BY k.sortOrder, k.name, ch.sortOrder IS NULL, ch.sortOrder, coalesce(ch.customNumber, ch.number) IS NULL,
+               coalesce(ch.customNumber, ch.number), coalesce(ch.customName, ch.name) LIMIT :limit"""
+    )
+    abstract fun observeAllShown(providerId: Long, limit: Int): Flow<List<ChannelEntity>>
+
     /** The channels with catch-up, of the categories shown, or in Favourites or your own categories (#75). A merged copy
      *  with catch-up stands in for the channel it's merged into when that one has none, and is shown wherever that one is. */
     @Query("SELECT ch.* " + CATCH_UP_FROM + """

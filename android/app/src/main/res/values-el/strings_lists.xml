@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Όλα τα κανάλια</string>
+    <string name="live_menu_sort_number">Αριθμός καναλιού</string>
+    <string name="set_a_number_per_category">Αρίθμηση από το 1 σε κάθε κατηγορία</string>
+    <string name="set_a_number_per_category_expl">Μετρά τα κανάλια με βάση τη θέση τους στην κατηγορία και όχι τους αριθμούς της λίστας. Τα αριθμητικά κουμπιά ακολουθούν</string>
+    <string name="set_a_all_channels">Όλα τα κανάλια</string>
+    <string name="set_a_all_channels_expl">Προσθέτει μια κατηγορία με όλα τα κανάλια των κατηγοριών που εμφανίζετε (έως 5.000)</string>
+</resources>

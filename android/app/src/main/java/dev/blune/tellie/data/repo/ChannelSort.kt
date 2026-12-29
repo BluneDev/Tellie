@@ -14,8 +14,18 @@ import dev.blune.tellie.data.db.SortBy
 import dev.blune.tellie.data.model.Kind
 import dev.blune.tellie.data.settings.SettingsRepository
 
+/** Number from 1 in Each Category: each channel shows its place in the list. Shown only, never saved. */
+fun numberedByPlace(list: List<ChannelEntity>): List<ChannelEntity> = list.mapIndexed { i, ch -> ch.copy(customNumber = i + 1) }
+
+/** [ch] with the number [list] shows for it, for the banner over a channel opened from elsewhere (Home, Search); unlisted, as it is. */
+fun numberAsIn(ch: ChannelEntity, list: List<ChannelEntity>): ChannelEntity =
+    list.firstOrNull { it.id == ch.id }?.takeIf { it.customNumber != ch.customNumber }?.let { ch.copy(customNumber = it.customNumber) } ?: ch
+
+/** The channel a dialled number means while counting from 1: the [n]th of the list. */
+fun channelAtPlace(list: List<ChannelEntity>, n: Int): ChannelEntity? = list.getOrNull(n - 1)
+
 /**
- * Sort by (issue #9), shared by the guide and Settings: Playlist and A–Z are worked out when shown, Manual is the
+ * Sort by (issue #9), shared by the guide and Settings: Playlist, channel number and A–Z are worked out when shown, Manual is the
  * entry's saved order (channel.sortOrder, member order, favourite order).
  */
 object ChannelSort {
@@ -26,6 +36,8 @@ object ChannelSort {
     fun sorted(list: List<ChannelEntity>, by: SortBy, strip: List<String>): List<ChannelEntity> = when (by) {
         SortBy.MANUAL -> list
         SortBy.PLAYLIST -> list.sortedWith(playlistOrder)
+        // The number you gave a channel (Change channel number) stands in for the playlist's; none goes last.
+        SortBy.NUMBER -> list.sortedWith(compareBy(nullsLast<Int>()) { ch: ChannelEntity -> ch.customNumber ?: ch.number }.then(byName(strip)))
         SortBy.AZ -> list.sortedWith(byName(strip))
     }
 
@@ -35,10 +47,10 @@ object ChannelSort {
             db.favouriteDao().observe(providerId, Kind.LIVE).map { f -> f.any { it.sortOrder != 0 } }) { s, moved -> s ?: if (moved) SortBy.MANUAL else SortBy.PLAYLIST }
         is RailEntry.Custom -> db.customGroupDao().observeSortBy(e.group.id).map { it ?: SortBy.PLAYLIST }
         is RailEntry.Provider -> db.categoryDao().observeSortBy(e.category.id).map { it ?: SortBy.PLAYLIST }
-        RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> flowOf(SortBy.MANUAL)
+        RailEntry.All, RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> flowOf(SortBy.MANUAL)
     }.distinctUntilChanged()
 
-    /** Switching to Manual keeps the order now shown, so nothing jumps; Playlist and A–Z only change how it's shown. */
+    /** Switching to Manual keeps the order now shown, so nothing jumps; the others only change how it's shown. */
     suspend fun set(db: AppDatabase, settings: SettingsRepository, providerId: Long, e: RailEntry, by: SortBy, strip: List<String>) {
         val was = observe(db, settings, providerId, e).first()
         if (by == SortBy.MANUAL && was != SortBy.MANUAL) save(db, providerId, e, sorted(channels(db, providerId, e), was, strip))
@@ -55,7 +67,7 @@ object ChannelSort {
         RailEntry.Favourites -> settings.update { it.copy(favouritesSortBy = by) }
         is RailEntry.Custom -> db.customGroupDao().setSortBy(e.group.id, by)
         is RailEntry.Provider -> db.categoryDao().setSortBy(e.category.id, by)
-        RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> Unit
+        RailEntry.All, RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> Unit
     }
 
     /** A playlist category's channels include hidden ones, so one shown again keeps its place. */
@@ -63,7 +75,7 @@ object ChannelSort {
         RailEntry.Favourites -> db.channelDao().observeFavourites(providerId).first()
         is RailEntry.Custom -> db.customGroupDao().observeChannels(e.group.id).first()
         is RailEntry.Provider -> db.channelDao().allByCategory(e.category.id)
-        RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> emptyList()
+        RailEntry.All, RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> emptyList()
     }
 
     private suspend fun save(db: AppDatabase, providerId: Long, e: RailEntry, order: List<ChannelEntity>) = db.withTransaction {
@@ -72,7 +84,7 @@ object ChannelSort {
                 RailEntry.Favourites -> db.favouriteDao().setSortOrder(x.providerId, Kind.LIVE, x.id, n) // Favourites span playlists
                 is RailEntry.Custom -> db.customGroupDao().setMemberOrder(e.group.id, x.id, n)
                 is RailEntry.Provider -> db.channelDao().setSortOrder(x.id, n)
-                RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> Unit
+                RailEntry.All, RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> Unit
             }
         }
     }

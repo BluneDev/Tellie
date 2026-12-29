@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Wszystkie kanały</string>
+    <string name="live_menu_sort_number">Numer kanału</string>
+    <string name="set_a_number_per_category">Numeruj od 1 w każdej kategorii</string>
+    <string name="set_a_number_per_category_expl">Liczy kanały według miejsca w kategorii zamiast numerów z playlisty. Przyciski numeryczne też z tego korzystają</string>
+    <string name="set_a_all_channels">Wszystkie kanały</string>
+    <string name="set_a_all_channels_expl">Dodaje kategorię ze wszystkimi kanałami z widocznych kategorii (do 5000)</string>
+</resources>

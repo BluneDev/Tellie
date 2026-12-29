@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Alle zenders</string>
+    <string name="live_menu_sort_number">Zendernummer</string>
+    <string name="set_a_number_per_category">Elke categorie vanaf 1 nummeren</string>
+    <string name="set_a_number_per_category_expl">Telt zenders op hun plaats in de categorie in plaats van de nummers van de playlist. De cijfertoetsen volgen dit</string>
+    <string name="set_a_all_channels">Alle zenders</string>
+    <string name="set_a_all_channels_expl">Voegt een categorie toe met elke zender uit de categorieën die je toont (tot 5.000)</string>
+</resources>

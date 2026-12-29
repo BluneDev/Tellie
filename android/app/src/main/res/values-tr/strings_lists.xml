@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">Tüm kanallar</string>
+    <string name="live_menu_sort_number">Kanal numarası</string>
+    <string name="set_a_number_per_category">Her kategoride 1\'den numarala</string>
+    <string name="set_a_number_per_category_expl">Kanalları listenin numaraları yerine kategorideki yerine göre sayar. Numara tuşları da buna uyar</string>
+    <string name="set_a_all_channels">Tüm kanallar</string>
+    <string name="set_a_all_channels_expl">Gösterdiğiniz kategorilerdeki tüm kanalları içeren bir kategori ekler (en fazla 5.000)</string>
+</resources>

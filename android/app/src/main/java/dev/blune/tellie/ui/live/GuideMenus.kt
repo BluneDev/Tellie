@@ -121,11 +121,11 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             add(stringResource(R.string.live_menu_guide_options) to { state.menu = GuideMenu.GuideOptions(m.ch) })
             if (state.hasGrid || m.ch.mergeHead) add(stringResource(R.string.live_menu_merge_options) to { state.menu = GuideMenu.MergeOptions(m.ch) })
             add(stringResource(R.string.live_menu_change_logo) to { state.menu = GuideMenu.ChangeLogo(m.ch) })
-            add(stringResource(R.string.live_menu_change_number) to { state.menu = GuideMenu.ChangeNumber(m.ch) })
+            if (!vm.settings.value.numberPerCategory) add(stringResource(R.string.live_menu_change_number) to { state.menu = GuideMenu.ChangeNumber(m.ch) })
             if (vm.settings.value.parentalOn) add(stringResource(if (m.ch.parentalLock) R.string.live_menu_parental_off else R.string.live_menu_parental_on) to {
                 vm.setChannelLock(m.ch, !m.ch.parentalLock); state.menu = null })
             // Picks the channel up in place, as categories move: arrows carry it, OK drops, Back cancels.
-            if (state.hasGrid && entry != null && entry != RailEntry.Recent && entry != RailEntry.CatchUp && entry !is RailEntry.Genres) add(stringResource(R.string.live_menu_move) to {
+            if (state.hasGrid && entry != null && entry != RailEntry.Recent && entry != RailEntry.CatchUp && entry != RailEntry.All && entry !is RailEntry.Genres) add(stringResource(R.string.live_menu_move) to {
                 if (vm.selectedSort.value == SortBy.MANUAL) { state.rowMove = RowMove(m.ch, vm.channels.value); state.menu = null } else entry?.let { state.menu = GuideMenu.ToManual(m.ch, it) }
             })
             add(stringResource(R.string.live_menu_rename) to { state.menu = GuideMenu.Rename(m.ch) })
@@ -367,7 +367,7 @@ fun SortMenu(current: SortBy?, onPick: (SortBy) -> Unit, onSortOnce: () -> Unit,
         return
     }
     dev.blune.tellie.ui.MenuFrame(stringResource(R.string.live_menu_sort_by), onDismiss) { first ->
-        SortBy.entries.forEachIndexed { i, mode ->
+        listOf(SortBy.PLAYLIST, SortBy.NUMBER, SortBy.AZ, SortBy.MANUAL).forEachIndexed { i, mode ->
             val on = current == mode
             dev.blune.tellie.ui.FocusBox(onClick = { if (!on) { if (mode == SortBy.MANUAL) onPick(mode) else replacing { onPick(mode) } } },
                 modifier = if (i == 0) androidx.compose.ui.Modifier.focusRequester(first) else androidx.compose.ui.Modifier) { f ->
@@ -387,6 +387,7 @@ fun SortMenu(current: SortBy?, onPick: (SortBy) -> Unit, onSortOnce: () -> Unit,
 fun sortLabel(by: SortBy) = stringResource(when (by) {
     SortBy.PLAYLIST -> R.string.live_menu_sort_playlist
     SortBy.AZ -> R.string.live_menu_sort_az_switch
+    SortBy.NUMBER -> R.string.live_menu_sort_number
     SortBy.MANUAL -> R.string.live_menu_sort_manual
 })
 

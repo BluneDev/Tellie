@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">All channels</string>
+    <string name="live_menu_sort_number">Channel Number</string>
+    <string name="set_a_number_per_category">Number from 1 in Each Category</string>
+    <string name="set_a_number_per_category_expl">Counts channels by their place in the category instead of the playlist\'s numbers. The number buttons follow it</string>
+    <string name="set_a_all_channels">All Channels</string>
+    <string name="set_a_all_channels_expl">Adds a category with every channel of the categories you show (up to 5,000)</string>
+</resources>

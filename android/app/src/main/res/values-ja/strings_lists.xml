@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- All Channels, sorting by channel number and counting from 1 in each category. -->
+    <string name="live_rail_all">すべてのチャンネル</string>
+    <string name="live_menu_sort_number">チャンネル番号</string>
+    <string name="set_a_number_per_category">カテゴリごとに1から番号を付ける</string>
+    <string name="set_a_number_per_category_expl">プレイリストの番号ではなく、カテゴリ内の順番で番号を付けます。数字キーもこれに従います</string>
+    <string name="set_a_all_channels">すべてのチャンネル</string>
+    <string name="set_a_all_channels_expl">表示中のカテゴリの全チャンネルをまとめたカテゴリを追加します（最大5,000）</string>
+</resources>
