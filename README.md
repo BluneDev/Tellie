@@ -32,13 +32,30 @@ Free and open source, with no ads, accounts or tracking.</p>
 > **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 > or M3U) from a source you are entitled to use. It is a personal-use project.
 
+## Opening animations
+
+On Android, Windows and Linux. Pick one under Settings → Appearance.
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="screenshots/intros/switch-on.gif" alt="Switch-on: a line of light opens into the icon like an old TV" width="100%"><br><p align="center"><sub><b>Switch-on</b> (default)</sub></p></td>
+<td width="33%" valign="top"><img src="screenshots/intros/broadcast.gif" alt="Broadcast: signal rings spread from a dot while the t draws itself and the icon forms" width="100%"><br><p align="center"><sub><b>Broadcast</b></sub></p></td>
+<td width="33%" valign="top"><img src="screenshots/intros/comet.gif" alt="Comet: a light flies in and the icon springs out of it" width="100%"><br><p align="center"><sub><b>Comet</b></sub></p></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="screenshots/intros/neon.gif" alt="Neon: the t is written in light, colour floods in and a shine crosses the icon" width="100%"><br><p align="center"><sub><b>Neon</b></sub></p></td>
+<td width="33%" valign="top"><img src="screenshots/intros/spark.gif" alt="Spark: a spark draws the icon's outline and the icon lights up" width="100%"><br><p align="center"><sub><b>Spark</b></sub></p></td>
+<td width="33%" valign="top"><img src="screenshots/intros/mosaic.gif" alt="Mosaic: the icon flies together from tiles and a shine crosses it" width="100%"><br><p align="center"><sub><b>Mosaic</b></sub></p></td>
+</tr>
+</table>
+
 ## Download
 
 | | Download | Notes |
 |---|---|---|
 | **Windows 10/11** | [Installer (`TellieApp-win-Setup.exe`)](https://github.com/BluneDev/Tellie/releases/latest/download/TellieApp-win-Setup.exe) | [All Windows releases](https://github.com/BluneDev/Tellie/releases/latest). Not code-signed, so Windows asks you to choose *More info*, then *Run anyway*. |
 | **Android TV / Google TV** | [APK (`tellie-tv.apk`)](https://github.com/BluneDev/Tellie/releases/download/android-latest/tellie-tv.apk), or enter the **Downloader** code **2914122** | [All Android releases](https://github.com/BluneDev/Tellie/releases?q=android). Android releases are named `android-v…` and marked pre-release. |
-| **Linux x64** | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.0.16/Tellie-x86_64.AppImage) | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Double-click to run; if nothing happens, make the file executable first. Needs X11 or XWayland. [More about the Linux build](#linux). |
+| **Linux x64** | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.0.25/Tellie-x86_64.AppImage) | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Double-click to run; if nothing happens, make the file executable first. Needs X11 or XWayland. [More about the Linux build](#linux). |
 
 ## Screenshots
 
@@ -70,23 +87,6 @@ Free and open source, with no ads, accounts or tracking.</p>
 <sub>The channels, listings and films shown are made up. The pictures in them are free stock photos from
 <a href="https://www.pexels.com">Pexels</a>; the people in them have no connection with Tellie. SportsHub shows real fixtures and
 club badges, which belong to their owners, as they come from ESPN.</sub>
-
-### Opening animations
-
-On Android, Windows and Linux, in the next version. Pick one under Settings → Appearance.
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="screenshots/intros/switch-on.gif" alt="Switch-on: a line of light opens into the icon like an old TV" width="100%"><br><p align="center"><sub><b>Switch-on</b> (default)</sub></p></td>
-<td width="33%" valign="top"><img src="screenshots/intros/broadcast.gif" alt="Broadcast: signal rings spread from a dot while the t draws itself and the icon forms" width="100%"><br><p align="center"><sub><b>Broadcast</b></sub></p></td>
-<td width="33%" valign="top"><img src="screenshots/intros/comet.gif" alt="Comet: a light flies in and the icon springs out of it" width="100%"><br><p align="center"><sub><b>Comet</b></sub></p></td>
-</tr>
-<tr>
-<td width="33%" valign="top"><img src="screenshots/intros/neon.gif" alt="Neon: the t is written in light, colour floods in and a shine crosses the icon" width="100%"><br><p align="center"><sub><b>Neon</b></sub></p></td>
-<td width="33%" valign="top"><img src="screenshots/intros/spark.gif" alt="Spark: a spark draws the icon's outline and the icon lights up" width="100%"><br><p align="center"><sub><b>Spark</b></sub></p></td>
-<td width="33%" valign="top"><img src="screenshots/intros/mosaic.gif" alt="Mosaic: the icon flies together from tiles and a shine crosses it" width="100%"><br><p align="center"><sub><b>Mosaic</b></sub></p></td>
-</tr>
-</table>
 
 ## Features
 
@@ -160,7 +160,7 @@ modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own 
 
 A Linux version (`src/Tellie.App.Linux`, Avalonia) is new: it has had little testing on real Linux desktops, and may not look or work as well as the Windows app.
 
-Download [Tellie-x86_64.AppImage (1.0.16)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.0.16/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
+Download [Tellie-x86_64.AppImage (1.0.25)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.0.25/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
 
 If nothing happens, or it says you don't have permission, allow it to run: right-click it, choose Properties, and tick the option to make it executable (under Permissions). Or in a terminal, in the folder where you saved it:
 
