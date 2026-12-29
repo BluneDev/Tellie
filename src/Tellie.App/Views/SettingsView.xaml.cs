@@ -101,6 +101,7 @@ public partial class SettingsView : UserControl, ITvPage
         _vm?.ApplyCategoryChoices();
         _sub = null;
         Reveal(home: true);
+        Motion.Pulse(Home); // back the same way as in
         Tv.FocusLater(_groups[_group]);
     }
 
@@ -144,6 +145,7 @@ public partial class SettingsView : UserControl, ITvPage
         _vm?.ApplyCategoryChoices();
         _sub = null;
         Build();
+        Motion.Pulse(Rows);
         Tv.FocusLater(Rows.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == from) ?? Rows.Children.OfType<Button>().FirstOrDefault());
     }
 
