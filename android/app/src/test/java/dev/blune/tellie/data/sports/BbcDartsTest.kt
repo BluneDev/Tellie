@@ -24,7 +24,7 @@ class BbcDartsTest {
     """)
 
     @Test fun matchesBecomeGamesWithScoresOnlyOncePlayed() {
-        val games = parseBbcDarts(answer, darts)
+        val games = parseBbc(answer, darts)
         assertEquals(listOf("bbcEVP1", "bbcEVP2"), games.map { it.id }) // the one without a start is dropped, not guessed
         val played = games[0]
         assertEquals(GameState.POST, played.state)
@@ -41,11 +41,11 @@ class BbcDartsTest {
     }
 
     @Test fun anythingElseGivesNoGamesInsteadOfAnError() {
-        assertTrue(parseBbcDarts(Json.parseToJsonElement("{}"), darts).isEmpty())
-        assertTrue(parseBbcDarts(Json.parseToJsonElement("""{"eventGroups":null}"""), darts).isEmpty())
+        assertTrue(parseBbc(Json.parseToJsonElement("{}"), darts).isEmpty())
+        assertTrue(parseBbc(Json.parseToJsonElement("""{"eventGroups":null}"""), darts).isEmpty())
     }
 
     @Test fun onlyDartsIsFedByBbc() {
-        assertEquals(listOf("darts/4554"), LEAGUES.filter { it.bbc }.map { it.id })
+        assertEquals(listOf("darts/4554"), LEAGUES.filter { it.bbc && it.sport == Sport.DARTS }.map { it.id })
     }
 }

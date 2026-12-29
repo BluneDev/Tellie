@@ -47,7 +47,7 @@ public class DartsTests
     [Fact]
     public void Matches_become_games_with_scores_only_once_played_and_other_tournaments_are_left_out()
     {
-        var games = EspnClient.ParseDarts(Answer, Worlds);
+        var games = EspnClient.ParseBbc(Answer, Worlds);
         Assert.Equal(new[] { "E2", "E1" }, games.Select(g => g.Id));
 
         var played = games[1];
@@ -67,8 +67,8 @@ public class DartsTests
     [Fact]
     public void A_broken_answer_gives_no_games_instead_of_an_error()
     {
-        Assert.Empty(EspnClient.ParseDarts("<html>nope", Worlds));
-        Assert.Empty(EspnClient.ParseDarts("{}", Worlds));
+        Assert.Empty(EspnClient.ParseBbc("<html>nope", Worlds));
+        Assert.Empty(EspnClient.ParseBbc("{}", Worlds));
     }
 
     [Fact]

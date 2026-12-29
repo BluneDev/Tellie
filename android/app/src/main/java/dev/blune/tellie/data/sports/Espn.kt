@@ -41,7 +41,9 @@ data class League(val sport: Sport, val slug: String, val name: String, val regi
                   /** Added to its day's request. */
                   val query: String = "",
                   /** Darts: its matches (players, scores) come from [BBC]'s scores data; TheSportsDB has only a line for the day. */
-                  val bbc: Boolean = false) {
+                  val bbc: Boolean = false,
+                  /** With [bbc]: only this competition of the sport's scores data; null = all of them. */
+                  val bbcTournament: String? = null) {
     val sdb get() = sdbWords != null
     val id get() = "${sport.key}/$slug"
 }
@@ -110,7 +112,7 @@ val LEAGUES = listOf(
     League(Sport.RUGBY, "271937", "Champions Cup", Region.EUROPE, cup = true), League(Sport.RUGBY, "272073", "Challenge Cup", Region.EUROPE, cup = true),
     League(Sport.RUGBY, "180659", "Six Nations", Region.INTERNATIONAL, cup = true, table = true), League(Sport.RUGBY, "244293", "The Rugby Championship", Region.INTERNATIONAL, cup = true, table = true),
     League(Sport.RUGBY, "164205", "Rugby World Cup", Region.INTERNATIONAL, cup = true, table = true),
-    League(Sport.RUGBY_LEAGUE, "3", "NRL"), League(Sport.AUSSIE_RULES, "afl", "AFL"),
+    League(Sport.RUGBY_LEAGUE, "3", "NRL"), sdb(Sport.RUGBY_LEAGUE, "4415", "Super League", "super league", "rugby league").copy(bbc = true, bbcTournament = "super-league"), League(Sport.AUSSIE_RULES, "afl", "AFL"),
     League(Sport.F1, "f1", "Formula 1", table = true),
     // #68: US college sports (followed only: dozens of games a day), golf tours (a leaderboard, like F1) and UFC (a card of fights).
     // #87: the whole of Division I (FBS + FCS, 104 games on 31 Oct 2026); ESPN's default day is FBS only (47).
@@ -422,10 +424,11 @@ fun parseSportsDb(root: JsonElement, league: League, now: Long = System.currentT
 }
 
 /**
- * Darts matches from BBC Sport's scores data (undocumented, like ESPN's): one answer holds every darts tournament in a span of days, each
+ * Darts and rugby league matches from BBC Sport's scores data (undocumented, like ESPN's): one answer holds every darts tournament in a span of days, each
  * match two players and a score in legs or sets. The round goes in the heading, e.g. "PDC World Championship · Round of 128".
  */
-fun parseBbcDarts(root: JsonElement, league: League): List<Game> = root.a("eventGroups").flatMap { it.a("secondaryGroups") }.flatMap { it.a("events") }.mapNotNull { e ->
+fun parseBbc(root: JsonElement, league: League): List<Game> = root.a("eventGroups").flatMap { it.a("secondaryGroups") }.flatMap { it.a("events") }
+    .filter { e -> league.bbcTournament == null || e.o("tournament").s("urn")?.endsWith(":" + league.bbcTournament) == true }.mapNotNull { e ->
     runCatching {
         val start = java.time.OffsetDateTime.parse(e.s("startDateTime") ?: return@runCatching null).toInstant().toEpochMilli()
         val state = when (e.s("status")) { "PostEvent" -> GameState.POST; "MidEvent" -> GameState.IN; else -> GameState.PRE }
@@ -879,8 +882,8 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
                         Fetched(parseRacing(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
                     } else if (l.bbc) {
                         // BBC's days are UK days: ask for the ones either side too, and keep the matches on this (local) day.
-                        val url = "$BBC?selectedStartDate=${day.minusDays(1)}&selectedEndDate=${day.plusDays(1)}&todayDate=${LocalDate.now()}&urn=urn%3Abbc%3Asportsdata%3Adarts&useSdApi=false"
-                        get(url, cacheOnly, maxAge(l)).let { f -> Fetched(parseBbcDarts(f.value, l).filter { localDay(it.start, zone) == day }.distinctBy { it.id }, f.updatedAt, f.stale) }
+                        val url = "$BBC?selectedStartDate=${day.minusDays(1)}&selectedEndDate=${day.plusDays(1)}&todayDate=${LocalDate.now()}&urn=urn%3Abbc%3Asportsdata%3A${l.sport.key}&useSdApi=false"
+                        get(url, cacheOnly, maxAge(l)).let { f -> Fetched(parseBbc(f.value, l).filter { localDay(it.start, zone) == day }.distinctBy { it.id }, f.updatedAt, f.stale) }
                     } else if (l.sdb) sdbDay(l, day, cacheOnly)
                     else get(board(l, day), cacheOnly, maxAge(l)).let {
                         fun games(root: JsonElement) = when (l.sport) { Sport.GOLF, Sport.NASCAR -> parseGolf(root, l); Sport.MMA -> parseFights(root, l)

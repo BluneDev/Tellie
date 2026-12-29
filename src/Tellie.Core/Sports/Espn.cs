@@ -71,6 +71,7 @@ public sealed class EspnClient
         new("mma/ufc", "UFC", "MMA"), new("golf/pga", "PGA Tour", "Golf"),
         new("racing/f1", "Formula 1", "Motorsport"),
         new("darts/pdc-world-championship", "PDC World Championship", "Darts"),
+        new("rugby-league/super-league", "Super League", "Rugby league"),
     };
 
     /// <summary>
@@ -78,12 +79,16 @@ public sealed class EspnClient
     /// one request answers every darts tournament in a span of days, and the part of a league key after "darts/" names the tournament.
     /// </summary>
     public const string DartsPrefix = "darts/";
+    public const string RugbyLeaguePrefix = "rugby-league/";
     public const string DartsApi = "https://web-cdn.api.bbci.co.uk/wc-poll-data/container/sport-data-scores-fixtures";
 
     public static bool IsDarts(League league) => league.Key.StartsWith(DartsPrefix, StringComparison.Ordinal);
+    /// <summary>Read from BBC Sport's scores data rather than ESPN: darts and rugby league.</summary>
+    public static bool IsBbc(League league) => IsBbc(league.Key);
+    public static bool IsBbc(string leagueKey) => leagueKey.StartsWith(DartsPrefix, StringComparison.Ordinal) || leagueKey.StartsWith(RugbyLeaguePrefix, StringComparison.Ordinal);
 
-    private static string DartsUrl(DateOnly from, DateOnly to) =>
-        $"{DartsApi}?selectedStartDate={from:yyyy-MM-dd}&selectedEndDate={to:yyyy-MM-dd}&todayDate={DateOnly.FromDateTime(DateTime.Now):yyyy-MM-dd}&urn=urn%3Abbc%3Asportsdata%3Adarts&useSdApi=false";
+    private static string BbcUrl(League league, DateOnly from, DateOnly to) =>
+        $"{DartsApi}?selectedStartDate={from:yyyy-MM-dd}&selectedEndDate={to:yyyy-MM-dd}&todayDate={DateOnly.FromDateTime(DateTime.Now):yyyy-MM-dd}&urn=urn%3Abbc%3Asportsdata%3A{league.Key[..league.Key.IndexOf('/')]}&useSdApi=false";
 
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, (DateTime At, string Json)> _recent = new();
@@ -137,11 +142,11 @@ public sealed class EspnClient
 
     public async Task<List<Game>> GetGamesAsync(League league, DateOnly? date = null, CancellationToken ct = default)
     {
-        if (IsDarts(league))
+        if (IsBbc(league))
         {
             var day = date ?? DateOnly.FromDateTime(DateTime.Now);
-            var darts = await TryGet(DartsUrl(day, day), ct).ConfigureAwait(false);
-            return darts == null ? new() : ParseDarts(darts, league);
+            var darts = await TryGet(BbcUrl(league, day, day), ct).ConfigureAwait(false);
+            return darts == null ? new() : ParseBbc(darts, league);
         }
         var url = $"{SiteApi}/site/v2/sports/{league.Key}/scoreboard" + (date is { } d ? $"?dates={d:yyyyMMdd}" : "");
         var json = await TryGet(url, ct).ConfigureAwait(false);
@@ -151,11 +156,11 @@ public sealed class EspnClient
     /// <summary>A whole month of a competition. ESPN accepts a month or a day here, but not a range of dates.</summary>
     public async Task<List<Game>> GetMonthAsync(League league, DateOnly month, CancellationToken ct = default)
     {
-        if (IsDarts(league))
+        if (IsBbc(league))
         {
             var first = new DateOnly(month.Year, month.Month, 1);
-            var darts = await TryGet(DartsUrl(first, first.AddMonths(1).AddDays(-1)), ct).ConfigureAwait(false);
-            return darts == null ? new() : ParseDarts(darts, league);
+            var darts = await TryGet(BbcUrl(league, first, first.AddMonths(1).AddDays(-1)), ct).ConfigureAwait(false);
+            return darts == null ? new() : ParseBbc(darts, league);
         }
         var json = await TryGet($"{SiteApi}/site/v2/sports/{league.Key}/scoreboard?dates={month:yyyyMM}", ct).ConfigureAwait(false);
         return json == null ? new() : ParseScoreboard(json, league);
@@ -198,7 +203,7 @@ public sealed class EspnClient
 
     public async Task<List<StandingRow>> GetStandingsAsync(League league, CancellationToken ct = default)
     {
-        if (IsDarts(league)) return new(); // a knockout: there is no table
+        if (IsBbc(league)) return new(); // a knockout: there is no table
         var url = $"{SiteApi}/v2/sports/{league.Key}/standings";
         var json = await TryGet(url, ct).ConfigureAwait(false);
         return json == null ? new() : ParseStandings(json);
@@ -238,7 +243,7 @@ public sealed class EspnClient
     /// <summary>Scorers, cards, substitutions, stats and line-ups of one game; null when the service has none for it.</summary>
     public async Task<MatchDetail?> GetMatchAsync(Game game, CancellationToken ct = default)
     {
-        if (game.LeagueKey.StartsWith(DartsPrefix, StringComparison.Ordinal)) return null;
+        if (IsBbc(game.LeagueKey)) return null;
         var json = await TryGet($"{SiteApi}/site/v2/sports/{game.LeagueKey}/summary?event={Uri.EscapeDataString(game.Id)}", ct, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
         return json == null ? null : MatchSummary.Parse(json);
     }
@@ -352,10 +357,10 @@ public sealed class EspnClient
     /// A darts match is two players and a score in legs or sets. The answer holds every darts tournament, so only the league's own
     /// ("darts/pdc-world-championship" keeps urn …:tournament:pdc-world-championship) is kept.
     /// </summary>
-    public static List<Game> ParseDarts(string json, League league)
+    public static List<Game> ParseBbc(string json, League league)
     {
         var list = new List<Game>();
-        var tournament = league.Key.StartsWith(DartsPrefix, StringComparison.Ordinal) ? league.Key[DartsPrefix.Length..] : league.Key;
+        var tournament = league.Key[(league.Key.IndexOf('/') + 1)..];
         try
         {
             using var doc = JsonDocument.Parse(json);
