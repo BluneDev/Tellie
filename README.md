@@ -62,6 +62,9 @@ Free and open source, with no ads, accounts or tracking.</p>
 <td width="50%" valign="top"><img src="screenshots/recordings.jpg" alt="Recordings, scheduled and finished" width="100%"><br><p align="center"><sub><b>Recordings</b></sub></p></td>
 <td width="50%" valign="top"><img src="screenshots/themes.jpg" alt="Theme picker" width="100%"><br><p align="center"><sub><b>Themes</b></sub></p></td>
 </tr>
+<tr>
+<td colspan="2" align="center" valign="top"><img src="screenshots/settings.jpg" alt="Settings as square panels: Appearance, Playlists, Channels and Categories, Live TV, TV Guide and more" width="50%"><br><p align="center"><sub><b>Settings</b></sub></p></td>
+</tr>
 </table>
 
 <sub>The channels, listings and films shown are made up. The pictures in them are free stock photos from
