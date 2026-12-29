@@ -68,6 +68,23 @@ Free and open source, with no ads, accounts or tracking.</p>
 <a href="https://www.pexels.com">Pexels</a>; the people in them have no connection with Tellie. SportsHub shows real fixtures and
 club badges, which belong to their owners, as they come from ESPN.</sub>
 
+### Opening animations
+
+On Android, in the next version. Pick one under Settings → Appearance.
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="screenshots/intros/switch-on.gif" alt="Switch-on: a line of light opens into the Tellie icon like an old TV, then the name slides out" width="100%"><br><p align="center"><sub><b>Switch-on</b> (default)</sub></p></td>
+<td width="33%" valign="top"><img src="screenshots/intros/broadcast.gif" alt="Broadcast: signal rings spread from a dot while the t draws itself and the icon forms" width="100%"><br><p align="center"><sub><b>Broadcast</b></sub></p></td>
+<td width="33%" valign="top"><img src="screenshots/intros/comet.gif" alt="Comet: a light flies in, the icon springs out of it and the letters pop in" width="100%"><br><p align="center"><sub><b>Comet</b></sub></p></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="screenshots/intros/neon.gif" alt="Neon: the t is written in light, colour floods in and a shine crosses the name" width="100%"><br><p align="center"><sub><b>Neon</b></sub></p></td>
+<td width="33%" valign="top"><img src="screenshots/intros/spark.gif" alt="Spark: a spark draws the icon's outline, the icon lights up and the name is uncovered" width="100%"><br><p align="center"><sub><b>Spark</b></sub></p></td>
+<td width="33%"></td>
+</tr>
+</table>
+
 ## Features
 
 ### Watching
