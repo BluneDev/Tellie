@@ -63,6 +63,33 @@ class EpgMatcherTest {
         assertEquals(EpgLinkEntity(kept, a, "bbc2.uk", manual = false), link(kept))
     }
 
+    /** Most matches change little, and writing tens of thousands of links again took longer than finding them. */
+    @Test
+    fun onlyChangedLinksAreWritten() = runTest {
+        val a = source(0)
+        xmltv(a, "bbc1.uk", "BBC One")
+        xmltv(a, "bbc2.uk", "BBC Two")
+        val one = channel("1", "BBC One", tvgId = "bbc1.uk")
+        val two = channel("2", "BBC Two", tvgId = "bbc2.uk")
+        EpgMatcher(db).rematch(p)
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("CREATE TABLE writes (channelId INTEGER)")
+        sql.execSQL("CREATE TRIGGER t1 AFTER INSERT ON epg_link BEGIN INSERT INTO writes VALUES (new.channelId); END")
+        sql.execSQL("CREATE TRIGGER t2 AFTER DELETE ON epg_link BEGIN INSERT INTO writes VALUES (old.channelId); END")
+        sql.execSQL("CREATE TRIGGER t3 AFTER UPDATE ON epg_link BEGIN INSERT INTO writes VALUES (new.channelId); END")
+        fun written() = sql.query("SELECT DISTINCT channelId FROM writes").use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }
+
+        EpgMatcher(db).rematch(p)
+        assertEquals(emptySet<Long>(), written())
+
+        db.epgDao().deleteChannelsBlocking(a) // BBC Two leaves the guide, BBC One changes its id
+        xmltv(a, "one.uk", "BBC One")
+        EpgMatcher(db).rematch(p)
+        assertEquals(EpgLinkEntity(one, a, "one.uk", manual = false), link(one))
+        assertNull(link(two))
+        assertEquals(setOf(one, two), written())
+    }
+
     @Test
     fun manualWins() = runTest {
         val a = source(0)

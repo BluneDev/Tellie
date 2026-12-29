@@ -117,11 +117,15 @@ class EpgMatcher(
         links += borrowed
         db.withTransaction {
             // A manual link made while matching ran wins over the automatic one computed for that channel.
-            val manualNow = epg.links(providerId).filter { it.manual }.mapTo(HashSet()) { it.channelId }
+            val (manualLinksNow, autoLinks) = epg.links(providerId).partition { it.manual }
+            val manualNow = manualLinksNow.mapTo(HashSet()) { it.channelId }
             // A playlist update during the match can replace channels: a link to one gone since breaks the foreign key.
             val exists = db.channelDao().remoteIds(providerId).mapTo(HashSet()) { it.id }
-            epg.deleteAutoLinks(providerId)
-            links.filter { it.channelId !in manualNow && it.channelId in exists }.chunked(500).forEach { epg.upsertLinks(it) }
+            // Only what changed: most runs change little, and writing tens of thousands of links again takes a box many seconds.
+            val want = links.filter { it.channelId !in manualNow && it.channelId in exists }.associateBy { it.channelId }
+            val have = autoLinks.associateBy { it.channelId }
+            (have.keys - want.keys).chunked(900).forEach { epg.deleteLinks(it) }
+            want.values.filter { have[it.channelId] != it }.chunked(500).forEach { epg.upsertLinks(it) }
             epg.refreshEpgLogos(providerId)
         }
         phase("write")
