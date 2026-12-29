@@ -158,11 +158,18 @@ fun rememberRecordingRows(): List<RecordingEntity>? {
             } }
         }
     }
-    return own?.let { list ->
-        val mine = list.mapNotNull { it.location }.toSet()
-        val (top, done) = list.partition { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING }
-        top + (done + others.filter { it.location !in mine }).sortedByDescending { it.actualStart ?: it.scheduledStart }
-    }
+    val mine = remember { mutableSetOf<String>() }
+    return own?.let { recordingRows(it, others, mine) }
+}
+
+/**
+ * Scheduled and running first, then the rest newest first, with the share's recordings no row here stands for. [mine] gathers
+ * every file a row has had and is never emptied: the share is read once, so a file deleted here came back as another box's.
+ */
+internal fun recordingRows(own: List<RecordingEntity>, others: List<RecordingEntity>, mine: MutableSet<String>): List<RecordingEntity> {
+    own.mapNotNullTo(mine) { it.location }
+    val (top, done) = own.partition { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING }
+    return top + (done + others.filter { it.location !in mine }).sortedByDescending { it.actualStart ?: it.scheduledStart }
 }
 
 /**
