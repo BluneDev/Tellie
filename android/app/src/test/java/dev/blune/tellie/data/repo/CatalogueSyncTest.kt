@@ -203,6 +203,8 @@ class CatalogueSyncTest {
         assertEquals(SyncResult(categories = 2, channels = 2, movies = 1, series = 0, newlyHidden = 0), r)
         assertEquals("Films", db.categoryDao().byRemoteIds(p, Kind.MOVIE).single().name)
         assertEquals(db.categoryDao().byRemoteIds(p, Kind.MOVIE).single().id, db.movieDao().byProvider(p).single().categoryId)
+        assertEquals("nothing new the second time", false, sync.sync(p, src).channelsChanged)
+        assertEquals("one gone", true, sync.sync(p, FakeSource(liveCats = src.liveCats, channels = listOf(channel("101", "A")))).channelsChanged)
     }
 
     @Test

@@ -30,6 +30,8 @@ data class SyncResult(
     val newlyHidden: Int,
     /** Malformed source entries skipped (spec §7). */
     val skipped: Int = 0,
+    /** A channel was added, changed or removed, so the guide has to be matched again. */
+    val channelsChanged: Boolean = true,
 ) {
     fun summary() = "$categories categories, $channels channels, $movies movies, $series series, $newlyHidden hidden, $skipped skipped."
 }
@@ -109,6 +111,7 @@ class CatalogueSync(
             channels = live.items, movies = vod.items, series = ser.items,
             newlyHidden = live.newlyHidden + vod.newlyHidden + ser.newlyHidden,
             skipped = source.skipped(),
+            channelsChanged = live.changed,
         )
     }
 
@@ -181,7 +184,7 @@ class CatalogueSync(
         return (if (needed) cats + Category(UNCATEGORISED, "Uncategorised", kind) else cats) to resolve
     }
 
-    private data class KindResult(val categories: Int, val items: Int, val newlyHidden: Int)
+    private data class KindResult(val categories: Int, val items: Int, val newlyHidden: Int, val changed: Boolean = false)
     private class Library<T>(val items: List<T>, val keep: Set<String>)
 
     /**
@@ -267,11 +270,12 @@ class CatalogueSync(
         fresh.chunked(WRITE_CHUNK).forEachIndexed { i, it -> dao.upsert(it); saved(minOf((i + 1) * WRITE_CHUNK, fresh.size), writes) }
         changed.chunked(WRITE_CHUNK).forEachIndexed { i, it -> dao.updateFromProvider(it); saved(fresh.size + minOf((i + 1) * WRITE_CHUNK, changed.size), writes) }
         val keep = unique.mapTo(HashSet()) { it.remoteId }
-        existing.values.filter { it.remoteId !in keep }.map { it.id }.chunked(SQL_DELETE_CHUNK).forEach { ids ->
+        val gone = existing.values.filter { it.remoteId !in keep }.map { it.id }
+        gone.chunked(SQL_DELETE_CHUNK).forEach { ids ->
             db.withTransaction { dao.unmergeFrom(ids); dao.deleteIds(ids); db.favouriteDao().deleteForItems(providerId, Kind.LIVE, ids) }
         }
         ChannelMerge.applyAuto(db, providerId, mergeOptions()) // new duplicates join, gone ones leave
-        return KindResult(c.idByRemote.size, unique.size, c.newlyHidden)
+        return KindResult(c.idByRemote.size, unique.size, c.newlyHidden, changed = writes + gone.size > 0)
     }
 
     /** [keepCats]: categories whose stored titles not in [movies] stay (only their changes were fetched). */

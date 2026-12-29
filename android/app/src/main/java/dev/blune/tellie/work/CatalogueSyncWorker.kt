@@ -43,7 +43,7 @@ class CatalogueSyncWorker(context: Context, params: WorkerParameters) : Coroutin
         for (p in c.db.providerDao().all()) {
             val maxAge = (if (p.type.mediaServer) s.serverUpdateHours else s.playlistUpdateHours).hours - 30.minutes
             runCatching { c.providerRepository.syncIfStale(p.id, maxAge) }
-                .onSuccess { if (it != null) { c.epgMatcher.rematch(p.id); synced = true } }
+                .onSuccess { if (it != null) { synced = true; if (it.channelsChanged) c.epgMatcher.rematch(p.id) } }
                 .onFailure { failed = true; Log.w(TAG, "Catalogue sync failed for provider ${p.id}", it) }
         }
         if (synced && c.settings.settings.first().epgUpdateOnPlaylistChange) EpgRefreshWorker.runNow(applicationContext, automatic = true)

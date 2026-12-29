@@ -187,7 +187,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val r = c.providerRepository.syncNow(id) { show(it) }
-                c.epgMatcher.rematch(id)
+                if (r.channelsChanged) c.epgMatcher.rematch(id) // no channel changed: nothing new to match
                 if (settings.value.epgUpdateOnPlaylistChange) EpgRefreshWorker.runNow(getApplication())
                 show(r.summary())
             } catch (e: Exception) {
