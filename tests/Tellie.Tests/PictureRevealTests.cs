@@ -2,14 +2,17 @@ using Tellie.Core.Video;
 
 namespace Tellie.Tests;
 
-/// <summary>When the playing picture takes a new place on the screen it fades in there, rather than jumping.</summary>
+/// <summary>When the playing picture takes a new place on the screen it fades in there, rather than jumping. In the same place it stays put.</summary>
 public class PictureRevealTests
 {
-    [Fact] public void Another_pages_picture_fades_in() => Assert.True(PictureReveal.Needed(elsewhere: true, windowResized: false, 530, 300, 320, 180));
-    [Fact] public void Another_pages_picture_fades_in_even_at_the_same_size() => Assert.True(PictureReveal.Needed(true, false, 320, 180, 320, 180));
-    [Fact] public void A_picture_that_grows_on_its_page_fades_in() => Assert.True(PictureReveal.Needed(false, false, 320, 180, 530, 300));
-    [Fact] public void Resizing_the_window_does_not_make_the_picture_blink() => Assert.False(PictureReveal.Needed(false, true, 320, 180, 530, 300));
-    [Fact] public void A_nudge_of_a_few_pixels_is_left_alone() => Assert.False(PictureReveal.Needed(false, false, 530, 300, 533, 298));
+    private static readonly (double X, double Y, double Width, double Height) Corner = (430, 0, 530, 300);
+
+    [Fact] public void Appearing_fades_in() => Assert.True(PictureReveal.Needed(appearing: true, windowResized: false, Corner, Corner));
+    [Fact] public void Changing_page_leaves_a_picture_in_the_same_place_alone() => Assert.False(PictureReveal.Needed(false, false, Corner, Corner));
+    [Fact] public void A_picture_that_grows_fades_in() => Assert.True(PictureReveal.Needed(false, false, (640, 0, 320, 180), Corner));
+    [Fact] public void A_picture_that_moves_fades_in() => Assert.True(PictureReveal.Needed(false, false, (430, 60, 530, 300), Corner));
+    [Fact] public void Resizing_the_window_does_not_make_the_picture_blink() => Assert.False(PictureReveal.Needed(false, true, (640, 0, 320, 180), Corner));
+    [Fact] public void A_nudge_of_a_few_pixels_is_left_alone() => Assert.False(PictureReveal.Needed(false, false, (433, 2, 527, 298), Corner));
 
     [Fact]
     public void The_picture_comes_in_gently_and_ends_fully_shown()

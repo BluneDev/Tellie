@@ -34,8 +34,8 @@ public sealed class VideoStage
     private double? _sourceAspect;
     private string? _appliedAspect = "";
     private readonly Dictionary<FrameworkElement, (Rect Hole, Size Size, bool Feather, double Corner, byte Veil)> _masks = new();
-    // Where the preview last stood, and how far a fade-in to a new place has got.
-    private (VideoSurface? Surface, Size Window, Size Picture) _at;
+    // Where the preview last stood in the window, and how far a fade-in to a new place has got.
+    private (bool Shown, Size Window, Rect Picture) _at;
     private long _revealFrom;
     private bool _revealing;
 
@@ -190,22 +190,24 @@ public sealed class VideoStage
 
         surface.Hole = hole;
         foreach (var other in _surfaces) if (other != surface) other.Hole = Rect.Empty;
-        var veil = Veil(surface, window, hole.Size);
+        var veil = Veil(surface, window, hole);
         foreach (var backdrop in _backdrops) Cut(backdrop, surface, hole, veil);
     }
 
     /// <summary>How much of the background still lies over the picture: all of it as the picture arrives somewhere new, then none.</summary>
-    private byte Veil(VideoSurface surface, Window window, Size picture)
+    private byte Veil(VideoSurface surface, Window window, Rect hole)
     {
         var size = new Size(window.ActualWidth, window.ActualHeight);
+        var picture = surface.TransformToVisual(window).TransformBounds(hole);
         // Full screen and the pop-out arrive behind fades of their own.
         if (surface.Priority == 0 && Motion.Enabled &&
-            PictureReveal.Needed(surface != _at.Surface, size != _at.Window, _at.Picture.Width, _at.Picture.Height, picture.Width, picture.Height))
+            PictureReveal.Needed(!_at.Shown, size != _at.Window, (_at.Picture.X, _at.Picture.Y, _at.Picture.Width, _at.Picture.Height),
+                (picture.X, picture.Y, picture.Width, picture.Height)))
         {
             _revealFrom = Environment.TickCount64;
             if (!_revealing) { _revealing = true; CompositionTarget.Rendering += OnReveal; }
         }
-        _at = (surface, size, picture);
+        _at = (true, size, picture);
         if (!_revealing) return 0;
         var shown = surface.Priority == 0 ? PictureReveal.Shown(Environment.TickCount64 - _revealFrom, Motion.Standard) : 1;
         if (shown >= 1) { _revealing = false; CompositionTarget.Rendering -= OnReveal; }
