@@ -65,9 +65,9 @@ abstract class ProviderDao {
     /** Those of [liveIds] with Live TV switched on, the ones in use first. */
     @Query("""SELECT id FROM provider WHERE type NOT IN ('PLEX', 'JELLYFIN', 'STREMIO', 'EMBY', 'SMB') AND instr(',' || contentOff || ',', ',LIVE,') = 0
               ORDER BY enabled DESC, position, name""") abstract suspend fun liveOnIds(): List<Long>
-    /** Playlists with nothing for Live TV: it is switched off, or there is no channel in them. */
+    /** Playlists with nothing for Live TV: it is switched off, or they loaded without a channel. */
     @Query("""SELECT id FROM provider WHERE instr(',' || contentOff || ',', ',LIVE,') > 0
-              OR NOT EXISTS (SELECT 1 FROM channel WHERE providerId = provider.id) ORDER BY id""") abstract fun observeNoLive(): Flow<List<Long>>
+              OR (lastSync IS NOT NULL AND NOT EXISTS (SELECT 1 FROM channel WHERE providerId = provider.id)) ORDER BY id""") abstract fun observeNoLive(): Flow<List<Long>>
     @Query("SELECT id FROM provider WHERE EXISTS (SELECT 1 FROM movie WHERE providerId = provider.id) ORDER BY id") abstract fun observeWithMovies(): Flow<List<Long>>
     @Query("SELECT id FROM provider WHERE EXISTS (SELECT 1 FROM series WHERE providerId = provider.id) ORDER BY id") abstract fun observeWithSeries(): Flow<List<Long>>
     /** Rows whose login is still plain text (saved before encryption), as stored. */

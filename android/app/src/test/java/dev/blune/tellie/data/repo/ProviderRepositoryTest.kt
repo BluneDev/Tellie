@@ -160,10 +160,10 @@ class ProviderRepositoryTest {
         val repo = repo()
         val vod = repo.add(provider("a", "http://e/a.xml"))
         val tv = repo.add(provider("b", "http://e/b.xml"))
-        assertEquals(vod, repo.activeProviderId.first()) // neither has any yet
         db.channelDao().upsert(listOf(ChannelEntity(providerId = tv, categoryId = null, remoteId = "1", name = "One", logo = null, number = null, tvgId = null, streamUrl = "")))
-        assertEquals(tv, repo.activeProviderId.first())
         repo.setActive(vod)
+        assertEquals(vod, repo.activeProviderId.first()) // not loaded yet: it may well have channels, so it can be picked
+        db.providerDao().setLastSync(vod, 1) // loaded, and it brought none
         assertEquals(tv, repo.activeProviderId.first())
     }
 
