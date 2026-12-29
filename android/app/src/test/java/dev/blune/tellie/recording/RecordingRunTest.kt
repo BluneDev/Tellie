@@ -107,6 +107,48 @@ class RecordingRunTest {
         assertEquals("Failed — the channel didn't start (HTTP 404)", db.recordingDao().get(id)!!.statusReason)
     }
 
+    /** A provider still counting the connection just closed refuses the first request for a moment. */
+    @Test fun refusedForAMomentIsTriedAgain() = runTest {
+        val id = recording()
+        var n = 0
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
+                if (n++ == 1) MockResponse().setBody(Buffer().write(ByteArray(MiB) { 1 })) else MockResponse().setResponseCode(503)
+        }
+        run(id)
+        assertEquals(MiB.toLong(), db.recordingDao().get(id)!!.bytes)
+    }
+
+    @Test fun aChannelThatStaysRefusedFails() = runTest {
+        val id = recording()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = MockResponse().setResponseCode(503)
+        }
+        assertEquals(RecStatus.FAILED, run(id))
+        assertEquals("Failed — the channel didn't start (HTTP 503)", db.recordingDao().get(id)!!.statusReason)
+        assertEquals(6, server.requestCount) // asked again five times, then given up
+        assertEquals(0, File(tmp.root, "rec").listFiles().orEmpty().size)
+    }
+
+    /** A merged channel plays through another source when its own is dead, so it records through it too. */
+    @Test fun mergedChannelRecordsFromItsNextSource() = runTest {
+        val id = recording()
+        val head = db.channelDao().get(db.recordingDao().get(id)!!.channelId!!)!!
+        db.channelDao().upsert(listOf(head.copy(id = 0, remoteId = "2", name = "BBC One SD", streamUrl = server.url("/live/2.ts").toString())))
+        val other = db.channelDao().byProvider(head.providerId).first { it.id != head.id }
+        db.channelDao().setMergedInto(listOf(other.id), head.id, false); db.channelDao().refreshMergeHeads(head.providerId)
+        var served = 0
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (!request.path!!.endsWith("/2.ts")) return MockResponse().setResponseCode(404)
+                if (served++ > 0) now += 3_600_000
+                return MockResponse().setBody(Buffer().write(ByteArray(MiB) { 1 }))
+            }
+        }
+        assertEquals(RecStatus.DONE, run(id))
+        assertTrue(db.recordingDao().get(id)!!.bytes > 0)
+    }
+
     @Test fun fileNameHasNoUrlOrLogin() = runTest {
         val id = recording()
         server.enqueue(MockResponse().setResponseCode(403))

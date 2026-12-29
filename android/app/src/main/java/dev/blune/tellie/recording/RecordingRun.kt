@@ -3,12 +3,14 @@ package dev.blune.tellie.recording
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import dev.blune.tellie.data.db.AppDatabase
 import dev.blune.tellie.data.db.ChannelEntity
 import dev.blune.tellie.data.db.ProviderEntity
 import dev.blune.tellie.data.db.login
+import dev.blune.tellie.data.repo.ChannelMerge
 import dev.blune.tellie.data.source.streamRequest
 import java.io.FilterOutputStream
 import java.io.OutputStream
@@ -63,7 +65,15 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     return try {
         suspend fun run(url: String) = capture.capture(streamRequest(url, p.userAgent, p.login()), out, if (past) Long.MAX_VALUE else row.scheduledEnd,
             free, wholeFile = past, from = from) { b -> runBlocking { dao.setBytes(id, from + b) } }
-        var end = run(link)
+        var head: String? = link
+        var end = if (past) run(link) else {
+            val sources = ChannelMerge.sources(db.channelDao(), ch).filter { it.providerId == p.id && it.drmType == null }
+            live(sources, over = { now() >= row.scheduledEnd }) { s ->
+                val url = if (s.id == ch.id && head != null) head.also { head = null } else
+                    try { resolve(s.streamUrl) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                url?.let { run(it) }
+            }
+        }
         // Catch-up's second link form, when the panel refuses the first (as the player does).
         if (end is CaptureEnd.Refused && links != null && links.size > 1) end = run(links[1])
         when (end) {
@@ -86,6 +96,28 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     }
 }
 
+/**
+ * Records the first of [sources] that will start, as playing a merged channel does; [take] gives null for one with no link. A
+ * server still counting the connection just closed (409, 5xx, nothing sent) is asked again for a while: one refusal in that
+ * moment lost the whole recording.
+ * shortcut: only sources of the channel's own playlist, the connection limit was checked for that one.
+ */
+private suspend fun live(sources: List<ChannelEntity>, over: () -> Boolean, take: suspend (ChannelEntity) -> CaptureEnd?): CaptureEnd {
+    val again = REFUSED_WAIT_MS.iterator()
+    var end: CaptureEnd = CaptureEnd.Refused(null)
+    while (true) {
+        var busy = false
+        for (s in sources) {
+            end = take(s) ?: continue
+            val refused = end as? CaptureEnd.Refused ?: return end
+            if (refused.code.let { it == null || it == 409 || it >= 500 }) busy = true
+        }
+        if (!busy || !again.hasNext()) return end
+        delay(again.next())
+        if (over()) return end
+    }
+}
+
 fun RecStorage.label() = when (this) { RecStorage.INTERNAL -> "internal storage"; RecStorage.USB -> "the USB drive"; RecStorage.SMB -> "the network share" }
 
 private class Counting(out: OutputStream) : FilterOutputStream(out) {
@@ -96,5 +128,6 @@ private class Counting(out: OutputStream) : FilterOutputStream(out) {
 }
 
 private const val TAG = "IptvRecord"
+private val REFUSED_WAIT_MS = longArrayOf(1_000, 3_000, 6_000, 10_000, 15_000)
 const val CANT_RESUME = "Stopped — the provider can't resume this download"
 const val STREAM_LOST = "Stopped — stream lost"
