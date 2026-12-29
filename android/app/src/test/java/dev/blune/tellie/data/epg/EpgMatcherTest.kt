@@ -48,6 +48,21 @@ class EpgMatcherTest {
 
     private suspend fun link(channelId: Long) = db.epgDao().link(channelId)
 
+    /** A playlist update during the match replaces channels: linking one that has gone crashed the app (foreign key). */
+    @Test
+    fun channelRemovedWhileMatchingIsSkipped() = runTest {
+        val a = source(0)
+        xmltv(a, "bbc1.uk", "BBC One")
+        xmltv(a, "bbc2.uk", "BBC Two")
+        val gone = channel("1", "BBC One", tvgId = "bbc1.uk")
+        val kept = channel("2", "BBC Two", tvgId = "bbc2.uk")
+        // now() is read just after the channels are loaded: delete one there, as a sync would.
+        EpgMatcher(db, now = { kotlinx.coroutines.runBlocking { db.channelDao().deleteIds(listOf(gone)) }; 0L }).rematch(p)
+
+        assertNull(link(gone))
+        assertEquals(EpgLinkEntity(kept, a, "bbc2.uk", manual = false), link(kept))
+    }
+
     @Test
     fun manualWins() = runTest {
         val a = source(0)
