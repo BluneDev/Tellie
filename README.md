@@ -3,7 +3,8 @@
 <h1 align="center">Tellie</h1>
 
 <p align="center"><strong>Live TV, films, series and sport on Windows, Android TV / Google TV and Linux.</strong><br>
-Free and open source, with no ads, accounts or tracking.</p>
+Free and open source, with no ads, accounts or tracking.<br>
+Add your own Xtream Codes, M3U, Stalker, Dispatcharr, Jellyfin or Emby source.</p>
 
 <p align="center"><strong>Join <a href="https://www.reddit.com/r/TellieTV">r/TellieTV</a></strong> on Reddit for news, help and feedback.</p>
 <br>
@@ -31,10 +32,10 @@ Free and open source, with no ads, accounts or tracking.</p>
 
 <p align="center"><strong>On your TV:</strong> install Downloader from the Play Store and enter code <code>2914122</code></p>
 
-<p align="center"><img src="screenshots/bento-androidtv.png" alt="Tellie, a free IPTV player with no ads: the TV guide, films and series, recording and sport, on Android TV, Google TV, Windows, Linux and Android phones. Downloader code 2914122. No channels or content included" width="100%"></p>
+<p align="center"><img src="screenshots/bento-androidtv.png" alt="Tellie, a free IPTV player with no ads: the TV guide, films and series, recording and sport, on Android TV, Google TV, Windows, Linux and Android phones. Downloader code 2914122. Add your own Xtream Codes, M3U, Stalker, Dispatcharr, Jellyfin or Emby. No channels or content included" width="100%"></p>
 
-> **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
-> or M3U) from a source you are entitled to use. It is a personal-use project.
+> **Tellie is a player only. It comes with no channels, films or other content:** you add your own source (Xtream Codes,
+> M3U, Stalker, Dispatcharr, Jellyfin or Emby) from a service you are entitled to use. It is a personal-use project.
 
 ## A logo for every theme
 
