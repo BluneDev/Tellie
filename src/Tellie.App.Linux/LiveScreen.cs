@@ -17,6 +17,7 @@ using Tellie.App.ViewModels;
 using Tellie.Core.Models;
 using Tellie.Core.Recording;
 using Tellie.Core.Settings;
+using Tellie.Core.Video;
 using Path = Avalonia.Controls.Shapes.Path;
 using PlayerState = Tellie.Playback.PlayerState;
 
@@ -74,11 +75,11 @@ public sealed class LiveScreen : Panel, ITvPage
         // Picture: flush top right, feathered into the background on the left and at the bottom.
         var engine = services.GetRequiredService<Tellie.Playback.PlayerService>();
         _pictureBottom.Child = new VideoImage(engine);
-        _pictureBottom.OpacityMask = Gradient(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(0, 1, RelativeUnit.Relative), (Colors.Black, 0.6), (Colors.Transparent, 1));
+        _pictureBottom.OpacityMask = Fade(new RelativePoint(0, 1, RelativeUnit.Relative), SoftRamp.Foot, 1, 1, 0);
         _pictureFade.Child = _pictureBottom;
-        _pictureFade.OpacityMask = Gradient(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(1, 0, RelativeUnit.Relative), (Colors.Transparent, 0), (Colors.Black, 0.45));
+        _pictureFade.OpacityMask = Fade(new RelativePoint(1, 0, RelativeUnit.Relative), 0, SoftRamp.Side, 0, 1);
         _topShade.Brush(Shape.FillProperty, "TvTopShade");
-        _topShade.OpacityMask = Gradient(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(1, 0, RelativeUnit.Relative), (Colors.Transparent, 0), (Colors.Black, 0.45));
+        _topShade.OpacityMask = Fade(new RelativePoint(1, 0, RelativeUnit.Relative), 0, SoftRamp.Side, 0, 1);
         _pauseButton.Child = _pauseIcon;
         ToolTip.SetTip(_pauseButton, "Pause");
         _pauseButton.PointerReleased += (_, e) => { e.Handled = true; PauseOrStop(); }; // handled: the picture below opens full screen
@@ -156,10 +157,11 @@ public sealed class LiveScreen : Panel, ITvPage
         Refill();
     }
 
-    private static LinearGradientBrush Gradient(RelativePoint from, RelativePoint to, params (Color Colour, double At)[] stops)
+    /// <summary>A soft fade (<see cref="SoftRamp"/>) from the top left towards <paramref name="to"/>, for a picture's edges.</summary>
+    internal static LinearGradientBrush Fade(RelativePoint to, double from, double until, double alphaFrom, double alphaTo)
     {
-        var b = new LinearGradientBrush { StartPoint = from, EndPoint = to };
-        foreach (var (colour, at) in stops) b.GradientStops.Add(new GradientStop(colour, at));
+        var b = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = to };
+        foreach (var (at, alpha) in SoftRamp.Stops(from, until, alphaFrom, alphaTo)) b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0), at));
         return b;
     }
 

@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Tellie.App.Infrastructure;
 using Tellie.Core.Settings;
+using Tellie.Core.Video;
 
 namespace Tellie.App.Linux;
 
@@ -102,9 +103,7 @@ public static class ThemeApplier
         Solid("TvLogoBack", light ? H("#FF2B3548") : Colors.Transparent);
         var top = p != null ? H(p.Top) : back;
         var shade = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative) };
-        shade.GradientStops.Add(new GradientStop(A(light ? (byte)0xF2 : (byte)0xC0, top), 0));
-        shade.GradientStops.Add(new GradientStop(A(light ? (byte)0xE0 : (byte)0x8C, top), 0.6));
-        shade.GradientStops.Add(new GradientStop(A(0, top), 1));
+        foreach (var (at, alpha) in SoftRamp.Stops(0.35, 1, light ? 0xF2 : 0xC0, 0)) shade.GradientStops.Add(new GradientStop(A((byte)Math.Round(alpha), top), at));
         r["TvTopShade"] = shade;
     }
 }

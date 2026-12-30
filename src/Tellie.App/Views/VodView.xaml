@@ -27,13 +27,7 @@
         <!-- A film or an episode that was backed out of plays on here, as live TV does in the guide. -->
         <Grid x:Name="Preview" Width="320" Height="180" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" Background="Transparent" Cursor="Hand">
             <c:VideoSurface x:Name="Picture"/>
-            <Rectangle x:Name="PreviewShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False">
-                <Rectangle.OpacityMask>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#FF000000" Offset="0.45"/>
-                    </LinearGradientBrush>
-                </Rectangle.OpacityMask>
-            </Rectangle>
+            <Rectangle x:Name="PreviewShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False"/>
             <!-- For a title's page only: elsewhere the menu has MOVIE and Stop, where the keys and a remote reach. -->
             <Border x:Name="PreviewBadge" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,100,30,0" CornerRadius="10" Background="#99000000" Padding="7,3">
                 <StackPanel Orientation="Horizontal">

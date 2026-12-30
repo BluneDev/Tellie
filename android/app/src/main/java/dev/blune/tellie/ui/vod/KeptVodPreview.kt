@@ -1,5 +1,7 @@
 package dev.blune.tellie.ui.vod
 
+import dev.blune.tellie.ui.live.softStops
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,10 +84,10 @@ fun KeptVodPreview(kept: KeptPicture, modifier: Modifier, /** On Full screen, so
                     drawRect(mask, blendMode = BlendMode.DstIn)
                 }
             }
-            val left = faded(Brush.horizontalGradient(0f to Color.Black, .45f to Color.Transparent))
-            val foot = faded(Brush.verticalGradient(.6f to Color.Transparent, 1f to Color.Black))
+            val left = faded(Brush.horizontalGradient(*softStops(0f, .55f, 1f, 0f)))
+            val foot = faded(Brush.verticalGradient(*softStops(.52f, 1f, 0f, 1f)))
             // The top too, as on Windows: a wide film's black bar showed there, and the menu lies over it.
-            val head = faded(Brush.verticalGradient(0f to Color.Black, .13f to Color.Black.copy(alpha = .92f), .4f to Color.Transparent))
+            val head = faded(Brush.verticalGradient(*softStops(.05f, .4f, 1f, 0f)))
             onDrawBehind { drawImage(left); drawImage(foot); drawImage(head) }
         })
         Box(Modifier.fillMaxSize().onTouchTap { kept.onFull() })

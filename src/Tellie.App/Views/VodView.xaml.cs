@@ -46,6 +46,7 @@ public partial class VodView : UserControl, ITvPage
     public VodView()
     {
         InitializeComponent();
+        PreviewShade.OpacityMask = VideoStage.Fade(new Point(0, 0), new Point(1, 0), 0, Tellie.Core.Video.SoftRamp.Side, 0, 1);
         SearchIcon.Content = Tv.Icon(Icons.Search, 12);
         Search.TextChanged += (_, _) =>
         {

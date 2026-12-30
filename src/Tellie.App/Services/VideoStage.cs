@@ -258,8 +258,8 @@ public sealed class VideoStage
             new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(all), new RectangleGeometry(open, corner, corner))));
         if (feather)
         {
-            drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(1, 0), (1, 0), (0, 0.45)), null, new RectangleGeometry(here)));
-            drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(0, 1), (0, 0.6), (1, 1)), null, new RectangleGeometry(here)));
+            drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(1, 0), 0, SoftRamp.Side, 1, 0), null, new RectangleGeometry(here)));
+            drawing.Children.Add(new GeometryDrawing(Fade(new Point(0, 0), new Point(0, 1), SoftRamp.Foot, 1, 0, 1), null, new RectangleGeometry(here)));
         }
         // Still coming in: the background lies partly over the picture.
         if (veil > 0) drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromArgb(veil, 0, 0, 0)), null, new RectangleGeometry(open, corner, corner)));
@@ -269,11 +269,10 @@ public sealed class VideoStage
         };
     }
 
-    private static Brush Fade(Point start, Point end, (byte Opaque, double At) first, (byte Opaque, double At) second) => new LinearGradientBrush(new GradientStopCollection
-    {
-        new(Color.FromArgb((byte)(first.Opaque * 255), 0, 0, 0), first.At),
-        new(Color.FromArgb((byte)(second.Opaque * 255), 0, 0, 0), second.At),
-    }, start, end);
+    /// <summary>A soft fade (<see cref="SoftRamp"/>): opacity <paramref name="alphaFrom"/> at <paramref name="from"/> to <paramref name="alphaTo"/> at <paramref name="to"/>.</summary>
+    internal static LinearGradientBrush Fade(Point start, Point end, double from, double to, double alphaFrom, double alphaTo) =>
+        new(new GradientStopCollection(SoftRamp.Stops(from, to, alphaFrom, alphaTo)
+            .Select(s => new GradientStop(Color.FromArgb((byte)Math.Round(s.Alpha * 255), 0, 0, 0), s.At))), start, end);
 
     // ---- Pictures and measuring ----------------------------------------------------------------------------------
 

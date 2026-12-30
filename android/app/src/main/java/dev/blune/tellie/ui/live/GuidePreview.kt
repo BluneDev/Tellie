@@ -124,12 +124,12 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             val left = ImageBitmap(size.width.toInt(), size.height.toInt())
             CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(left), size) {
                 drawImage(bg)
-                drawRect(Brush.horizontalGradient(0f to Color.Black, .45f to Color.Transparent), blendMode = BlendMode.DstIn)
+                drawRect(Brush.horizontalGradient(*softStops(0f, .55f, 1f, 0f)), blendMode = BlendMode.DstIn)
             }
             val bottom = ImageBitmap(size.width.toInt(), size.height.toInt())
             CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bottom), size) {
                 drawImage(bg)
-                drawRect(Brush.verticalGradient(.6f to Color.Transparent, 1f to Color.Black), blendMode = BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(*softStops(.52f, 1f, 0f, 1f)), blendMode = BlendMode.DstIn)
             }
             onDrawBehind { drawImage(left); drawImage(bottom) }
         })

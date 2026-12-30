@@ -322,19 +322,12 @@ public sealed class VodScreen : Panel, ITvPage
         _playback = Service<PlaybackService>();
         if (_playback == null || Service<Tellie.Playback.PlayerService>() is not { } engine) return;
 
-        static LinearGradientBrush Fade(RelativePoint to, double clear, double solid, bool fromClear)
-        {
-            var b = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = to };
-            b.GradientStops.Add(new GradientStop(fromClear ? Colors.Transparent : Colors.Black, fromClear ? clear : solid));
-            b.GradientStops.Add(new GradientStop(fromClear ? Colors.Black : Colors.Transparent, fromClear ? solid : clear));
-            return b;
-        }
         var right = new RelativePoint(1, 0, RelativeUnit.Relative);
-        _bottomFade = Fade(new RelativePoint(0, 1, RelativeUnit.Relative), 1, 0.6, false);
-        _sideFade = Fade(right, 0, 0.45, true);
+        _bottomFade = LiveScreen.Fade(new RelativePoint(0, 1, RelativeUnit.Relative), Tellie.Core.Video.SoftRamp.Foot, 1, 1, 0);
+        _sideFade = LiveScreen.Fade(right, 0, Tellie.Core.Video.SoftRamp.Side, 0, 1);
         var bottom = _pictureBottom = new Border { Child = new VideoImage(engine), OpacityMask = _bottomFade };
         var side = _pictureSide = new Border { Child = bottom, OpacityMask = _sideFade };
-        var shade = _pictureShade = new Avalonia.Controls.Shapes.Rectangle { Height = 96, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, OpacityMask = Fade(right, 0, 0.45, true) };
+        var shade = _pictureShade = new Avalonia.Controls.Shapes.Rectangle { Height = 96, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, OpacityMask = LiveScreen.Fade(right, 0, Tellie.Core.Video.SoftRamp.Side, 0, 1) };
         shade.Brush(Avalonia.Controls.Shapes.Shape.FillProperty, "TvTopShade");
 
         var icon = new Avalonia.Controls.Shapes.Path { Width = 8, Height = 8, Stretch = Stretch.Uniform, Fill = Brushes.White, Data = Geometry.Parse(Icons.Stop) };

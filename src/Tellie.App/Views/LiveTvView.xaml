@@ -8,13 +8,7 @@
         <Grid x:Name="Preview" Width="530" Height="300" HorizontalAlignment="Right" VerticalAlignment="Top">
             <c:VideoSurface x:Name="Picture"/>
             <!-- Keeps the tabs readable over the picture; faded at the left along with it. -->
-            <Rectangle x:Name="TopShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False">
-                <Rectangle.OpacityMask>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#FF000000" Offset="0.45"/>
-                    </LinearGradientBrush>
-                </Rectangle.OpacityMask>
-            </Rectangle>
+            <Rectangle x:Name="TopShade" Height="96" VerticalAlignment="Top" Fill="{DynamicResource TvTopShade}" IsHitTestVisible="False"/>
             <Border x:Name="LiveBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,52,45,0" CornerRadius="10"
                     Background="#59000000" Padding="7,3">
                 <StackPanel Orientation="Horizontal">

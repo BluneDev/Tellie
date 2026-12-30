@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Tellie.Core.Settings;
+using Tellie.Core.Video;
 using Wpf.Ui.Appearance;
 
 namespace Tellie.App.Infrastructure;
@@ -120,9 +121,7 @@ public sealed class ThemeService
         var shade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
         var light = p is { Dark: false };
         var top = p != null ? Hex(p.Top) : back;
-        shade.GradientStops.Add(new GradientStop(A(light ? (byte)0xF2 : (byte)0xC0, top), 0));
-        shade.GradientStops.Add(new GradientStop(A(light ? (byte)0xE0 : (byte)0x8C, top), 0.6));
-        shade.GradientStops.Add(new GradientStop(A(0, top), 1));
+        foreach (var (at, alpha) in SoftRamp.Stops(0.35, 1, light ? 0xF2 : 0xC0, 0)) shade.GradientStops.Add(new GradientStop(A((byte)Math.Round(alpha), top), at));
         Set("TvTopShade", shade);
         r["TvFont"] = p != null || id is ThemeId.LiquidGlass or ThemeId.TvFriend or ThemeId.CelestialQ
             ? new FontFamily(new Uri("pack://application:,,,/"), "./Resources/Fonts/#Inter")

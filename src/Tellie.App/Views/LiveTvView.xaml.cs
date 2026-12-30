@@ -29,6 +29,7 @@ public partial class LiveTvView : UserControl, ITvPage
     public LiveTvView()
     {
         InitializeComponent();
+        TopShade.OpacityMask = VideoStage.Fade(new Point(0, 0), new Point(1, 0), 0, Tellie.Core.Video.SoftRamp.Side, 0, 1);
         Guide.Activated += (c, p) => _ = OnActivatedAsync(c, p);
         Guide.MenuRequested += ShowChannelMenu;
         Guide.CursorChanged += UpdateHero;
