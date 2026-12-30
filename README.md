@@ -45,7 +45,7 @@ The logo inside the app takes the colour of the theme you pick, and so do the op
 
 ## Opening animations
 
-On Android, Windows and Linux. Pick one under Settings → Appearance.
+On Android, Windows and Linux. Pick one under Settings → Appearance. They play in your theme's colour; six are shown here.
 
 <table>
 <tr>
