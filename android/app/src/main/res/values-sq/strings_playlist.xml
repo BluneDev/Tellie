@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">Ajo që është ngarkuar deri tani hiqet.</string>
     <string name="pl_keep_loading">Vazhdo ngarkimin</string>
     <string name="pl_yes_cancel">Po, anulo</string>
+    <string name="pl_media_server_button">Plex, Jellyfin ose Emby</string>
 </resources>

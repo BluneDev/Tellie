@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Με το Πίσω συνεχίζουν να παίζουν, όπως η ζωντανή TV, με κουμπί Διακοπής</string>
     <string name="set_b_mark_watched">Κουμπιά «Σήμανση ως προβεβλημένο»</string>
     <string name="set_b_mark_watched_expl">Εμφάνιση της «Σήμανσης ως προβεβλημένο» σε ταινίες και επεισόδια. Ό,τι δείτε ως το τέλος σημειώνεται και χωρίς αυτήν</string>
+    <string name="set_b_volume_boost">Ενίσχυση έντασης</string>
+    <string name="set_b_volume_boost_expl">Πιο δυνατά από την ένταση της τηλεόρασης. Στα υψηλότερα επίπεδα οι δυνατές σκηνές μπορεί να ακούγονται τραχιά</string>
+    <string name="set_b_boost_off">Ανενεργή</string>
+    <string name="set_b_boost_low">Χαμηλή</string>
+    <string name="set_b_boost_medium">Μεσαία</string>
+    <string name="set_b_boost_high">Υψηλή</string>
+    <string name="set_b_logo_matches">Λογότυπο ανάλογα με το θέμα</string>
+    <string name="set_b_logo_matches_expl">Όταν είναι ανενεργό, το μωβ λογότυπο μένει σε κάθε θέμα</string>
 </resources>

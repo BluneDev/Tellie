@@ -104,6 +104,10 @@ class MainActivity : ComponentActivity() {
                 .collect { app.player.setAudioDecoder(it) }
         }
         lifecycleScope.launch {
+            (application as IptvApp).container.settings.settings.map { it.volumeBoost }.distinctUntilChanged()
+                .collect { app.player.setVolumeBoost(it) }
+        }
+        lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { it.audioDelayMs to it.bufferSeconds }.distinctUntilChanged()
                 .collect { (delay, buffer) -> app.player.audioDelayMs = delay; app.player.setBufferSeconds(buffer) }
         }
@@ -138,7 +142,7 @@ class MainActivity : ComponentActivity() {
         }
         // Cold start only: not on coming back, a language change or the crash screen.
         val stored = (application as IptvApp).container.settings.settings
-        opening = dev.blune.tellie.ui.Opening(play = savedInstanceState == null && !opened, style = { stored.first().openingStyle }, sound = { stored.first().let { if (it.openingSoundOn) it.openingTune else null } }, theme = { stored.first().theme })
+        opening = dev.blune.tellie.ui.Opening(play = savedInstanceState == null && !opened, style = { stored.first().openingStyle }, sound = { stored.first().let { if (it.openingSoundOn) it.openingTune else null } }, theme = { stored.first().logoTheme })
         opened = true
         // Where to start is known a moment later (settings and playlists are read from storage).
         if (opening.playing) {
@@ -154,7 +158,8 @@ class MainActivity : ComponentActivity() {
             val themeColour = app.settings.collectAsState().value.themeColour
             val themeDark = app.settings.collectAsState().value.themeDark
             val customColours = app.settings.collectAsState().value.customColours
-            val theme = remember(themeId, themeColour, themeDark, customColours) { themeOf(themeId, themeColour, themeDark, dev.blune.tellie.data.settings.CustomColours.parse(customColours)) }
+            val logoTheme = app.settings.collectAsState().value.logoTheme
+            val theme = remember(themeId, themeColour, themeDark, customColours, logoTheme) { themeOf(themeId, themeColour, themeDark, dev.blune.tellie.data.settings.CustomColours.parse(customColours)).copy(logo = logoTheme) }
             val density = androidx.compose.ui.platform.LocalDensity.current
             val conf = androidx.compose.ui.platform.LocalConfiguration.current
             // Every screen is a fixed 10-foot layout in dp: a box's larger system text size (font scale) made text overrun it
@@ -344,7 +349,7 @@ class MainActivity : ComponentActivity() {
                         is Screen.Setup -> Box(Modifier.sportsBackground()) { ProviderFormScreen(app, settingsVm, top.editId) }
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
                             onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.open,
-                            onShown = { top.open = it })
+                            onShown = { top.open = it }, initialServers = top.servers)
                         // The small picture tapped: whatever it is showing goes full screen.
                         Screen.Live -> LiveGuideScreen(live, nav, full, menuFocus, pingMs, onPreviewTap = {
                             if (kept != null) kept.onFull() else if (live.previewing != null) guideToFull() else app.watchCatchUp()

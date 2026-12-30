@@ -79,7 +79,7 @@ public partial class ShellWindow : Window
     {
         if (_opening != null) { _opening.Silence(); Root.Children.Remove(_opening); }
         var settings = _settings.Current;
-        var opening = _opening = new OpeningAnimation(style, settings.OpeningSoundOn && settings.Volume > 0 ? settings.OpeningTune : null, settings.Theme);
+        var opening = _opening = new OpeningAnimation(style, settings.OpeningSoundOn && settings.Volume > 0 ? settings.OpeningTune : null, settings.LogoTheme);
         var engine = _vm.Player.Engine;
         engine.Held = true;
         opening.Finished += () =>

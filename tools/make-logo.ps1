@@ -105,9 +105,9 @@ function New-AndroidIcon([int]$size) {
 }
 
 # The logo inside the app takes the theme's colour: one picture a theme, named as the theme is (ThemeLogo.cs has the same
-# names). The desktop, taskbar and TV home screen icons further down do not change. Name: top left, bottom right, the "t".
+# names). Purple's is the app's own purple to pink. The desktop, taskbar and TV home screen icons further down do not change. Name: top left, bottom right, the "t".
 $themes = [ordered]@{
-    purple = "#B78CFF", "#6D28D9", "#FFFFFF"; blue = "#6FA0FF", "#1D4ED8", "#FFFFFF"; green = "#3DD69A", "#087A52", "#FFFFFF"
+    purple = "#8B5CF6", "#EC4899", "#FFFFFF"; blue = "#6FA0FF", "#1D4ED8", "#FFFFFF"; green = "#3DD69A", "#087A52", "#FFFFFF"
     red = "#FF6B6B", "#B91C1C", "#FFFFFF"; black = "#3A3D46", "#050506", "#FFFFFF"; white = "#FFFFFF", "#E3E8F2", "#1D4ED8"
     slate = "#8494AD", "#46556B", "#FFFFFF"; midnight = "#34407A", "#0D1230", "#C4B5FD"; ocean = "#2BD4EE", "#0B6685", "#FFFFFF"
     neon = "#FF7FD0", "#8B1FC0", "#FFFFFF"; sunburst = "#FFB04D", "#E8690A", "#FFFFFF"; terminal = "#14200F", "#000000", "#FFFF00"

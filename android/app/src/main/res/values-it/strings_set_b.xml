@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Indietro li lascia in riproduzione, come la TV in diretta, con un tasto Stop</string>
     <string name="set_b_mark_watched">Pulsanti «Segna come visto»</string>
     <string name="set_b_mark_watched_expl">Mostra «Segna come visto» su film ed episodi. Ciò che guardi fino alla fine viene segnato comunque</string>
+    <string name="set_b_volume_boost">Amplificazione volume</string>
+    <string name="set_b_volume_boost_expl">Più forte del volume del televisore. Ai livelli alti le scene rumorose possono distorcere</string>
+    <string name="set_b_boost_off">No</string>
+    <string name="set_b_boost_low">Bassa</string>
+    <string name="set_b_boost_medium">Media</string>
+    <string name="set_b_boost_high">Alta</string>
+    <string name="set_b_logo_matches">Logo abbinato al tema</string>
+    <string name="set_b_logo_matches_expl">Se disattivato, il logo viola resta con ogni tema</string>
 </resources>

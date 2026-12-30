@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">To, co już wczytano, zostanie usunięte.</string>
     <string name="pl_keep_loading">Wczytuj dalej</string>
     <string name="pl_yes_cancel">Tak, anuluj</string>
+    <string name="pl_media_server_button">Plex, Jellyfin lub Emby</string>
 </resources>

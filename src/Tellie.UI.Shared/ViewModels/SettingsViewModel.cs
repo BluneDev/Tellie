@@ -96,7 +96,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _teamsText = "";
     [ObservableProperty] private ThemeCard? _selectedTheme;
 
-    public string Version => typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+    public string Version => Shown(typeof(SettingsViewModel).Assembly.GetName().Version ?? new Version(0, 1));
+    /// <summary>1.1 rather than 1.1.0.</summary>
+    public static string Shown(Version v) => v.ToString(v.Build > 0 ? 3 : 2);
     public string DataFolder => AppPaths.Root;
     public string LogFolder => AppPaths.LogDir;
 
@@ -130,6 +132,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnSelectedThemeChanged(ThemeCard? value) { if (value != null && value.Id != S.Theme) Set(s => s.Theme = value.Id, nameof(SelectedTheme)); }
     public ThemeColour ThemeColour { get => S.ThemeColour; set => Set(s => s.ThemeColour = value); }
     public bool ThemeDark { get => S.ThemeDark; set => Set(s => s.ThemeDark = value); }
+    public bool LogoMatchesTheme { get => S.LogoMatchesTheme; set => Set(s => s.LogoMatchesTheme = value); }
     public string CustomColours { get => S.CustomColours; set => Set(s => s.CustomColours = value ?? ""); }
     public int GuideRows { get => S.GuideRows; set => Set(s => s.GuideRows = value); }
     public bool ShowChannelNumbers { get => S.ShowChannelNumbers; set => Set(s => s.ShowChannelNumbers = value); }

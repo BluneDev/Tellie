@@ -497,4 +497,12 @@
     <string name="set_b_keep_playing_expl">戻るを押してもライブ TV と同じように再生を続け、停止ボタンを表示します</string>
     <string name="set_b_mark_watched">「視聴済みにする」ボタン</string>
     <string name="set_b_mark_watched_expl">映画やエピソードに「視聴済みにする」を表示します。最後まで見たものは自動で視聴済みになります</string>
+    <string name="set_b_volume_boost">音量ブースト</string>
+    <string name="set_b_volume_boost_expl">テレビの音量よりも大きくします。高いレベルでは大きな音の場面が歪むことがあります</string>
+    <string name="set_b_boost_off">オフ</string>
+    <string name="set_b_boost_low">低</string>
+    <string name="set_b_boost_medium">中</string>
+    <string name="set_b_boost_high">高</string>
+    <string name="set_b_logo_matches">ロゴをテーマに合わせる</string>
+    <string name="set_b_logo_matches_expl">オフにすると、どのテーマでも紫のロゴのままです</string>
 </resources>

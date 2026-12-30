@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">După Înapoi rulează mai departe, ca televiziunea în direct, cu un buton Oprire</string>
     <string name="set_b_mark_watched">Butoane „Marchează ca vizionat”</string>
     <string name="set_b_mark_watched_expl">Afișează „Marchează ca vizionat” la filme și episoade. Ce urmărești până la sfârșit se marchează și fără</string>
+    <string name="set_b_volume_boost">Amplificare volum</string>
+    <string name="set_b_volume_boost_expl">Mai tare decât volumul televizorului. La niveluri înalte, scenele zgomotoase pot suna distorsionat</string>
+    <string name="set_b_boost_off">Oprită</string>
+    <string name="set_b_boost_low">Mică</string>
+    <string name="set_b_boost_medium">Medie</string>
+    <string name="set_b_boost_high">Mare</string>
+    <string name="set_b_logo_matches">Sigla urmează tema</string>
+    <string name="set_b_logo_matches_expl">Când e oprit, sigla mov rămâne la orice temă</string>
 </resources>

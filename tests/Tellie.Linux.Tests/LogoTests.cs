@@ -40,11 +40,49 @@ public class LogoTests
             Pick(ThemeId.Green);
             Assert.True(Shows("green"));
             Assert.False(Shows("sunburst"));
+            settings.Update(s => s.LogoMatchesTheme = false);
+            Pick(ThemeId.Green);
+            Assert.True(Shows("purple"));
+            Assert.False(Shows("green"));
         }
         finally
         {
             window.Close();
+            settings.Update(s => s.LogoMatchesTheme = true);
             Pick(was);
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_theme_page_shows_the_logo_each_theme_brings()
+    {
+        var services = LinuxServices.Build();
+        var screen = new SettingsScreen(services.GetRequiredService<SettingsViewModel>(), services);
+        var window = new Window { Content = screen, Width = 960, Height = 540 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Button Row(string tag) => screen.GetVisualDescendants().OfType<Button>().First(b => b.Tag as string == tag);
+        void Click(string tag)
+        {
+            Row(tag).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        object? Logo(ThemeId theme) => Row("theme" + theme).GetVisualDescendants().OfType<Image>().Single().Source;
+        try
+        {
+            screen.Show("appearance");
+            Dispatcher.UIThread.RunJobs();
+            Click("themes");
+            Assert.Same(AppLogo.Of("green"), Logo(ThemeId.Green));
+            Assert.Same(AppLogo.Of("sunburst"), Logo(ThemeId.TvFriend));
+
+            Click("Logo Matches Theme");
+            Assert.Same(AppLogo.Of("purple"), Logo(ThemeId.Green));
+        }
+        finally
+        {
+            services.GetRequiredService<SettingsStore>().Update(s => s.LogoMatchesTheme = true);
+            window.Close();
         }
     }
 }

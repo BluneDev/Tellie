@@ -33,4 +33,29 @@ public class ThemeLogoTests
     [InlineData(ThemeId.TvFriend, "sunburst")]
     [InlineData(ThemeId.Teletext, "terminal")]
     public void The_logo_is_called_after_its_theme(ThemeId theme, string name) => Assert.Equal(name, ThemeLogo.For(theme).Name);
+
+    [Theory]
+    [InlineData("1.1.0.0", "1.1")]
+    [InlineData("1.0.30.0", "1.0.30")]
+    public void A_release_number_drops_its_last_zero(string assembly, string shown) =>
+        Assert.Equal(shown, Tellie.App.ViewModels.SettingsViewModel.Shown(Version.Parse(assembly)));
+
+    [Fact]
+    public void The_Purple_themes_logo_is_the_apps_own_purple_to_pink()
+    {
+        var resources = Path.Combine(Repo(), "src", "Tellie.App", "Resources");
+        Assert.Equal(File.ReadAllBytes(Path.Combine(resources, "logo.png")), File.ReadAllBytes(Path.Combine(resources, "logos", "purple.png")));
+        var purple = ThemeLogo.For(ThemeId.Purple);
+        Assert.Equal(("#EC4899", "#8B5CF6"), (purple.Light, purple.Deep)); // the opening animations' own colours
+    }
+
+    [Fact]
+    public void The_logo_can_stay_purple_with_any_theme()
+    {
+        var settings = new AppSettings { Theme = ThemeId.TvFriend };
+        Assert.True(settings.LogoMatchesTheme);
+        Assert.Equal(ThemeId.TvFriend, settings.LogoTheme);
+        settings.LogoMatchesTheme = false;
+        Assert.Equal(ThemeId.Purple, settings.LogoTheme);
+    }
 }

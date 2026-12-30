@@ -43,6 +43,7 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import dev.blune.tellie.data.settings.AudioDecoder
+import dev.blune.tellie.data.settings.VolumeBoost
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -90,7 +91,11 @@ object SkipStep {
 internal fun isLoading(state: Int, live: Boolean, failed: Boolean) =
     state == Player.STATE_BUFFERING || live && failed && state == Player.STATE_IDLE
 
-class PlayerManager(private val context: Context) {
+class PlayerManager(private val context: Context, private val boosterFor: (audioSessionId: Int) -> VolumeBooster = ::LoudnessBooster) {
+    private var volumeBoost = VolumeBoost.OFF
+    private var booster: VolumeBooster? = null
+    private var boostedSession = C.AUDIO_SESSION_ID_UNSET
+
     /** The mode [player] was built with. A change waits until the player is idle (spec §4.4). */
     var audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE
         private set
@@ -146,6 +151,25 @@ class PlayerManager(private val context: Context) {
     }.build()
 
     fun setAudioDecoder(d: AudioDecoder) { wantedDecoder = d; rebuildIfIdle() }
+
+    /** Applies at once, to what is playing too. A box that refuses the effect just plays at its own volume. */
+    fun setVolumeBoost(b: VolumeBoost) { volumeBoost = b; applyBoost(player.audioSessionId) }
+
+    /** Android's effect belongs to one audio session, so a new session (a rebuilt player) needs a new one. */
+    private fun applyBoost(session: Int) {
+        if (volumeBoost == VolumeBoost.OFF || session == C.AUDIO_SESSION_ID_UNSET || session != boostedSession) dropBoost()
+        if (volumeBoost == VolumeBoost.OFF || session == C.AUDIO_SESSION_ID_UNSET) return
+        runCatching {
+            val b = booster ?: boosterFor(session).also { booster = it; boostedSession = session }
+            b.setGain(volumeBoost.millibels)
+        }.onFailure { Log.w(TAG, "volume boost refused: ${it.javaClass.simpleName}"); dropBoost() }
+    }
+
+    private fun dropBoost() {
+        booster?.let { runCatching { it.release() } }
+        booster = null
+        boostedSession = C.AUDIO_SESSION_ID_UNSET
+    }
     fun setBufferSeconds(s: Int) { wantedBufferSeconds = s; rebuildIfIdle() }
 
     private fun rebuildIfIdle() {
@@ -165,6 +189,7 @@ class PlayerManager(private val context: Context) {
         bufferSeconds = wantedBufferSeconds
         view?.let { PlayerView.switchTargetView(player, null, it) }
         old.release()
+        applyBoost(player.audioSessionId)
         Log.i(TAG, "audio decoder $audioDecoder, buffer ${bufferSeconds}s")
     }
 
@@ -264,6 +289,8 @@ class PlayerManager(private val context: Context) {
     val ended: kotlinx.coroutines.flow.SharedFlow<String> = _ended
 
     private val listener = object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) = applyBoost(audioSessionId)
+
             override fun onPlaybackStateChanged(state: Int) {
                 Log.i(TAG, "state ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[state]} ${tail(url)}")
                 if (state == Player.STATE_READY) { retries = 0; played = true; _failedUnseen.value = false }
@@ -862,7 +889,7 @@ class PlayerManager(private val context: Context) {
     var beforeStop: () -> Unit = {}
 
     /** #65: a Multi-Watch tile's player goes with its tile. */
-    fun release() { stop(); scope.cancel(); player.release() }
+    fun release() { stop(); scope.cancel(); dropBoost(); player.release() }
 
     /** #65: the stream [toBackground] saved isn't wanted back (Multi-Watch closed by picking another channel). */
     fun forgetResume() { resume = null }

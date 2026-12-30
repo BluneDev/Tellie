@@ -35,7 +35,7 @@ public sealed class ThemeService
         var lum = (0.299 * accentColour.R + 0.587 * accentColour.G + 0.114 * accentColour.B) / 255;
         var onAccent = new SolidColorBrush(lum > 0.6 ? Colors.Black : Colors.White); onAccent.Freeze(); r["OnAccent"] = onAccent;
         Brush("Live", "#EF4444");
-        var logo = new System.Windows.Media.Imaging.BitmapImage(new Uri($"pack://application:,,,/Resources/logos/{ThemeLogo.For(s.Theme).Name}.png"));
+        var logo = new System.Windows.Media.Imaging.BitmapImage(new Uri($"pack://application:,,,/Resources/logos/{ThemeLogo.For(s.LogoTheme).Name}.png"));
         logo.Freeze();
         r["AppLogo"] = logo;
         ApplyTv(r, s.Theme, spec, bg, panel, panel2, text, accentColour, s.ThemeColour == ThemeColour.Default);

@@ -104,7 +104,7 @@ class ThemeLogo(val picture: Int, val large: Int, val light: Color, val deep: Co
 private fun logo(picture: Int, large: Int, light: Long, deep: Long, ink: Long = 0xFFFFFFFF) = ThemeLogo(picture, large, c(light), c(deep), c(ink))
 
 fun themeLogo(id: ThemeId): ThemeLogo = when (id) {
-    ThemeId.PURPLE -> logo(R.drawable.logo_purple, R.drawable.opening_logo_purple, 0xFFB78CFF, 0xFF6D28D9)
+    ThemeId.PURPLE -> logo(R.drawable.logo_purple, R.drawable.opening_logo_purple, 0xFFEC4899, 0xFF8B5CF6) // the app icon's pink and violet
     ThemeId.BLUE -> logo(R.drawable.logo_blue, R.drawable.opening_logo_blue, 0xFF6FA0FF, 0xFF1D4ED8)
     ThemeId.GREEN -> logo(R.drawable.logo_green, R.drawable.opening_logo_green, 0xFF3DD69A, 0xFF087A52)
     ThemeId.RED -> logo(R.drawable.logo_red, R.drawable.opening_logo_red, 0xFFFF6B6B, 0xFFB91C1C)
@@ -121,7 +121,8 @@ fun themeLogo(id: ThemeId): ThemeLogo = when (id) {
     ThemeId.INDIGO -> logo(R.drawable.logo_indigo, R.drawable.opening_logo_indigo, 0xFF6D6FF5, 0xFF2A2785)
 }
 
-data class Theme(val id: ThemeId, val colors: ThemeColors)
+/** [logo] is the theme whose logo shows: [id]'s own, or Purple's when the logo is not to follow the theme. */
+data class Theme(val id: ThemeId, val colors: ThemeColors, val logo: ThemeId = id)
 
 fun themeOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false, custom: CustomColours? = null) = Theme(id, colorsOf(id, colour, dark, custom))
 

@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">Ce s-a încărcat până acum se elimină.</string>
     <string name="pl_keep_loading">Continuă încărcarea</string>
     <string name="pl_yes_cancel">Da, anulează</string>
+    <string name="pl_media_server_button">Plex, Jellyfin sau Emby</string>
 </resources>

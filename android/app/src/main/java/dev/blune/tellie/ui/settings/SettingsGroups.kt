@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import dev.blune.tellie.data.settings.AudioDecoder
+import dev.blune.tellie.data.settings.VolumeBoost
 import dev.blune.tellie.ui.AppLogo
 import dev.blune.tellie.ui.FocusBox
 
@@ -123,6 +124,9 @@ internal fun PictureRows(vm: SettingsViewModel, s: AppSettings, first: Modifier,
     ChoiceRow(stringResource(R.string.set_b_audio_decoder), stringResource(R.string.set_b_audio_decoder_expl),
         listOf(AudioDecoder.SOFTWARE, AudioDecoder.HARDWARE), s.audioDecoder,
         { if (it == AudioDecoder.HARDWARE) stringResource(R.string.set_b_hardware) else stringResource(R.string.set_b_software) }, default = AppSettings().audioDecoder) { d -> vm.update { it.copy(audioDecoder = d) } }
+    ChoiceRow(stringResource(R.string.set_b_volume_boost), stringResource(R.string.set_b_volume_boost_expl), VolumeBoost.entries.toList(), s.volumeBoost,
+        { stringResource(when (it) { VolumeBoost.OFF -> R.string.set_b_boost_off; VolumeBoost.LOW -> R.string.set_b_boost_low; VolumeBoost.MEDIUM -> R.string.set_b_boost_medium; VolumeBoost.HIGH -> R.string.set_b_boost_high }) },
+        default = AppSettings().volumeBoost) { v -> vm.update { it.copy(volumeBoost = v) } }
     ChoiceRow(stringResource(R.string.set_b_audio_sync), stringResource(R.string.set_b_audio_sync_expl), (-1000..1000 step 50).toList(), s.audioDelayMs,
         { if (it == 0) stringResource(R.string.set_b_audio_sync_off) else stringResource(R.string.set_b_audio_sync_ms, (if (it > 0) "+" else "") + it) },
         default = AppSettings().audioDelayMs) { v -> vm.update { it.copy(audioDelayMs = v) } }

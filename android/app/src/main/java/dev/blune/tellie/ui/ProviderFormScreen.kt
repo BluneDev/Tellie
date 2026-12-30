@@ -169,7 +169,8 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
             return
         }
         firstRun && page == SetupPage.WELCOME -> {
-            WelcomeScreen(phoneForm, onRemote = { page = SetupPage.FORM }, onRestore = { page = SetupPage.RESTORE }, onFollow = { page = SetupPage.FOLLOWER })
+            WelcomeScreen(phoneForm, onRemote = { page = SetupPage.FORM }, onRestore = { page = SetupPage.RESTORE }, onFollow = { page = SetupPage.FOLLOWER },
+                onServers = vm::openMediaServers)
             return
         }
         firstRun && page == SetupPage.RESTORE -> {

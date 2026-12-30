@@ -45,7 +45,8 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
     // Each theme keeps its own colour, mode, rows, header and fade (withTheme).
     SettingsHeading(R.string.set_h_theme, top = false)
-    ThemeGrid(s.theme, first) { t -> vm.update { it.withTheme(t) } }
+    ThemeGrid(s.theme, s.logoMatchesTheme, first) { t -> vm.update { it.withTheme(t) } }
+    SwitchRow(stringResource(R.string.set_b_logo_matches), stringResource(R.string.set_b_logo_matches_expl), s.logoMatchesTheme) { on -> vm.update { it.copy(logoMatchesTheme = on) } }
     ChoiceRow(stringResource(R.string.set_a_theme_colour), stringResource(R.string.set_a_theme_colour_expl, stringResource(s.theme.labelRes)), ThemeColour.entries, s.themeColour, { stringResource(it.labelRes) }) { c -> vm.update { it.copy(themeColour = c) } }
     // One colour code, as on Windows; empty keeps the theme's own.
     if (s.themeColour == ThemeColour.CUSTOM) {
@@ -166,31 +167,48 @@ fun DateTimeRows(vm: SettingsViewModel, first: FocusRequester) {
     }
 }
 
-/** The themes as coloured tiles, three to a row, as on Windows: two accent chips, the name, a tick on the one in use, a white ring on the focused one. */
+/** Each theme as a small picture of itself, three to a row: its background, menu, rows and focus colour, and the logo it brings. */
 @Composable
-private fun ThemeGrid(current: ThemeId, first: FocusRequester, onPick: (ThemeId) -> Unit) {
+private fun ThemeGrid(current: ThemeId, logoMatches: Boolean, first: FocusRequester, onPick: (ThemeId) -> Unit) {
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
         ThemeId.entries.chunked(3).forEachIndexed { r, row ->
             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 row.forEachIndexed { i, t ->
-                    val c = dev.blune.tellie.ui.theme.colorsOf(t)
-                    dev.blune.tellie.ui.FocusBox(onClick = { onPick(t) }, modifier = Modifier.weight(1f).height(84.dp).let { if (r == 0 && i == 0) it.focusRequester(first) else it }) { f ->
-                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().fillMaxHeight().padding(2.dp).clip(shape).background(c.bg[1.coerceAtMost(c.bg.lastIndex)])
-                            .then(if (f) Modifier.androidx_border(c) else Modifier).padding(12.dp)) {
-                            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                                androidx.compose.foundation.layout.Box(Modifier.width(30.dp).height(9.dp).background(c.accent, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
-                                androidx.compose.foundation.layout.Box(Modifier.width(30.dp).height(9.dp).background(c.cell.copy(alpha = 1f), androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
-                            }
-                            androidx.tv.material3.Text((if (t == current) "✓ " else "") + stringResource(t.labelRes), color = c.text, fontSize = 14.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterStart).padding(top = 8.dp))
-                        }
+                    dev.blune.tellie.ui.FocusBox(onClick = { onPick(t) }, modifier = Modifier.weight(1f).height(108.dp).let { if (r == 0 && i == 0) it.focusRequester(first) else it }) { f ->
+                        ThemePicture(t, if (logoMatches) t else ThemeId.PURPLE, chosen = t == current, focused = f)
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun ThemePicture(t: ThemeId, logo: ThemeId, chosen: Boolean, focused: Boolean) {
+    val c = dev.blune.tellie.ui.theme.colorsOf(t)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+    val back = if (c.bg.size > 1) androidx.compose.ui.graphics.Brush.verticalGradient(c.bg) else androidx.compose.ui.graphics.SolidColor(c.bg.first())
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().fillMaxHeight().padding(2.dp).clip(shape).background(back)
+        .then(if (focused) Modifier.androidx_border(c) else Modifier).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp)) {
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.blune.tellie.ui.theme.themeLogo(logo).picture), contentDescription = null,
+                modifier = Modifier.width(22.dp).height(22.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)))
+            PictureBar(c.focus, Modifier.width(34.dp).height(10.dp))
+            PictureBar(c.cell, Modifier.width(24.dp).height(6.dp))
+            PictureBar(c.cell, Modifier.width(24.dp).height(6.dp))
+        }
+        PictureBar(c.focus, Modifier.fillMaxWidth().height(9.dp))
+        PictureBar(c.cell, Modifier.fillMaxWidth().height(9.dp))
+        androidx.tv.material3.Text((if (chosen) "✓ " else "") + stringResource(t.labelRes), color = c.text, fontSize = 14.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun PictureBar(colour: androidx.compose.ui.graphics.Color, modifier: Modifier) =
+    androidx.compose.foundation.layout.Box(modifier.background(colour, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
 
 private fun Modifier.androidx_border(c: dev.blune.tellie.ui.theme.ThemeColors) =
     this.then(Modifier.border(2.5.dp, androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))

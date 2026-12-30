@@ -94,7 +94,7 @@ public partial class MainWindow : Window
         if (_opening != null) { _opening.Silence(); Root.Children.Remove(_opening); }
         var settings = _settings.Current;
         var opening = _opening = new OpeningAnimation(style,
-            settings.OpeningSoundOn && settings.Volume > 0 ? OpeningAnimation.Chime(_engine, settings.OpeningTune) : null, settings.Theme);
+            settings.OpeningSoundOn && settings.Volume > 0 ? OpeningAnimation.Chime(_engine, settings.OpeningTune) : null, settings.LogoTheme);
         _engine.Held = true;
         opening.Finished += () =>
         {

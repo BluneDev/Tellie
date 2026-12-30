@@ -1,8 +1,8 @@
 # Releases every platform under one number: pushes main, then the three tags GitHub builds from.
-#   powershell -ExecutionPolicy Bypass -File tools\tag-release.ps1 -Version 1.0.1 [-DryRun]
+#   powershell -ExecutionPolicy Bypass -File tools\tag-release.ps1 -Version 1.1 [-DryRun]
 # Three tags, not one, because each app's updater looks for its own.
 param(
-    [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d{1,2}\.\d{1,2}$')][string]$Version, # Android's version code allows 99 at most
+    [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d{1,2}(\.\d{1,2})?$')][string]$Version, # Android's version code allows 99 at most
     [ValidatePattern('^([a-z]+\d*)?$')][string]$LinuxSuffix = '',                                # only for a trial Linux build, e.g. "test1"
     [switch]$DryRun
 )

@@ -27,7 +27,7 @@ public sealed record ThemeLogo(string Name, string Light, string Deep, string In
             "frost" => ("#B5E8F5", "#5AA9CE", "#0E2A45"),
             "lime" => ("#B4F06E", "#4E9E1C", "#FFFFFF"),
             "indigo" => ("#6D6FF5", "#2A2785", "#FFFFFF"),
-            _ => ("#B78CFF", "#6D28D9", "#FFFFFF"), // Purple
+            _ => ("#EC4899", "#8B5CF6", "#FFFFFF"), // Purple: the app icon's pink and violet
         };
         return new ThemeLogo(name, light, deep, ink);
     }

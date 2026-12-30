@@ -107,11 +107,12 @@ class PlaylistFlowTest {
 
     @Test fun welcomeStartsOnEnterWithTheRemote() {
         val pressed = mutableListOf<String>()
-        show { WelcomeScreen({}, { pressed += "remote" }, { pressed += "restore" }, { pressed += "follow" }) }
+        show { WelcomeScreen({}, { pressed += "remote" }, { pressed += "restore" }, { pressed += "follow" }, onServers = { pressed += "servers" }) }
         focusedOn("Enter with the remote"); press(Key.DirectionCenter)
+        press(Key.DirectionDown); focusedOn("Plex, Jellyfin or Emby"); press(Key.DirectionCenter) // the form has none of these
         press(Key.DirectionDown); focusedOn("Restore backup"); press(Key.DirectionCenter)
         press(Key.DirectionDown); focusedOn("Sync as follower"); press(Key.DirectionCenter)
-        assertEquals(listOf("remote", "restore", "follow"), pressed)
+        assertEquals(listOf("remote", "servers", "restore", "follow"), pressed)
     }
 
     private val countries = FormState(countries = listOf(CountryCount("GB", 900, false), CountryCount("US", 700, false), CountryCount("DE", 500, false), CountryCount("FR", 100, true), CountryCount(null, 20, false)))

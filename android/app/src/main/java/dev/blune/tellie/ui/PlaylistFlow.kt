@@ -119,7 +119,7 @@ internal fun Heading(title: String, text: String) {
 
 /** First run: the phone's QR code, or on with the remote; or a backup (#37), or another box, instead. */
 @Composable
-fun WelcomeScreen(phoneForm: @Composable (Modifier) -> Unit, onRemote: () -> Unit, onRestore: () -> Unit, onFollow: () -> Unit) {
+fun WelcomeScreen(phoneForm: @Composable (Modifier) -> Unit, onRemote: () -> Unit, onRestore: () -> Unit, onFollow: () -> Unit, onServers: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     Row(Modifier.fillMaxSize().padding(horizontal = 72.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(56.dp)) {
@@ -129,6 +129,7 @@ fun WelcomeScreen(phoneForm: @Composable (Modifier) -> Unit, onRemote: () -> Uni
             Text(stringResource(R.string.pl_welcome_expl), fontSize = 16.sp, color = LocalTheme.current.colors.muted)
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.pl_enter_remote), Modifier.focusRequester(first), onRemote)
+                PillButton(stringResource(R.string.pl_media_server_button), onClick = onServers) // added in Settings, not by the form
                 PillButton(stringResource(R.string.pl_restore_backup), onClick = onRestore)
                 PillButton(stringResource(R.string.pl_sync_follower), onClick = onFollow)
             }

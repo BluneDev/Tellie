@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Efter Tillbaka spelar de vidare, som direktsänd TV, med en stoppknapp</string>
     <string name="set_b_mark_watched">Knappar för ”Markera som sedd”</string>
     <string name="set_b_mark_watched_expl">Visa ”Markera som sedd” på filmer och avsnitt. Det du ser klart markeras ändå</string>
+    <string name="set_b_volume_boost">Volymförstärkning</string>
+    <string name="set_b_volume_boost_expl">Högre än tv:ns egen volym. På högre nivåer kan högljudda scener låta skarpa</string>
+    <string name="set_b_boost_off">Av</string>
+    <string name="set_b_boost_low">Låg</string>
+    <string name="set_b_boost_medium">Medel</string>
+    <string name="set_b_boost_high">Hög</string>
+    <string name="set_b_logo_matches">Logotypen följer temat</string>
+    <string name="set_b_logo_matches_expl">Av: den lila logotypen behålls med alla teman</string>
 </resources>

@@ -916,22 +916,35 @@ public partial class SettingsView : UserControl, ITvPage
         return row;
     }
 
+    /// <summary>A theme's tile: its background, menu, rows and focus colour, and the logo that comes with it.</summary>
+    private static Border ThemePicture(ThemeCard theme, bool chosen, bool logoMatches)
+    {
+        static SolidColorBrush Hex(string value) => new((Color)ColorConverter.ConvertFromString(value));
+        var p = ScreenPalettes.For(theme.Id);
+        var back = Hex(p?.Middle ?? theme.Bg);
+        var cell = Hex(p?.Cell ?? theme.Panel);
+        var focus = Hex(p?.Focus ?? theme.Accent);
+        var text = Hex(p?.Text ?? theme.Text);
+        static Border Bar(double width, double height, Brush fill, double right = 0) =>
+            new() { Width = width, Height = height, CornerRadius = new CornerRadius(height / 2), Background = fill, Margin = new Thickness(0, 0, right, 0), VerticalAlignment = VerticalAlignment.Center };
+        var logo = new Image { Width = 22, Height = 22, Margin = new Thickness(0, 0, 8, 0), Source = new System.Windows.Media.Imaging.BitmapImage(new Uri($"pack://application:,,,/Resources/logos/{ThemeLogo.For(logoMatches ? theme.Id : ThemeId.Purple).Name}.png")) };
+        var menu = Tv.Row(logo, Bar(34, 10, focus, 5), Bar(24, 6, cell, 5), Bar(24, 6, cell));
+        var rows = Tv.Column(Bar(156, 9, focus).With(margin: new Thickness(0, 7, 0, 0)), Bar(156, 9, cell).With(margin: new Thickness(0, 4, 0, 0)));
+        var name = Tv.Text((chosen ? "✓ " : "") + theme.Name, 12, FontWeights.SemiBold).With(margin: new Thickness(0, 7, 0, 0));
+        name.Foreground = text;
+        return new Border { Width = 176, CornerRadius = new CornerRadius(8), Background = back, Padding = new Thickness(10), Child = Tv.Column(menu, rows, name) };
+    }
+
     private void BuildThemes()
     {
         var vm = _vm!;
         Title("Theme");
+        Toggle("Logo Matches Theme", "When off, the purple logo stays with every theme", vm.LogoMatchesTheme, v => vm.LogoMatchesTheme = v);
         // Room around the cards: the one with focus grows a little and would be cut off at the edge of the page.
         var grid = new WrapPanel { Margin = new Thickness(12, 8, 8, 8) };
         foreach (var theme in vm.Themes)
         {
-            static SolidColorBrush Hex(string value) => new((Color)ColorConverter.ConvertFromString(value));
-            var swatches = Tv.Row(
-                new Border { Width = 26, Height = 9, CornerRadius = new CornerRadius(4.5), Background = Hex(theme.Accent), Margin = new Thickness(0, 0, 4, 0) },
-                new Border { Width = 26, Height = 9, CornerRadius = new CornerRadius(4.5), Background = Hex(theme.Panel) });
-            var name = Tv.Text((vm.SelectedTheme == theme ? "✓ " : "") + theme.Name, 12, FontWeights.SemiBold).With(margin: new Thickness(0, 6, 0, 0));
-            name.Foreground = Hex(theme.Text);
-            var card = new Border { Width = 160, Height = 74, CornerRadius = new CornerRadius(8), Background = Hex(theme.Bg), Padding = new Thickness(10), Child = Tv.Column(swatches, name) };
-            var button = Tv.Button("TvFrame", card, () => { vm.SelectedTheme = theme; Queue(); });
+            var button = Tv.Button("TvFrame", ThemePicture(theme, vm.SelectedTheme == theme, vm.LogoMatchesTheme), () => { vm.SelectedTheme = theme; Queue(); });
             button.Tag = "theme" + theme.Id;
             button.Margin = new Thickness(0, 0, 8, 8);
             grid.Children.Add(button);

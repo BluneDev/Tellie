@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Geri dönünce canlı TV gibi oynamaya devam eder, Durdur düğmesiyle</string>
     <string name="set_b_mark_watched">“İzlendi olarak işaretle” düğmeleri</string>
     <string name="set_b_mark_watched_expl">Filmlerde ve bölümlerde “İzlendi olarak işaretle” gösterilsin. Sonuna kadar izledikleriniz zaten işaretlenir</string>
+    <string name="set_b_volume_boost">Ses Güçlendirme</string>
+    <string name="set_b_volume_boost_expl">Televizyonun ses düzeyinden daha yüksek. Yüksek düzeylerde gürültülü sahneler bozuk duyulabilir</string>
+    <string name="set_b_boost_off">Kapalı</string>
+    <string name="set_b_boost_low">Düşük</string>
+    <string name="set_b_boost_medium">Orta</string>
+    <string name="set_b_boost_high">Yüksek</string>
+    <string name="set_b_logo_matches">Logo temaya uysun</string>
+    <string name="set_b_logo_matches_expl">Kapalıyken her temada mor logo kalır</string>
 </resources>

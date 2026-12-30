@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Retour les laisse jouer, comme la TV en direct, avec un bouton Arrêter</string>
     <string name="set_b_mark_watched">Boutons « Marquer comme vu »</string>
     <string name="set_b_mark_watched_expl">Affiche « Marquer comme vu » sur les films et les épisodes. Ce que vous regardez jusqu’au bout est marqué sans cela</string>
+    <string name="set_b_volume_boost">Amplification du volume</string>
+    <string name="set_b_volume_boost_expl">Plus fort que le volume du téléviseur. Aux niveaux élevés, les scènes fortes peuvent saturer</string>
+    <string name="set_b_boost_off">Désactivée</string>
+    <string name="set_b_boost_low">Faible</string>
+    <string name="set_b_boost_medium">Moyenne</string>
+    <string name="set_b_boost_high">Forte</string>
+    <string name="set_b_logo_matches">Logo assorti au thème</string>
+    <string name="set_b_logo_matches_expl">Désactivé, le logo violet reste avec tous les thèmes</string>
 </resources>

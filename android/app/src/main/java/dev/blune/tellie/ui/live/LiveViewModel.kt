@@ -580,6 +580,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun tilePlayer(): dev.blune.tellie.player.PlayerManager = dev.blune.tellie.player.PlayerManager(getApplication()).also {
         it.resolveLink = c.stalkerLinks::resolve
         it.setAudioDecoder(settings.value.audioDecoder)
+        it.setVolumeBoost(settings.value.volumeBoost)
     }
 
     /** Plays [ch] in a tile as [preview] would (parental PIN, merged channels' best source); false = locked. */

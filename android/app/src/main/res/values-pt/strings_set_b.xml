@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Ao voltar, continuam a tocar, como a TV em direto, com um botão Parar</string>
     <string name="set_b_mark_watched">Botões «Marcar como visto»</string>
     <string name="set_b_mark_watched_expl">Mostra «Marcar como visto» em filmes e episódios. O que vir até ao fim fica marcado mesmo sem isto</string>
+    <string name="set_b_volume_boost">Reforço de volume</string>
+    <string name="set_b_volume_boost_expl">Mais alto que o volume do televisor. Nos níveis altos, as cenas ruidosas podem distorcer</string>
+    <string name="set_b_boost_off">Desligado</string>
+    <string name="set_b_boost_low">Baixo</string>
+    <string name="set_b_boost_medium">Médio</string>
+    <string name="set_b_boost_high">Alto</string>
+    <string name="set_b_logo_matches">Logótipo acompanha o tema</string>
+    <string name="set_b_logo_matches_expl">Desligado, o logótipo roxo mantém-se em qualquer tema</string>
 </resources>

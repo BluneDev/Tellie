@@ -21,7 +21,7 @@ public static class ThemeApplier
         var t = ThemeResolver.Resolve(s);
         var p = ScreenPalettes.For(s.Theme);
         void Solid(string key, Color c) => app.Resources[key] = new SolidColorBrush(c);
-        app.Resources["AppLogo"] = AppLogo.Of(ThemeLogo.For(s.Theme).Name);
+        app.Resources["AppLogo"] = AppLogo.Of(ThemeLogo.For(s.LogoTheme).Name);
         var back = Hex(t.Bg, Colors.Black);
         var fg = p != null ? Hex(p.Text, Colors.White) : Hex(t.Text, Colors.White);
         var accent = p != null && s.ThemeColour == ThemeColour.Default ? Hex(p.Accent, Colors.CornflowerBlue) : Hex(t.Accent, Colors.CornflowerBlue);

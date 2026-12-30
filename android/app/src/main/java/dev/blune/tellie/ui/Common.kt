@@ -134,7 +134,7 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The Tellie tile, as at the left of Windows' menu.
-        androidx.compose.foundation.Image(painterResource(dev.blune.tellie.ui.theme.themeLogo(LocalTheme.current.id).picture), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(26.dp).clip(RoundedCornerShape(7.dp)))
+        androidx.compose.foundation.Image(painterResource(dev.blune.tellie.ui.theme.themeLogo(LocalTheme.current.logo).picture), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(26.dp).clip(RoundedCornerShape(7.dp)))
         // Teletext: square blocks in the theme's yellow, as a teletext page would draw them.
         val tt = false
         val tc = LocalTheme.current.colors
@@ -326,7 +326,7 @@ fun OpenOnTap(interaction: androidx.compose.foundation.interaction.InteractionSo
 /** The app's logo, in the theme's colour. */
 @Composable
 fun AppLogo(modifier: Modifier = Modifier) =
-    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.blune.tellie.ui.theme.themeLogo(LocalTheme.current.id).picture), contentDescription = null, modifier = modifier)
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(dev.blune.tellie.ui.theme.themeLogo(LocalTheme.current.logo).picture), contentDescription = null, modifier = modifier)
 
 /** The small bottom information bar ("Press ↩ to exit application", "5 channels hidden"); the caller places and times it. */
 @Composable

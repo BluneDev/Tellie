@@ -83,7 +83,7 @@ enum class SettingsGroup(val title: String, @StringRes val labelRes: Int, @andro
 /** A square panel for each group, then that group's rows. Back returns to the panels; Back there pops the screen. */
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlaylist: (Long) -> Unit, onDeletePlaylist: (Long) -> Unit, onUsePlaylist: (Long) -> Unit,
-                   initialGroup: SettingsGroup? = null, onShown: (SettingsGroup?) -> Unit = {}) {
+                   initialGroup: SettingsGroup? = null, onShown: (SettingsGroup?) -> Unit = {}, initialServers: Boolean = false) {
     val s by vm.settings.collectAsState()
     // Back from Edit playlist (Settings left composition meanwhile): reopen that playlist's page.
     val editedPlaylist = remember { vm.playlistToReopen.also { vm.playlistToReopen = null } }
@@ -94,7 +94,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     val tileFocus = remember { SettingsGroup.entries.associateWith { FocusRequester() } }
     val backPresses = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     // Playlists & servers › Media servers: a page of its own; a server's pages open over it.
-    var mediaOpen by remember { mutableStateOf(editedServer != null) }
+    var mediaOpen by remember { mutableStateOf(editedServer != null || initialServers) }
     // Playlists & servers › Playlists: nested too (user, 15 Dec: several playlists above Media servers looked clunky). A playlist's page opens over it.
     var playlistsOpen by remember { mutableStateOf(editedPlaylist != null && editedServer == null) }
     var reopenPlaylists by remember { mutableStateOf(false) }

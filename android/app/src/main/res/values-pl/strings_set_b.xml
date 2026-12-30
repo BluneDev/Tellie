@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Po cofnięciu grają dalej, jak telewizja na żywo, z przyciskiem Stop</string>
     <string name="set_b_mark_watched">Przyciski „Oznacz jako obejrzane”</string>
     <string name="set_b_mark_watched_expl">Pokazuj „Oznacz jako obejrzane” przy filmach i odcinkach. To, co obejrzysz do końca, oznaczy się i bez tego</string>
+    <string name="set_b_volume_boost">Wzmocnienie głośności</string>
+    <string name="set_b_volume_boost_expl">Głośniej niż pozwala telewizor. Przy wyższych poziomach głośne sceny mogą brzmieć ostro</string>
+    <string name="set_b_boost_off">Wyłączone</string>
+    <string name="set_b_boost_low">Niskie</string>
+    <string name="set_b_boost_medium">Średnie</string>
+    <string name="set_b_boost_high">Wysokie</string>
+    <string name="set_b_logo_matches">Logo w kolorze motywu</string>
+    <string name="set_b_logo_matches_expl">Po wyłączeniu przy każdym motywie zostaje fioletowe logo</string>
 </resources>

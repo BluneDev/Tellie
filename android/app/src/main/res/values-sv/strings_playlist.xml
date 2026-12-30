@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">Det som har lästs in hittills tas bort.</string>
     <string name="pl_keep_loading">Fortsätt läsa in</string>
     <string name="pl_yes_cancel">Ja, avbryt</string>
+    <string name="pl_media_server_button">Plex, Jellyfin eller Emby</string>
 </resources>

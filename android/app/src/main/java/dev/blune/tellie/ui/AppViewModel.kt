@@ -42,7 +42,7 @@ sealed interface Screen {
     data object Home : Screen
     /** Add a playlist, or edit [editId]. */
     data class Setup(val editId: Long? = null) : Screen
-    data class Settings(val group: dev.blune.tellie.ui.settings.SettingsGroup? = null) : Screen {
+    data class Settings(val group: dev.blune.tellie.ui.settings.SettingsGroup? = null, val servers: Boolean = false) : Screen {
         /** The group showing (null: the panels), kept here so a rebuild of the screen (a theme change) comes back to it. */
         var open: dev.blune.tellie.ui.settings.SettingsGroup? = group
     }
@@ -197,6 +197,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Gamestation: an XMB Settings item opens Settings on that group. */
     fun openSettings(group: dev.blune.tellie.ui.settings.SettingsGroup) = push(Screen.Settings(group))
+
+    /** The first screen's Plex, Jellyfin or Emby: straight to Media servers. */
+    fun openMediaServers() = push(Screen.Settings(dev.blune.tellie.ui.settings.SettingsGroup.PLAYLISTS, servers = true))
 
     fun playFullScreen(title: String, live: Boolean, kept: Kind? = null) = push(Screen.Player(title, live, kept = kept))
 

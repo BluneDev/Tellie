@@ -150,7 +150,7 @@ private fun OpeningPicture(style: OpeningStyle?, logo: ImageBitmap?, theme: Them
 /** Settings: the picked animation played once over the screen, so it can be seen without closing the app. Back ends it early. */
 @Composable
 fun OpeningPreview(style: OpeningStyle, sound: OpeningSound?, onDone: () -> Unit) {
-    val theme = LocalTheme.current.id
+    val theme = LocalTheme.current.logo
     val logo = rememberOpeningLogo(theme)
     val ms = remember(style) { Animatable(0f) }
     val context = LocalContext.current

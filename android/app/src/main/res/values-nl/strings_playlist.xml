@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">Wat tot nu toe is geladen, wordt verwijderd.</string>
     <string name="pl_keep_loading">Doorgaan met laden</string>
     <string name="pl_yes_cancel">Ja, annuleren</string>
+    <string name="pl_media_server_button">Plex, Jellyfin of Emby</string>
 </resources>

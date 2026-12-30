@@ -54,6 +54,9 @@ data class CustomColours(val accent: Long?, val background: Long?, val text: Lon
 
 enum class AudioDecoder { HARDWARE, SOFTWARE }
 
+/** Picture & Sound › Volume Boost: how much louder than the TV's own volume, in Android's millibels (100 = 1 dB). */
+enum class VolumeBoost(val millibels: Int) { OFF(0), LOW(500), MEDIUM(1000), HIGH(1500) }
+
 /** Where a channel logo can come from; the setting is an order of these (first available wins). */
 enum class LogoKind(val label: String, @StringRes val labelRes: Int) {
     PLAYLIST("Playlist", R.string.set_a_logo_playlist), OPEN_SOURCE("Open-source logos", R.string.set_a_logo_open_source), PACK("My logo pack", R.string.set_a_logo_pack),
@@ -481,11 +484,17 @@ data class AppSettings(
     /** Whether a sound is heard with the opening animation, and which. */
     val openingSoundOn: Boolean = false,
     val openingTune: OpeningSound = OpeningSound.SWELL,
+    val volumeBoost: VolumeBoost = VolumeBoost.OFF,
+    /** Off: the purple logo with every theme, in the menus and the opening animation. */
+    val logoMatchesTheme: Boolean = true,
 ) {
     /** The per-theme appearance: colour, mode, guide rows, header size, preview fade. */
     fun look() = listOf(themeColour.name, themeDark, guideRows, headerSize.name, previewFade).joinToString(";")
 
     /** Switch theme (one layout; only the colours change). */
+    /** The theme whose logo is shown. */
+    val logoTheme: ThemeId get() = if (logoMatchesTheme) theme else ThemeId.PURPLE
+
     fun withTheme(t: ThemeId): AppSettings = if (t == theme) this else copy(theme = t)
 
     /** Header size change: Channels in guide follows, so the guide keeps about the same row height. */

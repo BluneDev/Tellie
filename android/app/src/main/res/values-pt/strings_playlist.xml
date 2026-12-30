@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">O que já foi carregado é removido.</string>
     <string name="pl_keep_loading">Continuar a carregar</string>
     <string name="pl_yes_cancel">Sim, cancelar</string>
+    <string name="pl_media_server_button">Plex, Jellyfin ou Emby</string>
 </resources>

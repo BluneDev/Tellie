@@ -39,6 +39,8 @@ public sealed class SystemTests : IDisposable
 
     [Theory]
     [InlineData("0.2.0", "0.1.9", 1)]
+    [InlineData("1.1", "1.0.30", 1)]
+    [InlineData("1.2", "1.1", 1)]
     [InlineData("0.1.0", "0.1.0-test4", 1)]
     [InlineData("0.1.0-test10", "0.1.0-test2", 1)]
     [InlineData("0.1.0", "0.1.0", 0)]

@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Na Terug spelen ze door, zoals live-tv, met een stopknop</string>
     <string name="set_b_mark_watched">Knoppen ‘Markeren als gezien’</string>
     <string name="set_b_mark_watched_expl">Toon ‘Markeren als gezien’ bij films en afleveringen. Wat je uitkijkt, wordt ook zonder gemarkeerd</string>
+    <string name="set_b_volume_boost">Volumeversterking</string>
+    <string name="set_b_volume_boost_expl">Harder dan het volume van je tv. Op hogere standen kunnen luide scènes schel klinken</string>
+    <string name="set_b_boost_off">Uit</string>
+    <string name="set_b_boost_low">Laag</string>
+    <string name="set_b_boost_medium">Gemiddeld</string>
+    <string name="set_b_boost_high">Hoog</string>
+    <string name="set_b_logo_matches">Logo past bij thema</string>
+    <string name="set_b_logo_matches_expl">Uit: bij elk thema blijft het paarse logo</string>
 </resources>

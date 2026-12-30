@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pl_welcome">Tellie へようこそ</string>
-    <string name="pl_welcome_expl">視聴を始めるにはソースを追加してください：Xtream ログイン、M3U アドレス、Stalker ポータル、または Jellyfin / Emby サーバー。スマートフォンでコードを読み取るか、リモコンで入力してください。</string>
+    <string name="pl_welcome_expl">視聴を始めるにはソースを追加してください：Xtream ログイン、M3U アドレス、Stalker ポータル、または Plex, Jellyfin / Emby サーバー。スマートフォンでコードを読み取るか、リモコンで入力してください。</string>
     <string name="pl_enter_remote">リモコンで入力</string>
     <string name="pl_loading_title">プレイリストを読み込んでいます</string>
     <string name="pl_updating_title">%1$s を更新中</string>
@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">ここまでに読み込んだ内容は削除されます。</string>
     <string name="pl_keep_loading">読み込みを続ける</string>
     <string name="pl_yes_cancel">中止する</string>
+    <string name="pl_media_server_button">Plex、Jellyfin、Emby</string>
 </resources>

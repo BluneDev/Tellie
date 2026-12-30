@@ -20,6 +20,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val autoplay = booleanPreferencesKey("autoplay_on_scroll")
     private val okFullScreen = booleanPreferencesKey("ok_full_screen")
     private val decoder = stringPreferencesKey("audio_decoder")
+    private val boost = stringPreferencesKey("volume_boost")
+    private val logoMatches = booleanPreferencesKey("logo_matches_theme")
     private val audioDelay = intPreferencesKey("audio_delay_ms")
     private val channelAudioDelays = stringPreferencesKey("channel_audio_delays")
     private val bufferSeconds = intPreferencesKey("buffer_seconds")
@@ -218,6 +220,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             interfaceSizePercent = this[interfaceSize] ?: d.interfaceSizePercent,
             autoplayOnScroll = this[autoplay] ?: d.autoplayOnScroll, okFullScreen = this[okFullScreen] ?: d.okFullScreen,
             audioDecoder = this[decoder]?.let { n -> AudioDecoder.entries.find { it.name == n } } ?: d.audioDecoder,
+            volumeBoost = this[boost]?.let { n -> VolumeBoost.entries.find { it.name == n } } ?: d.volumeBoost,
+            logoMatchesTheme = this[logoMatches] ?: d.logoMatchesTheme,
             audioDelayMs = this[audioDelay] ?: d.audioDelayMs,
             channelAudioDelays = this[channelAudioDelays] ?: d.channelAudioDelays,
             bufferSeconds = this[bufferSeconds] ?: d.bufferSeconds,
@@ -366,6 +370,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[autoplay] = s.autoplayOnScroll
         this[okFullScreen] = s.okFullScreen
         this[decoder] = s.audioDecoder.name
+        this[boost] = s.volumeBoost.name
+        this[logoMatches] = s.logoMatchesTheme
         this[audioDelay] = s.audioDelayMs
         this[channelAudioDelays] = s.channelAudioDelays
         this[bufferSeconds] = s.bufferSeconds

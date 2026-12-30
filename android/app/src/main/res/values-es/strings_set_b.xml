@@ -493,4 +493,12 @@
     <string name="set_b_keep_playing_expl">Al volver atrás siguen sonando, como la TV en directo, con un botón Detener</string>
     <string name="set_b_mark_watched">Botones «Marcar como visto»</string>
     <string name="set_b_mark_watched_expl">Muestra «Marcar como visto» en películas y episodios. Lo que ves hasta el final se marca igualmente</string>
+    <string name="set_b_volume_boost">Amplificar volumen</string>
+    <string name="set_b_volume_boost_expl">Más alto que el volumen del televisor. Los niveles altos pueden distorsionar las escenas fuertes</string>
+    <string name="set_b_boost_off">No</string>
+    <string name="set_b_boost_low">Bajo</string>
+    <string name="set_b_boost_medium">Medio</string>
+    <string name="set_b_boost_high">Alto</string>
+    <string name="set_b_logo_matches">El logo sigue al tema</string>
+    <string name="set_b_logo_matches_expl">Si se desactiva, el logo morado se mantiene con cualquier tema</string>
 </resources>

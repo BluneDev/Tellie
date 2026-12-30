@@ -29,6 +29,11 @@ public sealed class AppSettings
     // Look
     public ThemeId Theme { get; set; } = ThemeId.Purple;
     public ThemeColour ThemeColour { get; set; } = ThemeColour.Default;
+    /// <summary>Off: the purple logo with every theme, in the menus and the opening animation.</summary>
+    public bool LogoMatchesTheme { get; set; } = true;
+    /// <summary>The theme whose logo is shown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ThemeId LogoTheme => LogoMatchesTheme ? Theme : ThemeId.Purple;
     public bool ThemeDark { get; set; }
     /// <summary>accent,background,text,accentText as RRGGBB, any may be empty.</summary>
     public string CustomColours { get; set; } = "";

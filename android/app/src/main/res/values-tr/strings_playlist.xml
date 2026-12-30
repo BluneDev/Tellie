@@ -66,4 +66,5 @@
     <string name="pl_cancel_expl">Şimdiye kadar yüklenenler kaldırılır.</string>
     <string name="pl_keep_loading">Yüklemeye devam et</string>
     <string name="pl_yes_cancel">Evet, iptal et</string>
+    <string name="pl_media_server_button">Plex, Jellyfin veya Emby</string>
 </resources>

@@ -1,6 +1,8 @@
 # Builds a release: a Setup.exe, a portable zip and the update files, in artifacts\release. Uploads nothing.
 #   powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 0.1.0
-param([Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version)
+param([Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+(\.\d+)?$')][string]$Version)
+# Releases are numbered 1.1, 1.2; Windows packaging wants three parts, so 1.1 is packed as 1.1.0.
+$full = if (($Version -split '\.').Count -eq 2) { "$Version.0" } else { $Version }
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot
@@ -22,11 +24,11 @@ try {
     if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
     # A release is for 64-bit Intel and AMD PCs: leave out the other two copies of LibVLC, about 190 MB. Passed here
     # because the package belongs to Tellie.Playback, which a setting in the app project would not reach.
-    Invoke-Step 'Publish' { dotnet publish src\Tellie.App -c Release -r win-x64 --self-contained -p:Version=$Version -p:VlcWindowsX86Enabled=false -p:VlcWindowsArm64Enabled=false -o $publish }
+    Invoke-Step 'Publish' { dotnet publish src\Tellie.App -c Release -r win-x64 --self-contained -p:Version=$full -p:VlcWindowsX86Enabled=false -p:VlcWindowsArm64Enabled=false -o $publish }
     # The package is TellieApp, not Tellie: it installs to %LOCALAPPDATA%\<package name>, and %LOCALAPPDATA%\Tellie
     # holds people's playlists and settings, which uninstalling would then delete.
     Invoke-Step 'Package' {
-        dotnet vpk pack --packId TellieApp --packVersion $Version --packDir $publish --mainExe Tellie.exe `
+        dotnet vpk pack --packId TellieApp --packVersion $full --packDir $publish --mainExe Tellie.exe `
             --packTitle Tellie --packAuthors 'Tellie contributors' --icon src\Tellie.App\Resources\tellie.ico --outputDir $release
     }
     Get-ChildItem $release | ForEach-Object { '{0,8:N1} MB  {1}' -f ($_.Length / 1MB), $_.Name }
