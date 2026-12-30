@@ -225,7 +225,8 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
             AppLogo(Modifier.size(64.dp))
         }
         if (home) SettingsTiles(tileFocus, onFocused = { group = it }, onOpen = { open(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
-        else Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        // A narrow pane in the middle: across the whole screen, a name and its value were too far apart to read together.
+        else Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().weight(1f).align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             val pane = Modifier.weight(1f).glass().padding(if (LocalGlassBackdrop.current != null) 16.dp else 0.dp).onFocusChanged { if (it.hasFocus) parked = false }
                     // Enter on the first row; Down past the end stays put. Up from the first row reaches the title.
                     .focusProperties {

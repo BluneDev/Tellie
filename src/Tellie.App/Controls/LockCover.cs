@@ -20,9 +20,10 @@ public sealed class LockCover : Grid
 
         var logo = new Image
         {
-            Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Resources/logo.png")),
+
             Height = 40, Width = 40, Margin = new Thickness(0, 0, 0, 8),
         };
+        logo.SetResourceReference(Image.SourceProperty, "AppLogo");
         var title = Tv.Text("Tellie is locked", 18, FontWeights.SemiBold);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         var dots = Tv.Text("", 20);

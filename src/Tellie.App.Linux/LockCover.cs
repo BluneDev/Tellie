@@ -23,7 +23,7 @@ public sealed class LockCover : Panel
         _vm = vm;
         this[!BackgroundProperty] = this.GetResourceObservable("TvBg").ToBinding();
 
-        var logo = new Image { Source = new Bitmap(AssetLoader.Open(new Uri("avares://Tellie/Assets/logo.png"))), Height = 40, Width = 40, Margin = new Thickness(0, 0, 0, 8) };
+        var logo = AppLogo.Follow(new Image { Height = 40, Width = 40, Margin = new Thickness(0, 0, 0, 8) });
         var title = Tv.Text("Tellie is locked", 18, FontWeight.SemiBold);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         var dots = Tv.Text("", 20);

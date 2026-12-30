@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
         }
         // Cold start only: not on coming back, a language change or the crash screen.
         val stored = (application as IptvApp).container.settings.settings
-        opening = dev.blune.tellie.ui.Opening(play = savedInstanceState == null && !opened, style = { stored.first().openingStyle }, sound = { stored.first().let { if (it.openingSoundOn) it.openingTune else null } })
+        opening = dev.blune.tellie.ui.Opening(play = savedInstanceState == null && !opened, style = { stored.first().openingStyle }, sound = { stored.first().let { if (it.openingSoundOn) it.openingTune else null } }, theme = { stored.first().theme })
         opened = true
         // Where to start is known a moment later (settings and playlists are read from storage).
         if (opening.playing) {

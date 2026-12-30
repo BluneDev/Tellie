@@ -88,6 +88,7 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     val dt = ChannelPage.DATE_TIME
     SettingRow(stringResource(dt.titleRes), stringResource(dt.explanationRes), "›", Modifier.focusRequester(openers.getValue(dt))) { onOpen(dt) }
     SwitchRow(stringResource(R.string.set_b_show_ping), stringResource(R.string.set_b_show_ping_expl), s.showPing) { on -> vm.update { it.copy(showPing = on) } }
+    HomePageRows(s, vm)
     var confirmReset by remember { mutableStateOf(false) }
     val resetNotice = stringResource(R.string.set_b_appearance_reset)
     SettingsHeading(R.string.set_h_reset)
@@ -218,9 +219,20 @@ fun AppearanceRows(vm: SettingsViewModel, first: FocusRequester, openers: Map<Ch
     AppearanceVodRows(vm, vod)
 }
 
-/** The Home page, which tabs the top menu has, and their names. */
+/** Which tabs the top menu has. */
 @Composable
 private fun TopMenuRows(s: AppSettings, vm: SettingsViewModel) {
+    for (tab in listOf(dev.blune.tellie.ui.Tab.MOVIES, dev.blune.tellie.ui.Tab.SERIES, dev.blune.tellie.ui.Tab.SPORTS, dev.blune.tellie.ui.Tab.RECORDINGS, dev.blune.tellie.ui.Tab.SEARCH)) {
+        val label = stringResource(tab.labelRes)
+        SwitchRow(stringResource(R.string.v13_menu_show, label), stringResource(R.string.v13_menu_show_expl), dev.blune.tellie.ui.tabSwitchOn(s, tab)) { on ->
+            vm.update { dev.blune.tellie.ui.withTabShown(it, tab, on) }
+        }
+    }
+}
+
+/** The Home page: on or off, and where each of its rows comes. */
+@Composable
+private fun HomePageRows(s: AppSettings, vm: SettingsViewModel) {
     SwitchRow(stringResource(R.string.v13_home_page), stringResource(R.string.v13_home_page_expl), s.homePage) { on -> vm.update { it.copy(homePage = on) } }
     // The Home page's rows: each one's place from the top, or off.
     val order = dev.blune.tellie.data.settings.homeRowOrder(s.homeRows)
@@ -234,12 +246,6 @@ private fun TopMenuRows(s: AppSettings, vm: SettingsViewModel) {
                 if (place == 0) it.copy(hiddenHomeRows = it.hiddenHomeRows + key)
                 else it.copy(hiddenHomeRows = it.hiddenHomeRows - key, homeRows = dev.blune.tellie.data.settings.moveHomeRow(it.homeRows, key, place))
             }
-        }
-    }
-    for (tab in listOf(dev.blune.tellie.ui.Tab.MOVIES, dev.blune.tellie.ui.Tab.SERIES, dev.blune.tellie.ui.Tab.SPORTS, dev.blune.tellie.ui.Tab.RECORDINGS, dev.blune.tellie.ui.Tab.SEARCH)) {
-        val label = stringResource(tab.labelRes)
-        SwitchRow(stringResource(R.string.v13_menu_show, label), stringResource(R.string.v13_menu_show_expl), dev.blune.tellie.ui.tabSwitchOn(s, tab)) { on ->
-            vm.update { dev.blune.tellie.ui.withTabShown(it, tab, on) }
         }
     }
 }

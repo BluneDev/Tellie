@@ -116,7 +116,7 @@ public sealed class LiveScreen : Panel, ITvPage
         _empty.Brush(TextBlock.ForegroundProperty, "TvMuted");
         Children.Add(_empty);
 
-        _welcome.Children.Add(new Image { Source = new Bitmap(AssetLoader.Open(new Uri("avares://Tellie/Assets/logo.png"))), Height = 90, Margin = new Thickness(0, 0, 0, 14) });
+        _welcome.Children.Add(AppLogo.Follow(new Image { Height = 90, Margin = new Thickness(0, 0, 0, 14) }));
         _welcome.Children.Add(Tv.Text("Add a source", 22, FontWeight.SemiBold).With(h: HorizontalAlignment.Center));
         var about = Tv.Muted("An Xtream login, M3U address, Stalker portal, or a Jellyfin or Emby server. Tellie supplies no channels of its own.", 13);
         about.Margin = new Thickness(0, 8, 0, 16); about.TextWrapping = TextWrapping.Wrap; about.TextAlignment = TextAlignment.Center;
@@ -483,7 +483,7 @@ public sealed class LiveScreen : Panel, ITvPage
         panel.Brush(Border.BackgroundProperty, "TvPanel");
         var dock = new DockPanel();
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var logo = new Image { Source = new Bitmap(AssetLoader.Open(new Uri("avares://Tellie/Assets/logo.png"))), Width = 60, Height = 34 };
+        var logo = AppLogo.Follow(new Image { Width = 60, Height = 34 });
         DockPanel.SetDock(logo, Dock.Right);
         head.Children.Add(logo);
         head.Children.Add(Tv.Muted("CATEGORIES", 12, FontWeight.SemiBold).With(v: VerticalAlignment.Center));

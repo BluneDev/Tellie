@@ -387,10 +387,6 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Favourites For Each Playlist", "With several playlists, also list the favourites of each one on its own", vm.FavouritesPerPlaylist, v => vm.FavouritesPerPlaylist = v);
                 Heading("Channels");
                 Go("Hidden Channels", "Bring back channels you have hidden", () => { _ = vm.RefreshHiddenCommand.ExecuteAsync(null); Open("hidden"); }, "hidden");
-                Numbers("Guide Rows", "Channels on screen in the TV guide. For many rows, also lower Interface Size", new[] { 5, 7, 9, 11, 13, 15, 18, 20 }, r => $"{r}", vm.GuideRows, v => vm.GuideRows = v);
-                Toggle("Channel Numbers","Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
-                Toggle("Number from 1 in Each Category", "Counts channels by their place in the category, not the playlist's numbers. The number keys follow it", vm.NumberPerCategory, v => vm.NumberPerCategory = v);
-                Choice("Channel Name Width", "How much of the guide the channel names get", new[] { ("Small", ChannelNameWidth.Small), ("Medium", ChannelNameWidth.Medium), ("Large", ChannelNameWidth.Large), ("X-Large", ChannelNameWidth.XLarge) }, vm.NameWidth, v => vm.NameWidth = v);
                 Toggle("Hide Separator Channels", "Entries such as ##### SPORT #####", vm.HideHeaderChannels, v => vm.HideHeaderChannels = v);
                 Heading("Channel Logos");
                 Toggle("Logos from the Playlist", "Use the picture your provider sends", vm.LogosFromPlaylist, v => vm.LogosFromPlaylist = v);
@@ -412,37 +408,42 @@ public partial class SettingsView : UserControl, ITvPage
             case "live":
                 Heading("Playing");
                 Choice("Play on Start", "What plays in the guide when the app opens", new[] { ("Last channel", StartPlay.LastChannel), ("First favourite", StartPlay.FirstFavourite), ("Nothing", StartPlay.Nothing) }, vm.PlayOnStart, v => vm.PlayOnStart = v);
-                Toggle("Back Goes to Last Channel", "In full screen Live TV, Backspace or a remote's Back swaps your last two channels. Esc leaves", vm.BackGoesToLastChannel, v => vm.BackGoesToLastChannel = v);
                 Toggle("Enter Opens Full Screen", "One press on a channel goes straight to full screen; when off, the first press previews it", vm.OkFullScreen, v => vm.OkFullScreen = v);
+                Toggle("Back Goes to Last Channel", "In full screen Live TV, Backspace or a remote's Back swaps your last two channels. Esc leaves", vm.BackGoesToLastChannel, v => vm.BackGoesToLastChannel = v);
+                Heading("Player");
                 Toggle("Recent Channels on the Player", "The row of channels you watched last, under the controls", vm.PlayerRecent, v => vm.PlayerRecent = v);
                 Toggle("Minimise on Pop-Out", "Opening the pop-out window minimises Tellie. Going back from it brings Tellie up again", vm.MinimiseOnPopOut, v => vm.MinimiseOnPopOut = v);
+                Heading("Catch-Up and Skipping");
                 Toggle("Catch-Up", "Watch past programmes on channels that offer it", vm.CatchUpOn, v => vm.CatchUpOn = v);
                 Numbers("Skip Step: Catch-Up", "How far the skip buttons and Left and Right jump while watching catch-up", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsCatchUp, v => vm.SkipSecondsCatchUp = v);
                 Numbers("Skip Step: Paused Live TV", "How far the skip buttons and Left and Right jump when you are behind live", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSecondsLive, v => vm.SkipSecondsLive = v);
                 break;
 
             case "guide":
-                Heading("In the Guide");
+                Heading("Layout");
+                Numbers("Guide Rows", "Channels on screen in the TV guide. For many rows, also lower Interface Size", new[] { 5, 7, 9, 11, 13, 15, 18, 20 }, r => $"{r}", vm.GuideRows, v => vm.GuideRows = v);
+                Choice("Channel Name Width", "How much of the guide the channel names get", new[] { ("Small", ChannelNameWidth.Small), ("Medium", ChannelNameWidth.Medium), ("Large", ChannelNameWidth.Large), ("X-Large", ChannelNameWidth.XLarge) }, vm.NameWidth, v => vm.NameWidth = v);
+                Toggle("Channel Numbers","Show numbers in the TV guide and let you type them", vm.ShowChannelNumbers, v => vm.ShowChannelNumbers = v);
+                Toggle("Number from 1 in Each Category", "Counts channels by their place in the category, not the playlist's numbers. The number keys follow it", vm.NumberPerCategory, v => vm.NumberPerCategory = v);
+                Toggle("Navigation Hints", "The line of key hints under the guide", vm.ShowNavHints, v => vm.ShowNavHints = v);
+                Heading("Moving Around");
                 Toggle("Wrap Around Channel List", "Down on the last channel goes to the first", vm.WrapChannelList, v => vm.WrapChannelList = v);
                 Toggle("Hold Back for What's Playing", "Holding Back in the TV guide opens the channel playing in full screen", vm.HoldBackFullScreen, v => vm.HoldBackFullScreen = v);
-                Toggle("Navigation Hints", "The line of key hints under the guide", vm.ShowNavHints, v => vm.ShowNavHints = v);
                 Heading("Reminders");
                 Toggle("Switch Channel For Reminders", "When a reminded programme starts, change to its channel", vm.ReminderSwitchesChannel, v => vm.ReminderSwitchesChannel = v);
                 Row("Send a Test Reminder", "Shows one now, so you know what to look for", null, () => vm.TestReminderCommand.Execute(null));
-                Heading("Updating");
+                Heading("Listings");
                 Row("Update Guide Now", vm.GuideBusy ? vm.GuideStatus : vm.GuideStatus.Length > 0 ? vm.GuideStatus : "Download the TV guide for every playlist", null,
                     () => { if (!vm.GuideBusy) _ = vm.UpdateGuideCommand.ExecuteAsync(null); });
                 Numbers("Update Every", "How often the guide downloads again", new[] { 0, 6, 12, 24, 48, 72 }, h => h == 0 ? "Never" : $"{h} hours", vm.EpgUpdateIntervalHours, v => vm.EpgUpdateIntervalHours = v);
                 Toggle("Update on Start", "Fetch the guide when the app opens", vm.EpgUpdateOnStart, v => vm.EpgUpdateOnStart = v);
-                Heading("How Much to Keep");
                 Numbers("Days Ahead", "Listings to come", Enumerable.Range(1, 14).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgDaysToKeep, v => vm.EpgDaysToKeep = v);
                 Numbers("Days Back", "Past listings, for catch-up", Enumerable.Range(0, 8).ToArray(), d => d == 1 ? "1 day" : $"{d} days", vm.EpgPastDays, v => vm.EpgPastDays = v);
+                Row("Clear Guide Data", "It downloads again at the next update", null, () => _ = vm.ClearGuideCommand.ExecuteAsync(null));
                 Heading("Missing Listings");
                 Toggle("Borrow a Sibling's Guide", "When a channel has no guide, use the one from its HD or SD twin", vm.BorrowSiblingGuide, v => vm.BorrowSiblingGuide = v);
                 Toggle("Use Open-Source Guides", "Free guides from epgshare01.online (and i.mjh.nz for Pluto TV channels), for playlists with little or no guide", vm.UseOpenSourceGuide, v => vm.UseOpenSourceGuide = v);
                 Go("Choose Guides", "Pick the countries you want, then update the guide", () => { if (vm.GuideFiles.Count == 0) _ = vm.LoadGuideFilesCommand.ExecuteAsync(null); Open("guides"); }, "guides");
-                Heading("Reset");
-                Row("Clear Guide Data", "It downloads again at the next update", null, () => _ = vm.ClearGuideCommand.ExecuteAsync(null));
                 break;
 
             case "vod":
@@ -450,12 +451,13 @@ public partial class SettingsView : UserControl, ITvPage
                 Choice("Sort By", "The order of posters", All<VodSort>().Select(o => (VodView.SortName(o.Item2), o.Item2)), vm.VodSort, v => vm.VodSort = v);
                 Choice("Poster Size", "Smaller posters show more at once", All<PosterSize>().Select(o => (o.Item1, o.Item2)), vm.PosterSize, v => vm.PosterSize = v);
                 Toggle("Remove Title Prefixes", "Hide tags such as \"TOP -\", \"NF -\" or \"UK:\" at the start of titles", vm.RemoveTitlePrefixes, v => vm.RemoveTitlePrefixes = v);
+                Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
                 Heading("Watching");
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
                 Numbers("Skip Step: Films and Series", "How far the skip buttons and Left and Right jump", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);
                 Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);
                 Toggle("Mark Watched Buttons", "Show Mark watched on films and episodes. What you watch to the end is marked without it", vm.MarkWatchedButtons, v => vm.MarkWatchedButtons = v);
-                Toggle("Recently Added Row", "Movies and Series show a row of the newest titles", vm.ShowRecentlyAdded, v => vm.ShowRecentlyAdded = v);
+                Row("Clear Continue Watching", "Empties the Continue watching lists in Movies and Series", null, () => _ = vm.ClearContinueWatchingCommand.ExecuteAsync(null));
                 Note("To show, hide or rename categories, go to Channels & Categories.");
                 break;
 
@@ -470,6 +472,9 @@ public partial class SettingsView : UserControl, ITvPage
                 teams.AcceptsReturn = true;
                 teams.Height = 92;
                 Row("Save Teams", null, null, () => vm.SaveTeamsCommand.Execute(null));
+                Heading("Reminders");
+                Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
+                Numbers("Remind Me", "How long before a game starts", new[] { 5, 10, 15, 30, 60 }, n => $"{n} minutes before", vm.SportsReminderMinutes, v => vm.SportsReminderMinutes = v);
                 Heading("Scoreboard on the Picture");
                 Toggle("Scoreboard Button", "A football in the player's controls that shows scores and the league table beside the picture", vm.ScoreboardButton, v => vm.ScoreboardButton = v);
                 Choice("Show On", "Which side of the picture", new[] { ("Right", "Right"), ("Left", "Left") }, vm.ScoreboardSide, v => vm.ScoreboardSide = v);
@@ -482,9 +487,6 @@ public partial class SettingsView : UserControl, ITvPage
                 Numbers("Table Rows", "How many clubs the table lists", new[] { 5, 6, 8, 10, 12, 20 }, n => $"{n} clubs", vm.ScoreboardRows, v => vm.ScoreboardRows = v);
                 Numbers("Solid", "How see-through the panel is: lower lets more of the picture show", new[] { 20, 35, 55, 75, 100 }, n => $"{n}%", vm.ScoreboardOpacity, v => vm.ScoreboardOpacity = v);
                 Numbers("Refresh Every", "How often scores and the table update while it shows", new[] { 30, 60, 120, 300 }, n => $"{n} seconds", vm.ScoreboardRefreshSeconds, v => vm.ScoreboardRefreshSeconds = v);
-                Heading("Reminders");
-                Toggle("Game Reminders", "Remind me before my teams play", vm.SportsReminders, v => vm.SportsReminders = v);
-                Numbers("Remind Me", "How long before a game starts", new[] { 5, 10, 15, 30, 60 }, n => $"{n} minutes before", vm.SportsReminderMinutes, v => vm.SportsReminderMinutes = v);
                 break;
 
             case "recording":
@@ -516,6 +518,14 @@ public partial class SettingsView : UserControl, ITvPage
                 Heading("Theme");
                 Go("Theme", vm.SelectedTheme?.Name, () => Open("themes"), "themes");
                 Choice("Accent Colour", "Highlights and switches", All<ThemeColour>(), vm.ThemeColour, v => vm.ThemeColour = v);
+                // Offered only where they change something.
+                if (vm.ThemeColour == ThemeColour.Custom) Ask("Custom Accent", "A colour code, for example #FF66AA", vm.CustomColours, v => vm.CustomColours = v);
+                if (vm.SelectedTheme is { } chosen && ScreenPalettes.For(chosen.Id) == null && !ThemeService.Spec(chosen.Id).Dark)
+                    Toggle("Dark Variant", "A dark version of this theme", vm.ThemeDark, v => vm.ThemeDark = v);
+                Heading("Layout");
+                Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 50, 60, 70, 80, 90, 100, 110, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
+                Toggle("Alternative UI", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
+                Heading("Opening and Animation");
                 Choice("Animation Speed", "How long pages, panels and pictures take to fade and slide", new[] { ("Short", AnimationSpeed.Short), ("Medium", AnimationSpeed.Medium), ("Long", AnimationSpeed.Long), ("Very long", AnimationSpeed.VeryLong) }, vm.AnimationSpeed, v => vm.AnimationSpeed = v);
                 Choice("Opening Animation", "Plays as Tellie opens. Picking one shows it", new[] { ("Switch-on", OpeningStyle.SwitchOn), ("Broadcast", OpeningStyle.Broadcast), ("Comet", OpeningStyle.Comet), ("Neon", OpeningStyle.Neon), ("Spark", OpeningStyle.Spark), ("Mosaic", OpeningStyle.Mosaic) },
                     vm.OpeningStyle, v => { vm.OpeningStyle = v; (Window.GetWindow(this) as ShellWindow)?.PlayOpening(v); });
@@ -523,27 +533,20 @@ public partial class SettingsView : UserControl, ITvPage
                 if (vm.OpeningSoundOn)
                     Choice("Which Sound", "Picking one plays it", new[] { ("Swell", OpeningSound.Swell), ("Marimba", OpeningSound.Marimba), ("Sparkle", OpeningSound.Sparkle), ("Whoosh", OpeningSound.Whoosh), ("Switch-on", OpeningSound.SwitchOn), ("Old TV", OpeningSound.OldTv) },
                         vm.OpeningTune, v => { vm.OpeningTune = v; (Window.GetWindow(this) as ShellWindow)?.PlayOpening(vm.OpeningStyle); });
-                // Offered only where they change something.
-                if (vm.ThemeColour == ThemeColour.Custom) Ask("Custom Accent", "A colour code, for example #FF66AA", vm.CustomColours, v => vm.CustomColours = v);
-                if (vm.SelectedTheme is { } chosen && ScreenPalettes.For(chosen.Id) == null && !ThemeService.Spec(chosen.Id).Dark)
-                    Toggle("Dark Variant", "A dark version of this theme", vm.ThemeDark, v => vm.ThemeDark = v);
-                Heading("Layout");
-                Numbers("Interface Size", "Make text and buttons bigger or smaller", new[] { 50, 60, 70, 80, 90, 100, 110, 115 }, p => p == 100 ? "Normal" : $"{p}%", vm.InterfaceSizePercent, v => vm.InterfaceSizePercent = v);
-                Toggle("Home Page", "The first tab: what you were watching, your channels and today's sport. Off: the app opens on Live", vm.HomePage, v => vm.HomePage = v);
-                Heading("Home Rows");
-                foreach (var (key, title, place) in vm.HomeRowPlaces)
-                    Numbers(title, "Where this row comes on the Home page", Enumerable.Range(0, Tellie.Core.HomeRows.All.Count + 1).ToArray(),
-                        p => p == 0 ? "Off" : p == 1 ? "Top" : $"Row {p}", place, p => vm.PlaceHomeRow(key, p));
                 Heading("Top Menu");
                 foreach (var (key, usual) in new[] { ("movies", "Movies"), ("series", "Series"), ("sports", "SportsHub"), ("recordings", "Recordings"), ("search", "Search") })
                     Toggle(usual, "Show this in the top menu", vm.TabShown(key), v => vm.ShowTab(key, v));
-                Heading("Menu Style");
-                Toggle("Alternative UI", "Side menu, rounded picture and a simpler guide. Turn off for the classic look", vm.ModernLayout, v => vm.ModernLayout = v);
                 Toggle("Settings in the Category List", "Move Settings out of the menu bar into the guide's category list (click the logo). Turn off to have it in the menu bar", vm.SettingsInCategoryList, v => vm.SettingsInCategoryList = v);
                 Heading("Clock");
                 Toggle("Show the Clock", "Next to the tabs", vm.ShowClock, v => vm.ShowClock = v);
                 Toggle("24-Hour Clock", "19:30 rather than 7:30 PM", vm.Clock24h, v => vm.Clock24h = v);
                 Choice("Clock While Playing", "Where the time sits in full screen: with the controls at the bottom right, or in a top corner", new[] { ("Bottom right", PlayerClockCorner.BottomRight), ("Top right", PlayerClockCorner.TopRight), ("Top left", PlayerClockCorner.TopLeft) }, vm.PlayerClockCorner, v => vm.PlayerClockCorner = v);
+                Heading("Home Page");
+                Toggle("Home Page", "The first tab: what you were watching, your channels and today's sport. Off: the app opens on Live", vm.HomePage, v => vm.HomePage = v);
+                if (vm.HomePage)
+                    foreach (var (key, title, place) in vm.HomeRowPlaces)
+                        Numbers(title, "Where this row comes on the Home page", Enumerable.Range(0, Tellie.Core.HomeRows.All.Count + 1).ToArray(),
+                            p => p == 0 ? "Off" : p == 1 ? "Top" : $"Row {p}", place, p => vm.PlaceHomeRow(key, p));
                 break;
 
             case "remote":
@@ -580,18 +583,17 @@ public partial class SettingsView : UserControl, ITvPage
                     Row("Lock Now", "Ask for the PIN again straight away", null, () => vm.LockNowCommand.Execute(null));
                 }
                 Toggle("Lock the Whole App", "Ask for the PIN to open Tellie at all, and again after it has been closed to the background", vm.LockApp, v => vm.LockApp = v);
-                Heading("What is Locked");
-                Note("To lock a single channel, right-click it in the guide.");
-                if (vm.HasPin) Go("Locked Categories", "Live TV, film and series categories that need the PIN", () => _ = OpenLocksAsync(), "locks");
+                Toggle("Lock Settings", "Ask for the PIN to open this screen", vm.LockSettings, v => vm.LockSettings = v);
                 // "Always" lasts no longer than "App", so only the two that differ are offered.
                 Choice("Stay Unlocked", "After the PIN for something locked. A title over the age limit or unrated asks each time", new[] { ("Until you exit Tellie", UnlockFor.App), ("For one hour", UnlockFor.Hour) },
                     vm.UnlockFor == UnlockFor.Always ? UnlockFor.App : vm.UnlockFor, v => vm.UnlockFor = v);
+                Heading("What is Locked");
+                Note("To lock a single channel, right-click it in the guide.");
+                if (vm.HasPin) Go("Locked Categories", "Live TV, film and series categories that need the PIN", () => _ = OpenLocksAsync(), "locks");
                 Numbers("Age Limit", "Programmes rated above this need the PIN", new[] { 0, 7, 12, 15, 16, 18 }, a => a == 0 ? "Off" : a.ToString(), vm.AgeLimit, v => vm.AgeLimit = v);
                 Toggle("Lock Unrated", "Anything with no age rating needs the PIN. Most films and series carry none, so they would all ask", vm.LockUnrated, v => vm.LockUnrated = v);
-                Toggle("Lock Settings", "Ask for the PIN to open this screen", vm.LockSettings, v => vm.LockSettings = v);
                 Heading("Adult Content");
                 Toggle("Hide Adult Content", "Leaves XXX and adult categories and titles out of Movies, Series, the category lists and search. It goes by names, so a few may slip through. Turning it off asks for the PIN when there is one", vm.HideAdult, v => vm.HideAdult = v);
-                Row("Clear Continue Watching", "Empties the Continue watching lists in Movies and Series", null, () => _ = vm.ClearContinueWatchingCommand.ExecuteAsync(null));
                 break;
 
             case "app":

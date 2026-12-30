@@ -38,24 +38,28 @@ public sealed class OpeningScene
 {
     public const int Length = 1900, Hold = 250, Fade = 250;
 
-    private static readonly Tint Violet = new(255, 0x8B, 0x5C, 0xF6), Pink = new(255, 0xEC, 0x48, 0x99), White = new(255, 255, 255, 255);
+    private static readonly Tint White = new(255, 255, 255, 255);
     private static readonly Tint Top = new(255, 0x15, 0x0C, 0x29), Bottom = new(255, 0x08, 0x06, 0x0F);
 
     private readonly IOpeningCanvas _c;
     private readonly double _width, _height, _side, _left, _top;
 
-    private OpeningScene(IOpeningCanvas canvas, double width, double height, double logoPixels)
+    /// <summary>The theme's: the colours of its light, and of the "t" on its icon.</summary>
+    private readonly Tint _light, _deep, _ink;
+
+    private OpeningScene(IOpeningCanvas canvas, double width, double height, double logoPixels, ThemeLogo theme)
     {
         (_c, _width, _height) = (canvas, width, height);
+        (_light, _deep, _ink) = (Hex(theme.Light), Hex(theme.Deep), Hex(theme.Ink));
         _side = Math.Max(1, Math.Min(Math.Min(width * .18, height * .3), logoPixels));
         (_left, _top) = ((width - _side) / 2, (height - _side) / 2);
     }
 
-    public static void Draw(IOpeningCanvas canvas, OpeningStyle style, double ms, double width, double height, double logoPixels)
+    public static void Draw(IOpeningCanvas canvas, OpeningStyle style, double ms, double width, double height, double logoPixels, ThemeLogo theme)
     {
         if (width <= 0 || height <= 0) return;
         canvas.Fill(new Linear(new(0, 0), new(width, height), new Stop[] { new(Top, 0), new(Bottom, 1) }), new(0, 0, width, height));
-        var scene = new OpeningScene(canvas, width, height, logoPixels);
+        var scene = new OpeningScene(canvas, width, height, logoPixels, theme);
         switch (style)
         {
             case OpeningStyle.Broadcast: scene.Broadcast(ms); break;
@@ -100,15 +104,16 @@ public sealed class OpeningScene
         for (var i = 0; i < 3; i++)
         {
             var t = Part(ms, 180 + i * 190, 850 + i * 190);
-            if (t > 0 && t < 1) _c.Ring(At(Mix(Pink, Violet, i / 2.0), .8 * (1 - t)), _side * .022 * (1 - t) + 1, dot, _side * (.1 + 1.7 * Out(t)));
+            if (t > 0 && t < 1) _c.Ring(At(Mix(_light, _deep, i / 2.0), .8 * (1 - t)), _side * .022 * (1 - t) + 1, dot, _side * (.1 + 1.7 * Out(t)));
         }
         var tile = Part(ms, 760, 1080);
         Glow(Centre, _side * 1.5, tile * (1 - .65 * Part(ms, 1100, 1600)));
         Icon(.6 + .4 * Back(tile), Out(tile));
         if (tile >= 1) return;
-        Letter(InOut(Part(ms, 260, 720)), InOut(Part(ms, 560, 820)), White, _side * 60 / 512);
+        var ink = Mix(White, _ink, tile); // white until there is a tile under it
+        Letter(InOut(Part(ms, 260, 720)), InOut(Part(ms, 560, 820)), ink, _side * 60 / 512);
         var pop = Back(Part(ms, 40, 300));
-        if (pop > 0) _c.Disc(new Flat(White), dot, _side * 36 / 512 * pop);
+        if (pop > 0) _c.Disc(new Flat(ink), dot, _side * 36 / 512 * pop);
     }
 
     /// <summary>A comet lands as the dot and the icon springs out of it.</summary>
@@ -129,7 +134,7 @@ public sealed class OpeningScene
             for (var i = 0; i < 26; i++)
             {
                 var t = fly - i * .012;
-                if (t > 0) _c.Disc(new Flat(At(Mix(White, Pink, i / 25.0), .8 * (1 - i / 26.0))), Along(t), _side * .05 * (1 - i / 30.0));
+                if (t > 0) _c.Disc(new Flat(At(Mix(White, _light, i / 25.0), .8 * (1 - i / 26.0))), Along(t), _side * .05 * (1 - i / 30.0));
             }
             Flare(Along(fly), _side, 1);
         }
@@ -156,14 +161,14 @@ public sealed class OpeningScene
             var stem = InOut(Part(ms, 60, 560));
             var bar = InOut(Part(ms, 450, 720));
             var fade = 1 - flood;
-            Letter(stem, bar, At(Pink, .16 * fade), w * 1.9);
-            Letter(stem, bar, At(Pink, .45 * fade), w * 1.25);
-            Letter(stem, bar, Mix(Pink, White, flood), w * .34 + w * .66 * flood);
+            Letter(stem, bar, At(_light, .16 * fade), w * 1.9);
+            Letter(stem, bar, At(_light, .45 * fade), w * 1.25);
+            Letter(stem, bar, Mix(_light, _ink, flood), w * .34 + w * .66 * flood);
             var pop = Back(Part(ms, 660, 860));
             if (pop > 0)
             {
-                _c.Disc(new Flat(At(Pink, .35 * fade)), dot, _side * 60 / 512 * pop);
-                _c.Disc(new Flat(White), dot, _side * 36 / 512 * pop);
+                _c.Disc(new Flat(At(_light, .35 * fade)), dot, _side * 60 / 512 * pop);
+                _c.Disc(new Flat(Mix(White, _ink, flood)), dot, _side * 36 / 512 * pop);
             }
         }
         Sheen(Part(ms, 1250, 1750));
@@ -184,7 +189,7 @@ public sealed class OpeningScene
             var rest = 1 - fill;
             var width = _side * .012 + 1;
             Stroke(outline, 0, trace, At(White, .3 * rest), width);
-            Stroke(outline, Math.Max(0, trace - .3), trace, At(Pink, .7 * rest), width * 1.6);
+            Stroke(outline, Math.Max(0, trace - .3), trace, At(_light, .7 * rest), width * 1.6);
             Stroke(outline, Math.Max(0, trace - .1), trace, At(White, rest), width * 1.4);
         }
         Icon(1, fill);
@@ -255,7 +260,7 @@ public sealed class OpeningScene
     private void Glow(Spot at, double r, double strength)
     {
         if (strength <= 0) return;
-        _c.Disc(new Radial(at, r, new Stop[] { new(At(Pink, .5 * strength), 0), new(At(Violet, .22 * strength), .5), new(At(Violet, 0), 1) }), at, r);
+        _c.Disc(new Radial(at, r, new Stop[] { new(At(_light, .5 * strength), 0), new(At(_deep, .22 * strength), .5), new(At(_deep, 0), 1) }), at, r);
     }
 
     /// <summary>A point of light with a thin cross flare.</summary>
@@ -263,7 +268,7 @@ public sealed class OpeningScene
     {
         if (strength <= 0 || side <= 0) return;
         var r = side * .2;
-        _c.Disc(new Radial(at, r, new Stop[] { new(At(White, .9 * strength), 0), new(At(Pink, .35 * strength), .5), new(At(Pink, 0), 1) }), at, r);
+        _c.Disc(new Radial(at, r, new Stop[] { new(At(White, .9 * strength), 0), new(At(_light, .35 * strength), .5), new(At(_light, 0), 1) }), at, r);
         double longArm = side * .65, shortArm = side * .28, thick = side * .006 + 1;
         _c.Fill(Across(at.X - longArm, at.X + longArm, new(At(White, 0), 0), new(At(White, strength), .5), new(At(White, 0), 1)),
             new(at.X - longArm, at.Y - thick / 2, longArm * 2, thick));
@@ -356,6 +361,8 @@ public sealed class OpeningScene
     }
 
     private static Linear Across(double from, double to, params Stop[] stops) => new(new(from, 0), new(to, 0), stops);
+
+    private static Tint Hex(string colour) => new(255, Convert.ToByte(colour.Substring(1, 2), 16), Convert.ToByte(colour.Substring(3, 2), 16), Convert.ToByte(colour.Substring(5, 2), 16));
 
     private static Tint At(Tint c, double alpha) => c with { A = (byte)Math.Round(255 * Math.Clamp(alpha, 0, 1)) };
 

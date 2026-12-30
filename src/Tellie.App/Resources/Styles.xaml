@@ -50,6 +50,30 @@
         </Setter>
     </Style>
 
+    <!-- Minimise, maximise and close. The whole button takes the mouse; the highlight sits inside the Padding. -->
+    <Style x:Key="TvCaption" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Face" Margin="{TemplateBinding Padding}" CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource TvFocus}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- The menus (tabs, pills, settings groups) do not take the focus from a mouse passing over: they change on a click. -->
     <!-- Top navigation tab -->
     <Style x:Key="TvTab" TargetType="Button" BasedOn="{StaticResource TvBase}">

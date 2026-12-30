@@ -18,7 +18,8 @@ public sealed class OpeningAnimation : FrameworkElement
     public const int Length = OpeningScene.Length;
 
     private readonly OpeningStyle _style;
-    private readonly BitmapImage _logo = new(new Uri("pack://application:,,,/Resources/logo.png"));
+    private readonly ThemeLogo _theme;
+    private readonly BitmapImage _logo;
     private readonly Stopwatch _clock = new();
     private double _ms, _held;
     private bool _running, _frozen, _started;
@@ -29,9 +30,11 @@ public sealed class OpeningAnimation : FrameworkElement
     public bool Ending { get; private set; }
     public event Action? Finished;
 
-    public OpeningAnimation(OpeningStyle style, OpeningSound? sound)
+    public OpeningAnimation(OpeningStyle style, OpeningSound? sound, ThemeId theme = ThemeId.Purple)
     {
         _style = style;
+        _theme = ThemeLogo.For(theme);
+        _logo = new BitmapImage(new Uri($"pack://application:,,,/Resources/logos/{_theme.Name}.png"));
         if (sound is { } tune && Environment.GetEnvironmentVariable("TELLIE_SILENT") != "1") _sound = Load(tune);
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         Loaded += (_, _) => Run();
@@ -125,7 +128,7 @@ public sealed class OpeningAnimation : FrameworkElement
     }
 
     protected override void OnRender(DrawingContext dc) =>
-        OpeningScene.Draw(new Canvas(dc, this), _style, _ms, ActualWidth, ActualHeight, _logo.PixelWidth);
+        OpeningScene.Draw(new Canvas(dc, this), _style, _ms, ActualWidth, ActualHeight, _logo.PixelWidth, _theme);
 
     /// <summary>The shared animations' drawing calls, made with WPF.</summary>
     private sealed class Canvas(DrawingContext dc, OpeningAnimation owner) : IOpeningCanvas

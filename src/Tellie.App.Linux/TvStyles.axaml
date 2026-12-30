@@ -18,6 +18,26 @@
     <Setter Property="MinWidth" Value="0"/>
     <Setter Property="FocusAdorner" Value="{x:Null}"/>
   </Style>
+  <!-- Minimise, maximise and close. The whole button takes the mouse; the highlight sits inside the padding. -->
+  <Style Selector="Button.caption">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <ContentPresenter Name="Face" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" CornerRadius="5"
+                            Foreground="{TemplateBinding Foreground}" Background="Transparent"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource TvText}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="MinWidth" Value="0"/>
+  </Style>
+  <Style Selector="Button.caption:pointerover /template/ ContentPresenter#Face">
+    <Setter Property="Background" Value="{DynamicResource TvFocus}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/>
+  </Style>
   <Style Selector="Button.tv:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
 
   <Style Selector="Button.tv.tab">

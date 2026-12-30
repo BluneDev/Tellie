@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.blune.tellie.R
 import dev.blune.tellie.data.settings.OpeningStyle
+import dev.blune.tellie.data.settings.ThemeId
+import dev.blune.tellie.ui.theme.themeLogo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,7 +36,7 @@ class OpeningLogoTest {
 
     private val background = 0xFF1A39A6.toInt()
     private val logo by lazy {
-        BitmapFactory.decodeResource(rule.activity.resources, R.drawable.opening_logo, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap()
+        BitmapFactory.decodeResource(rule.activity.resources, R.drawable.opening_logo_purple, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap()
     }
     private val size = Size(960f, 540f)
 
@@ -42,7 +44,7 @@ class OpeningLogoTest {
         val image = ImageBitmap(960, 540)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size) {
             drawRect(Color(0xFF1A39A6))
-            drawOpening(style, logo, ms)
+            drawOpening(style, logo, ms, themeLogo(ThemeId.PURPLE))
         }
         return image.asAndroidBitmap()
     }

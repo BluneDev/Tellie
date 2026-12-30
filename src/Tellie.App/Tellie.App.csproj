@@ -43,7 +43,8 @@
 
   <ItemGroup>
     <Resource Include="Resources\Fonts\*.ttf" />
-    <Resource Include="Resources\logo.png" />
+    <!-- One logo a theme (tools/make-logo.ps1). -->
+    <Resource Include="Resources\logos\*.png" />
     <Resource Include="Resources\Sounds\*.wav" />
     <!-- The licence and credits travel with the app. -->
     <None Include="..\..\NOTICE;..\..\LICENSE" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -21,7 +21,7 @@ public partial class ShellWindow : Window
     private readonly Dictionary<string, Button> _tabs = new();
     private readonly Image _logo = new()
     {
-        Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Resources/logo.png")),
+
         Height = 24, Width = 24, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock _navClock = Tv.Text("", 12);  // next to the tabs
@@ -48,6 +48,7 @@ public partial class ShellWindow : Window
         LockHost.Children.Add(_lock);
         BuildNav();
         DragScroll.Install(this);
+        _logo.SetResourceReference(Image.SourceProperty, "AppLogo");
         BuildCaptionButtons();
         ShowToast();
         vm.PropertyChanged += OnVmChanged;
@@ -78,7 +79,7 @@ public partial class ShellWindow : Window
     {
         if (_opening != null) { _opening.Silence(); Root.Children.Remove(_opening); }
         var settings = _settings.Current;
-        var opening = _opening = new OpeningAnimation(style, settings.OpeningSoundOn && settings.Volume > 0 ? settings.OpeningTune : null);
+        var opening = _opening = new OpeningAnimation(style, settings.OpeningSoundOn && settings.Volume > 0 ? settings.OpeningTune : null, settings.Theme);
         var engine = _vm.Player.Engine;
         engine.Held = true;
         opening.Finished += () =>
@@ -502,20 +503,20 @@ public partial class ShellWindow : Window
 
     private void BuildCaptionButtons()
     {
-        Button Make(string icon, string tip, Action click)
+        // The buttons reach the top of the window, and Close its right edge too, so the mouse thrown into the corner is on
+        // Close. The padding is kept clear of the highlight, which leaves it and the signs where they look right.
+        Button Make(string icon, string tip, Action click, double right = 0)
         {
             var path = Tv.Icon(icon, 11);
-            var b = new Button { Content = path, ToolTip = tip, Width = 34, Height = 22, Focusable = false };
-            b.SetResourceReference(StyleProperty, "TvItem");
-            b.Margin = new Thickness(0); b.Padding = new Thickness(0);
-            b.HorizontalContentAlignment = HorizontalAlignment.Center;
+            var b = new Button { Content = path, ToolTip = tip, Width = 34 + right, Height = 32, Focusable = false, Padding = new Thickness(0, 10, right, 0) };
+            b.SetResourceReference(StyleProperty, "TvCaption");
             b.Click += (_, _) => click();
             CaptionButtons.Children.Add(b);
             return b;
         }
         Make(Icons.Minimise, "Minimise", () => WindowState = WindowState.Minimized);
         Make(Icons.Maximise, "Maximise", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
-        Make(Icons.Close, "Close", Close);
+        Make(Icons.Close, "Close", Close, right: 4);
         CaptionButtons.MouseEnter += (_, _) => CaptionButtons.Opacity = 1;
         CaptionButtons.MouseLeave += (_, _) => CaptionButtons.Opacity = 0.35;
     }

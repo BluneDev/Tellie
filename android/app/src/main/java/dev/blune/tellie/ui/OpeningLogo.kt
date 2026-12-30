@@ -35,9 +35,13 @@ import kotlinx.coroutines.withContext
 import dev.blune.tellie.R
 import dev.blune.tellie.data.settings.OpeningSound
 import dev.blune.tellie.data.settings.OpeningStyle
+import dev.blune.tellie.data.settings.ThemeId
+import dev.blune.tellie.ui.theme.LocalTheme
+import dev.blune.tellie.ui.theme.themeLogo
 
 /** The animation shown when the app opens from cold. A key or a tap skips it. [style] is read from settings before it starts. */
-class Opening(play: Boolean, val style: suspend () -> OpeningStyle = { OpeningStyle.SWITCH_ON }, val sound: suspend () -> OpeningSound? = { null }) {
+class Opening(play: Boolean, val style: suspend () -> OpeningStyle = { OpeningStyle.SWITCH_ON }, val sound: suspend () -> OpeningSound? = { null },
+              val theme: suspend () -> ThemeId = { ThemeId.PURPLE }) {
     /** Held back until it is known that there is to be an animation at all, so that no sound starts and is cut off. */
     var waiting by mutableStateOf(false)
     enum class Phase { PLAYING, COVERING, GONE }
@@ -75,10 +79,14 @@ internal fun openingSize(size: Size, picture: Int) = minOf(size.width * .18f, si
 @Composable
 private fun OpeningLogo(opening: Opening) {
     var style by remember { mutableStateOf<OpeningStyle?>(null) }
-    val logo = rememberOpeningLogo()
+    var theme by remember { mutableStateOf<ThemeId?>(null) }
+    val logo = rememberOpeningLogo(theme)
     val ms = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { style = runCatching { opening.style() }.getOrDefault(OpeningStyle.SWITCH_ON) }
+    LaunchedEffect(Unit) {
+        theme = runCatching { opening.theme() }.getOrDefault(ThemeId.PURPLE)
+        style = runCatching { opening.style() }.getOrDefault(OpeningStyle.SWITCH_ON)
+    }
     val context = LocalContext.current
     var chime by remember { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(Unit) { onDispose { chime?.release(); chime = null } }
@@ -100,7 +108,7 @@ private fun OpeningLogo(opening: Opening) {
         fade.animateTo(0f, tween(250))
         opening.phase = Opening.Phase.GONE
     }
-    OpeningPicture(style, logo.value?.picture, { ms.value }, Modifier.fillMaxSize().graphicsLayer { alpha = fade.value })
+    OpeningPicture(style, logo.value?.picture, theme ?: ThemeId.PURPLE, { ms.value }, Modifier.fillMaxSize().graphicsLayer { alpha = fade.value })
 }
 
 /** Starts the opening's sound; null if there is to be none, it can't be played, or a phone is set to silent or vibrate. */
@@ -119,21 +127,22 @@ private suspend fun chime(context: Context, sound: OpeningSound?): MediaPlayer? 
 private class Loaded(val picture: ImageBitmap?)
 
 @Composable
-private fun rememberOpeningLogo(): androidx.compose.runtime.State<Loaded?> {
+private fun rememberOpeningLogo(theme: ThemeId?): androidx.compose.runtime.State<Loaded?> {
     val context = LocalContext.current
-    return androidx.compose.runtime.produceState<Loaded?>(null) {
+    return androidx.compose.runtime.produceState<Loaded?>(null, theme) {
+        if (theme == null) return@produceState
         value = Loaded(withContext(Dispatchers.IO) {
-            BitmapFactory.decodeResource(context.resources, R.drawable.opening_logo, BitmapFactory.Options().apply { inScaled = false })?.asImageBitmap()
+            BitmapFactory.decodeResource(context.resources, themeLogo(theme).large, BitmapFactory.Options().apply { inScaled = false })?.asImageBitmap()
         })
     }
 }
 
 @Composable
-private fun OpeningPicture(style: OpeningStyle?, logo: ImageBitmap?, ms: () -> Float, modifier: Modifier) {
+private fun OpeningPicture(style: OpeningStyle?, logo: ImageBitmap?, theme: ThemeId, ms: () -> Float, modifier: Modifier) {
     Canvas(modifier) {
         drawRect(Brush.linearGradient(0f to OPENING_TOP, 1f to OPENING_BOTTOM, end = Offset(size.width, size.height)))
         if (style != null && logo != null) {
-            drawOpening(style, logo, ms())
+            drawOpening(style, logo, ms(), themeLogo(theme))
         }
     }
 }
@@ -141,7 +150,8 @@ private fun OpeningPicture(style: OpeningStyle?, logo: ImageBitmap?, ms: () -> F
 /** Settings: the picked animation played once over the screen, so it can be seen without closing the app. Back ends it early. */
 @Composable
 fun OpeningPreview(style: OpeningStyle, sound: OpeningSound?, onDone: () -> Unit) {
-    val logo = rememberOpeningLogo()
+    val theme = LocalTheme.current.id
+    val logo = rememberOpeningLogo(theme)
     val ms = remember(style) { Animatable(0f) }
     val context = LocalContext.current
     var chime by remember(style) { mutableStateOf<MediaPlayer?>(null) }
@@ -156,6 +166,6 @@ fun OpeningPreview(style: OpeningStyle, sound: OpeningSound?, onDone: () -> Unit
         onDone()
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDone, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        OpeningPicture(style, logo.value?.picture, { ms.value }, Modifier.fillMaxSize())
+        OpeningPicture(style, logo.value?.picture, theme, { ms.value }, Modifier.fillMaxSize())
     }
 }

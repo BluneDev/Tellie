@@ -82,10 +82,11 @@ internal fun LiveRows(vm: SettingsViewModel, s: AppSettings, first: Modifier) {
         s.autoplayOnScroll, first) { on -> vm.update { it.copy(autoplayOnScroll = on) } }
     SwitchRow(stringResource(R.string.set_b_ok_full), stringResource(R.string.set_b_ok_full_expl),
         s.okFullScreen) { on -> vm.update { it.copy(okFullScreen = on) } }
-    SwitchRow(stringResource(R.string.set_b_catch_up), stringResource(R.string.set_b_catch_up_expl), s.catchUpOn) { on -> vm.update { it.copy(catchUpOn = on) } }
-    SwitchRow(stringResource(R.string.set_b_live_badge), stringResource(R.string.set_b_live_badge_expl), s.showLiveBadge) { on -> vm.update { it.copy(showLiveBadge = on) } }
     PlayOnStartRow(vm, s)
     SwitchRow(stringResource(R.string.set_b_back_last), stringResource(R.string.set_b_back_last_expl), s.backLastChannel) { on -> vm.update { it.copy(backLastChannel = on) } }
+    SwitchRow(stringResource(R.string.set_b_live_badge), stringResource(R.string.set_b_live_badge_expl), s.showLiveBadge) { on -> vm.update { it.copy(showLiveBadge = on) } }
+    SettingsHeading(R.string.set_h_playback)
+    SwitchRow(stringResource(R.string.set_b_catch_up), stringResource(R.string.set_b_catch_up_expl), s.catchUpOn) { on -> vm.update { it.copy(catchUpOn = on) } }
     ChoiceRow(stringResource(R.string.v13_skip_catchup), stringResource(R.string.v13_skip_catchup_expl), listOf(5, 10, 15, 30, 60), if (s.skipSecondsCatchUp > 0) s.skipSecondsCatchUp else s.skipSeconds,
         { stringResource(R.string.v13_seconds, it) }, default = 10) { v -> vm.update { it.copy(skipSecondsCatchUp = v) } }
     ChoiceRow(stringResource(R.string.v13_skip_live), stringResource(R.string.v13_skip_live_expl), listOf(5, 10, 15, 30, 60), s.skipSecondsLive,
@@ -102,12 +103,13 @@ internal fun VodSettingsRows(vm: SettingsViewModel, s: AppSettings, first: Modif
     ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), dev.blune.tellie.data.settings.VodSort.entries, s.vodSort,
         { stringResource(it.labelRes) }, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }
     SwitchRow(stringResource(R.string.set_b_vod_all_one), stringResource(R.string.set_b_vod_all_one_expl), s.vodAllOneList) { on -> vm.update { it.copy(vodAllOneList = on) } }
+    SwitchRow(stringResource(R.string.v13_recent_added), stringResource(R.string.v13_recent_added_expl), s.showRecentlyAdded) { on -> vm.update { it.copy(showRecentlyAdded = on) } }
+    SwitchRow(stringResource(R.string.set_b_vod_tidy), stringResource(R.string.set_b_vod_tidy_expl), s.removeTitlePrefixes) { on -> vm.update { it.copy(removeTitlePrefixes = on) } }
+    SettingsHeading(R.string.set_h_playback)
     SwitchRow(stringResource(R.string.set_b_autoplay_next), stringResource(R.string.set_b_autoplay_next_expl), s.autoplayNext) { on -> vm.update { it.copy(autoplayNext = on) } }
     SwitchRow(stringResource(R.string.set_b_keep_playing), stringResource(R.string.set_b_keep_playing_expl), s.keepPlayingVod) { on -> vm.update { it.copy(keepPlayingVod = on) } }
     ChoiceRow(stringResource(R.string.v13_skip_step), stringResource(R.string.v13_skip_step_expl), listOf(5, 10, 15, 30, 60), s.skipSeconds,
         { stringResource(R.string.v13_seconds, it) }, default = 10) { v -> vm.update { it.copy(skipSeconds = v) } }
-    SwitchRow(stringResource(R.string.v13_recent_added), stringResource(R.string.v13_recent_added_expl), s.showRecentlyAdded) { on -> vm.update { it.copy(showRecentlyAdded = on) } }
-    SwitchRow(stringResource(R.string.set_b_vod_tidy), stringResource(R.string.set_b_vod_tidy_expl), s.removeTitlePrefixes) { on -> vm.update { it.copy(removeTitlePrefixes = on) } }
     SwitchRow(stringResource(R.string.set_b_mark_watched), stringResource(R.string.set_b_mark_watched_expl), s.markWatchedButtons) { on -> vm.update { it.copy(markWatchedButtons = on) } }
     SwitchRow(stringResource(R.string.set_b_external_player), stringResource(R.string.set_b_external_player_expl), s.externalPlayer) { on -> vm.update { it.copy(externalPlayer = on) } }
 }

@@ -56,7 +56,7 @@ public partial class MainWindow : Window
         LockHost.Children.Add(_lock);
         vm.Lock.Changed += ShowLock;
         DataContext = vm;
-        _logo.Source = new Bitmap(AssetLoader.Open(new Uri("avares://Tellie/Assets/logo.png")));
+        AppLogo.Follow(_logo);
         BuildNav();
         BuildCaptionButtons();
         InstallFrame();
@@ -94,7 +94,7 @@ public partial class MainWindow : Window
         if (_opening != null) { _opening.Silence(); Root.Children.Remove(_opening); }
         var settings = _settings.Current;
         var opening = _opening = new OpeningAnimation(style,
-            settings.OpeningSoundOn && settings.Volume > 0 ? OpeningAnimation.Chime(_engine, settings.OpeningTune) : null);
+            settings.OpeningSoundOn && settings.Volume > 0 ? OpeningAnimation.Chime(_engine, settings.OpeningTune) : null, settings.Theme);
         _engine.Held = true;
         opening.Finished += () =>
         {
@@ -445,17 +445,19 @@ public partial class MainWindow : Window
 
     private void BuildCaptionButtons()
     {
-        void Make(string icon, string tip, Action click)
+        // The buttons reach the top of the window, and Close its right edge too, so the mouse thrown into the corner is on
+        // Close. The padding is kept clear of the highlight, which leaves it and the signs where they look right.
+        void Make(string icon, string tip, Action click, double right = 0)
         {
-            var b = Tv.Button("item", Tv.Icon(icon, 11), click);
-            b.Width = 34; b.Height = 22; b.Focusable = false; b.Margin = new Thickness(0); b.Padding = new Thickness(0);
-            b.HorizontalContentAlignment = HorizontalAlignment.Center;
+            var b = new Button { Content = Tv.Icon(icon, 11), Width = 34 + right, Height = 32, Focusable = false, Padding = new Thickness(0, 10, right, 0) };
+            b.Classes.Add("caption");
+            b.Click += (_, _) => click();
             ToolTip.SetTip(b, tip);
             CaptionButtons.Children.Add(b);
         }
         Make(Icons.Minimise, "Minimise", () => WindowState = WindowState.Minimized);
         Make(Icons.Maximise, "Maximise", ToggleMaximise);
-        Make(Icons.Close, "Close", Close);
+        Make(Icons.Close, "Close", Close, right: 4);
         CaptionButtons.PointerEntered += (_, _) => CaptionButtons.Opacity = 1;
         CaptionButtons.PointerExited += (_, _) => CaptionButtons.Opacity = 0.35;
     }
@@ -468,6 +470,7 @@ public partial class MainWindow : Window
         WindowEdge? EdgeAt(Point p)
         {
             if (WindowState != WindowState.Normal) return null;
+            if (CaptionButtons.IsVisible && CaptionButtons.Bounds.Contains(p)) return null; // the corner belongs to Close
             const double grip = 6;
             bool l = p.X < grip, r = p.X > ClientSize.Width - grip, t = p.Y < grip, b = p.Y > ClientSize.Height - grip;
             return t && l ? WindowEdge.NorthWest : t && r ? WindowEdge.NorthEast : b && l ? WindowEdge.SouthWest : b && r ? WindowEdge.SouthEast

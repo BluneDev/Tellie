@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import dev.blune.tellie.data.settings.OpeningStyle
+import dev.blune.tellie.ui.theme.ThemeLogo
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -29,8 +30,6 @@ import kotlin.math.sqrt
 // The opening animations (Appearance › Opening animation). Each is a picture of one moment, [ms] after the start: all begin on an
 // empty screen and end, by OPENING_MS, on the same still icon in the middle.
 
-private val VIOLET = Color(0xFF8B5CF6)
-private val PINK = Color(0xFFEC4899)
 
 private fun part(ms: Float, from: Float, to: Float) = ((ms - from) / (to - from)).coerceIn(0f, 1f)
 private val outCurve = CubicBezierEasing(.2f, .75f, .2f, 1f)
@@ -40,8 +39,8 @@ private fun inOut(t: Float) = if (t <= 0f) 0f else if (t >= 1f) 1f else inOutCur
 /** Overshoots, then settles. */
 private fun back(t: Float) = if (t <= 0f) 0f else if (t >= 1f) 1f else 1f + 2.7f * (t - 1f).pow(3) + 1.7f * (t - 1f).pow(2)
 
-/** Where things rest: the icon [side] pixels high, alone in the middle. */
-private class Scene(val logo: ImageBitmap, val screen: Size) {
+/** Where things rest: the icon [side] pixels high, alone in the middle. [theme] gives the colours of the light. */
+private class Scene(val logo: ImageBitmap, val screen: Size, val theme: ThemeLogo) {
     val side = openingSize(screen, logo.width)
     val left = (screen.width - side) / 2
     val top = (screen.height - side) / 2
@@ -49,8 +48,8 @@ private class Scene(val logo: ImageBitmap, val screen: Size) {
     val dot = Offset(left + side * 364f / 512f, top + side * 136f / 512f)
 }
 
-internal fun DrawScope.drawOpening(style: OpeningStyle, logo: ImageBitmap, ms: Float) {
-    val s = Scene(logo, size)
+internal fun DrawScope.drawOpening(style: OpeningStyle, logo: ImageBitmap, ms: Float, theme: ThemeLogo) {
+    val s = Scene(logo, size, theme)
     when (style) {
         OpeningStyle.SWITCH_ON -> switchOn(s, ms)
         OpeningStyle.BROADCAST -> broadcast(s, ms)
@@ -69,16 +68,16 @@ private fun DrawScope.icon(s: Scene, scale: Float = 1f, alpha: Float = 1f, pivot
 }
 
 /** The soft light behind the icon. */
-private fun DrawScope.glow(at: Offset, r: Float, strength: Float) {
+private fun DrawScope.glow(s: Scene, at: Offset, r: Float, strength: Float) {
     if (strength <= 0f) return
-    drawCircle(Brush.radialGradient(listOf(PINK.copy(alpha = .5f * strength), VIOLET.copy(alpha = .22f * strength), Color.Transparent), center = at, radius = r), r, at)
+    drawCircle(Brush.radialGradient(listOf(s.theme.light.copy(alpha = .5f * strength), s.theme.deep.copy(alpha = .22f * strength), Color.Transparent), center = at, radius = r), r, at)
 }
 
 /** A point of light with a thin cross flare. */
-private fun DrawScope.spark(at: Offset, side: Float, strength: Float) {
+private fun DrawScope.spark(s: Scene, at: Offset, side: Float, strength: Float) {
     if (strength <= 0f || side <= 0f) return
     val r = side * .2f
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .9f * strength), PINK.copy(alpha = .35f * strength), Color.Transparent), center = at, radius = r), r, at)
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .9f * strength), s.theme.light.copy(alpha = .35f * strength), Color.Transparent), center = at, radius = r), r, at)
     val long = side * .65f
     val short = side * .28f
     val thick = side * .006f + 1f
@@ -127,11 +126,11 @@ private fun DrawScope.switchOn(s: Scene, ms: Float) {
     val line = out(part(ms, 40f, 330f))
     val open = inOut(part(ms, 330f, 640f))
     val c = s.centre
-    glow(c, s.side * 1.5f, open * (1f - .65f * part(ms, 700f, 1300f)))
+    glow(s, c, s.side * 1.5f, open * (1f - .65f * part(ms, 700f, 1300f)))
     if (line > 0f && open <= 0f) {
         val w = s.side * 2.4f * line
         drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White, Color.White, Color.Transparent), startX = c.x - w / 2, endX = c.x + w / 2), Offset(c.x - w / 2, c.y - 2f), Size(w, 4f))
-        spark(c, s.side * line, .8f)
+        spark(s, c, s.side * line, .8f)
     }
     if (open <= 0f) return
     val h = 4f + (s.side - 4f) * open
@@ -148,21 +147,22 @@ private fun DrawScope.switchOn(s: Scene, ms: Float) {
 private fun DrawScope.broadcast(s: Scene, ms: Float) {
     for (i in 0..2) {
         val t = part(ms, 180f + i * 190f, 850f + i * 190f)
-        if (t > 0f && t < 1f) drawCircle(lerp(PINK, VIOLET, i / 2f).copy(alpha = .8f * (1f - t)), s.side * (.1f + 1.7f * out(t)), s.dot, style = Stroke(s.side * .022f * (1f - t) + 1f))
+        if (t > 0f && t < 1f) drawCircle(lerp(s.theme.light, s.theme.deep, i / 2f).copy(alpha = .8f * (1f - t)), s.side * (.1f + 1.7f * out(t)), s.dot, style = Stroke(s.side * .022f * (1f - t) + 1f))
     }
     val tile = part(ms, 760f, 1080f)
-    glow(s.centre, s.side * 1.5f, tile * (1f - .65f * part(ms, 1100f, 1600f)))
+    glow(s, s.centre, s.side * 1.5f, tile * (1f - .65f * part(ms, 1100f, 1600f)))
     icon(s, .6f + .4f * back(tile), out(tile))
     if (tile < 1f) {
-        letter(s, inOut(part(ms, 260f, 720f)), inOut(part(ms, 560f, 820f)), Color.White, s.side * 60f / 512f)
+        val ink = lerp(Color.White, s.theme.ink, tile) // white until there is a tile under it
+        letter(s, inOut(part(ms, 260f, 720f)), inOut(part(ms, 560f, 820f)), ink, s.side * 60f / 512f)
         val pop = back(part(ms, 40f, 300f))
-        if (pop > 0f) drawCircle(Color.White, s.side * 36f / 512f * pop, s.dot)
+        if (pop > 0f) drawCircle(ink, s.side * 36f / 512f * pop, s.dot)
     }
 }
 
 /** A comet lands as the dot and the icon springs out of it. */
 private fun DrawScope.comet(s: Scene, ms: Float) {
-    glow(s.centre, s.side * 1.5f, part(ms, 560f, 700f) * (1f - .65f * part(ms, 800f, 1400f)))
+    glow(s, s.centre, s.side * 1.5f, part(ms, 560f, 700f) * (1f - .65f * part(ms, 800f, 1400f)))
     icon(s, back(part(ms, 560f, 920f)), pivot = s.dot)
     val fly = inOut(part(ms, 40f, 560f))
     if (ms < 620f && fly > 0f) {
@@ -172,13 +172,13 @@ private fun DrawScope.comet(s: Scene, ms: Float) {
         fun at(t: Float) = from * ((1f - t) * (1f - t)) + over * (2 * (1f - t) * t) + s.dot * (t * t)
         for (i in 0 until 26) {
             val t = fly - i * .012f
-            if (t > 0f) drawCircle(lerp(Color.White, PINK, i / 25f).copy(alpha = .8f * (1f - i / 26f)), s.side * .05f * (1f - i / 30f), at(t))
+            if (t > 0f) drawCircle(lerp(Color.White, s.theme.light, i / 25f).copy(alpha = .8f * (1f - i / 26f)), s.side * .05f * (1f - i / 30f), at(t))
         }
-        spark(at(fly), s.side, 1f)
+        spark(s, at(fly), s.side, 1f)
     }
     val hit = part(ms, 560f, 900f)
     if (hit > 0f && hit < 1f) {
-        spark(s.dot, s.side * (1f + 1.4f * out(hit)), 1f - hit)
+        spark(s, s.dot, s.side * (1f + 1.4f * out(hit)), 1f - hit)
         drawCircle(Color.White.copy(alpha = .7f * (1f - hit)), s.side * (.1f + 1.2f * out(hit)), s.dot, style = Stroke(2f))
     }
 }
@@ -197,19 +197,19 @@ private fun DrawScope.sheen(s: Scene, t: Float) {
 private fun DrawScope.neon(s: Scene, ms: Float) {
     val flood = inOut(part(ms, 760f, 1120f))
     val w = s.side * 60f / 512f
-    glow(s.centre, s.side * 1.5f, flood * (1f - .65f * part(ms, 1150f, 1600f)))
+    glow(s, s.centre, s.side * 1.5f, flood * (1f - .65f * part(ms, 1150f, 1600f)))
     if (flood > 0f) clipPath(Path().apply { addOval(Rect(s.dot, s.side * 1.45f * flood)) }) { icon(s) }
     if (flood < 1f) {
         val stem = inOut(part(ms, 60f, 560f))
         val bar = inOut(part(ms, 450f, 720f))
         val fade = 1f - flood
-        letter(s, stem, bar, PINK.copy(alpha = .16f * fade), w * 1.9f)
-        letter(s, stem, bar, PINK.copy(alpha = .45f * fade), w * 1.25f)
-        letter(s, stem, bar, lerp(PINK, Color.White, flood), w * .34f + w * .66f * flood)
+        letter(s, stem, bar, s.theme.light.copy(alpha = .16f * fade), w * 1.9f)
+        letter(s, stem, bar, s.theme.light.copy(alpha = .45f * fade), w * 1.25f)
+        letter(s, stem, bar, lerp(s.theme.light, s.theme.ink, flood), w * .34f + w * .66f * flood)
         val pop = back(part(ms, 660f, 860f))
         if (pop > 0f) {
-            drawCircle(PINK.copy(alpha = .35f * fade), s.side * 60f / 512f * pop, s.dot)
-            drawCircle(Color.White, s.side * 36f / 512f * pop, s.dot)
+            drawCircle(s.theme.light.copy(alpha = .35f * fade), s.side * 60f / 512f * pop, s.dot)
+            drawCircle(lerp(Color.White, s.theme.ink, flood), s.side * 36f / 512f * pop, s.dot)
         }
     }
     sheen(s, part(ms, 1250f, 1750f))
@@ -221,27 +221,27 @@ private fun DrawScope.traced(s: Scene, ms: Float) {
     val lit = if (ms <= 50f) 0f else 1f - part(ms, 850f, 1150f)
     val fill = out(part(ms, 700f, 950f))
     val glowing = if (ms < 950f) part(ms, 700f, 950f) else 1f - .65f * part(ms, 950f, 1500f)
-    glow(s.centre, s.side * 1.5f, glowing)
+    glow(s, s.centre, s.side * 1.5f, glowing)
     val outline = squircle(s.left, s.top, s.side)
     if (trace > 0f && fill < 1f) {
         // A faint line all the way round so far, brighter just behind the spark; both give way to the icon itself.
         val rest = 1f - fill
         val width = s.side * .012f + 1f
         stretch(outline, 0f, trace, Color.White.copy(alpha = .3f * rest), width)
-        stretch(outline, (trace - .3f).coerceAtLeast(0f), trace, PINK.copy(alpha = .7f * rest), width * 1.6f)
+        stretch(outline, (trace - .3f).coerceAtLeast(0f), trace, s.theme.light.copy(alpha = .7f * rest), width * 1.6f)
         stretch(outline, (trace - .1f).coerceAtLeast(0f), trace, Color.White.copy(alpha = rest), width * 1.4f)
     }
     icon(s, alpha = fill)
     if (trace > 0f && lit > 0f) {
         val tip = PathMeasure().apply { setPath(outline, false) }.let { it.getPosition(it.length * trace) }
-        spark(tip, s.side * (1f + glowing * lit), lit) // it bursts as the icon lights up
+        spark(s, tip, s.side * (1f + glowing * lit), lit) // it bursts as the icon lights up
     }
 }
 
 /** The icon flies in as sixteen tiles, which turn into place and join. */
 private fun DrawScope.mosaic(s: Scene, ms: Float) {
     val joined = 1180f
-    glow(s.centre, s.side * 1.5f, part(ms, 900f, 1200f) * (1f - .65f * part(ms, 1250f, 1750f)))
+    glow(s, s.centre, s.side * 1.5f, part(ms, 900f, 1200f) * (1f - .65f * part(ms, 1250f, 1750f)))
     if (ms < joined) {
         val size = s.side / 4
         val piece = s.logo.width / 4

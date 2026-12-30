@@ -5,6 +5,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import dev.blune.tellie.R
 import dev.blune.tellie.data.settings.CustomColours
 import dev.blune.tellie.data.settings.ThemeColour
 import dev.blune.tellie.data.settings.ThemeId
@@ -95,6 +96,29 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
         else -> colour.accent
     }
     return if (accent == null) t else t.copy(accent = Color(accent), playedShade = null)
+}
+
+/** The logo inside the app for one theme (drawn by tools/make-logo.ps1), and the colours the opening animations light it with (Windows `ThemeLogo`). */
+class ThemeLogo(val picture: Int, val large: Int, val light: Color, val deep: Color, val ink: Color)
+
+private fun logo(picture: Int, large: Int, light: Long, deep: Long, ink: Long = 0xFFFFFFFF) = ThemeLogo(picture, large, c(light), c(deep), c(ink))
+
+fun themeLogo(id: ThemeId): ThemeLogo = when (id) {
+    ThemeId.PURPLE -> logo(R.drawable.logo_purple, R.drawable.opening_logo_purple, 0xFFB78CFF, 0xFF6D28D9)
+    ThemeId.BLUE -> logo(R.drawable.logo_blue, R.drawable.opening_logo_blue, 0xFF6FA0FF, 0xFF1D4ED8)
+    ThemeId.GREEN -> logo(R.drawable.logo_green, R.drawable.opening_logo_green, 0xFF3DD69A, 0xFF087A52)
+    ThemeId.RED -> logo(R.drawable.logo_red, R.drawable.opening_logo_red, 0xFFFF6B6B, 0xFFB91C1C)
+    ThemeId.BLACK -> logo(R.drawable.logo_black, R.drawable.opening_logo_black, 0xFF9CA3AF, 0xFF4B5563) // its own near-black would not show as light
+    ThemeId.WHITE -> logo(R.drawable.logo_white, R.drawable.opening_logo_white, 0xFFFFFFFF, 0xFF6FA0FF, 0xFF1D4ED8)
+    ThemeId.SLATE -> logo(R.drawable.logo_slate, R.drawable.opening_logo_slate, 0xFF8494AD, 0xFF46556B)
+    ThemeId.MIDNIGHT -> logo(R.drawable.logo_midnight, R.drawable.opening_logo_midnight, 0xFFC4B5FD, 0xFF34407A, 0xFFC4B5FD)
+    ThemeId.OCEAN -> logo(R.drawable.logo_ocean, R.drawable.opening_logo_ocean, 0xFF2BD4EE, 0xFF0B6685)
+    ThemeId.NEON -> logo(R.drawable.logo_neon, R.drawable.opening_logo_neon, 0xFFFF7FD0, 0xFF8B1FC0)
+    ThemeId.DAYLIGHT -> logo(R.drawable.logo_sunburst, R.drawable.opening_logo_sunburst, 0xFFFFB04D, 0xFFE8690A)
+    ThemeId.TERMINAL -> logo(R.drawable.logo_terminal, R.drawable.opening_logo_terminal, 0xFFFFFF00, 0xFF00C040, 0xFFFFFF00)
+    ThemeId.FROST -> logo(R.drawable.logo_frost, R.drawable.opening_logo_frost, 0xFFB5E8F5, 0xFF5AA9CE, 0xFF0E2A45)
+    ThemeId.LIME -> logo(R.drawable.logo_lime, R.drawable.opening_logo_lime, 0xFFB4F06E, 0xFF4E9E1C)
+    ThemeId.INDIGO -> logo(R.drawable.logo_indigo, R.drawable.opening_logo_indigo, 0xFF6D6FF5, 0xFF2A2785)
 }
 
 data class Theme(val id: ThemeId, val colors: ThemeColors)

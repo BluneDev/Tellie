@@ -16,7 +16,8 @@ namespace Tellie.App.Linux;
 public sealed class OpeningAnimation : Control
 {
     private readonly OpeningStyle _style;
-    private readonly Bitmap _logo = new(AssetLoader.Open(new Uri("avares://Tellie/Assets/logo.png")));
+    private readonly ThemeLogo _theme;
+    private readonly Bitmap _logo;
     private readonly Stopwatch _clock = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly Func<IDisposable?>? _play;
@@ -27,9 +28,11 @@ public sealed class OpeningAnimation : Control
     public bool Ending { get; private set; }
     public event Action? Finished;
 
-    public OpeningAnimation(OpeningStyle style, Func<IDisposable?>? sound)
+    public OpeningAnimation(OpeningStyle style, Func<IDisposable?>? sound, ThemeId theme = ThemeId.Purple)
     {
         _style = style;
+        _theme = ThemeLogo.For(theme);
+        _logo = AppLogo.Of(_theme.Name);
         _play = sound;
         _timer.Tick += (_, _) => Frame();
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
@@ -102,7 +105,7 @@ public sealed class OpeningAnimation : Control
     }
 
     public override void Render(DrawingContext context) =>
-        OpeningScene.Draw(new Canvas(context, _logo), _style, _ms, Bounds.Width, Bounds.Height, _logo.PixelSize.Width);
+        OpeningScene.Draw(new Canvas(context, _logo), _style, _ms, Bounds.Width, Bounds.Height, _logo.PixelSize.Width, _theme);
 
     /// <summary>The shared animations' drawing calls, made with Avalonia.</summary>
     private sealed class Canvas(DrawingContext dc, Bitmap logo) : IOpeningCanvas

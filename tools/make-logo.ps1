@@ -40,8 +40,8 @@ function New-Logo([int]$size) {
 }
 
 # The "t" and its dot, on the same 256 x 256 grid.
-function Add-Glyph($g, [int]$width, [int]$dot) {
-    $pen = New-Object Drawing.Pen ([Drawing.Color]::White), $width
+function Add-Glyph($g, [int]$width, [int]$dot, $ink = [Drawing.Color]::White) {
+    $pen = New-Object Drawing.Pen $ink, $width
     $pen.StartCap = "Round"; $pen.EndCap = "Round"; $pen.LineJoin = "Round"
     $stem = New-Object Drawing.Drawing2D.GraphicsPath
     $stem.AddLine((New-Point 108 58), (New-Point 108 158))
@@ -49,7 +49,7 @@ function Add-Glyph($g, [int]$width, [int]$dot) {
     $stem.AddLine((New-Point 148 198), (New-Point 160 198))
     $g.DrawPath($pen, $stem)
     $g.DrawLine($pen, 74, 102, 160, 102)
-    $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.Color]::White)), 182 - $dot, 68 - $dot, 2 * $dot, 2 * $dot)
+    $g.FillEllipse((New-Object Drawing.SolidBrush $ink), 182 - $dot, 68 - $dot, 2 * $dot, 2 * $dot)
 }
 
 # The Android TV banner, the rectangular tile on a box's home screen: the gradient edge to edge with a large "t".
@@ -102,6 +102,39 @@ function New-AndroidIcon([int]$size) {
     Add-LargeGlyph $g 256 1.25
     $g.Dispose()
     return $bmp
+}
+
+# The logo inside the app takes the theme's colour: one picture a theme, named as the theme is (ThemeLogo.cs has the same
+# names). The desktop, taskbar and TV home screen icons further down do not change. Name: top left, bottom right, the "t".
+$themes = [ordered]@{
+    purple = "#B78CFF", "#6D28D9", "#FFFFFF"; blue = "#6FA0FF", "#1D4ED8", "#FFFFFF"; green = "#3DD69A", "#087A52", "#FFFFFF"
+    red = "#FF6B6B", "#B91C1C", "#FFFFFF"; black = "#3A3D46", "#050506", "#FFFFFF"; white = "#FFFFFF", "#E3E8F2", "#1D4ED8"
+    slate = "#8494AD", "#46556B", "#FFFFFF"; midnight = "#34407A", "#0D1230", "#C4B5FD"; ocean = "#2BD4EE", "#0B6685", "#FFFFFF"
+    neon = "#FF7FD0", "#8B1FC0", "#FFFFFF"; sunburst = "#FFB04D", "#E8690A", "#FFFFFF"; terminal = "#14200F", "#000000", "#FFFF00"
+    frost = "#B5E8F5", "#5AA9CE", "#0E2A45"; lime = "#B4F06E", "#4E9E1C", "#FFFFFF"; indigo = "#6D6FF5", "#2A2785", "#FFFFFF"
+}
+
+function New-ThemeLogo([int]$size, $colours) {
+    $bmp = New-Object Drawing.Bitmap $size, $size, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = "AntiAlias"
+    $g.PixelOffsetMode = "HighQuality"
+    $g.ScaleTransform($size / 256.0, $size / 256.0)
+    $gradient = New-Object Drawing.Drawing2D.LinearGradientBrush (
+        (New-Point 0 0), (New-Point 256 256),
+        [Drawing.ColorTranslator]::FromHtml($colours[0]), [Drawing.ColorTranslator]::FromHtml($colours[1]))
+    $g.FillPath($gradient, (New-Squircle 128 124 4.6))
+    Add-Glyph $g 30 18 ([Drawing.ColorTranslator]::FromHtml($colours[2]))
+    $g.Dispose()
+    return $bmp
+}
+
+$android = Join-Path (Split-Path $PSScriptRoot -Parent) "android\app\src\main\res"
+New-Item -ItemType Directory -Force (Join-Path $out "logos") | Out-Null
+foreach ($t in $themes.GetEnumerator()) {
+    (New-ThemeLogo 512 $t.Value).Save((Join-Path $out "logos\$($t.Key).png"), [Drawing.Imaging.ImageFormat]::Png)
+    (New-ThemeLogo 512 $t.Value).Save((Join-Path $android "drawable-nodpi\opening_logo_$($t.Key).png"), [Drawing.Imaging.ImageFormat]::Png)
+    (New-ThemeLogo 128 $t.Value).Save((Join-Path $android "drawable-xhdpi\logo_$($t.Key).png"), [Drawing.Imaging.ImageFormat]::Png)
 }
 
 (New-Logo 512).Save((Join-Path $out "logo.png"), [Drawing.Imaging.ImageFormat]::Png)

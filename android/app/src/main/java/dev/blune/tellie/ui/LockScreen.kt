@@ -95,7 +95,7 @@ fun LockScreen(gate: ParentalGate, onLeave: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
+                Image(painterResource(dev.blune.tellie.ui.theme.themeLogo(dev.blune.tellie.ui.theme.LocalTheme.current.id).picture), contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
                 Text(stringResource(R.string.set_b_locked_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 10.dp))
                 val prompt = stringResource(if (word != null) R.string.live_parental_enter_word else R.string.live_parental_enter_pin)
                 Text(if (word == null && digits.isNotEmpty()) "●".repeat(digits.length) else prompt, fontSize = 16.sp, color = ink, modifier = Modifier.padding(top = 10.dp))

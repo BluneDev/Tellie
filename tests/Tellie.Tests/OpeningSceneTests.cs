@@ -34,14 +34,23 @@ public class OpeningSceneTests
         Assert.Contains(pieces, p => Math.Abs(p.To.X - (399 + p.From.X * 162)) > 20);
     }
 
+    [Fact]
+    public void The_signal_rings_take_the_themes_colour()
+    {
+        var orange = Draw(OpeningStyle.Broadcast, 500, ThemeId.TvFriend).Rings;
+        Assert.NotEmpty(orange);
+        Assert.All(orange, ring => Assert.True(ring.R > ring.G && ring.G > ring.B));
+        Assert.All(Draw(OpeningStyle.Broadcast, 500).Rings, ring => Assert.True(ring.B > ring.G));
+    }
+
     [Fact] // the Android app's names, so a backup made there reads here
     public void The_sixth_style_is_saved_under_its_Android_name() =>
         Assert.Contains("\"MOSAIC\"", System.Text.Json.JsonSerializer.Serialize(OpeningStyle.Mosaic, new System.Text.Json.JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
 
-    private static Recording Draw(OpeningStyle style, double ms)
+    private static Recording Draw(OpeningStyle style, double ms, ThemeId theme = ThemeId.Purple)
     {
         var canvas = new Recording();
-        OpeningScene.Draw(canvas, style, ms, 960, 540, 512);
+        OpeningScene.Draw(canvas, style, ms, 960, 540, 512, ThemeLogo.For(theme));
         return canvas;
     }
 
@@ -55,7 +64,8 @@ public class OpeningSceneTests
         public void Logo(Area from, Area to, double opacity) => Logos.Add(new(from, to, opacity, _x, _y));
         public void Fill(Paint paint, Area area) { }
         public void Disc(Paint paint, Spot at, double radius) { }
-        public void Ring(Tint tint, double width, Spot at, double radius) { }
+        public readonly List<Tint> Rings = new();
+        public void Ring(Tint tint, double width, Spot at, double radius) => Rings.Add(tint);
         public void Shape(Paint paint, IReadOnlyList<Spot> outline) { }
         public void Line(Tint tint, double width, IReadOnlyList<Spot> points) { }
         public IDisposable Scale(double x, double y, Spot about)
