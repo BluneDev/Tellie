@@ -19,6 +19,8 @@ public sealed class VideoStage
 {
     public static VideoStage? Current { get; private set; }
     public bool Showing => _shown;
+    /// <summary>Set as the player is opened: its picture then fades in as a page does, once, not again on each channel change.</summary>
+    public bool FadeInPlayer { get; set; }
 
     private readonly PlayerService _engine;
     private readonly HwndSource _video;
@@ -199,17 +201,19 @@ public sealed class VideoStage
     {
         var size = new Size(window.ActualWidth, window.ActualHeight);
         var picture = surface.TransformToVisual(window).TransformBounds(hole);
-        // Full screen and the pop-out arrive behind fades of their own.
-        if (surface.Priority == 0 && Motion.Enabled &&
+        // The preview fades in wherever it turns up; the player only as it is opened. The pop-out is left alone.
+        var opening = surface.Priority == 1 && FadeInPlayer;
+        if (opening) FadeInPlayer = false;
+        if (Motion.Enabled && (opening || surface.Priority == 0 &&
             PictureReveal.Needed(!_at.Shown, size != _at.Window, (_at.Picture.X, _at.Picture.Y, _at.Picture.Width, _at.Picture.Height),
-                (picture.X, picture.Y, picture.Width, picture.Height)))
+                (picture.X, picture.Y, picture.Width, picture.Height))))
         {
             _revealFrom = Environment.TickCount64;
             if (!_revealing) { _revealing = true; CompositionTarget.Rendering += OnReveal; }
         }
         _at = (true, size, picture);
         if (!_revealing) return 0;
-        var shown = surface.Priority == 0 ? PictureReveal.Shown(Environment.TickCount64 - _revealFrom, Motion.Standard) : 1;
+        var shown = surface.Priority < 2 ? PictureReveal.Shown(Environment.TickCount64 - _revealFrom, Motion.Standard) : 1;
         if (shown >= 1) { _revealing = false; CompositionTarget.Rendering -= OnReveal; }
         return (byte)Math.Round((1 - shown) * 255);
     }

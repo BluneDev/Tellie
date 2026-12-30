@@ -361,6 +361,8 @@ public partial class ShellWindow : Window
     private void ApplyMode()
     {
         var full = _vm.Mode == PlayerMode.Full;
+        // Not behind the full-screen curtain, which is already a fade.
+        if (Services.VideoStage.Current is { } stage) stage.FadeInPlayer = full && _curtain == null;
         PlayerHost.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
         Pages.Visibility = full ? Visibility.Hidden : Visibility.Visible;
         CaptionButtons.Visibility = _fullscreen ? Visibility.Collapsed : Visibility.Visible;
