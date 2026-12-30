@@ -15,7 +15,11 @@ Free and open source, with no ads, accounts or tracking.</p>
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2ea44f">
   <img alt="Android TV / Google TV" src="https://img.shields.io/badge/Android%20TV%20%2F%20Google%20TV-7.1%2B-2ea44f">
   <a href="#linux"><img alt="Linux" src="https://img.shields.io/badge/Linux-x64-2ea44f"></a>
-  <a href="https://ko-fi.com/blunedev"><img alt="Ko-fi" src="https://img.shields.io/badge/buy%20me%20a%20coffee-Ko--fi-ffd000?logo=ko-fi&logoColor=white"></a>
+</p>
+
+<p align="center">
+  Like my work? Why not buy me a pint or a coffee?&nbsp;
+  <a href="https://ko-fi.com/blunedev"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-ffd000?logo=ko-fi&logoColor=white" align="middle"></a>
 </p>
 
 <p align="center">
