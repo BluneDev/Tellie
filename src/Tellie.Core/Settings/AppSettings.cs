@@ -63,6 +63,9 @@ public sealed class AppSettings
 
     // Behaviour
     public bool LastChannelOnStart { get; set; } = true;
+
+    /// <summary>The one playlist Live TV, Movies and Series list; null for all of them. An id of this PC's database.</summary>
+    public long? ShownPlaylistId { get; set; }
     public long? LastLiveChannelId { get; set; }
     /// <summary>With <see cref="LastChannelOnStart"/>: open on the first favourite instead of the last channel. Saved under a
     /// newer name, so the "false" every install wrote while the last channel was the default does not keep it off.</summary>

@@ -143,7 +143,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // A home screen card (#67): its channel plays, whatever Last channel on start says.
             var s = c.settings.settings.first().let { if (link == dev.blune.tellie.home.WatchNext.LIVE) it.copy(lastChannelOnStart = true) else it }
             if (link != dev.blune.tellie.home.WatchNext.LIVE && s.startOnFavourite && active != null) {
-                val from = startingOn(s, c.db.channelDao().observeFavourites(active).first(), active)
+                val strip = dev.blune.tellie.data.catalogue.channelStrip(c.db.providerDao().get(active)?.nameStrip, s.removeNameSymbols)
+                val from = startingOn(s, dev.blune.tellie.data.repo.ChannelSort.shownFavourites(c.db, c.settings, active, strip), active)
                 if (from !== s) c.settings.update { it.copy(lastLiveChannelId = from.lastLiveChannelId, lastLiveEntryKey = from.lastLiveEntryKey) }
                 s = from
             }
@@ -510,13 +511,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         android.util.Log.w("AppViewModel", "Popular channels failed", e); emptyList()
     }
 
-    /** The favourites picked for a new playlist, in the order shown (Favourites lists the newest first). */
+    /** The favourites picked for a new playlist, in the order shown. */
     fun pickFavourites(channels: List<Long>) {
         val p = form.value.providerId ?: return
         form.value = form.value.copy(popular = null, favourites = channels.size)
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            c.db.favouriteDao().addAll(channels.mapIndexed { i, id -> dev.blune.tellie.data.db.FavouriteEntity(p, dev.blune.tellie.data.model.Kind.LIVE, id, now - i) })
+            c.db.favouriteDao().addAll(channels.mapIndexed { i, id -> dev.blune.tellie.data.db.FavouriteEntity(p, dev.blune.tellie.data.model.Kind.LIVE, id, now + i) })
         }
     }
 

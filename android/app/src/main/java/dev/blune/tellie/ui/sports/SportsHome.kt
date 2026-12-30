@@ -38,6 +38,7 @@ import dev.blune.tellie.data.sports.Table
 import dev.blune.tellie.data.sports.TableRow
 import dev.blune.tellie.data.sports.favouriteName
 import dev.blune.tellie.data.sports.favouriteTeamKey
+import dev.blune.tellie.data.sports.followedOnly
 import dev.blune.tellie.data.sports.spoilerFree
 import dev.blune.tellie.data.sports.tableColumns
 import dev.blune.tellie.data.sports.teamKey
@@ -115,7 +116,8 @@ internal fun HomePage(vm: SportsViewModel, s: AppSettings, sport: Sport, onMatch
         }
         value = candidates.firstOrNull()?.let { Found(it, emptyList(), null) }
     }
-    val week by produceState<List<Game>?>(null, sport) { value = null; value = vm.week(listOf(sport)).let { if (s.spoilerFree) it.map { g -> g.spoilerFree() } else it } }
+    val fetched by produceState<List<Game>?>(null, sport) { value = null; value = vm.week(listOf(sport)).let { if (s.spoilerFree) it.map { g -> g.spoilerFree() } else it } }
+    val week = fetched?.let { followedOnly(it, sport, s.sportsLeagues, s.sportsTeams) }
     val form by produceState("", found, s.spoilerFree) {
         value = ""
         val f = found ?: return@produceState
@@ -218,7 +220,8 @@ internal fun HomePage(vm: SportsViewModel, s: AppSettings, sport: Sport, onMatch
 internal fun UpcomingPage(vm: SportsViewModel, s: AppSettings, sport: Sport, onMatch: (Game) -> Unit) {
     val colors = LocalTheme.current.colors
     val favKeys = s.sportsTeams.map(::favouriteTeamKey).toSet()
-    val week by produceState<List<Game>?>(null, sport) { value = null; value = vm.week(listOf(sport), 14).let { if (s.spoilerFree) it.map { g -> g.spoilerFree() } else it } }
+    val fetched by produceState<List<Game>?>(null, sport) { value = null; value = vm.week(listOf(sport), 14).let { if (s.spoilerFree) it.map { g -> g.spoilerFree() } else it } }
+    val week = fetched?.let { followedOnly(it, sport, s.sportsLeagues, s.sportsTeams) }
     Box(Modifier.padding(start = 24.dp, top = 104.dp, end = 24.dp, bottom = 12.dp).fillMaxSize().clip(RoundedCornerShape(22.dp)).background(ink.copy(alpha = 0.05f)).padding(12.dp)) {
         val list = week?.filter { it.state == GameState.PRE }
         when {

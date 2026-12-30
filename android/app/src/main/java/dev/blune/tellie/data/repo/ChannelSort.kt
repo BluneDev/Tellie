@@ -2,7 +2,6 @@ package dev.blune.tellie.data.repo
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -41,14 +40,17 @@ object ChannelSort {
         SortBy.AZ -> list.sortedWith(byName(strip))
     }
 
-    /** Favourites have no stored choice until one is made: Manual once any was moved, else Playlist. */
+    /** Favourites have no stored choice until one is made: Manual, the order they were added in (new ones at the bottom). */
     fun observe(db: AppDatabase, settings: SettingsRepository, providerId: Long, e: RailEntry): Flow<SortBy> = when (e) {
-        RailEntry.Favourites -> combine(settings.settings.map { it.favouritesSortBy },
-            db.favouriteDao().observe(providerId, Kind.LIVE).map { f -> f.any { it.sortOrder != 0 } }) { s, moved -> s ?: if (moved) SortBy.MANUAL else SortBy.PLAYLIST }
+        RailEntry.Favourites -> settings.settings.map { it.favouritesSortBy ?: SortBy.MANUAL }
         is RailEntry.Custom -> db.customGroupDao().observeSortBy(e.group.id).map { it ?: SortBy.PLAYLIST }
         is RailEntry.Provider -> db.categoryDao().observeSortBy(e.category.id).map { it ?: SortBy.PLAYLIST }
         RailEntry.All, RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> flowOf(SortBy.MANUAL)
     }.distinctUntilChanged()
+
+    /** Favourites as the screen lists them: what "First Favourite" on start goes by. */
+    suspend fun shownFavourites(db: AppDatabase, settings: SettingsRepository, providerId: Long, strip: List<String>): List<ChannelEntity> =
+        sorted(db.channelDao().observeFavourites(providerId).first(), observe(db, settings, providerId, RailEntry.Favourites).first(), strip)
 
     /** Switching to Manual keeps the order now shown, so nothing jumps; the others only change how it's shown. */
     suspend fun set(db: AppDatabase, settings: SettingsRepository, providerId: Long, e: RailEntry, by: SortBy, strip: List<String>) {

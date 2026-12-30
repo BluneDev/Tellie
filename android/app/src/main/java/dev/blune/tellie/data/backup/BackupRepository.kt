@@ -55,7 +55,7 @@ class BackupRepository(
             .filter { s -> s.url in own || !dev.blune.tellie.data.security.urlHoldsAny(s.url, login) } // a hand-added URL with the login in it is left out
             .map { BEpgSource(it.url.takeUnless { u -> u in own }, it.name, it.priority, it.offsetMinutes) }
         val favourites = Kind.entries.flatMap { kind ->
-            val ids = db.favouriteDao().list(p.id, kind).map { it.itemId } // newest first
+            val ids = db.favouriteDao().list(p.id, kind).map { it.itemId } // in the order shown
             val remote: Map<Long, String> = when (kind) {
                 Kind.LIVE -> ids.mapNotNull { db.channelDao().get(it) }.associate { it.id to it.remoteId }
                 Kind.MOVIE -> db.movieDao().byIds(ids).associate { it.id to it.remoteId }
@@ -324,7 +324,7 @@ class BackupRepository(
             }
             favs.forEach { f ->
                 val item = ids[f.remoteId]
-                if (kind != null && item != null) { db.favouriteDao().add(FavouriteEntity(id, kind, item, now - n++)); applied++ } else skipped++
+                if (kind != null && item != null) { db.favouriteDao().add(FavouriteEntity(id, kind, item, if (kind == Kind.LIVE) now + n++ else now - n++)); applied++ } else skipped++
             }
         }
 

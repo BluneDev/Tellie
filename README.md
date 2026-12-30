@@ -110,7 +110,7 @@ club badges, which belong to their owners, as they come from ESPN.</sub>
 - **Recording:** now, scheduled or from catch-up, with clash warnings and the PC kept awake
 
 ### Your playlists and channels
-- **Playlists:** Xtream Codes and M3U, several at once, refreshed in the background. Dispatcharr (with recordings made on the server), Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too, and they share Continue Watching with Tellie
+- **Playlists:** Xtream Codes and M3U, several at once (on Windows and Linux a drop-down above the categories shows one at a time), refreshed in the background. Dispatcharr (with recordings made on the server), Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too, and they share Continue Watching with Tellie
 - **Arrange it your way:** rename or hide categories and channels, your own numbers and groups, hold and drag to reorder
 - **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
 - **Channel merging:** duplicate channels become one, with automatic fail-over

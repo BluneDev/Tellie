@@ -936,6 +936,7 @@ public partial class VodView : UserControl, ITvPage
     {
         if (_vm == null) return;
         RailItems.Children.Clear();
+        if (_vm.PlaylistOptions.Count > 0) RailItems.Children.Add(PlaylistDropDown());
         Button? current = null;
         void Add(string label, int count, CategoryItem? category)
         {
@@ -990,6 +991,22 @@ public partial class VodView : UserControl, ITvPage
         PosterGrid.Children.Clear();
         _vm.SelectedCategory = category ?? _vm.Categories.FirstOrDefault(c => c.Key == "all");
         ShowList();
+    }
+
+    /// <summary>"Playlist: All playlists" at the top of the list: all of them together, or one.</summary>
+    private Button PlaylistDropDown()
+    {
+        var button = Tv.Button("TvPill", Tv.Text(PlaylistPick.Label(_vm!.PlaylistOptions), 13), () => TvMenu.Show("Playlist",
+        _vm!.PlaylistOptions.Select(o => new MenuEntry((o.Chosen ? "✓  " : "") + o.Name, () => _ = ShowPlaylistAsync(o.Id))).ToList()));
+        button.Tag = "playlist"; // found by the screenshot aid
+        return button;
+    }
+
+    private async Task ShowPlaylistAsync(long? id)
+    {
+        await _vm!.ShowPlaylistAsync(id);
+        Pick(null); // the category that was open may be another playlist's
+        OpenRail();
     }
 
     private async Task LockAsync(CategoryItem category)

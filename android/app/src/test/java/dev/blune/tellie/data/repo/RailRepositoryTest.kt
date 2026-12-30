@@ -121,7 +121,7 @@ class RailRepositoryTest {
         val c = ch(p, c1, "c")
         fav(p, a, 1); fav(p, b, 2); fav(p, c, 3)
 
-        assertEquals(listOf("c", "a"), repo.channels(p, RailEntry.Favourites).first().map { it.remoteId })
+        assertEquals(listOf("a", "c"), repo.channels(p, RailEntry.Favourites).first().map { it.remoteId })
         assertEquals(2, repo.rail(p).first().first { it.entry == RailEntry.Favourites }.count)
     }
 

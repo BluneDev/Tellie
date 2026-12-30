@@ -65,6 +65,9 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
     private List<VodItem> _all = new();
     private int _shown;
     private int _ticket;
+    private long? _asked;    // the playlist last picked, as the lists were built
+    private long? _only;     // the one the lists show; null for all
+    public IReadOnlyList<PlaylistOption> PlaylistOptions { get; private set; } = Array.Empty<PlaylistOption>();
 
     public ObservableCollection<CategoryItem> Categories { get; } = new();
     public ObservableCollection<VodItem> Items { get; } = new();
@@ -107,8 +110,26 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
         settings.Changed += s => { if (TmdbChoices(s) != _tmdbShown) { _tmdbShown = TmdbChoices(s); Ui.Post(() => _ = LoadCategoriesAsync()); } };
         _kind = kind; _cat = cat; _user = user; _providers = providers; _sync = sync; _play = play; _parental = parental; _settings = settings; _status = status; _host = host;
         _play.NowPlayingChanged += np => { if (np == null) Ui.Post(() => _ = RefreshProgressAsync()); };
+        _asked = settings.Current.ShownPlaylistId;
+        settings.Changed += s => { if (s.ShownPlaylistId != _asked) { _asked = s.ShownPlaylistId; Ui.Post(() => _ = ReloadAsync()); } };
         _ = LoadCategoriesAsync();
         _ = RefreshProgressAsync();
+    }
+
+    public async Task ShowPlaylistAsync(long? id)
+    {
+        _asked = id;
+        _settings.Update(s => s.ShownPlaylistId = id);
+        await LoadCategoriesAsync();
+        await RefreshProgressAsync();
+    }
+
+    /// <summary>Continue watching, of this kind and of the playlist shown.</summary>
+    private async Task<List<Progress>> ContinuingAsync()
+    {
+        var only = _only;
+        return (await _user.GetContinueWatchingAsync(only == null ? 30 : int.MaxValue))
+            .Where(p => p.Kind == _kind && (only == null || p.ProviderId == only)).Take(30).ToList();
     }
 
     public Task HistoryChangedAsync() => RefreshProgressAsync();
@@ -134,7 +155,7 @@ public sealed partial class VodViewModel : ObservableObject, IReloadable, IHisto
         // The database work runs off the UI thread: done on it, switching to this page waited for it every time.
         var found = await Task.Run(async () =>
         {
-            foreach (var p in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
+            foreach (var p in await ContinuingAsync())
             {
                 var name = _kind == Kind.Movie ? (await _cat.GetMovieAsync(p.ItemId))?.Name : (await _cat.GetSeriesByIdAsync(p.ItemId))?.Name;
                 if (name == null) continue; // gone from the playlist
@@ -248,6 +269,10 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
             return (on, categories);
         });
         if (ticket != _categoryTicket) return; // a later load has taken over: two must not add to one list
+        var (shown, options) = PlaylistPick.Apply(provs, p => listed[p.Id].Count > 0, _settings.Current.ShownPlaylistId);
+        provs = shown;
+        PlaylistOptions = options;
+        _only = options.FirstOrDefault(o => o.Chosen)?.Id;
         var keep = SelectedCategory?.Key;
         Categories.Clear();
         Categories.Add(new CategoryItem { Key = "continue", Name = "Continue watching", Icon = "▶" });
@@ -300,8 +325,8 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     private sealed record Named(object Model, string Name, int? Year);
 
     private async Task<List<Named>> EverythingAsync() => _kind == Kind.Movie
-        ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: int.MaxValue)).Select(m => new Named(m, m.Name, m.Year)).ToList()
-        : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: int.MaxValue)).Select(s => new Named(s, s.Name, s.Year)).ToList();
+        ? (await _cat.GetMoviesAsync(null, _only, CatalogueRepository.VodSortKey.Added, limit: int.MaxValue)).Select(m => new Named(m, m.Name, m.Year)).ToList()
+        : (await _cat.GetSeriesAsync(null, _only, CatalogueRepository.VodSortKey.Added, limit: int.MaxValue)).Select(s => new Named(s, s.Name, s.Year)).ToList();
 
     /// <summary>The titles of Trending or of a genre, newest added first (Trending: most popular first), each once.</summary>
     private async Task<List<object>> FromTmdbAsync(string key)
@@ -362,7 +387,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         {
             case "continue":
                 var once = new HashSet<string>(); // a film in two playlists is listed once, where it was watched last
-                foreach (var pr in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
+                foreach (var pr in await ContinuingAsync())
                 {
                     if (progress.ContainsKey(pr.ItemId)) continue;
                     object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(pr.ItemId) : await _cat.GetSeriesByIdAsync(pr.ItemId);
@@ -373,9 +398,9 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 }
                 break;
             case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): { var pid = long.Parse(fk[4..]); list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(pid)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(pid)).Cast<object>()); break; }
-            case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
-            case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
-            case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort)).Cast<object>()); break;
+            case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, _only, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, _only, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
+            case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(_only)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(_only)).Cast<object>()); break;
+            case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, _only, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(null, _only, RepoSort)).Cast<object>()); break;
             case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
             default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>()); break;
         }
@@ -472,16 +497,16 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 switch (cat.Key)
                 {
                     case "continue":
-                        foreach (var pr in (await _user.GetContinueWatchingAsync()).Where(p => p.Kind == _kind))
+                        foreach (var pr in await ContinuingAsync())
                         {
                             object? m = _kind == Kind.Movie ? await _cat.GetMovieAsync(pr.ItemId) : await _cat.GetSeriesByIdAsync(pr.ItemId);
                             if (m != null && !list.Any(x => TitleKey(x) == TitleKey(m))) list.Add(m);
                         }
                         break;
                     case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): { var pid = long.Parse(fk[4..]); list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(pid)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(pid)).Cast<object>()); break; }
-                    case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
-                    case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync()).Cast<object>() : (await _user.GetFavouriteSeriesAsync()).Cast<object>()); break;
-                    case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, null, RepoSort, name: filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, null, RepoSort, name: filter)).Cast<object>()); break;
+                    case "recent": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, _only, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>() : (await _cat.GetSeriesAsync(null, _only, CatalogueRepository.VodSortKey.Added, limit: 30)).Cast<object>()); break;
+                    case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(_only)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(_only)).Cast<object>()); break;
+                    case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, _only, RepoSort, name: filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, _only, RepoSort, name: filter)).Cast<object>()); break;
                     case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
                     default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort, name: filter)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort, name: filter)).Cast<object>()); break;
                 }

@@ -263,7 +263,7 @@ abstract class ChannelDao {
         """SELECT ch.* FROM channel ch JOIN favourite f ON f.itemId = ch.id AND f.providerId = ch.providerId AND f.kind = 'LIVE'
            JOIN provider p ON p.id = ch.providerId
            WHERE (ch.providerId = :providerId OR p.enabled = 1 AND instr(',' || p.contentOff || ',', ',LIVE,') = 0)
-             AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY f.sortOrder, f.addedAt DESC"""
+             AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY f.sortOrder, f.addedAt"""
     )
     abstract fun observeFavourites(providerId: Long): Flow<List<ChannelEntity>>
     /** The largest guide time offset set on one of [providerId]'s channels, in minutes (0 if none). */
@@ -595,12 +595,16 @@ abstract class ProgressDao {
 
 @Dao
 abstract class FavouriteDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun add(f: FavouriteEntity)
+    /** A new live favourite goes to the bottom, also after the others were moved into an order of their own. */
+    @Transaction
+    open suspend fun add(f: FavouriteEntity) = insert(if (f.kind == Kind.LIVE && f.sortOrder == 0) f.copy(sortOrder = lastLiveOrder()) else f)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract suspend fun insert(f: FavouriteEntity)
+    @Query("SELECT coalesce(MAX(sortOrder), 0) FROM favourite WHERE kind = 'LIVE'") protected abstract suspend fun lastLiveOrder(): Int
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun addAll(f: List<FavouriteEntity>)
     @Query("DELETE FROM favourite WHERE providerId = :providerId") abstract suspend fun deleteForProvider(providerId: Long)
-    @Query("SELECT * FROM favourite WHERE providerId = :providerId AND kind = :kind ORDER BY sortOrder, addedAt DESC")
+    @Query("SELECT * FROM favourite WHERE providerId = :providerId AND kind = :kind ORDER BY sortOrder, CASE WHEN kind = 'LIVE' THEN addedAt ELSE -addedAt END")
     abstract suspend fun list(providerId: Long, kind: Kind): List<FavouriteEntity>
-    @Query("SELECT * FROM favourite WHERE providerId = :providerId AND kind = :kind ORDER BY sortOrder, addedAt DESC")
+    @Query("SELECT * FROM favourite WHERE providerId = :providerId AND kind = :kind ORDER BY sortOrder, CASE WHEN kind = 'LIVE' THEN addedAt ELSE -addedAt END")
     abstract fun observe(providerId: Long, kind: Kind): Flow<List<FavouriteEntity>>
     /** Favourite movies or series of every playlist in use, as live Favourites (issue #12); [active] is always included. */
     @Query("""SELECT f.* FROM favourite f JOIN provider p ON p.id = f.providerId WHERE f.kind = :kind AND (f.providerId = :active OR p.enabled = 1)

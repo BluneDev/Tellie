@@ -575,7 +575,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Copies every setting except the ones that belong to this PC or must stay private (PIN, last channel).</summary>
     private void ApplyBackupSettings(AppSettings from)
     {
-        var skip = new HashSet<string> { nameof(AppSettings.PinHash), nameof(AppSettings.WordHash), nameof(AppSettings.ParentalOn), nameof(AppSettings.LastLiveChannelId), nameof(AppSettings.RecordFolder), nameof(AppSettings.TmdbKey) };
+        var skip = new HashSet<string> { nameof(AppSettings.PinHash), nameof(AppSettings.WordHash), nameof(AppSettings.ParentalOn), nameof(AppSettings.LastLiveChannelId), nameof(AppSettings.ShownPlaylistId), nameof(AppSettings.RecordFolder), nameof(AppSettings.TmdbKey) };
         _store.Update(to =>
         {
             foreach (var p in typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))

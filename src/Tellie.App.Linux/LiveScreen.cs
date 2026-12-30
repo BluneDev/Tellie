@@ -508,6 +508,7 @@ public sealed class LiveScreen : Panel, ITvPage
         _railItems.Children.Clear();
         Button? current = null;
         string? provider = null;
+        if (_vm.PlaylistOptions.Count > 0) _railItems.Children.Add(PlaylistDropDown());
         foreach (var category in _vm.Categories)
         {
             if (category.ProviderName != null && category.ProviderName != provider)
@@ -558,6 +559,21 @@ public sealed class LiveScreen : Panel, ITvPage
         Window?.ShowNav(false);
         _rail.IsVisible = true;
         Tv.FocusLater(current ?? _railItems.Children.OfType<Button>().FirstOrDefault());
+    }
+
+    /// <summary>"Playlist: All playlists" at the top of the list: all of them together, or one.</summary>
+    private Button PlaylistDropDown()
+    {
+        var button = Tv.Button("pill", Tv.Text(PlaylistPick.Label(_vm!.PlaylistOptions), 13), () => TvMenu.Show("Playlist",
+        _vm!.PlaylistOptions.Select(o => new MenuEntry((o.Chosen ? "✓  " : "") + o.Name, () => _ = ShowPlaylistAsync(o.Id))).ToList()));
+        button.Tag = "playlist"; // found by the screenshot aid
+        return button;
+    }
+
+    private async Task ShowPlaylistAsync(long? id)
+    {
+        await _vm!.ShowPlaylistAsync(id);
+        OpenRail(); // that playlist's categories
     }
 
     private async Task LockAsync(CategoryItem category)

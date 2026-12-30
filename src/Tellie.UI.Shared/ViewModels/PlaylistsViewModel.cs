@@ -33,6 +33,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     private readonly ProviderRepository _repo;
     private readonly ProviderCache _cache;
     private readonly PlaylistSyncService _sync;
+    private readonly EpgService _epg;
     private readonly ChannelIndex _index;
     private readonly ParentalService _parental;
     private readonly StatusService _status;
@@ -76,8 +77,8 @@ public sealed partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private string _formError = "";
     [ObservableProperty] private bool _isEmpty = true;
 
-    public PlaylistsViewModel(ProviderRepository repo, ProviderCache cache, PlaylistSyncService sync, ChannelIndex index, ParentalService parental, StatusService status, HttpClient http, BackupService backup, ILogger<PlaylistsViewModel>? log = null)
-    { _backup = backup; _http = http; _repo = repo; _cache = cache; _sync = sync; _index = index; _parental = parental; _status = status; _log = log; CatalogueChanged += _index.NotifyCatalogueChanged; _ = ReloadAsync(); }
+    public PlaylistsViewModel(ProviderRepository repo, ProviderCache cache, PlaylistSyncService sync, ChannelIndex index, ParentalService parental, StatusService status, HttpClient http, BackupService backup, EpgService epg, ILogger<PlaylistsViewModel>? log = null)
+    { _epg = epg; _backup = backup; _http = http; _repo = repo; _cache = cache; _sync = sync; _index = index; _parental = parental; _status = status; _log = log; CatalogueChanged += _index.NotifyCatalogueChanged; _ = ReloadAsync(); }
 
     public async Task ReloadAsync()
     {
@@ -315,6 +316,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject
             _index.Invalidate(); _parental.InvalidateLocks();
             await ReloadAsync();
             CatalogueChanged?.Invoke();
+            await LoadGuideAsync(item);
         }
         catch (OperationCanceledException) when (item.Removing) { item.Status = "Stopped"; }
         catch (Core.Xtream.XtreamAuthException ex) { item.Status = ex.Message; _status.Error($"{item.Name}: {ex.Message}"); }
@@ -324,6 +326,24 @@ public sealed partial class PlaylistsViewModel : ObservableObject
             item.Status = "Failed: " + ex.Message; _status.Error($"{item.Name} could not be updated: {ex.Message}");
         }
         finally { item.Busy = false; }
+    }
+
+    /// <summary>The guides a playlist names are fetched with it, not left for the next round of upkeep. Ones fetched lately are not asked again.</summary>
+    private async Task LoadGuideAsync(PlaylistItem item)
+    {
+        var loaded = item.Status;
+        item.Status = "Getting the TV guide…";
+        try
+        {
+            // Off the window's thread: a large guide takes a while to store.
+            if (await Task.Run(() => _epg.RefreshAsync(item.Provider.Id, force: false))) { _index.Invalidate(); _index.NotifyGuideChanged(); }
+        }
+        catch (Exception ex)
+        {
+            _log?.LogWarning(ex, "Guide download after a playlist update failed");
+            _status.Error($"{item.Name}: the TV guide could not be downloaded: {ex.Message}");
+        }
+        item.Status = loaded;
     }
 
     [RelayCommand]

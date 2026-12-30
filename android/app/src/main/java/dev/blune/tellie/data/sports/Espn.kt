@@ -669,6 +669,13 @@ fun usualEnd(g: Game): Long = g.start + 60_000L * when (g.race?.session.takeIf {
 
 // --- Order and matching (pure, unit-tested). ---
 
+/** Home and Upcoming: the games of [sport]'s followed competitions and of the followed [teams]; all of them when none is followed. */
+fun followedOnly(games: List<Game>, sport: Sport, leagues: Set<String>, teams: Set<String>): List<Game> {
+    if (leagues.none { it.startsWith(sport.key + "/") }) return games
+    val teamKeys = teams.map(::favouriteTeamKey).toSet()
+    return games.filter { it.league.id in leagues || teamKeys.any(it::has) }
+}
+
 /** Favourites panel: games of a favourite team first, then the followed leagues'; live before upcoming before finished, then by kick-off. */
 /** [teamResults] false: a favourite team's finished game is not a favourite (only its followed league can keep it up top). */
 fun favouritesFirst(games: List<Game>, teams: Set<String>, leagues: Set<String>, teamResults: Boolean = true): Pair<List<Game>, List<Game>> {

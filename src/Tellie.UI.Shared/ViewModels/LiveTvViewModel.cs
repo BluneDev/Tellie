@@ -82,6 +82,9 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     private HashSet<long> _favs = new();
     private int _loadTicket;
     private bool _started;
+    private long? _asked;    // the playlist last picked, as the lists were built
+    private long? _only;     // the one the lists show; null for all
+    public IReadOnlyList<PlaylistOption> PlaylistOptions { get; private set; } = Array.Empty<PlaylistOption>();
 
     public ObservableCollection<CategoryItem> Categories { get; } = new();
     public ObservableCollection<ChannelItem> Channels { get; } = new();
@@ -108,17 +111,31 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         _settings.Changed += s => { if (s.AutoGuideCategories != automatic) { automatic = s.AutoGuideCategories; Ui.Post(() => _ = ReloadAsync()); } };
         var fromOne = _settings.Current.NumberPerCategory;
         _settings.Changed += s => { if (s.NumberPerCategory != fromOne) { fromOne = s.NumberPerCategory; Ui.Post(() => { Renumber(); ApplyFilter(); }); } };
+        _asked = _settings.Current.ShownPlaylistId;
+        _settings.Changed += s => { if (s.ShownPlaylistId != _asked) { _asked = s.ShownPlaylistId; Ui.Post(() => _ = ReloadAsync()); } };
         _ = LoadCategoriesAsync(first: true);
     }
 
     public async Task ReloadAsync() => await LoadCategoriesAsync(first: false);
+
+    public async Task ShowPlaylistAsync(long? id)
+    {
+        _asked = id;
+        _settings.Update(s => s.ShownPlaylistId = id);
+        await LoadCategoriesAsync(first: false);
+    }
 
     private async Task LoadCategoriesAsync(bool first)
     {
         Loading = true;
         try
         {
-            var provs = (await _providers.AllAsync()).Where(p => p.Enabled && p.Loads(Kind.Live)).ToList();
+            var on = (await _providers.AllAsync()).Where(p => p.Enabled && p.Loads(Kind.Live)).ToList();
+            var listed = new Dictionary<long, List<Category>>();
+            foreach (var p in on) listed[p.Id] = await _cat.GetCategoriesAsync(p.Id, Kind.Live); // already in your order
+            var (provs, options) = PlaylistPick.Apply(on, p => listed[p.Id].Count > 0, _settings.Current.ShownPlaylistId);
+            PlaylistOptions = options;
+            _only = options.FirstOrDefault(o => o.Chosen)?.Id;
             NoPlaylists = provs.Count == 0;
             var keep = SelectedCategory?.Key;
             Categories.Clear();
@@ -142,8 +159,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             {
                 foreach (var g in await _user.GetGroupsAsync(p.Id))
                     Categories.Add(new CategoryItem { Key = "g" + g.Id, Name = g.Name, Icon = "◆", Group = g, ProviderName = multi ? p.Name : null });
-                var cats = await _cat.GetCategoriesAsync(p.Id, Kind.Live); // already in your order
-                foreach (var c in cats)
+                foreach (var c in listed[p.Id])
                     Categories.Add(new CategoryItem { Key = "c" + c.Id, Name = c.DisplayName, Icon = c.Pinned ? "📌" : c.ParentalLock ? "🔒" : "", Count = c.Count, Category = c, ProviderName = multi ? p.Name : null });
             }
             SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
@@ -204,7 +220,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     private async Task<List<Channel>> AllShownAsync()
     {
         var off = (await _cat.GetCategoriesAsync(null, Kind.Live, includeHidden: true)).Where(c => c.Hidden).Select(c => c.Id).ToHashSet();
-        return (await _index.AllAsync()).Where(c => !c.Hidden && c.MergedInto == null && !(c.CategoryId is long id && off.Contains(id))).ToList();
+        return (await _index.AllAsync()).Where(c => (_only == null || c.ProviderId == _only) && !c.Hidden && c.MergedInto == null && !(c.CategoryId is long id && off.Contains(id))).ToList();
     }
 
     private async Task<Dictionary<long, string>> CategoryNamesAsync() =>
@@ -223,9 +239,10 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
             List<Channel> list;
             switch (cat.Key)
             {
-                case "fav": list = await _user.GetFavouriteChannelsAsync(); break;
+                case "fav": list = await _user.GetFavouriteChannelsAsync(_only); break;
                 case string fk when fk.StartsWith("fav:", StringComparison.Ordinal): list = await _user.GetFavouriteChannelsAsync(long.Parse(fk[4..])); break;
-                case "recent": list = await _user.GetRecentChannelsAsync(); break;
+                case "recent":
+                    list = (await _user.GetRecentChannelsAsync(_only == null ? 30 : int.MaxValue)).Where(c => _only == null || c.ProviderId == _only).Take(30).ToList(); break;
                 case "all": list = ChannelRules.Sort(await AllShownAsync(), SortBy.Playlist).ToList(); break;
                 case string ak when ak.StartsWith("auto:", StringComparison.Ordinal):
                     var names = await CategoryNamesAsync();
@@ -407,7 +424,7 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
     {
         var name = Dialogs.Prompt("New group", "Name for the new channel group.", "");
         if (string.IsNullOrWhiteSpace(name)) return;
-        var pid = item?.Channel.ProviderId ?? (await _providers.AllAsync()).FirstOrDefault()?.Id ?? 0;
+        var pid = item?.Channel.ProviderId ?? _only ?? (await _providers.AllAsync()).FirstOrDefault()?.Id ?? 0;
         if (pid == 0) return;
         var gid = await _user.SaveGroupAsync(new CustomGroup { ProviderId = pid, Name = name.Trim() });
         if (item != null) await _user.AddToGroupAsync(gid, new[] { item.Id });
