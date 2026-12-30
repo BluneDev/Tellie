@@ -80,11 +80,10 @@ On Android, Windows and Linux. Pick one under Settings → Appearance.
 <td width="50%" valign="top"><img src="screenshots/episodes-2.jpg" alt="A series' page with its seasons and episodes" width="100%"><br><p align="center"><sub><b>Episodes</b></sub></p></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="screenshots/recordings.jpg" alt="Recordings, scheduled and finished" width="100%"><br><p align="center"><sub><b>Recordings</b></sub></p></td>
-<td width="50%" valign="top"><img src="screenshots/themes.jpg" alt="Theme picker" width="100%"><br><p align="center"><sub><b>Themes</b></sub></p></td>
+<td colspan="2" valign="top"><img src="screenshots/recordings.jpg" alt="Recordings, scheduled and finished" width="100%"><br><p align="center"><sub><b>Recordings</b></sub></p></td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><img src="screenshots/settings.jpg" alt="Settings as square panels: Appearance, Playlists, Channels and Categories, Live TV, TV Guide and more" width="100%"><br><p align="center"><sub><b>Settings</b></sub></p></td>
+<td colspan="2" valign="top"><p align="center"><b>A tidied-up, new-look Settings menu</b><br>Every section is a clear panel you can see at once, with no long list to scroll.</p><img src="screenshots/settings.jpg" alt="Settings as square panels: Appearance, Playlists, Channels and Categories, Live TV, TV Guide and more" width="100%"></td>
 </tr>
 </table>
 
