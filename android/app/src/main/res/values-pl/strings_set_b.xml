@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Po wyłączeniu przy każdym motywie zostaje fioletowe logo</string>
     <string name="set_b_title_video">Wideo na stronach filmów i seriali</string>
     <string name="set_b_title_video_expl">To, co nadal jest odtwarzane, widać na ich stronach zamiast okładki. Wyłączone: słychać tylko dźwięk</string>
+    <string name="set_b_box_content">Treści</string>
+    <string name="set_b_box_watching">Oglądanie</string>
+    <string name="set_b_box_general">Ogólne</string>
 </resources>

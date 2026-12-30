@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Uit: bij elk thema blijft het paarse logo</string>
     <string name="set_b_title_video">Video op film- en seriepagina’s</string>
     <string name="set_b_title_video_expl">Wat nog speelt, staat op hun pagina’s in plaats van de omslagafbeelding. Uit: je hoort het alleen</string>
+    <string name="set_b_box_content">Inhoud</string>
+    <string name="set_b_box_watching">Kijken</string>
+    <string name="set_b_box_general">Algemeen</string>
 </resources>

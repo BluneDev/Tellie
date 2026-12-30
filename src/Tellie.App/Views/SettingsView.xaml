@@ -17,9 +17,9 @@
             <Image x:Name="Logo" Source="{DynamicResource AppLogo}" Width="60" Height="60" HorizontalAlignment="Right" VerticalAlignment="Top"
                    RenderOptions.BitmapScalingMode="HighQuality"/>
 
-            <!-- A square panel for each section; six across at most, so a wide window does not stretch them into one line -->
+            <!-- A square panel for each section, in named boxes; six across at most, so a wide window does not stretch them into one line -->
             <ScrollViewer x:Name="Home" Grid.Row="1" Style="{StaticResource TvScroll}">
-                <WrapPanel x:Name="Tiles" MaxWidth="828" HorizontalAlignment="Center" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                <StackPanel x:Name="Tiles" HorizontalAlignment="Center" KeyboardNavigation.DirectionalNavigation="Contained"/>
             </ScrollViewer>
             <ScrollViewer x:Name="Pane" Grid.Row="1" Style="{StaticResource TvScroll}" Visibility="Collapsed">
                 <StackPanel x:Name="Rows" MaxWidth="640" KeyboardNavigation.DirectionalNavigation="Contained" Margin="0,0,0,8"/>

@@ -182,10 +182,10 @@
 
     <!-- A square panel on the Settings home -->
     <Style x:Key="TvTile" TargetType="Button" BasedOn="{StaticResource TvBase}">
-        <Setter Property="Width" Value="128"/>
-        <Setter Property="Height" Value="128"/>
-        <Setter Property="Margin" Value="5"/>
-        <Setter Property="Padding" Value="8"/>
+        <Setter Property="Width" Value="112"/>
+        <Setter Property="Height" Value="112"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="Padding" Value="6,4"/>
         <Setter Property="Background" Value="{DynamicResource TvWash}"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>

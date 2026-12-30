@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Si se desactiva, el logo morado se mantiene con cualquier tema</string>
     <string name="set_b_title_video">Vídeo en las páginas de películas y series</string>
     <string name="set_b_title_video_expl">Lo que sigue reproduciéndose se ve en sus páginas en lugar de la carátula. Desactivado: solo se oye</string>
+    <string name="set_b_box_content">Contenido</string>
+    <string name="set_b_box_watching">Reproducción</string>
+    <string name="set_b_box_general">General</string>
 </resources>

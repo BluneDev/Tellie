@@ -46,6 +46,21 @@ public class SettingsTilesTests
     }
 
     [AvaloniaFact]
+    public void The_panels_sit_in_three_named_boxes_that_all_fit_without_scrolling()
+    {
+        var screen = Open();
+
+        Border Box(string key) => Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(Tile(screen, key)).OfType<Border>().First(b => b.Classes.Contains("group"));
+        Assert.Same(Box("playlists"), Box("sync"));
+        Assert.Same(Box("live"), Box("recording"));
+        Assert.Same(Box("appearance"), Box("about"));
+        Assert.Equal(3, Tiles(screen).Select(t => Box((string)t.Tag!)).Distinct().Count());
+        foreach (var name in new[] { "Content", "Watching", "General" }) Assert.True(Shows(screen, name), name);
+        var home = Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(Tile(screen, "about")).OfType<ScrollViewer>().First();
+        Assert.True(home.Extent.Height <= home.Viewport.Height, $"{home.Extent.Height} in {home.Viewport.Height}");
+    }
+
+    [AvaloniaFact]
     public void A_panel_opens_its_settings_and_back_returns_to_it()
     {
         var screen = Open();

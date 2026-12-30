@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Wenn aus, bleibt bei jedem Design das lila Logo</string>
     <string name="set_b_title_video">Video auf Film- und Serienseiten</string>
     <string name="set_b_title_video_expl">Was noch läuft, erscheint auf diesen Seiten anstelle des Covers. Aus: du hörst es nur</string>
+    <string name="set_b_box_content">Inhalte</string>
+    <string name="set_b_box_watching">Wiedergabe</string>
+    <string name="set_b_box_general">Allgemein</string>
 </resources>

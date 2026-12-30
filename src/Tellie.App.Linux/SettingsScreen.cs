@@ -29,14 +29,13 @@ public sealed class SettingsScreen : Panel, ITvPage
     private readonly PlaylistsViewModel _lists;
     private readonly ShellViewModel _shell;
     private readonly Dictionary<string, Button> _buttons = new();
-    // Six panels across at most, so a wide window does not stretch them into one long line.
-    private readonly WrapPanel _tiles = new() { MaxWidth = 6 * 138, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _tiles = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly ScrollViewer _home;
     private readonly StackPanel _rows = new() { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 640 };
     private readonly ScrollViewer _pane;
     private readonly TextBlock _title = new() { FontSize = 26, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 16, 0, 0) };
     private bool _atHome = true;
-    private string _group = "appearance";
+    private string _group = "playlists";
     private string? _sub;                  // a page inside the group: "playlist", "guides", "hidden", "themes", "leagues"
     private long _playlistId;
     private bool _queued;
@@ -74,14 +73,7 @@ public sealed class SettingsScreen : Panel, ITvPage
         Children.Add(grid);
         Children.Add(leave);
 
-        foreach (var section in SettingsSections.All)
-        {
-            var key = section.Key;
-            var tile = Tv.Button("tile", Face(section), () => { Show(key); FocusFirstRow(); });
-            tile.Tag = key;
-            _buttons[key] = tile;
-            _tiles.Children.Add(tile);
-        }
+        foreach (var box in SettingsSections.All.GroupBy(s => s.Box)) _tiles.Children.Add(TileBox(box.Key, box));
 
         _shell.SettingsRequested += () => Dispatcher.UIThread.Post(() => { if (this.IsAttachedToVisualTree()) TakeRequest(); });
         // While a form is open, outside changes must not rebuild it under the user's hands.
@@ -97,13 +89,38 @@ public sealed class SettingsScreen : Panel, ITvPage
         Reveal(home: true);
     }
 
+    /// <summary>A named box of panels, its name to the left so that all the boxes fit on the page together.</summary>
+    private Border TileBox(string name, IEnumerable<SettingsSection> sections)
+    {
+        var heading = Tv.Text(name, 15, FontWeight.SemiBold, "TvAccent").With(margin: new Thickness(10, 0, 0, 0));
+        heading.Width = 92;
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        // Six panels across at most, so a wide window does not stretch them into one long line.
+        var tiles = new WrapPanel { MaxWidth = 6 * 120 };
+        foreach (var section in sections)
+        {
+            var key = section.Key;
+            var tile = Tv.Button("tile", Face(section), () => { Show(key); FocusFirstRow(); });
+            tile.Tag = key;
+            _buttons[key] = tile;
+            tiles.Children.Add(tile);
+        }
+        var line = new DockPanel();
+        DockPanel.SetDock(heading, Dock.Left);
+        line.Children.Add(heading);
+        line.Children.Add(tiles);
+        var frame = new Border { Child = line, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 8) };
+        frame.Classes.Add("group");
+        return frame.Brush(Border.BackgroundProperty, "TvWashFaint").Brush(Border.BorderBrushProperty, "TvLine");
+    }
+
     private static Control Face(SettingsSection section)
     {
-        var face = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
-        var icon = Tv.Icon(section.Icon, 32);
+        var face = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        var icon = Tv.Icon(section.Icon, 28);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         face.Children.Add(icon);
-        face.Children.Add(new TextBlock { Text = section.Title, FontSize = 13, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+        face.Children.Add(new TextBlock { Text = section.Title, FontSize = 13, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
         face.Children.Add(new TextBlock { Text = section.Summary, FontSize = 11, Opacity = 0.65, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
         return face;
     }

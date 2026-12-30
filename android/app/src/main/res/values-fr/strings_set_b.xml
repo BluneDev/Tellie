@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Désactivé, le logo violet reste avec tous les thèmes</string>
     <string name="set_b_title_video">Vidéo sur les pages des films et séries</string>
     <string name="set_b_title_video_expl">Ce qui est encore en lecture s’affiche sur leurs pages à la place de l’affiche. Désactivé : vous l’entendez seulement</string>
+    <string name="set_b_box_content">Contenu</string>
+    <string name="set_b_box_watching">Lecture</string>
+    <string name="set_b_box_general">Général</string>
 </resources>

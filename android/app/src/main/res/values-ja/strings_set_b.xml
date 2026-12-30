@@ -507,4 +507,7 @@
     <string name="set_b_logo_matches_expl">オフにすると、どのテーマでも紫のロゴのままです</string>
     <string name="set_b_title_video">映画・シリーズのページに映像を表示</string>
     <string name="set_b_title_video_expl">再生中の映像を、各ページでカバー画像の代わりに表示します。オフの場合は音声のみです</string>
+    <string name="set_b_box_content">コンテンツ</string>
+    <string name="set_b_box_watching">視聴</string>
+    <string name="set_b_box_general">全般</string>
 </resources>

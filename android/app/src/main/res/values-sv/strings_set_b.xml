@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Av: den lila logotypen behålls med alla teman</string>
     <string name="set_b_title_video">Video på film- och seriesidor</string>
     <string name="set_b_title_video_expl">Det som fortfarande spelas visas på deras sidor i stället för omslaget. Av: du hör det bara</string>
+    <string name="set_b_box_content">Innehåll</string>
+    <string name="set_b_box_watching">Visning</string>
+    <string name="set_b_box_general">Allmänt</string>
 </resources>

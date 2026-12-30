@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Desligado, o logótipo roxo mantém-se em qualquer tema</string>
     <string name="set_b_title_video">Vídeo nas páginas de filmes e séries</string>
     <string name="set_b_title_video_expl">O que ainda está a ser reproduzido aparece nas páginas deles em vez da capa. Desligado: só se ouve</string>
+    <string name="set_b_box_content">Conteúdo</string>
+    <string name="set_b_box_watching">Reprodução</string>
+    <string name="set_b_box_general">Geral</string>
 </resources>

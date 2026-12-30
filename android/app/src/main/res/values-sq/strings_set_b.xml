@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Kur është fikur, logoja vjollcë qëndron me çdo temë</string>
     <string name="set_b_title_video">Video në faqet e filmave dhe serialeve</string>
     <string name="set_b_title_video_expl">Ajo që po luhet ende shfaqet në faqet e tyre në vend të kopertinës. Joaktive: vetëm dëgjohet</string>
+    <string name="set_b_box_content">Përmbajtja</string>
+    <string name="set_b_box_watching">Shikimi</string>
+    <string name="set_b_box_general">Të përgjithshme</string>
 </resources>

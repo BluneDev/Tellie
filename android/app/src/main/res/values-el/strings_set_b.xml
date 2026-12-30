@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Όταν είναι ανενεργό, το μωβ λογότυπο μένει σε κάθε θέμα</string>
     <string name="set_b_title_video">Βίντεο στις σελίδες ταινιών και σειρών</string>
     <string name="set_b_title_video_expl">Ό,τι παίζει ακόμη εμφανίζεται στις σελίδες τους στη θέση του εξωφύλλου. Ανενεργό: μόνο ακούγεται</string>
+    <string name="set_b_box_content">Περιεχόμενο</string>
+    <string name="set_b_box_watching">Προβολή</string>
+    <string name="set_b_box_general">Γενικά</string>
 </resources>

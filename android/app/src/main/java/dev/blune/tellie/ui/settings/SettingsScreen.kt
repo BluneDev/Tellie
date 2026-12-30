@@ -67,18 +67,26 @@ import dev.blune.tellie.ui.AppLogo
 import dev.blune.tellie.ui.FocusBox
 
 /** The left list, in the order a new user meets them (layout agreed 15 Dec, private/SETTINGS-LAYOUT-PROPOSAL.md). */
-enum class SettingsGroup(val title: String, @StringRes val labelRes: Int, @androidx.annotation.DrawableRes val icon: Int) {
-    APPEARANCE("Appearance", R.string.set_b_group_appearance, R.drawable.ic_set_appearance),
-    PLAYLISTS("Playlists & servers", R.string.set_b_group_playlists_servers, R.drawable.ic_set_playlists), LIVE("Live TV", R.string.set_b_live_tv, R.drawable.ic_set_live),
-    EPG("TV guide (EPG)", R.string.set_b_group_epg, R.drawable.ic_set_guide),
-    CHANNELS("Channels & categories", R.string.set_b_group_channels, R.drawable.ic_set_channels), VOD("Movies & Series", R.string.set_b_group_vod, R.drawable.ic_set_vod),
-    RECORDING("Recording & live pause", R.string.set_b_group_recording, R.drawable.ic_set_recording), PICTURE("Picture & sound", R.string.set_b_group_picture, R.drawable.ic_set_picture),
-    REMOTE("Remote control", R.string.set_b_group_remote, R.drawable.ic_set_remote),
-    PARENTAL("Parental controls", R.string.set_b_parental, R.drawable.ic_set_parental), SPORTS("SportsHub", R.string.live_tab_sports, R.drawable.ic_set_sports),
-    SYSTEM("App", R.string.set_b_group_system, R.drawable.ic_set_app),
-    // User, 15 Dec: Backup & sync and About back in groups of their own.
-    BACKUP("Backup & sync", R.string.set_b_group_backup, R.drawable.ic_set_backup),
-    TMDB("TMDB", R.string.v13_tmdb_group, R.drawable.ic_set_tmdb), ABOUT("About", R.string.set_b_group_about, R.drawable.ic_set_about),
+/** The named boxes the panels on the Settings home stand in. */
+enum class SettingsBox(@StringRes val labelRes: Int) { CONTENT(R.string.set_b_box_content), WATCHING(R.string.set_b_box_watching), GENERAL(R.string.set_b_box_general) }
+
+/** In the order of their panels: those of one box stand together. */
+enum class SettingsGroup(val box: SettingsBox, val title: String, @StringRes val labelRes: Int, @androidx.annotation.DrawableRes val icon: Int) {
+    PLAYLISTS(SettingsBox.CONTENT, "Playlists & servers", R.string.set_b_group_playlists_servers, R.drawable.ic_set_playlists),
+    CHANNELS(SettingsBox.CONTENT, "Channels & categories", R.string.set_b_group_channels, R.drawable.ic_set_channels),
+    TMDB(SettingsBox.CONTENT, "TMDB", R.string.v13_tmdb_group, R.drawable.ic_set_tmdb),
+    BACKUP(SettingsBox.CONTENT, "Backup & sync", R.string.set_b_group_backup, R.drawable.ic_set_backup),
+    LIVE(SettingsBox.WATCHING, "Live TV", R.string.set_b_live_tv, R.drawable.ic_set_live),
+    EPG(SettingsBox.WATCHING, "TV guide (EPG)", R.string.set_b_group_epg, R.drawable.ic_set_guide),
+    VOD(SettingsBox.WATCHING, "Movies & Series", R.string.set_b_group_vod, R.drawable.ic_set_vod),
+    SPORTS(SettingsBox.WATCHING, "SportsHub", R.string.live_tab_sports, R.drawable.ic_set_sports),
+    PICTURE(SettingsBox.WATCHING, "Picture & sound", R.string.set_b_group_picture, R.drawable.ic_set_picture),
+    RECORDING(SettingsBox.WATCHING, "Recording & live pause", R.string.set_b_group_recording, R.drawable.ic_set_recording),
+    APPEARANCE(SettingsBox.GENERAL, "Appearance", R.string.set_b_group_appearance, R.drawable.ic_set_appearance),
+    REMOTE(SettingsBox.GENERAL, "Remote control", R.string.set_b_group_remote, R.drawable.ic_set_remote),
+    PARENTAL(SettingsBox.GENERAL, "Parental controls", R.string.set_b_parental, R.drawable.ic_set_parental),
+    SYSTEM(SettingsBox.GENERAL, "App", R.string.set_b_group_system, R.drawable.ic_set_app),
+    ABOUT(SettingsBox.GENERAL, "About", R.string.set_b_group_about, R.drawable.ic_set_about),
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -91,7 +99,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     val editedPlaylist = remember { vm.playlistToReopen.also { vm.playlistToReopen = null } }
     // A media server's playlist is edited from (and reopens under) its Media servers page; it isn't listed in Playlists.
     val editedServer = remember { vm.providers.value.firstOrNull { it.id == editedPlaylist }?.type?.takeIf { it in SERVER_TYPES } }
-    var group by remember { mutableStateOf(if (editedPlaylist != null) SettingsGroup.PLAYLISTS else initialGroup ?: SettingsGroup.APPEARANCE) }
+    var group by remember { mutableStateOf(if (editedPlaylist != null) SettingsGroup.PLAYLISTS else initialGroup ?: SettingsGroup.entries.first()) }
     var home by remember { mutableStateOf(editedPlaylist == null && initialGroup == null) }
     val tileFocus = remember { SettingsGroup.entries.associateWith { FocusRequester() } }
     val backPresses = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher

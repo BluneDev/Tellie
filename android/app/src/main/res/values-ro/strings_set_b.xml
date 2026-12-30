@@ -503,4 +503,7 @@
     <string name="set_b_logo_matches_expl">Când e oprit, sigla mov rămâne la orice temă</string>
     <string name="set_b_title_video">Video pe paginile filmelor și serialelor</string>
     <string name="set_b_title_video_expl">Ce încă rulează apare pe paginile lor în locul copertei. Oprit: doar se aude</string>
+    <string name="set_b_box_content">Conținut</string>
+    <string name="set_b_box_watching">Vizionare</string>
+    <string name="set_b_box_general">General</string>
 </resources>

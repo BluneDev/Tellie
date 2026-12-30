@@ -26,7 +26,7 @@ public partial class SettingsView : UserControl, ITvPage
     private readonly PlaylistsViewModel _lists = Service<PlaylistsViewModel>();
     private readonly Dictionary<string, Button> _groups = new();
     private bool _atHome = true;
-    private string _group = "appearance";
+    private string _group = "playlists";
     private string? _sub;                  // a page inside the group: "playlist", "guides", "hidden", "themes", "leagues"
     private long _playlistId;
     private bool _queued;
@@ -34,14 +34,7 @@ public partial class SettingsView : UserControl, ITvPage
     public SettingsView()
     {
         InitializeComponent();
-        foreach (var section in SettingsSections.All)
-        {
-            var key = section.Key;
-            var tile = Tv.Button("TvTile", Face(section), () => { Show(key); FocusFirstRow(); });
-            tile.Tag = key;
-            _groups[key] = tile;
-            Tiles.Children.Add(tile);
-        }
+        foreach (var box in SettingsSections.All.GroupBy(s => s.Box)) Tiles.Children.Add(TileBox(box.Key, box));
         Leave.Click += (_, _) => HandleBack();
         DataContextChanged += (_, _) => Attach(DataContext as SettingsViewModel);
         Unloaded += (_, _) => _vm?.ApplyCategoryChoices();
@@ -69,13 +62,38 @@ public partial class SettingsView : UserControl, ITvPage
         Reveal(home: _atHome);
     }
 
+    /// <summary>A named box of panels, its name to the left so that all the boxes fit on the page together.</summary>
+    private Border TileBox(string name, IEnumerable<SettingsSection> sections)
+    {
+        var heading = Tv.Text(name, 15, FontWeights.SemiBold, "TvAccent").With(margin: new Thickness(10, 0, 0, 0));
+        heading.Width = 92;
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        var tiles = new WrapPanel { MaxWidth = 6 * 120 };
+        foreach (var section in sections)
+        {
+            var key = section.Key;
+            var tile = Tv.Button("TvTile", Face(section), () => { Show(key); FocusFirstRow(); });
+            tile.Tag = key;
+            _groups[key] = tile;
+            tiles.Children.Add(tile);
+        }
+        var line = new DockPanel();
+        DockPanel.SetDock(heading, Dock.Left);
+        line.Children.Add(heading);
+        line.Children.Add(tiles);
+        var frame = new Border { Child = line, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 8) };
+        frame.SetResourceReference(Border.BackgroundProperty, "TvWashFaint");
+        frame.SetResourceReference(Border.BorderBrushProperty, "TvLine");
+        return frame;
+    }
+
     private static UIElement Face(SettingsSection section)
     {
         var face = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var icon = Tv.Icon(section.Icon, 32);
+        var icon = Tv.Icon(section.Icon, 28);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         face.Children.Add(icon);
-        var name = Tv.Text(section.Title, 13, FontWeights.SemiBold).With(margin: new Thickness(0, 10, 0, 4));
+        var name = Tv.Text(section.Title, 13, FontWeights.SemiBold).With(margin: new Thickness(0, 5, 0, 2));
         var summary = Tv.Text(section.Summary, 11, opacity: 0.65);
         foreach (var text in new[] { name, summary })
         {
