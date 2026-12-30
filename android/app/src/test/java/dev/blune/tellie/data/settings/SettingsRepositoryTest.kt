@@ -36,6 +36,14 @@ class SettingsRepositoryTest {
         assertEquals(s, repo.settings.first())
     }
 
+    /** Every install saved "false" while the last channel was the default: all move to the first favourite once. */
+    @Test fun opensOnTheFirstFavouriteEvenWhereTheOldDefaultWasSaved() = runTest {
+        prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("start_on_favourite")] = false }
+        assertEquals(true, repo.settings.first().startOnFavourite)
+        repo.update { it.copy(startOnFavourite = false) } // chosen again: kept
+        assertFalse(repo.settings.first().startOnFavourite)
+    }
+
     @Test fun oldPlayerClockOnReadsUniversal() = runTest {
         prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("player_clock")] = true }
         assertEquals(PlayerClock.ALL, repo.settings.first().playerClock)

@@ -166,8 +166,10 @@ public sealed partial class LiveTvViewModel : ObservableObject, IReloadable
         var ch = await _index.ByIdAsync(id);
         if (ch == null || _play.Available == false) return;
         // Up and down zap through the category shown, and the player's heading names it: open on this channel's own category,
-        // not on "All Channels", which is just where the guide starts.
-        if (ch.CategoryId is long cid && Categories.FirstOrDefault(c => c.Category?.Id == cid) is { } own) SelectedCategory = own;
+        // not on "All Channels", which is just where the guide starts. Opening on a favourite, it is Favourites.
+        // Asked afresh: the first category's load may not have read the favourites yet.
+        if (_settings.Current.StartOnFirstFavourite && (await _user.GetFavouriteIdsAsync(Kind.Live)).Contains(id) && Categories.FirstOrDefault(c => c.Key == "fav") is { } favourites) SelectedCategory = favourites;
+        else if (ch.CategoryId is long cid && Categories.FirstOrDefault(c => c.Category?.Id == cid) is { } own) SelectedCategory = own;
         // Show it selected; start playing it, as the original app does on launch.
         SelectedChannel = _all.FirstOrDefault(c => c.Id == id) ?? new ChannelItem(ch, _favs.Contains(id));
         // Starting up asks for nothing: a locked or over-age channel waits to be chosen.

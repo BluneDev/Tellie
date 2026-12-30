@@ -91,7 +91,7 @@ club badges, which belong to their owners, as they come from ESPN.</sub>
 ## Features
 
 ### Watching
-- **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and pause plus about two minutes of rewind on MPEG-TS channels
+- **Live TV:** categories, favourites, recent channels, channel numbers, zapping, now/next, and pause plus about two minutes of rewind on MPEG-TS channels. It opens on your first favourite channel, or the last one watched if you prefer. Choose Live TV, Movies and Series separately when you add a playlist, so what you don't watch is never loaded
 - **TV guide:** 7-day grid with catch-up and a choice of how many rows it shows, from the playlist, your own XMLTV addresses or files, or open guides (Pluto TV channels get Pluto's own guide from i.mjh.nz)
 - **Movies and series:** resume, continue watching (take single titles off it), favourites, sorting and downloads (episode lists need an Xtream playlist). Film pages show the cast; with your own free TMDB key (Settings → TMDB) they get photos and roles, and scores, genres and Trending
 - **Player:** video decoded on the graphics card where it can be, picture-in-picture (PiP) mode in a small pop-out window that stays on top of your other apps and can be resized, subtitles, audio track and picture shape, volume on the mouse wheel. Opening the pop-out window minimises Tellie (can be turned off)

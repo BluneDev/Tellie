@@ -59,8 +59,10 @@ public sealed class AppSettings
     // Behaviour
     public bool LastChannelOnStart { get; set; } = true;
     public long? LastLiveChannelId { get; set; }
-    /// <summary>With <see cref="LastChannelOnStart"/>: open on the first favourite instead of the last channel.</summary>
-    public bool StartOnFirstFavourite { get; set; }
+    /// <summary>With <see cref="LastChannelOnStart"/>: open on the first favourite instead of the last channel. Saved under a
+    /// newer name, so the "false" every install wrote while the last channel was the default does not keep it off.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("StartOnFavourite")]
+    public bool StartOnFirstFavourite { get; set; } = true;
     /// <summary>In full screen Live TV, Back swaps between the last two channels.</summary>
     public bool BackGoesToLastChannel { get; set; }
     /// <summary>Sound language for films and series (a code from <see cref="AudioLanguages"/>); null = the file's own.</summary>

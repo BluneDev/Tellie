@@ -461,7 +461,7 @@ data class AppSettings(
     /** The custom category or Favourites [lastLiveChannelId] was played from (#63); null = its own category. */
     val lastLiveEntryKey: String? = null,
     /** With [lastChannelOnStart]: open on the first favourite instead of the last channel. */
-    val startOnFavourite: Boolean = false,
+    val startOnFavourite: Boolean = true,
     /** In full screen Live TV, Back flips between the last two channels. */
     val backLastChannel: Boolean = false,
     /** The dark box behind subtitles; off = white text with a black outline. */

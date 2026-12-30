@@ -70,7 +70,7 @@ import dev.blune.tellie.ui.FocusBox
 private fun PlayOnStartRow(vm: SettingsViewModel, s: AppSettings) {
     val now = if (!s.lastChannelOnStart) 2 else if (s.startOnFavourite) 1 else 0
     val labels = listOf(stringResource(R.string.set_b_play_last), stringResource(R.string.set_b_play_favourite), stringResource(R.string.set_b_play_nothing))
-    ChoiceRow(stringResource(R.string.set_b_play_start), stringResource(R.string.set_b_play_start_expl), listOf(0, 1, 2), now, { labels[it] }, default = 0) { pick ->
+    ChoiceRow(stringResource(R.string.set_b_play_start), stringResource(R.string.set_b_play_start_expl), listOf(0, 1, 2), now, { labels[it] }, default = 1) { pick ->
         vm.update { it.copy(lastChannelOnStart = pick != 2, startOnFavourite = pick == 1) }
     }
 }

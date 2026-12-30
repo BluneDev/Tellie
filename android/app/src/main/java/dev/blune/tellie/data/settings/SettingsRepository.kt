@@ -24,7 +24,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val channelAudioDelays = stringPreferencesKey("channel_audio_delays")
     private val bufferSeconds = intPreferencesKey("buffer_seconds")
     private val lastChannelOnStart = booleanPreferencesKey("last_channel_on_start")
-    private val startOnFavourite = booleanPreferencesKey("start_on_favourite")
+    private val startOnFavourite = booleanPreferencesKey("start_favourite_on") // newer name: every install saved "false" while the last channel was the default
     private val backLastChannel = booleanPreferencesKey("back_last_channel")
     private val subtitleBackground = booleanPreferencesKey("subtitle_background")
     private val vodAudioLanguage = stringPreferencesKey("vod_audio_language")
