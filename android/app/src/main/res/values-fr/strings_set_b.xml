@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">URL EPG (facultatif, une par ligne)</string>
     <string name="set_b_user_agent">User agent (facultatif)</string>
     <string name="set_b_name_optional">Nom (facultatif)</string>
+    <string name="set_b_load">Charger</string>
     <string name="set_b_name_expl">Vide : nommée d\'après l\'URL, p. ex. example.com</string>
     <string name="set_b_automatic">Automatique</string>
     <string name="set_b_confirm">Confirmer</string>

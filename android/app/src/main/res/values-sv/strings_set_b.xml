@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">EPG-URL:er (valfritt, en per rad)</string>
     <string name="set_b_user_agent">User agent (valfritt)</string>
     <string name="set_b_name_optional">Namn (valfritt)</string>
+    <string name="set_b_load">Läs in</string>
     <string name="set_b_name_expl">Tomt: får namn efter URL:en, t.ex. example.com</string>
     <string name="set_b_automatic">Automatisk</string>
     <string name="set_b_confirm">Bekräfta</string>

@@ -6,8 +6,12 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
 
-/** One phone form field: [key] is sent back, [secret] fields are never filled in (blank = keep what the TV has). */
-data class PhoneField(val key: String, val label: String, val value: String = "", val secret: Boolean = false, val types: Set<String> = emptySet())
+/**
+ * One phone form field: [key] is sent back, [secret] fields are never filled in (blank = keep what the TV has).
+ * A [check] field is a tick box, ticked when [value] is "on"; a phone sends nothing for an unticked one.
+ */
+data class PhoneField(val key: String, val label: String, val value: String = "", val secret: Boolean = false, val types: Set<String> = emptySet(),
+                      val check: Boolean = false)
 
 /**
  * Add / edit playlist from a phone: serves a form at /[path] on the local network (a short address people can type) and
@@ -68,7 +72,8 @@ class PhoneFormServer(
             else "<select name=type id=t>" + types.joinToString("") { "<option${if (it == type) " selected" else ""}>${esc(it)}</option>" } + "</select>"
         // Secrets are never filled in; passwords are masked, a (blank) address isn't: typed blind, a long URL goes wrong.
         val rows = fields.joinToString("") { f ->
-            "<label data-t=\"${f.types.joinToString(" ")}\">${esc(f.label)}<input name=\"${esc(f.key)}\" value=\"${esc(if (f.secret) "" else f.value)}\"" +
+            if (f.check) "<label data-t=\"${f.types.joinToString(" ")}\"><input type=checkbox name=\"${esc(f.key)}\" value=on${if (f.value == "on") " checked" else ""}>${esc(f.label)}</label>"
+            else "<label data-t=\"${f.types.joinToString(" ")}\">${esc(f.label)}<input name=\"${esc(f.key)}\" value=\"${esc(if (f.secret) "" else f.value)}\"" +
                 "${if (f.secret && !f.key.endsWith("url")) " type=password" else ""} autocapitalize=off autocorrect=off spellcheck=false></label>"
         }
         // Shows only the fields of the picked type.
@@ -88,6 +93,8 @@ class PhoneFormServer(
         "input,select{display:block;width:100%;margin-top:6px;padding:12px 14px;font:inherit;color:#fff;border-radius:12px;" +
         "border:2px solid transparent;background:rgba(255,255,255,.08);outline:0;-webkit-appearance:none;appearance:none}" +
         "input:focus,select:focus{border-color:#EEF3FF}select option{color:#0A1753}" +
+        // The text boxes' look would leave a tick box full-width and blank.
+        "input[type=checkbox]{display:inline-block;width:20px;height:20px;margin:0 10px 0 0;padding:0;vertical-align:middle;-webkit-appearance:auto;appearance:auto}" +
         // appearance:none drops the picker's arrow: drawn back so it still looks like a choice.
         "select{padding-right:40px;background:rgba(255,255,255,.08) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E\") no-repeat right 16px center}" +
         "button{width:100%;margin-top:20px;padding:13px;font:inherit;font-size:17px;font-weight:600;border:0;border-radius:16px;background:#EEF3FF;color:#0A1753}" +

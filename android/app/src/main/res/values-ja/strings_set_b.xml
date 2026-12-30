@@ -251,6 +251,7 @@
     <string name="set_b_epg_urls">EPG の URL（任意、1 行に 1 つ）</string>
     <string name="set_b_user_agent">ユーザーエージェント（任意）</string>
     <string name="set_b_name_optional">名前（任意）</string>
+    <string name="set_b_load">読み込む</string>
     <string name="set_b_name_expl">空欄なら URL から名前を付けます（例：example.com）</string>
     <string name="set_b_automatic">自動</string>
     <string name="set_b_confirm">確定</string>

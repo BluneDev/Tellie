@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">EPG-URL\'s (optioneel, één per regel)</string>
     <string name="set_b_user_agent">User agent (optioneel)</string>
     <string name="set_b_name_optional">Naam (optioneel)</string>
+    <string name="set_b_load">Laden</string>
     <string name="set_b_name_expl">Leeg: genoemd naar de URL, bijv. example.com</string>
     <string name="set_b_automatic">Automatisch</string>
     <string name="set_b_confirm">Bevestigen</string>

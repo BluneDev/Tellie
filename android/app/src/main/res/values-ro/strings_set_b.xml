@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">URL-uri EPG (opțional, câte unul pe rând)</string>
     <string name="set_b_user_agent">User agent (opțional)</string>
     <string name="set_b_name_optional">Nume (opțional)</string>
+    <string name="set_b_load">Încarcă</string>
     <string name="set_b_name_expl">Gol: numit după URL, ex. example.com</string>
     <string name="set_b_automatic">Automat</string>
     <string name="set_b_confirm">Confirmă</string>

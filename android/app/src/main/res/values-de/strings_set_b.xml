@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">EPG-URLs (optional, eine pro Zeile)</string>
     <string name="set_b_user_agent">User-Agent (optional)</string>
     <string name="set_b_name_optional">Name (optional)</string>
+    <string name="set_b_load">Laden</string>
     <string name="set_b_name_expl">Leer: nach der URL benannt, z. B. example.com</string>
     <string name="set_b_automatic">Automatisch</string>
     <string name="set_b_confirm">Bestätigen</string>

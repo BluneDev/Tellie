@@ -20,6 +20,18 @@ class PhoneFormTest {
             parseForm("xurl=http%3A%2F%2Fa.b%3A80&user=me+%26+you&pass="))
     }
 
+    /** A tick box comes ticked or not as the TV has it, and keeps its box shape among the full-width text fields. */
+    @Test fun servesTickBoxes() {
+        val server = PhoneFormServer(java.net.InetAddress.getLoopbackAddress(), "addplaylist", "Add", emptyList(), "",
+            listOf(PhoneField("live", "Load: Live TV", "on", check = true), PhoneField("movies", "Load: Movies", "", check = true)), "Send to TV", "Sent") {}
+        try {
+            val html = java.net.URL(server.url).readText()
+            assertTrue(html.contains("<input type=checkbox name=\"live\" value=on checked>"))
+            assertTrue(html.contains("<input type=checkbox name=\"movies\" value=on>"))
+            assertTrue(html.contains("input[type=checkbox]{"))
+        } finally { server.stop() }
+    }
+
     /** The page as a phone gets it; a copy goes to build/ for a look in a browser. */
     @Test fun servesTheFormInTheAppsLookWithoutSecrets() {
         var sent: Map<String, String>? = null

@@ -64,6 +64,13 @@ data class ProviderEntity(
     fun loads(kind: dev.blune.tellie.data.model.Kind) = kind.name !in contentOff.split(',')
 }
 
+/** [ProviderEntity.contentOff] for the kinds the add form has switched off. */
+fun contentOffOf(live: Boolean, movies: Boolean, series: Boolean): String = listOfNotNull(
+    dev.blune.tellie.data.model.Kind.LIVE.takeUnless { live },
+    dev.blune.tellie.data.model.Kind.MOVIE.takeUnless { movies },
+    dev.blune.tellie.data.model.Kind.SERIES.takeUnless { series },
+).joinToString(",") { it.name }
+
 @Entity(
     tableName = "category",
     foreignKeys = [ForeignKey(entity = ProviderEntity::class, parentColumns = ["id"], childColumns = ["providerId"], onDelete = ForeignKey.CASCADE)],

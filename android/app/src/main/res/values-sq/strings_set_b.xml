@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">URL EPG (opsionale, një për rresht)</string>
     <string name="set_b_user_agent">User agent (opsional)</string>
     <string name="set_b_name_optional">Emri (opsional)</string>
+    <string name="set_b_load">Ngarko</string>
     <string name="set_b_name_expl">Bosh: emërtohet sipas URL, p.sh. example.com</string>
     <string name="set_b_automatic">Automatik</string>
     <string name="set_b_confirm">Konfirmo</string>

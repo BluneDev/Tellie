@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">URL EPG (facoltativi, uno per riga)</string>
     <string name="set_b_user_agent">User agent (facoltativo)</string>
     <string name="set_b_name_optional">Nome (facoltativo)</string>
+    <string name="set_b_load">Carica</string>
     <string name="set_b_name_expl">Vuoto: prende il nome dall\'URL, ad es. example.com</string>
     <string name="set_b_automatic">Automatico</string>
     <string name="set_b_confirm">Conferma</string>

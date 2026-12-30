@@ -84,6 +84,10 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
     var epg by rememberSaveable { mutableStateOf("") }
     var agent by rememberSaveable { mutableStateOf(editing?.userAgent.orEmpty()) }
     var selfSigned by rememberSaveable { mutableStateOf(editing?.allowSelfSigned == true) }
+    // What a new playlist loads; an existing one is switched on its settings page.
+    var loadLive by rememberSaveable { mutableStateOf(true) }
+    var loadMovies by rememberSaveable { mutableStateOf(true) }
+    var loadSeries by rememberSaveable { mutableStateOf(true) }
 
     var name by rememberSaveable { mutableStateOf(editing?.name.orEmpty()) }
     var sendLogs by remember { mutableStateOf(false) }
@@ -101,7 +105,14 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
         val keep = stringResource(R.string.set_b_phone_blank_keeps)
         fun f(key: String, label: String, value: String, secret: Boolean, vararg t: ProviderType) =
             dev.blune.tellie.data.support.PhoneField(key, if (secret && edit) "$label ($keep)" else label, value, secret, t.map { it.name }.toSet())
-        val x = ProviderType.XTREAM; val m = ProviderType.M3U; val st = ProviderType.STALKER; val d = ProviderType.DISPATCHARR
+        val load = stringResource(R.string.set_b_load)
+        fun tick(key: String, kind: String, on: Boolean) = dev.blune.tellie.data.support.PhoneField(key, "$load: $kind", if (on) "on" else "", check = true)
+        val ticks = if (edit) emptyList() else listOf(
+            tick("live", stringResource(R.string.set_a_kind_live), loadLive),
+            tick("movies", stringResource(R.string.set_a_kind_movies), loadMovies),
+            tick("series", stringResource(R.string.set_a_kind_series), loadSeries),
+        )
+        val x =ProviderType.XTREAM; val m = ProviderType.M3U; val st = ProviderType.STALKER; val d = ProviderType.DISPATCHARR
         val fields = listOf(
             f("xurl", stringResource(R.string.set_b_server_url), url.takeIf { type == x }.orEmpty(), false, x),
             f("murl", stringResource(R.string.set_b_playlist_url), url.takeIf { type == m }.orEmpty(), edit, m), // an M3U address often holds the login
@@ -118,7 +129,7 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
         ) + (if (edit) emptyList() else listOf(f("epg", stringResource(R.string.set_b_epg_urls), epg, false, m))) + listOf(
             f("agent", stringResource(R.string.set_b_user_agent), agent, false),
             f("name", stringResource(R.string.set_b_name_optional), name, false),
-        )
+        ) + ticks
         dev.blune.tellie.ui.settings.PhoneFormQr(if (edit) "editplaylist" else "addplaylist",
             if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name),
             if (edit) emptyList() else FORM_TYPES.map { it.name }, type.name, fields,
@@ -136,6 +147,7 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
                         deviceId = secret("deviceId", deviceId); deviceId2 = secret("deviceId2", deviceId2); model = get("model") }
                 }
                 agent = get("agent"); name = get("name")
+                if (!edit) { loadLive = get("live") == "on"; loadMovies = get("movies") == "on"; loadSeries = get("series") == "on" }
                 if (page == SetupPage.WELCOME) { toSave = true; page = SetupPage.FORM } else runCatching { save.requestFocus() } // one OK on Save from here
             }, mod)
     }
@@ -206,13 +218,15 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
                 }
                 FormField(stringResource(R.string.set_b_user_agent), agent) { agent = it }
                 SelfSignedRow(url, selfSigned) { selfSigned = it }
+                if (editing == null) LoadChoices(loadLive, loadMovies, loadSeries, { loadLive = it }, { loadMovies = it }, { loadSeries = it })
                 dev.blune.tellie.ui.settings.EditRow(stringResource(R.string.set_b_name_optional), stringResource(R.string.set_b_name_expl),
                     // Down goes to Save: the nearest-below search picked "Refresh guide now".
                     modifier = Modifier.focusProperties { down = save },
                     value = name.ifBlank { stringResource(R.string.set_b_automatic) }, initial = name, saveLabel = stringResource(R.string.set_b_confirm)) { name = it } // "Save" here read as the form's Save (user, 2026-11-15)
                 FormButton(stringResource(R.string.set_b_save), Modifier.fillMaxWidth().focusRequester(save)) {
                     val secret = if (type == ProviderType.STALKER) dev.blune.tellie.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
-                    vm.save(type, url, user, secret, epg, agent, editing, name, selfSigned)
+                    vm.save(type, url, user, secret, epg, agent, editing, name, selfSigned,
+                        dev.blune.tellie.data.db.contentOffOf(loadLive, loadMovies, loadSeries))
                 }
                 // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
                 state.error?.let {
@@ -226,6 +240,26 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: dev.blune.tellie.ui.setti
             }
         }
     }
+}
+
+/** Live TV, Movies, Series: what a new playlist loads. One row, so Save stays on the one screen. */
+@Composable
+private fun LoadChoices(live: Boolean, movies: Boolean, series: Boolean, setLive: (Boolean) -> Unit, setMovies: (Boolean) -> Unit, setSeries: (Boolean) -> Unit) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(stringResource(R.string.set_b_load), color = LocalTheme.current.colors.muted, fontSize = 14.sp, modifier = Modifier.width(170.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LoadChoice(stringResource(R.string.set_a_kind_live), live, setLive)
+            LoadChoice(stringResource(R.string.set_a_kind_movies), movies, setMovies)
+            LoadChoice(stringResource(R.string.set_a_kind_series), series, setSeries)
+        }
+    }
+}
+
+/** A tick or a cross rather than a slider: three sliders do not fit the row, least of all in the longer languages. */
+@Composable
+private fun LoadChoice(label: String, on: Boolean, set: (Boolean) -> Unit) = dev.blune.tellie.ui.FocusBox({ set(!on) }) { f ->
+    Text((if (on) "✓  " else "✕  ") + label, fontSize = 15.sp, maxLines = 1, color = if (f) onInk else if (on) ink else LocalTheme.current.colors.muted,
+        modifier = Modifier.background(if (f) ink else ink.copy(alpha = if (on) 0.20f else 0.08f), RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
 /** Offered for an https address only, so the form stays short for everyone else. Its own composable: the form's is large. */

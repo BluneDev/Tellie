@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">URL-e EPG (opcjonalnie, po jednym w wierszu)</string>
     <string name="set_b_user_agent">User agent (opcjonalnie)</string>
     <string name="set_b_name_optional">Nazwa (opcjonalnie)</string>
+    <string name="set_b_load">Wczytaj</string>
     <string name="set_b_name_expl">Puste: nazwa z adresu URL, np. example.com</string>
     <string name="set_b_automatic">Automatycznie</string>
     <string name="set_b_confirm">Potwierdź</string>

@@ -250,6 +250,7 @@
     <string name="set_b_epg_urls">EPG URL\'leri (isteğe bağlı, her satıra bir tane)</string>
     <string name="set_b_user_agent">User agent (isteğe bağlı)</string>
     <string name="set_b_name_optional">Ad (isteğe bağlı)</string>
+    <string name="set_b_load">Yükle</string>
     <string name="set_b_name_expl">Boşsa URL\'ye göre adlandırılır, örn. example.com</string>
     <string name="set_b_automatic">Otomatik</string>
     <string name="set_b_confirm">Onayla</string>
