@@ -12,6 +12,9 @@ public interface IReloadable { Task ReloadAsync(); }
 /// <summary>A page showing what was watched, told when that changes from outside (not a full reload: the highlight stays).</summary>
 public interface IHistoryAware { Task HistoryChangedAsync(); }
 
+/// <summary>Told when another page is chosen, to drop what only belonged to that visit (what was typed to search).</summary>
+public interface ILeaveAware { void Left(); }
+
 /// <summary>A tab in the top navigation. <see cref="Icon"/> is 24x24 path data.</summary>
 public sealed class NavItem
 {
@@ -104,6 +107,7 @@ public sealed partial class ShellViewModel : ObservableObject, IPlayerHost
             if (_previous != null && _previous != value) Selected = _previous;
             return;
         }
+        if (_previous != value && _previous?.Instance is ILeaveAware left) left.Left();
         _previous = value;
         value.Instance ??= value.Create();
         CurrentPage = value.Instance;

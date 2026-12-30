@@ -48,7 +48,11 @@ public sealed class SearchScreen : Panel, ITvPage
         _body.Children.Add(_scroll);
 
         vm.Results.CollectionChanged += (_, _) => Queue();
-        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SearchViewModel.Summary)) Queue(); };
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SearchViewModel.Summary)) Queue();
+            else if (e.PropertyName == nameof(SearchViewModel.Query) && (_box.Text ?? "") != vm.Query) _box.Text = vm.Query;
+        };
         Build();
     }
 

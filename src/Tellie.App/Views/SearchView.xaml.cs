@@ -28,7 +28,11 @@ public partial class SearchView : UserControl, ITvPage
             _vm = vm;
             Box.Text = vm.Query;
             vm.Results.CollectionChanged += (_, _) => Queue();
-            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SearchViewModel.Summary)) Queue(); };
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SearchViewModel.Summary)) Queue();
+                else if (e.PropertyName == nameof(SearchViewModel.Query) && Box.Text != vm.Query) Box.Text = vm.Query;
+            };
             Queue();
         };
     }

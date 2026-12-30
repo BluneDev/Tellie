@@ -1,5 +1,7 @@
 package dev.blune.tellie.ui.sports
 
+import dev.blune.tellie.data.sports.shortScore
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,19 +75,21 @@ private fun whenLine(g: Game): String {
 
 /** One game as a line: time, the home side, v, the away side, the competition under. */
 @Composable
-private fun GameLine(g: Game, favTeams: Set<String>, onClick: () -> Unit) {
+internal fun GameLine(g: Game, favTeams: Set<String>, modifier: Modifier = Modifier,
+                      time: String = if (g.state == GameState.PRE) startTime(g) else g.detail, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     val colors = LocalTheme.current.colors
-    FocusBox(onClick) { f ->
+    FocusBox(onClick, modifier, onFocused) { f ->
         val fg = if (f) onInk else ink
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) ink else ink.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (g.state == GameState.PRE) startTime(g) else g.detail, fontSize = 12.sp, color = if (f) onInk else colors.muted, modifier = Modifier.width(64.dp))
+            Text(time, fontSize = 12.sp, maxLines = 2, color = when { f -> onInk; g.state == GameState.IN -> colors.accent; else -> colors.muted }, modifier = Modifier.width(64.dp))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                if (g.race != null) RaceCardLines(g, fg)
+                else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Text(g.home.name, fontSize = 14.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f),
                         fontWeight = if (favTeams.any { teamKey(g.league.sport, g.home.id) == it }) FontWeight.Bold else FontWeight.Normal)
                     Badge(g.home.logo, 20.dp)
-                    Text(if (g.state == GameState.PRE || g.home.score == null) "v" else "${g.home.score} - ${g.away.score}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = fg, textAlign = TextAlign.Center, modifier = Modifier.width(56.dp))
+                    Text(if (g.state == GameState.PRE || g.home.score == null) "v" else "${g.home.shortScore} - ${g.away.shortScore}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = fg, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.widthIn(min = 56.dp).padding(horizontal = 4.dp))
                     Badge(g.away.logo, 20.dp)
                     Text(g.away.name, fontSize = 14.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                         fontWeight = if (favTeams.any { teamKey(g.league.sport, g.away.id) == it }) FontWeight.Bold else FontWeight.Normal)

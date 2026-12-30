@@ -501,4 +501,6 @@
     <string name="set_b_boost_high">Υψηλή</string>
     <string name="set_b_logo_matches">Λογότυπο ανάλογα με το θέμα</string>
     <string name="set_b_logo_matches_expl">Όταν είναι ανενεργό, το μωβ λογότυπο μένει σε κάθε θέμα</string>
+    <string name="set_b_title_video">Βίντεο στις σελίδες ταινιών και σειρών</string>
+    <string name="set_b_title_video_expl">Ό,τι παίζει ακόμη εμφανίζεται στις σελίδες τους στη θέση του εξωφύλλου. Ανενεργό: μόνο ακούγεται</string>
 </resources>

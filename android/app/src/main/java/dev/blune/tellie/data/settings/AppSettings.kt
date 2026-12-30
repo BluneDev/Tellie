@@ -283,6 +283,8 @@ data class AppSettings(
     val keepPlayingVod: Boolean = true,
     /** "Mark watched" on films and episodes. What is watched to the end is marked without it. */
     val markWatchedButtons: Boolean = false,
+    /** On a film's or series' own page, what is still playing shows in place of the cover art. It is heard either way. */
+    val titlePageVideo: Boolean = false,
     /** Live pause (#79): minutes of the channel watched kept on disk; 0 = off. */
     val timeshiftMinutes: Int = 0,
     /** #131: where live pause keeps the channel: this box, the Recording USB drive or the Recording network share. */

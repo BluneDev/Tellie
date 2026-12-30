@@ -50,6 +50,28 @@
         </Setter>
     </Style>
 
+    <!-- A wide panel that takes the focus with an outline: filled white, its muted text and pictures would vanish. -->
+    <Style x:Key="TvOutlineCard" TargetType="Button" BasedOn="{StaticResource TvBase}">
+        <Setter Property="Background" Value="{DynamicResource TvCell}"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="Margin" Value="0,0,0,8"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="2"
+                            CornerRadius="10" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource TvFocus}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Minimise, maximise and close. The whole button takes the mouse; the highlight sits inside the Padding. -->
     <Style x:Key="TvCaption" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource TvText}"/>

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia.LogicalTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -157,7 +158,7 @@ public sealed class SettingsScreen : Panel, ITvPage
         FocusFirstRow();
     }
 
-    private IEnumerable<Button> RowButtons => _rows.Children.OfType<Button>();
+    private IEnumerable<Button> RowButtons => _rows.GetLogicalDescendants().OfType<Button>();
 
     private void Up()
     {
@@ -208,7 +209,12 @@ public sealed class SettingsScreen : Panel, ITvPage
 
     private void Title(string text) => _rows.Children.Add(Tv.Text(text, 20).With(margin: new Thickness(0, 0, 0, 10)));
 
-    private void Heading(string text) => _rows.Children.Add(Tv.Text(text, 15, FontWeight.SemiBold).With(margin: new Thickness(0, _rows.Children.Count == 0 ? 0 : 10, 0, 6)));
+    private void Heading(string text)
+    {
+        var heading = Tv.Text(text, 15, FontWeight.SemiBold, "TvAccent").With(margin: new Thickness(0, 7, 0, 6));
+        heading.Classes.Add("heading");
+        _rows.Children.Add(heading);
+    }
 
     private static Image QrPicture(string link)
     {
@@ -347,6 +353,39 @@ public sealed class SettingsScreen : Panel, ITvPage
 
     private void Build()
     {
+        BuildRows();
+        BoxGroups();
+    }
+
+    /// <summary>
+    /// Each heading and what is under it goes in a box of its own, so a long page reads as a few short lists. Forms are left
+    /// flat: their Save button is not part of the group above it.
+    /// </summary>
+    private void BoxGroups()
+    {
+        if (_lists.FormOpen || !_rows.Children.Any(c => c.Classes.Contains("heading"))) return;
+        var all = _rows.Children.ToList();
+        _rows.Children.Clear();
+        StackPanel? box = null;
+        foreach (var element in all)
+        {
+            if (element.Classes.Contains("heading"))
+            {
+                box = new StackPanel();
+                var frame = new Border { Child = box, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(4),
+                    Margin = new Thickness(0, 0, 0, 18), IsVisible = element.IsVisible };
+                frame.Classes.Add("group");
+                _rows.Children.Add(frame.Brush(Border.BackgroundProperty, "TvWashFaint").Brush(Border.BorderBrushProperty, "TvLine"));
+            }
+            if (box == null) { _rows.Children.Add(element); continue; }
+            if (element is Button row) { row.Classes.Remove("washfaint"); row.Classes.Add("grouped"); } // flat: the box holds it
+            else element.Margin = new Thickness(14, element.Margin.Top, 14, element.Margin.Bottom);
+            box.Children.Add(element);
+        }
+    }
+
+    private void BuildRows()
+    {
         _rows.Children.Clear();
         if (_lists.FormOpen) { BuildForm(); return; }
         switch (_sub)
@@ -480,6 +519,7 @@ public sealed class SettingsScreen : Panel, ITvPage
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
                 Numbers("Skip Step: Films and Series", "How far the skip buttons and Left and Right jump", SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);
                 Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);
+                Toggle("Video on Film and Series Pages", "What is still playing shows on their pages in place of the cover art. Off: you only hear it", vm.TitlePageVideo, v => vm.TitlePageVideo = v);
                 Toggle("Mark Watched Buttons", "Show Mark watched on films and episodes. What you watch to the end is marked without it", vm.MarkWatchedButtons, v => vm.MarkWatchedButtons = v);
                 Row("Clear Continue Watching", "Empties the Continue watching lists in Movies and Series", null, () => _ = vm.ClearContinueWatchingCommand.ExecuteAsync(null));
                 Note("To show, hide or rename categories, go to Channels & Categories.");
@@ -886,7 +926,11 @@ public sealed class SettingsScreen : Panel, ITvPage
         void Filter()
         {
             foreach (var (category, row, _) in rows) row.IsVisible = Matches(category);
-            foreach (var group in rows.GroupBy(r => r.Heading)) group.Key.IsVisible = group.Any(r => Matches(r.Category));
+            foreach (var group in rows.GroupBy(r => r.Heading))
+            {
+                group.Key.IsVisible = group.Any(r => Matches(r.Category));
+                if (group.Key.Parent?.Parent is Border frame && frame.Classes.Contains("group")) frame.IsVisible = group.Key.IsVisible;
+            }
         }
         Title("Locked Categories");
         if (_vm.Categories.Count + _vm.MovieCategories.Count + _vm.SeriesCategories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }

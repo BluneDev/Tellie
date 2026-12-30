@@ -501,4 +501,6 @@
     <string name="set_b_boost_high">I lartë</string>
     <string name="set_b_logo_matches">Logoja sipas temës</string>
     <string name="set_b_logo_matches_expl">Kur është fikur, logoja vjollcë qëndron me çdo temë</string>
+    <string name="set_b_title_video">Video në faqet e filmave dhe serialeve</string>
+    <string name="set_b_title_video_expl">Ajo që po luhet ende shfaqet në faqet e tyre në vend të kopertinës. Joaktive: vetëm dëgjohet</string>
 </resources>

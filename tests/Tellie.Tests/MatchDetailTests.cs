@@ -112,9 +112,9 @@ public class MatchSectionsTests
             new MatchEvent("57'", true, MatchEventKind.Substitution, "Eve Barn", "Ann Field")), scoreHidden: false);
 
         Assert.Equal(new[] { "Goals", "Cards", "Substitutions", "Stats", "Line-ups", "Substitutes" }, sections.Select(s => s.Title));
-        Assert.Equal(new[] { new MatchRow("Ann Field (pen)", "5'", ""), new MatchRow("", "31'", "Cal Pier (assist Ben Quay)"), new MatchRow("Dee Jetty (own goal)", "44'", "") }, sections[0].Rows);
-        Assert.Equal(new MatchRow("", "50'", "Ben Quay (red)"), sections[1].Rows.Single());
-        Assert.Equal(new MatchRow("▲ Eve Barn  ▼ Ann Field", "57'", ""), sections[2].Rows.Single());
+        Assert.Equal(new[] { new MatchRow("Ann Field (pen)", "5'", "", MatchMark.Goal), new MatchRow("", "31'", "Cal Pier (assist Ben Quay)", MatchMark.Goal), new MatchRow("Dee Jetty (own goal)", "44'", "", MatchMark.OwnGoal) }, sections[0].Rows);
+        Assert.Equal(new MatchRow("", "50'", "Ben Quay", MatchMark.Red), sections[1].Rows.Single());
+        Assert.Equal(new MatchRow("▲ Eve Barn  ▼ Ann Field", "57'", "", MatchMark.Substitution), sections[2].Rows.Single());
         Assert.Equal(new MatchRow("40%", "Possession", "60%"), sections[3].Rows.Single());
         Assert.Equal(new MatchRow("9  Ann Field  ▼57'", "", "1  Gil Keel"), sections[4].Rows[1]);
         Assert.Equal(new MatchRow("4-4-2", "Formation", "4-3-3"), sections[4].Rows[0]);

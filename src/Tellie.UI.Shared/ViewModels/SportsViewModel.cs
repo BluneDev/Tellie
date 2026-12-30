@@ -51,8 +51,12 @@ public sealed record TeamPage(string Team, League? League, IReadOnlyList<Standin
 public sealed class DayChoice { public int Offset { get; init; } public string Label { get; init; } = ""; }
 
 /// <summary>SportsHub: which competitions and teams are followed, the games on a day, and the channels showing them.</summary>
-public sealed partial class SportsViewModel : ObservableObject
+public sealed partial class SportsViewModel : ObservableObject, ILeaveAware
 {
+    /// <summary>Another page was chosen: the screen forgets what was typed in Find a team.</summary>
+    public event Action? LeftPage;
+    public void Left() => LeftPage?.Invoke();
+
     private readonly EspnClient _espn;
     private readonly ChannelIndex _index;
     private readonly EpgRepository _epg;

@@ -58,6 +58,7 @@ public sealed class SportsScreen : Panel, ITvPage
     public SportsScreen(SportsViewModel vm, PlayerService? engine = null)
     {
         _vm = vm; _engine = engine;
+        vm.LeftPage += ForgetTeamSearch;
         Children.Add(_tabs); Children.Add(_picker); Children.Add(_body);
         _typing.Tick += (_, _) => { _typing.Stop(); _ = _search?.Invoke(); };
         // Home only: the other pages are cleared and redrawn from nothing, which would flicker once a minute.
@@ -134,8 +135,17 @@ public sealed class SportsScreen : Panel, ITvPage
         foreach (var (key, pill) in _pills) if (key != "sport") Selected(pill, key == _page);
     }
 
+    /// <summary>What was typed in Find a team is not kept once you move off it.</summary>
+    private void ForgetTeamSearch()
+    {
+        if (_teamQuery.Length == 0) return;
+        _teamQuery = "";
+        if (_page == "settings" && _section == "teams") _ = ShowAsync(keepFocus: false);
+    }
+
     private void Go(string page)
     {
+        if (page != "settings") _teamQuery = "";
         _page = page;
         MarkPage();
         _ = ShowAsync(keepFocus: true);
@@ -269,17 +279,8 @@ public sealed class SportsScreen : Panel, ITvPage
         var results = await Task.WhenAll(leagues.Select(vm.GamesForAsync));
         if (ticket != _ticket) return;
         list.Children.Clear();
-        for (var i = 0; i < leagues.Count; i++)
-        {
-            if (results[i].Count == 0) continue;
-            var name = (vm.IsFavouriteLeague(leagues[i]) ? "★ " : "") + leagues[i].Name;
-            list.Children.Add(Tv.Text(name, 11, FontWeight.Medium).With(margin: new Thickness(4, 2, 0, 2), height: 16));
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var g in results[i]) row.Children.Add(Card(g));
-            var scroll = Scroll(row, horizontal: true);
-            scroll.Margin = new Thickness(0, 0, 0, 6);
-            list.Children.Add(scroll);
-        }
+        // One line a game, as My Sport and the fortnight ahead draw them; each line names its competition.
+        foreach (var g in results.SelectMany(r => r)) list.Children.Add(GameLine(g));
         if (_firstCard == null)
         {
             var why = vm.ScoresProblem ?? (vm.OnlyFavourites ? "No games for your favourite teams on this day." : "No games on this day in the competitions shown.");
@@ -292,38 +293,13 @@ public sealed class SportsScreen : Panel, ITvPage
     /// <summary>"2 – 1"; before kick-off there are no scores to show, only "v".</summary>
     public static string Score(GameItem g) => g.Game.State == GameState.Pre ? "v" : $"{g.HomeScore} – {g.AwayScore}";
 
-    private Button Card(GameItem g)
+    private Button GameLine(GameItem g)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,26,46"), RowDefinitions = new RowDefinitions("*,*") };
-        void Team(int row, string? logo, string name, string score, bool favourite)
-        {
-            var badge = new Panel { Width = 14, Height = 14, Margin = new Thickness(0, 0, 6, 0) };
-            badge.Children.Add(LogoImage.For(logo, 32));
-            var line = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(badge, Dock.Left);
-            line.Children.Add(badge);
-            line.Children.Add(Tv.Text(name, 12, favourite ? FontWeight.Bold : FontWeight.Normal).With(v: VerticalAlignment.Center));
-            Row(grid, line, row);
-            var points = Tv.Text(score, 13, FontWeight.Bold).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Center);
-            Grid.SetRow(points, row);
-            Column(grid, points, 1);
-        }
-        var pre = g.Game.State == GameState.Pre;
-        Team(0, g.HomeLogo, g.Home, pre ? "" : g.HomeScore, g.HomeFavourite);
-        Team(1, g.AwayLogo, g.Away, pre ? "" : g.AwayScore, g.AwayFavourite);
-        var state = pre ? g.Game.Start.LocalDateTime.ToString("HH:mm") : g.IsLive ? g.Game.StatusText : "FT";
-        var status = Tv.Text(state, 10, FontWeight.SemiBold, g.IsLive ? "TvAccent" : null).With(v: VerticalAlignment.Center, h: HorizontalAlignment.Right);
-        Grid.SetRowSpan(status, 2);
-        Column(grid, status, 2);
-
-        var card = Cell(grid, () => Press(g), 10);
-        card.Width = 217; card.Height = 56; card.Padding = new Thickness(9, 6); card.Margin = new Thickness(0, 0, 6, 0);
-        card.VerticalContentAlignment = VerticalAlignment.Stretch;
-        card.Tag = "game" + g.Game.Id;
-        card.GotFocus += (_, _) => ShowHero(g);
-        OnRightClick(card, () => GameMenu(g));
-        _firstCard ??= card;
-        return card;
+        var line = FixtureRow(g, g.Game.State == GameState.Pre ? g.Game.Start.LocalDateTime.ToString("HH:mm") : g.IsLive ? g.Game.StatusText : "FT", detail: true);
+        line.Tag = "game" + g.Game.Id;
+        line.GotFocus += (_, _) => ShowHero(g);
+        _firstCard ??= line;
+        return line;
     }
 
     /// <summary>A game that has started opens its match screen; one still to come offers what can be done with it.</summary>
@@ -402,7 +378,8 @@ public sealed class SportsScreen : Panel, ITvPage
         _matchScore!.Text = g.ScoreHidden ? "– – –" : $"{detail.HomeScore} – {detail.AwayScore}";
         _matchStatus!.Text = detail.State == GameState.Post ? "Full time" : detail.Status;
         var sections = MatchSections.Of(detail, g.ScoreHidden);
-        var drawn = string.Join("|", sections.SelectMany(s => s.Rows.Select(r => s.Title + r.Home + r.Middle + r.Away)));
+        var spots = g.Game.LeagueKey.StartsWith("soccer/") ? Pitch.Of(detail, g.ScoreHidden) : Array.Empty<PitchSpot>();
+        var drawn = string.Join("|", sections.SelectMany(s => s.Rows.Select(r => s.Title + r.Home + r.Middle + r.Away)).Concat(spots.Select(p => p.ToString())));
         if (into.Tag as string == drawn) return;
         var had = Focused?.Tag as string;
         into.Tag = drawn;
@@ -412,14 +389,20 @@ public sealed class SportsScreen : Panel, ITvPage
         {
             var rows = new StackPanel();
             rows.Children.Add(Tv.Text(section.Title, 13, FontWeight.SemiBold).With(h: HorizontalAlignment.Center, margin: new Thickness(0, 0, 0, 4)));
-            foreach (var row in section.Rows)
+            var onPitch = section.Title == "Line-ups" && spots.Count > 0;
+            if (onPitch) rows.Children.Add(MatchArt.Field(spots, detail, g.Home, g.Away));
+            foreach (var row in onPitch ? Array.Empty<MatchRow>() : section.Rows)
             {
                 var line = new Grid { Margin = new Thickness(0, 1), ColumnDefinitions = new ColumnDefinitions("*,120,*") };
                 void Text(string text, int column, HorizontalAlignment side, string? brush = null)
                 {
                     var t = Tv.Text(text, 12, FontWeight.Normal, brush).With(h: side);
                     t.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-                    Column(line, t, column);
+                    var mark = text.Length > 0 && column != 1 ? MatchArt.Mark(row.Mark) : null;
+                    MatchArt.Arrows(t);
+                    Control cell = mark == null ? t : Beside(mark, t, column == 0);
+                    cell.HorizontalAlignment = side;
+                    Column(line, cell, column);
                 }
                 Text(row.Home, 0, HorizontalAlignment.Right);
                 Text(row.Middle, 1, HorizontalAlignment.Center, "TvMuted");
@@ -427,14 +410,22 @@ public sealed class SportsScreen : Panel, ITvPage
                 rows.Children.Add(line);
             }
             // A button, so the arrows walk down the page and it scrolls with them.
-            var card = Cell(rows, () => { }, 10);
-            card.Padding = new Thickness(14, 10); card.Margin = new Thickness(0, 0, 0, 8);
-            card.HorizontalAlignment = HorizontalAlignment.Stretch;
-            card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            var card = Tv.Button("panel", rows, () => { });
             card.Tag = "match" + section.Title;
             into.Children.Add(card);
         }
         if (had != null) Tv.FocusLater(Buttons().FirstOrDefault(b => b.Tag as string == had));
+    }
+
+    /// <summary>A goal or card icon next to the words, on the side facing the minute.</summary>
+    private static Control Beside(Control mark, Control words, bool after)
+    {
+        var both = new DockPanel();
+        DockPanel.SetDock(mark, after ? Dock.Right : Dock.Left);
+        mark.Margin = after ? new Thickness(6, 0, 0, 0) : new Thickness(0, 0, 6, 0);
+        both.Children.Add(mark);
+        both.Children.Add(words);
+        return both;
     }
 
     private void ShowHero(GameItem? g)
@@ -921,7 +912,7 @@ public sealed class SportsScreen : Panel, ITvPage
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         foreach (var (key, label) in new[] { ("teams", "My teams"), ("leagues", "My competitions"), ("options", "Options") })
         {
-            var tab = Pill(label, () => { _section = key; _ = ShowAsync(keepFocus: true); });
+            var tab = Pill(label, () => { _section = key; if (key != "teams") _teamQuery = ""; _ = ShowAsync(keepFocus: true); });
             tab.Tag = "section" + key;
             Selected(tab, key == _section);
             tabs.Children.Add(tab);

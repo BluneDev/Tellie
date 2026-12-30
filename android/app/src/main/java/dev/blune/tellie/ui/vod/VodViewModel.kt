@@ -471,6 +471,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     val autoplayNext = c.settings.settings.map { it.autoplayNext }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val markWatched = c.settings.settings.map { it.markWatchedButtons }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val titlePageVideo = c.settings.settings.map { it.titlePageVideo }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /**
      * Plays [url] from [startMs]; for [item] (the movie, or the series [episode] belongs to: its remoteId) remembers

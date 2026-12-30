@@ -45,8 +45,10 @@ public sealed partial class EpisodeItem : ObservableObject
     [ObservableProperty] private bool _watched;
 }
 
-public sealed partial class VodViewModel : ObservableObject, IReloadable, IHistoryAware
+public sealed partial class VodViewModel : ObservableObject, IReloadable, IHistoryAware, ILeaveAware
 {
+    public void Left() => Filter = "";
+
     private const int PageSize = 150;
     private readonly Kind _kind;
     private readonly CatalogueRepository _cat;

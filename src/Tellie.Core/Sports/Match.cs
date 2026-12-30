@@ -9,13 +9,13 @@ public sealed record MatchEvent(string Minute, bool Home, MatchEventKind Kind, s
 
 public sealed record MatchStat(string Label, string Home, string Away);
 
-public sealed record MatchPlayer(string Number, string Name, string Position, string? OnAt, string? OffAt);
+public sealed record MatchPlayer(string Number, string Name, string Position, string? OnAt, string? OffAt, int Place = 0, string ShortName = "");
 
 public sealed record MatchLineup(string Formation, IReadOnlyList<MatchPlayer> Starters, IReadOnlyList<MatchPlayer> Bench);
 
 public sealed record MatchDetail(
     string HomeScore, string AwayScore, string Status, GameState State, IReadOnlyList<MatchEvent> Events,
-    IReadOnlyList<MatchStat> Stats, MatchLineup? HomeLineup, MatchLineup? AwayLineup);
+    IReadOnlyList<MatchStat> Stats, MatchLineup? HomeLineup, MatchLineup? AwayLineup, string HomeColour = "", string AwayColour = "");
 
 /// <summary>Reads the score service's match summary. Parts it does not send are left empty.</summary>
 public static class MatchSummary
@@ -41,10 +41,26 @@ public static class MatchSummary
             var away = sides.FirstOrDefault(c => Text(c, "homeAway") == "away");
             var homeId = Text(home, "id") ?? "";
             var events = Events(root, homeId);
+            var (homeColour, awayColour) = Kits(home, away);
             return new MatchDetail(Text(home, "score") ?? "", Text(away, "score") ?? "", Text(status, "shortDetail") ?? "", state,
-                events, Stats(root, homeId), Lineup(root, "home", events), Lineup(root, "away", events));
+                events, Stats(root, homeId), Lineup(root, "home", events), Lineup(root, "away", events), homeColour, awayColour);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException) { return null; }
+    }
+
+    /// <summary>Home plays in its own colour; away in its second one, unless that would look like the home side's.</summary>
+    private static (string Home, string Away) Kits(JsonElement home, JsonElement away)
+    {
+        var first = Text(Get(home, "team"), "color") ?? "";
+        var second = Text(Get(away, "team"), "alternateColor");
+        return (first, second != null && !Clash(second, first) ? second : Text(Get(away, "team"), "color") ?? "");
+    }
+
+    private static bool Clash(string a, string b)
+    {
+        if (!int.TryParse(a, System.Globalization.NumberStyles.HexNumber, null, out var x) || !int.TryParse(b, System.Globalization.NumberStyles.HexNumber, null, out var y)) return false;
+        int Apart(int shift) => ((x >> shift) & 255) - ((y >> shift) & 255);
+        return Apart(16) * Apart(16) + Apart(8) * Apart(8) + Apart(0) * Apart(0) < 60 * 60;
     }
 
     private static List<MatchEvent> Events(JsonElement root, string homeId)
@@ -116,7 +132,10 @@ public static class MatchSummary
             var on = changes.FirstOrDefault(e => e.Player == name)?.Minute;
             var off = changes.FirstOrDefault(e => e.Other == name)?.Minute;
             var starter = p.TryGetProperty("starter", out var s) && s.ValueKind == JsonValueKind.True;
-            players.Add((starter, new MatchPlayer(Text(p, "jersey") ?? "", name, Text(Get(p, "position"), "abbreviation") ?? "", on, off)));
+            int.TryParse(Text(p, "formationPlace"), out var place);
+            var shortName = Text(Get(p, "athlete"), "shortName") ?? name;
+            var initial = shortName.IndexOf(". ", StringComparison.Ordinal); // "M. Rashford": the surname is enough on the pitch
+            players.Add((starter, new MatchPlayer(Text(p, "jersey") ?? "", name, Text(Get(p, "position"), "abbreviation") ?? "", on, off, place, initial < 0 ? shortName : shortName[(initial + 2)..])));
         }
         return players.All(p => !p.Starter) ? null
             : new MatchLineup(Text(team, "formation") ?? "", players.Where(p => p.Starter).Select(p => p.Player).ToList(), players.Where(p => !p.Starter).Select(p => p.Player).ToList());
@@ -139,7 +158,9 @@ public static class MatchSummary
 }
 
 /// <summary>A line of the match screen: the home side, what sits between, the away side.</summary>
-public sealed record MatchRow(string Home, string Middle, string Away);
+public enum MatchMark { None, Goal, OwnGoal, Yellow, Red, Substitution }
+
+public sealed record MatchRow(string Home, string Middle, string Away, MatchMark Mark = MatchMark.None);
 
 public sealed record MatchSection(string Title, IReadOnlyList<MatchRow> Rows);
 
@@ -155,7 +176,7 @@ public static class MatchSections
             var list = rows.ToList();
             if (list.Count > 0) sections.Add(new MatchSection(title, list));
         }
-        MatchRow Event(MatchEvent e, string text) => new(e.Home ? text : "", e.Minute, e.Home ? "" : text);
+        MatchRow Event(MatchEvent e, string text, MatchMark mark) => new(e.Home ? text : "", e.Minute, e.Home ? "" : text, mark);
         if (!scoreHidden)
         {
             Add("Goals", m.Events.Where(e => e.Kind is MatchEventKind.Goal or MatchEventKind.Penalty or MatchEventKind.OwnGoal or MatchEventKind.Score)
@@ -165,11 +186,11 @@ public static class MatchSections
                     MatchEventKind.OwnGoal => e.Player + " (own goal)",
                     MatchEventKind.Goal when e.Other != null => $"{e.Player} (assist {e.Other})",
                     _ => e.Player,
-                })));
+                }, e.Kind switch { MatchEventKind.Score => MatchMark.None, MatchEventKind.OwnGoal => MatchMark.OwnGoal, _ => MatchMark.Goal })));
             Add("Cards", m.Events.Where(e => e.Kind is MatchEventKind.Yellow or MatchEventKind.Red)
-                .Select(e => Event(e, e.Player + (e.Kind == MatchEventKind.Red ? " (red)" : " (yellow)"))));
+                .Select(e => Event(e, e.Player, e.Kind == MatchEventKind.Red ? MatchMark.Red : MatchMark.Yellow)));
             Add("Substitutions", m.Events.Where(e => e.Kind == MatchEventKind.Substitution)
-                .Select(e => Event(e, e.Other == null ? "▲ " + e.Player : $"▲ {e.Player}  ▼ {e.Other}")));
+                .Select(e => Event(e, e.Other == null ? "▲ " + e.Player : $"▲ {e.Player}  ▼ {e.Other}", MatchMark.Substitution)));
             Add("Stats", m.Stats.Select(s => new MatchRow(s.Home, s.Label, s.Away)));
         }
 

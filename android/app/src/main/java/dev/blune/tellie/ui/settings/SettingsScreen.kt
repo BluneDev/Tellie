@@ -31,6 +31,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
@@ -265,14 +267,14 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
             }
             if (sourcesOpen) EpgSourcesPage(vm, pane, rowsFocus, { park() }, { enterTarget.value = it }) { park(); reopenSources = true; sourcesOpen = false }
             // Hidden while one of its servers (or a server's playlist page) is open over it.
-            if (mediaOpen && server == null && playlist == null) Column(pane.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (mediaOpen && server == null && playlist == null) SettingsColumn(pane.verticalScroll(rememberScrollState())) {
                 BackHandler { park(); reopenMedia = true; mediaOpen = false }
                 // Back from a server puts focus on its row (LaunchedEffect(server)); otherwise the first row.
                 LaunchedEffect(Unit) { if (reopenServer == null && reopenPlaylist == null) { withFrameNanos { }; runCatching { rowsFocus.requestFocus() } } }
                 Text(stringResource(R.string.set_b_group_media_servers), fontSize = 20.sp, color = ink, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
                 MediaServerRows(vm, Modifier.focusRequester(rowsFocus), serverOpeners) { park(); server = it }
             }
-            if (playlistsOpen && playlist == null) Column(pane.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (playlistsOpen && playlist == null) SettingsColumn(pane.verticalScroll(rememberScrollState())) {
                 BackHandler { park(); reopenPlaylists = true; playlistsOpen = false }
                 LaunchedEffect(Unit) { if (reopenPlaylist == null) { withFrameNanos { }; runCatching { rowsFocus.requestFocus() } } }
                 Text(stringResource(R.string.set_b_group_playlists), fontSize = 20.sp, color = ink, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
@@ -280,7 +282,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
             }
             if (syncOpen) SyncPage(vm, pane, rowsFocus) { park(); reopenSync = true; syncOpen = false }
             if (backupOpen) BackupPage(vm, pane, rowsFocus) { park(); reopenBackup = true; backupOpen = false }
-            if (page == null && playlist == null && server == null && !sourcesOpen && !mediaOpen && !playlistsOpen && !syncOpen && !backupOpen) Column(pane.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (page == null && playlist == null && server == null && !sourcesOpen && !mediaOpen && !playlistsOpen && !syncOpen && !backupOpen) SettingsColumn(pane.verticalScroll(rememberScrollState()), key = group) {
                 val syncNow by vm.sync.state.collectAsState()
                 syncNow.master?.takeIf { syncNow.role == dev.blune.tellie.data.sync.SyncRole.FOLLOWER }?.let {
                     Text(stringResource(R.string.set_b_following, it.name), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
@@ -335,8 +337,13 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
 
 /** A sub-heading over related rows, as on the EPG sources page (user, 15 Dec). [top] false for a page's first. */
 @Composable
-fun SettingsHeading(@StringRes res: Int, top: Boolean = true) =
-    Text(stringResource(res), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = if (top) 16.dp else 0.dp))
+fun SettingsHeading(@StringRes res: Int, top: Boolean = true) {
+    val grouped = LocalGrouped.current
+    if (grouped != null) SideEffect { grouped.value = true }
+    // In a settings column the heading starts a box, which gives it its space; elsewhere it is spaced here.
+    Text(stringResource(res), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (grouped != null) LocalTheme.current.colors.accent else ink,
+        modifier = if (grouped != null) Modifier.layoutId(GROUP_HEADING).padding(vertical = 2.dp) else Modifier.padding(top = if (top) 16.dp else 0.dp))
+}
 
 /** Playback › Subtitles: movies & series (with their language) and live TV. */
 @Composable
@@ -394,6 +401,7 @@ fun SettingRow(
     /** Text, not a button: a darker card, never drawn focused. The caller keeps focus off it (focusProperties). */
     info: Boolean = false, onClick: () -> Unit,
 ) {
+    val flat = LocalGrouped.current?.value == true // its group's box holds it
     // Always the alpha modifier, so enabled flipping keeps the same focus node (a focused row losing it threw focus to the groups).
     FocusBox(onClick = { if (enabled && !info) onClick() }, modifier = modifier.alpha(if (enabled) 1f else .4f)) { focused ->
         val f = (focused && !info) || moving
@@ -403,7 +411,7 @@ fun SettingRow(
         val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         if (f) androidx.compose.runtime.LaunchedEffect(explanation, value) { androidx.compose.runtime.withFrameNanos { }; bring.bringIntoView() }
         Row(
-            Modifier.fillMaxWidth().bringIntoViewRequester(bring).clip(RoundedCornerShape(10.dp)).background(if (moving) MOVING else if (f) ink else if (info) Color(0x40000000) else ink.copy(alpha = 0.08f))
+            Modifier.fillMaxWidth().bringIntoViewRequester(bring).clip(RoundedCornerShape(10.dp)).background(if (moving) MOVING else if (f) ink else if (info) Color(0x40000000) else if (flat) Color.Transparent else ink.copy(alpha = 0.08f))
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

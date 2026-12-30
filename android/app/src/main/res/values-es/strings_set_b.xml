@@ -501,4 +501,6 @@
     <string name="set_b_boost_high">Alto</string>
     <string name="set_b_logo_matches">El logo sigue al tema</string>
     <string name="set_b_logo_matches_expl">Si se desactiva, el logo morado se mantiene con cualquier tema</string>
+    <string name="set_b_title_video">Vídeo en las páginas de películas y series</string>
+    <string name="set_b_title_video_expl">Lo que sigue reproduciéndose se ve en sus páginas en lugar de la carátula. Desactivado: solo se oye</string>
 </resources>

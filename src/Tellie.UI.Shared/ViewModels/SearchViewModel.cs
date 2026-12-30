@@ -20,8 +20,10 @@ public sealed partial class SearchResult : ObservableObject
     public Programme? Programme { get; init; }
 }
 
-public sealed partial class SearchViewModel : ObservableObject
+public sealed partial class SearchViewModel : ObservableObject, ILeaveAware
 {
+    public void Left() => Query = "";
+
     private readonly SearchRepository _search;
     private readonly CatalogueRepository _cat;
     private readonly EpgRepository _epg;

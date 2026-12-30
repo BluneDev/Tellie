@@ -192,6 +192,7 @@ class MainActivity : ComponentActivity() {
                 fontFamily = dev.blune.tellie.ui.theme.themeFont(themeId) ?: androidx.tv.material3.LocalTextStyle.current.fontFamily)) {
                 val stack by app.stack.collectAsState()
                 val tab by app.tab.collectAsState()
+                ForgetSearch(tab, searchVm.query, vod.query)
                 val grid by vod.gridCategory.collectAsState()
                 val top = stack.last()
                 // #78: live full screen stays over the guide until the guide has been laid out (two frames). Building the guide takes
@@ -597,3 +598,11 @@ private fun android.app.Activity.shiftPlace(to: dev.blune.tellie.recording.RecSt
         else dev.blune.tellie.player.ShiftPlace.Smb(smb, android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: android.os.Build.MODEL)
 }
 
+/** What was typed to search is not kept once another page is chosen. A title opened from the results, and Back, leave it. */
+@androidx.compose.runtime.Composable
+private fun ForgetSearch(tab: dev.blune.tellie.ui.Tab, search: kotlinx.coroutines.flow.MutableStateFlow<String>, titles: kotlinx.coroutines.flow.MutableStateFlow<String>) {
+    androidx.compose.runtime.LaunchedEffect(tab) {
+        if (tab != dev.blune.tellie.ui.Tab.SEARCH) search.value = ""
+        if (tab != dev.blune.tellie.ui.Tab.MOVIES && tab != dev.blune.tellie.ui.Tab.SERIES) titles.value = ""
+    }
+}

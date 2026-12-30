@@ -108,8 +108,6 @@ public partial class VodView : UserControl, ITvPage
     {
         var playing = Playback.IsOnDemand;
         Preview.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
-        Backdrop.Visibility = playing ? Visibility.Collapsed : Visibility.Visible;
-        PreviewKind.Text = Playback.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES";
         ShowPreviewBadge();
         ArrangePicture();
         ShowResume();
@@ -193,6 +191,7 @@ public partial class VodView : UserControl, ITvPage
                 if (_vm!.DetailOpen) QueueDetail(); break;
             case nameof(VodViewModel.NoContent): ShowList(); break;
             case nameof(VodViewModel.ResumeLabel): ShowResume(); break;
+            case nameof(VodViewModel.Filter): if (Search.Text != _vm!.Filter) Search.Text = _vm.Filter; break;
         }
     }
 
@@ -222,6 +221,13 @@ public partial class VodView : UserControl, ITvPage
         var settings = Service<SettingsStore>().Current;
         var playing = Playback.IsOnDemand;
         var card = settings.ModernLayout;
+        // A title's own page keeps its cover art, and what plays on is only heard, unless Settings asks for the video there.
+        var cover = playing && _vm?.DetailOpen == true && !settings.TitlePageVideo;
+        var picture = playing && !cover;
+        Backdrop.Visibility = picture ? Visibility.Collapsed : Visibility.Visible;
+        Picture.Visibility = cover ? Visibility.Hidden : Visibility.Visible;
+        Preview.Background = cover ? null : Brushes.Transparent; // over the art only the badge takes a click
+        PreviewKind.Text = (Playback.Current?.Kind == PlaybackKind.Movie ? "MOVIE" : "SERIES") + (cover ? "  ·  Full screen" : "");
         // In the normal view it is Live TV's picture, in the same place, among the posters and on a title's own page alike.
         var (width, height) = card ? PictureCard.Size(settings.GuideRows, ActualHeight) : (PictureCard.FlushWidth, PictureCard.FlushHeight);
         Picture.Feather = !card;
@@ -233,7 +239,7 @@ public partial class VodView : UserControl, ITvPage
         Preview.Margin = card ? new Thickness(0, PictureCard.Top, PictureCard.Right, 0) : new Thickness(0);
         Preview.Clip = card ? new RectangleGeometry(new Rect(0, 0, width, height), PictureCard.Corner, PictureCard.Corner) : null;
         // The tabs and the window's buttons run across the flush picture.
-        PreviewShade.Visibility = card ? Visibility.Collapsed : Visibility.Visible;
+        PreviewShade.Visibility = card || cover ? Visibility.Collapsed : Visibility.Visible;
         PreviewBadge.Margin = card ? new Thickness(0, 9, 9, 0) : new Thickness(0, 52, 45, 0);
 
         // The box is solid, so what stood over the faded picture moves below it.
@@ -246,7 +252,7 @@ public partial class VodView : UserControl, ITvPage
             : beside ? new Thickness(50, PictureCard.PillsBesideTop, 0, 0) : new Thickness(0, 66, 50, 0);
         Hero.Width = boxed && ActualWidth > 0 ? Math.Clamp(ActualWidth - width - PictureCard.Right - 24 - 16, 360, 410) : 410;
         // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
-        _buttonRoom = ActualWidth <= 0 || !playing ? double.PositiveInfinity
+        _buttonRoom = ActualWidth <= 0 || !picture ? double.PositiveInfinity
             : boxed ? ActualWidth - width - PictureCard.Right : onTitle ? ActualWidth - width : double.PositiveInfinity;
         FitDetailButtons();
         ListArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : PictureCard.VodListTop, 0, 0);
@@ -703,7 +709,8 @@ public partial class VodView : UserControl, ITvPage
             primary ??= b;
             return b;
         }
-        var favourite = vm.DetailFavourite ? "★  Favourited" : "☆  Favourite";
+        var favourite = vm.DetailFavourite ? "★" : "☆";
+        var favouriteTip = vm.DetailFavourite ? "Remove from favourites" : "Add to favourites";
 
         if (vm.Movie is { } m && !vm.IsSeries)
         {
@@ -714,8 +721,8 @@ public partial class VodView : UserControl, ITvPage
             Add(resume ? "▶  " + vm.ResumeText : "▶  Play", () => _ = vm.PlayMovieCommand.ExecuteAsync(null));
             if (resume) Add("From start", () => _ = vm.PlayMovieFromStartCommand.ExecuteAsync(null));
             if (vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
-            if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "⤓  Download");
-            Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
+            if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "Download");
+            Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null)).ToolTip = favouriteTip;
             var marking = Service<SettingsStore>().Current.MarkWatchedButtons;
             if (marking) Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
             DetailHead.Children.Add(buttons);
@@ -730,9 +737,9 @@ public partial class VodView : UserControl, ITvPage
             var next = vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = vm.ContinueSeriesCommand.ExecuteAsync(null));
             if (vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
-            Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null));
+            Add(favourite, () => _ = vm.ToggleFavouriteCommand.ExecuteAsync(null)).ToolTip = favouriteTip;
             if (next != null && Service<SettingsStore>().Current.MarkWatchedButtons) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
-            if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"⤓  Download E{next.Episode.Number}");
+            if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"Download E{next.Episode.Number}");
             DetailHead.Children.Add(buttons);
 
             if (vm.DetailLoading) DetailBottom.Children.Add(Tv.Muted("Loading episodes…", 12));
@@ -844,18 +851,19 @@ public partial class VodView : UserControl, ITvPage
     private Func<string>? _downloadLabel;
 
     /// <summary>A button that follows one download: start it, watch it (press to cancel), then play the file.</summary>
-    private void FollowDownload(Button button, long providerId, string title, string url, string idle)
+    private void FollowDownload(Button button, long providerId, string title, string url, string tip)
     {
         var service = Service<DownloadService>();
         var path = service.PathFor(title, url);
         _download = button;
+        button.ToolTip = tip; // the icon says what, the tip says which
         _downloadLabel = () => service.StateOf(path) switch
         {
             DownloadState.Done => "✓  Downloaded",
             DownloadState.Queued => "Waiting…",
             DownloadState.Active => service.Find(path) is { Total: > 0 } d ? $"Downloading {d.Done * 100 / d.Total}%" : "Downloading…",
             DownloadState.Failed => "Try download again",
-            _ => idle,
+            _ => "⤓",
         };
         button.Content = _downloadLabel();
         button.Click += (_, _) =>

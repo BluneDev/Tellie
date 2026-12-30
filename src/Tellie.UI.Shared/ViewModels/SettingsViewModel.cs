@@ -202,6 +202,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool AutoplayNext { get => S.AutoplayNext; set => Set(s => s.AutoplayNext = value); }
     public bool KeepPlayingVod { get => S.KeepPlayingVod; set => Set(s => s.KeepPlayingVod = value); }
     public bool MarkWatchedButtons { get => S.MarkWatchedButtons; set => Set(s => s.MarkWatchedButtons = value); }
+    public bool TitlePageVideo { get => S.TitlePageVideo; set => Set(s => s.TitlePageVideo = value); }
 
     // ---- Channels and playlists ----
     public bool MergeChannels { get => S.MergeChannels; set { Set(s => s.MergeChannels = value); _ = ReapplyMergesAsync(); } }

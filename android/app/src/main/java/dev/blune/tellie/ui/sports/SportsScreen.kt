@@ -204,30 +204,6 @@ private fun heroKey(g: Game) = "h" + g.id
 internal fun liveFirst(games: List<Game>) = games.sortedWith(compareBy({ when (it.state) { GameState.IN -> 0; GameState.PRE -> 1; GameState.POST -> 2 } }, { it.start }))
 
 @Composable
-internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modifier, day: java.time.LocalDate? = null, width: androidx.compose.ui.unit.Dp = 206.dp, onFocused: () -> Unit = {}, onClick: () -> Unit) =
-    FocusBox(onClick, modifier, onFocused) { f ->
-        val colors = LocalTheme.current.colors
-        val fg = if (f) colors.onFocus else ink
-        Row(Modifier.size(width, 56.dp).clip(RoundedCornerShape(10.dp)).background(if (f) ink else colors.cell).padding(horizontal = 9.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (g.race != null) RaceCardLines(g, fg)
-                else for (side in listOf(g.home, g.away)) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge(side.logo, 16.dp)
-                    val fav = teamKey(g.league.sport, side.id) in favTeams
-                    // Two innings ("356 & 307/5d") leave no room for the name (#70).
-                    Text(if ('&' in side.shortScore) side.abbr else side.short, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontWeight = if (fav) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).weight(1f))
-                    if (g.state != GameState.PRE) Text(side.shortScore, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
-                }
-            }
-            Text(status(g, day), fontSize = 10.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                color = when { g.state == GameState.IN -> if (f) Color(0xFFC62828) else colors.accent; f -> colors.onFocus; else -> colors.muted },
-                fontWeight = if (g.state == GameState.IN) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).width(44.dp))
-        }
-    }
-
-@Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -> Unit, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit,
                  /** Celestial Q: the picture plays in its left column, so the pane keeps the score card. */ colPreview: Boolean = false) {
@@ -277,8 +253,8 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
             SportsPage.TEAMS -> TeamsPage(vm, s, sport)
             SportsPage.LEAGUES -> LeaguesPage(vm, s, sport)
             SportsPage.STANDINGS -> StandingsPage(vm, s, sport)
-            SportsPage.SETTINGS -> Column(Modifier.padding(start = 24.dp, top = 104.dp, bottom = 12.dp).width(620.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) { SportsSettingsRows(s, vm::update) }
+            SportsPage.SETTINGS -> dev.blune.tellie.ui.settings.SettingsColumn(Modifier.padding(start = 24.dp, top = 104.dp, bottom = 12.dp).width(620.dp)
+                .verticalScroll(rememberScrollState())) { SportsSettingsRows(s, vm::update) }
         }
     }
 }
@@ -385,10 +361,10 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
             }
         }, onDismiss = close)
     }
-    @Composable fun Card(g: Game, width: androidx.compose.ui.unit.Dp = 206.dp, onFocused: () -> Unit = { dwell = g }) =
-        GameCard(g, favTeams, (if (g.id == vm.lastFocusedGame) Modifier.focusRequester(back) else Modifier)
-            .then(if (g.id == cameFrom) Modifier.focusRequester(fromCard) else Modifier).onLongOk { menuGame = g }, vm.day(), width,
-            onFocused = { vm.lastFocusedGame = g.id; onFocused() }) {
+    @Composable fun Line(g: Game) =
+        GameLine(g, favTeams, (if (g.id == vm.lastFocusedGame) Modifier.focusRequester(back) else Modifier)
+            .then(if (g.id == cameFrom) Modifier.focusRequester(fromCard) else Modifier).onLongOk { menuGame = g }, status(g, vm.day()),
+            onFocused = { vm.lastFocusedGame = g.id; dwell = g }) {
             // No followed games: OK puts the game in the top card and moves to Watch full screen (Stats beside it; Down comes back).
             vm.preview(g, strip); toPane = g.id; cameFrom = g.id
         }
@@ -468,35 +444,14 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
         }
     }
 
-    // All matches: league sections; only this part scrolls, so the preview stays put.
+    // All matches, one line each as on My Sport, the competitions in their order; only this part scrolls, so the preview stays put.
     Box(Modifier.padding(start = 24.dp, top = 356.dp, end = 24.dp, bottom = 12.dp).fillMaxSize().panel().padding(horizontal = 12.dp, vertical = 6.dp)) {
         if (fetched != null && all.isEmpty()) Text(stringResource(R.string.sports_no_games), fontSize = 12.sp,
             color = colors.muted, modifier = Modifier.align(Alignment.Center))
-        val sections = remember(all, s.sportsLeagues, s.sportsLeagueOrder) { all.groupBy { it.league.sport.key + it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
-            .sortedBy { leagueRank(it.second.first().league.id, s.sportsLeagueOrder, s.sportsLeagues) } }
-        // Each league is exactly 76 dp (16 heading + 4 + 56 cards) and two plus their gap fill the panel, so no row is cut off at the bottom.
-        // Exactly four cards across: with scroll-only-if-needed, moving along shifts by whole cards, none half off the edge.
-        androidx.compose.foundation.layout.BoxWithConstraints {
-        val cardW = (maxWidth - 6.dp * 3) / 4
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(sections, key = { it.first }) { (_, games) ->
-                val name = games.first().leagueName
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(16.dp).padding(start = 2.dp)) {
-                        Badge(games.first().leagueLogo, 14.dp)
-                        Text((if (games.first().league.id in s.sportsLeagues) "★ " else "") + name, fontSize = 11.sp, color = ink, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Box {
-                        val row = androidx.compose.foundation.lazy.rememberLazyListState()
-                        LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(games, key = { it.id }) { Card(it, cardW) } }
-                        // More games off to the right.
-                        if (row.canScrollForward) Text("▸", fontSize = 16.sp, color = ink, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 9.dp)
-                            .clip(RoundedCornerShape(8.dp)).background(Color(0x59000000)).padding(horizontal = 4.dp, vertical = 10.dp))
-                    }
-                }
-            }
-        }
+        val games = remember(all, s.sportsLeagues, s.sportsLeagueOrder) { all.groupBy { it.league.sport.key + it.leagueName }.values.map { liveFirst(it) }
+            .sortedBy { leagueRank(it.first().league.id, s.sportsLeagueOrder, s.sportsLeagues) }.flatten() }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(games, key = { it.league.id + "/" + it.id }) { Line(it) }
         }
     }
     // Back from a match page or full screen: the card it was opened from (only then: opening the tab leaves focus on the pills).

@@ -12,6 +12,8 @@ import dev.blune.tellie.ui.live.railFocusTrap
 import dev.blune.tellie.ui.theme.LocalTheme
 import dev.blune.tellie.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -530,6 +532,13 @@ internal fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Uni
     }
 }
 
+/** The star alone; a screen reader is told what it does. */
+@Composable
+private fun FavouriteBtn(fav: Boolean, onClick: () -> Unit) {
+    val says = stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)
+    Btn(if (fav) "★" else "☆", Modifier.semantics { contentDescription = says }, onClick)
+}
+
 /** A title's buttons: in one line, which may run past the column; beside a kept picture they wrap short of it (960 - 530 - 50). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -576,24 +585,30 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
     val resolution = (d?.height ?: vm.learnedHeight(item))?.let { dev.blune.tellie.player.resolutionLabel(it) }
 
     val kept = LocalKeptPicture.current
+    // A title's page keeps its cover art, and what plays on is only heard, unless Settings asks for the video here.
+    val picture = vm.titlePageVideo.collectAsState().value && kept != null
     Box(Modifier.sportsBackground()) {
-        if (kept == null) Backdrop(d?.backdrop ?: item.poster)
         // Live TV's size, in the same place: a title's page has no rows of posters to leave room for.
-        else KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(530.dp, 300.dp))
+        if (kept != null && picture) KeptVodPreview(kept, Modifier.align(Alignment.TopEnd).size(530.dp, 300.dp))
+        else {
+            Backdrop(d?.backdrop ?: item.poster)
+            // Full screen and Stop, where they stand on the picture.
+            if (kept != null) Box(Modifier.align(Alignment.TopEnd).size(530.dp, 300.dp)) { KeptControls(kept, Modifier.align(Alignment.BottomEnd).padding(end = 30.dp, bottom = 10.dp)) }
+        }
         if (item.kind == Kind.MOVIE) {
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, extra = playlist, resolution = resolution)
                 d?.director?.takeIf { it.isNotBlank() }?.let {
                     Text(stringResource(R.string.vod_director, it), fontSize = 10.5.sp, color = LocalTheme.current.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
                 }
-                DetailButtons(besidePicture = kept != null) {
+                DetailButtons(besidePicture = picture) {
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
                     PlayButtons(if (at > 0) stringResource(R.string.vod_btn_resume_from, duration(at)) else stringResource(R.string.vod_btn_play), play,
                         onFromStart = if (at > 0) ({ item.streamUrl?.let { onPlay(it, item.name, "", 0) } }) else null) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
                     ExternalButton(vm, item, item.streamUrl, item.name, startMs = at)
-                    Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
+                    FavouriteBtn(fav) { vm.toggleFavourite(item) }
                     if (marking) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                     // Last in the row, so the others stay put; the highlight goes back to Play as this one goes.
                     RemoveFromContinue(vm, item, row, play)
@@ -611,7 +626,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, extra = listOfNotNull(seasons.size.takeIf { it > 0 }?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.vod_seasons, it, it) }, playlist)
                     .joinToString("  ·  ").ifEmpty { null }, resolution = resolution)
-                DetailButtons(besidePicture = kept != null) {
+                DetailButtons(besidePicture = picture) {
                     val ne = next?.episode
                     val ntitle = ne?.let { episodeTitle(it) }
                     PlayButtons(when {
@@ -621,7 +636,7 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                     }, play, onFromStart = if (ne != null && next.resume) ({ onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }) else null) {
                         if (ne != null) onPlay(ne.streamUrl, ntitle!!, ne.remoteId, if (next.resume) next.startMs else 0)
                     }
-                    Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
+                    FavouriteBtn(fav) { vm.toggleFavourite(item) }
                     ExternalButton(vm, item, ne?.streamUrl, ntitle.orEmpty(), ne?.remoteId.orEmpty(), if (next?.resume == true) next.startMs else 0)
                     if (ne != null && marking) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
                     RemoveFromContinue(vm, item, seriesRows.firstOrNull(), play)

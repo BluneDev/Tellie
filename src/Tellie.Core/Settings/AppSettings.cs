@@ -176,6 +176,8 @@ public sealed class AppSettings
     public bool KeepPlayingVod { get; set; } = true;
     /// <summary>"Mark watched" on films and episodes. What is watched to the end is marked without it.</summary>
     public bool MarkWatchedButtons { get; set; }
+    /// <summary>On a film's or series' own page, show what is still playing in place of the cover art. It is heard either way.</summary>
+    public bool TitlePageVideo { get; set; }
     /// <summary>How long pages, panels and pictures take to fade and slide.</summary>
     public AnimationSpeed AnimationSpeed { get; set; } = AnimationSpeed.Long;
     /// <summary>The animation shown while the app opens.</summary>

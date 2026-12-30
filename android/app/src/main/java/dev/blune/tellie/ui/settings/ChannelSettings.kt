@@ -115,7 +115,7 @@ private fun ChannelsPageRows(vm: SettingsViewModel, first: FocusRequester, opene
     val matching by vm.logoMatching.collectAsState()
     val logos = ChannelPage.CHANNEL_LOGOS
     // Scrolls: in short themes (Xcube) the rows below Channel logos were out of reach.
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SettingsColumn(Modifier.verticalScroll(rememberScrollState())) {
         SettingsHeading(R.string.set_h_manage, top = false)
         val manage = ChannelPage.MANAGE_CHANNELS
         SettingRow(stringResource(manage.titleRes), stringResource(manage.explanationRes), "›", Modifier.focusRequester(first).focusRequester(openers.getValue(manage))) { onOpen(manage) }
@@ -176,7 +176,7 @@ fun ChannelPageView(
             ChannelPage.CATEGORIES -> {
                 BackHandler(onBack = onClose)
                 // Its own scroll: the last row was cut off and out of reach on 1080p boxes (email 11 Dec).
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SettingsColumn(Modifier.verticalScroll(rememberScrollState())) {
                     SettingsHeading(R.string.set_h_manage, top = false)
                     PageRows(listOf(ChannelPage.LANGUAGES, ChannelPage.YOUR_CATEGORIES, ChannelPage.PROVIDER_CATEGORIES, ChannelPage.CATEGORY_NAME_CLEANUP), vm, first, openers, onOpen)
                     val s by vm.settings.collectAsState()
@@ -202,7 +202,7 @@ fun ChannelPageView(
             ChannelPage.MERGE_OPTIONS -> { BackHandler(onBack = onClose); MergeOptionsPage(vm, first, openers, onOpen) }
             ChannelPage.MERGE_PLAYLISTS -> { BackHandler(onBack = onClose); MergePlaylistsPage(vm, first) }
             ChannelPage.SUBTITLES -> { BackHandler(onBack = onClose); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { SubtitleRows(vm, first) } } // its own scroll, as #122
-            ChannelPage.PARENTAL -> { BackHandler(onBack = onClose); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { ParentalRows(vm, first) } } // #141/#142 rows: its own scroll, as #122
+            ChannelPage.PARENTAL -> { BackHandler(onBack = onClose); SettingsColumn(Modifier.verticalScroll(rememberScrollState())) { ParentalRows(vm, first) } } // #141/#142 rows: its own scroll, as #122
             ChannelPage.DATE_TIME -> { BackHandler(onBack = onClose); DateTimeRows(vm, first) }
             ChannelPage.WATCHING -> { BackHandler(onBack = onClose); WatchingRows(vm, first) }
         }

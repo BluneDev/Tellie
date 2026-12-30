@@ -146,7 +146,7 @@ public partial class SettingsView : UserControl, ITvPage
         _sub = null;
         Build();
         Motion.Pulse(Rows);
-        Tv.FocusLater(Rows.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == from) ?? Rows.Children.OfType<Button>().FirstOrDefault());
+        Tv.FocusLater(RowButtons.FirstOrDefault(b => b.Tag as string == from) ?? RowButtons.FirstOrDefault());
     }
 
     private void Queue()
@@ -187,7 +187,16 @@ public partial class SettingsView : UserControl, ITvPage
 
     private void Title(string text) => Rows.Children.Add(Tv.Text(text, 20).With(margin: new Thickness(0, 0, 0, 10)));
 
-    private void Heading(string text) => Rows.Children.Add(Tv.Text(text, 15, FontWeights.SemiBold).With(margin: new Thickness(0, Rows.Children.Count == 0 ? 0 : 10, 0, 6)));
+    private void Heading(string text)
+    {
+        var heading = Tv.Text(text, 15, FontWeights.SemiBold, "TvAccent").With(margin: new Thickness(0, 7, 0, 6));
+        heading.Tag = "heading";
+        Rows.Children.Add(heading);
+    }
+
+    /// <summary>The rows in order, whether or not they are inside a group's box.</summary>
+    private IEnumerable<Button> RowButtons => Rows.Children.Cast<UIElement>()
+        .SelectMany(c => c is Border { Child: StackPanel box } ? box.Children.OfType<Button>() : c is Button b ? new[] { b } : Enumerable.Empty<Button>());
 
     private TextBlock Note(string text)
     {
@@ -303,7 +312,7 @@ public partial class SettingsView : UserControl, ITvPage
         {
             set(o.Value);
             Queue();
-            Tv.FocusLater(Rows.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == title));
+            Tv.FocusLater(RowButtons.FirstOrDefault(b => b.Tag as string == title));
         }, Ticked: EqualityComparer<T>.Default.Equals(o.Value, current), Current: EqualityComparer<T>.Default.Equals(o.Value, current))).ToList()));
     }
 
@@ -322,6 +331,40 @@ public partial class SettingsView : UserControl, ITvPage
     private void Build()
     {
         if (_vm == null) return;
+        BuildRows();
+        BoxGroups();
+    }
+
+    /// <summary>
+    /// Each heading and what is under it goes in a box of its own, so a long page reads as a few short lists. Forms are left
+    /// flat: their Save button is not part of the group above it.
+    /// </summary>
+    private void BoxGroups()
+    {
+        if (_lists.FormOpen || !Rows.Children.OfType<TextBlock>().Any(t => t.Tag as string == "heading")) return;
+        var all = Rows.Children.Cast<FrameworkElement>().ToList();
+        Rows.Children.Clear();
+        StackPanel? box = null;
+        foreach (var element in all)
+        {
+            if (element is TextBlock { Tag: "heading" })
+            {
+                box = new StackPanel();
+                var frame = new Border { Child = box, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Padding = new Thickness(4),
+                    Margin = new Thickness(0, 0, 0, 18), Visibility = element.Visibility };
+                frame.SetResourceReference(Border.BackgroundProperty, "TvWashFaint");
+                frame.SetResourceReference(Border.BorderBrushProperty, "TvLine");
+                Rows.Children.Add(frame);
+            }
+            if (box == null) { Rows.Children.Add(element); continue; }
+            if (element is Button row) { row.Background = Brushes.Transparent; row.Margin = new Thickness(0); } // flat: the box holds it
+            else element.Margin = new Thickness(14, element.Margin.Top, 14, element.Margin.Bottom);
+            box.Children.Add(element);
+        }
+    }
+
+    private void BuildRows()
+    {
         Rows.Children.Clear();
         if (_lists.FormOpen) { BuildForm(); return; }
         switch (_sub)
@@ -456,6 +499,7 @@ public partial class SettingsView : UserControl, ITvPage
                 Toggle("Play Next Episode", "Carry on to the next episode automatically", vm.AutoplayNext, v => vm.AutoplayNext = v);
                 Numbers("Skip Step: Films and Series", "How far the skip buttons and Left and Right jump", Tellie.Core.Models.SkipSteps.Choices, s => s + " seconds", vm.SkipSeconds, v => vm.SkipSeconds = v);
                 Toggle("Keep Movies and Series Playing", "Back leaves them playing, as live TV does, with a Stop button", vm.KeepPlayingVod, v => vm.KeepPlayingVod = v);
+                Toggle("Video on Film and Series Pages", "What is still playing shows on their pages in place of the cover art. Off: you only hear it", vm.TitlePageVideo, v => vm.TitlePageVideo = v);
                 Toggle("Mark Watched Buttons", "Show Mark watched on films and episodes. What you watch to the end is marked without it", vm.MarkWatchedButtons, v => vm.MarkWatchedButtons = v);
                 Row("Clear Continue Watching", "Empties the Continue watching lists in Movies and Series", null, () => _ = vm.ClearContinueWatchingCommand.ExecuteAsync(null));
                 Note("To show, hide or rename categories, go to Channels & Categories.");
@@ -881,7 +925,11 @@ public partial class SettingsView : UserControl, ITvPage
         void Filter()
         {
             foreach (var (category, row, _) in rows) row.Visibility = Matches(category) ? Visibility.Visible : Visibility.Collapsed;
-            foreach (var group in rows.GroupBy(r => r.Heading)) group.Key.Visibility = group.Any(r => Matches(r.Category)) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var group in rows.GroupBy(r => r.Heading))
+            {
+                group.Key.Visibility = group.Any(r => Matches(r.Category)) ? Visibility.Visible : Visibility.Collapsed;
+                if (group.Key.Parent is StackPanel { Parent: Border frame }) frame.Visibility = group.Key.Visibility;
+            }
         }
         Title("Locked Categories");
         if (vm.Categories.Count + vm.MovieCategories.Count + vm.SeriesCategories.Count == 0) { Note("No categories yet."); Row("Back", null, null, Up); return; }

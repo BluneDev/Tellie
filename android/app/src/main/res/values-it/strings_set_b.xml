@@ -501,4 +501,6 @@
     <string name="set_b_boost_high">Alta</string>
     <string name="set_b_logo_matches">Logo abbinato al tema</string>
     <string name="set_b_logo_matches_expl">Se disattivato, il logo viola resta con ogni tema</string>
+    <string name="set_b_title_video">Video nelle pagine di film e serie</string>
+    <string name="set_b_title_video_expl">Ciò che è ancora in riproduzione appare nelle loro pagine al posto della copertina. Disattivato: si sente soltanto</string>
 </resources>

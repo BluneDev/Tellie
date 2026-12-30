@@ -119,6 +119,8 @@
   <Style Selector="Button.tv.celldim"><Setter Property="Background" Value="{DynamicResource TvCellDim}"/></Style>
   <Style Selector="Button.tv.wash"><Setter Property="Background" Value="{DynamicResource TvWash}"/></Style>
   <Style Selector="Button.tv.washfaint"><Setter Property="Background" Value="{DynamicResource TvWashFaint}"/></Style>
+  <!-- A row inside a settings group: the group's box holds it, so it has no card of its own. -->
+  <Style Selector="Button.tv.grouped"><Setter Property="Background" Value="Transparent"/><Setter Property="Margin" Value="0"/></Style>
   <Style Selector="Button.tv.track"><Setter Property="Background" Value="{DynamicResource TvTrack}"/></Style>
   <!-- Last, so the dark text also wins on the current item while it has the white highlight. -->
   <Style Selector="Button.tv:focus">
@@ -128,6 +130,24 @@
 
   <Style Selector="Button.tv TextBlock.accent"><Setter Property="Foreground" Value="{DynamicResource TvAccent}"/></Style>
   <Style Selector="Button.tv:focus TextBlock.accent"><Setter Property="Foreground" Value="{DynamicResource TvOnFocus}"/></Style>
+
+  <!-- A wide panel that takes the focus with an outline: filled white, its muted text and pictures would vanish. -->
+  <Style Selector="Button.tv.panel">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Bd" BorderThickness="2" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Padding" Value="12,8"/>
+    <Setter Property="Margin" Value="0,0,0,8"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Button.tv.panel /template/ Border#Bd"><Setter Property="BorderBrush" Value="Transparent"/></Style>
+  <Style Selector="Button.tv.panel, Button.tv.panel:focus"><Setter Property="Background" Value="{DynamicResource TvCell}"/><Setter Property="Foreground" Value="{DynamicResource TvText}"/></Style>
+  <Style Selector="Button.tv.panel:focus /template/ Border#Bd"><Setter Property="BorderBrush" Value="{DynamicResource TvFocus}"/></Style>
 
   <!-- A poster, tile or card that grows a white frame instead of turning white. -->
   <Style Selector="Button.tv.frame">

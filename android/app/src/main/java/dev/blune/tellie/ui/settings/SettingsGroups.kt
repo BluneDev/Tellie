@@ -109,6 +109,7 @@ internal fun VodSettingsRows(vm: SettingsViewModel, s: AppSettings, first: Modif
     SettingsHeading(R.string.set_h_playback)
     SwitchRow(stringResource(R.string.set_b_autoplay_next), stringResource(R.string.set_b_autoplay_next_expl), s.autoplayNext) { on -> vm.update { it.copy(autoplayNext = on) } }
     SwitchRow(stringResource(R.string.set_b_keep_playing), stringResource(R.string.set_b_keep_playing_expl), s.keepPlayingVod) { on -> vm.update { it.copy(keepPlayingVod = on) } }
+    SwitchRow(stringResource(R.string.set_b_title_video), stringResource(R.string.set_b_title_video_expl), s.titlePageVideo) { on -> vm.update { it.copy(titlePageVideo = on) } }
     ChoiceRow(stringResource(R.string.v13_skip_step), stringResource(R.string.v13_skip_step_expl), listOf(5, 10, 15, 30, 60), s.skipSeconds,
         { stringResource(R.string.v13_seconds, it) }, default = 10) { v -> vm.update { it.copy(skipSeconds = v) } }
     SwitchRow(stringResource(R.string.set_b_mark_watched), stringResource(R.string.set_b_mark_watched_expl), s.markWatchedButtons) { on -> vm.update { it.copy(markWatchedButtons = on) } }

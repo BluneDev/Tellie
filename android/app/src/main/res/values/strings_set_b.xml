@@ -509,4 +509,6 @@
     <string name="set_b_boost_high">High</string>
     <string name="set_b_logo_matches">Logo Matches Theme</string>
     <string name="set_b_logo_matches_expl">When off, the purple logo stays with every theme</string>
+    <string name="set_b_title_video">Video on Film and Series Pages</string>
+    <string name="set_b_title_video_expl">What is still playing shows on their pages in place of the cover art. Off: you only hear it</string>
 </resources>

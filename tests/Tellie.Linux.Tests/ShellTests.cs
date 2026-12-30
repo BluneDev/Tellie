@@ -567,7 +567,7 @@ public class VodScreenTests
             bool Continuing() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Tag as VodItem)?.Id == film.Id
                 && Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(b).OfType<Panel>().Any(p => p.Children.OfType<TextBlock>().Any(x => x.Text == "Continue watching")));
             Button? Mark() => screen.GetVisualDescendantsOf<Button>().FirstOrDefault(b => (b.Content as string) == "Mark watched");
-            bool OnPage() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "★  Favourite" || (b.Content as string) == "☆  Favourite");
+            bool OnPage() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) is "★" or "☆");
             await Until(Continuing);
 
             await vm.Open(new VodItem(film, false));
@@ -613,7 +613,7 @@ public class VodScreenTests
         var row = screen.DetailBottom.Children.ToList();
 
         await vm.ToggleFavouriteCommand.ExecuteAsync(null);
-        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "★  Favourited"));
+        await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "★"));
         await Task.Delay(300); Dispatcher.UIThread.RunJobs();
         Assert.Equal(row, screen.DetailBottom.Children.ToList()); // the very same controls: nothing was taken away and redrawn
 
@@ -769,6 +769,93 @@ public class SportsScreenTests
         Click("My competitions");
         await Until(() => AllText(screen).Contains(vm.Leagues[0].Name));
         Assert.True(screen.HandleBack()); // back to the home page
+    }
+
+    [AvaloniaFact]
+    public async Task Games_are_full_width_lines_one_under_another_as_on_My_Sport()
+    {
+        var folder = Directory.CreateTempSubdirectory("tellie-games").FullName;
+        File.WriteAllText(Path.Combine(folder, "games.json"), """
+            {"events":[
+              {"id":"g1","date":"2026-12-30T15:00Z","status":{"type":{"state":"in","shortDetail":"67'"}},"competitions":[{"competitors":[
+                {"homeAway":"home","score":"2","team":{"id":"1","displayName":"Chelsea"}},{"homeAway":"away","score":"1","team":{"id":"2","displayName":"Villa"}}]}]},
+              {"id":"g2","date":"2026-12-30T17:30Z","status":{"type":{"state":"pre","shortDetail":""}},"competitions":[{"competitors":[
+                {"homeAway":"home","team":{"id":"3","displayName":"Leeds"}},{"homeAway":"away","team":{"id":"4","displayName":"Everton"}}]}]}
+            ]}
+            """);
+        File.WriteAllText(Path.Combine(folder, "standings.json"), "{}");
+        var vm = LinuxServices.Build().GetRequiredService<SportsViewModel>();
+        vm.SampleFolder = folder;
+        var screen = new SportsScreen(vm);
+        var window = new Window { Content = screen, Width = 960, Height = 540 };
+        window.Show();
+        try
+        {
+            Button? Tagged(string tag) => screen.GetVisualDescendantsOf<Button>().FirstOrDefault(b => b.Tag as string == tag);
+            await Until(() => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Games"));
+            screen.GetVisualDescendantsOf<Button>().First(b => (b.Content as string) == "Games").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Until(() => Tagged("gameg1")?.Bounds.Width > 0 && Tagged("gameg2")?.Bounds.Width > 0);
+            var live = Tagged("gameg1")!;
+            var later = Tagged("gameg2")!;
+            Assert.True(live.Bounds.Width > 800, $"a line is {live.Bounds.Width} wide");
+            var first = Avalonia.VisualExtensions.TranslatePoint(live, default, screen)!.Value;
+            var second = Avalonia.VisualExtensions.TranslatePoint(later, default, screen)!.Value;
+            Assert.Equal(first.X, second.X);
+            Assert.True(second.Y > first.Y);
+            var words = string.Join("|", live.GetVisualDescendantsOf<TextBlock>().Select(t => t.Text));
+            foreach (var expected in new[] { "67'", "Chelsea", "2 – 1", "Villa" }) Assert.Contains(expected, words);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+}
+
+public class SearchClearsTests
+{
+    [AvaloniaFact]
+    public async Task What_was_typed_in_a_search_box_is_gone_once_you_move_to_another_page()
+    {
+        var services = LinuxServices.Build();
+        var vm = services.GetRequiredService<ShellViewModel>();
+        var window = new MainWindow(vm, services.GetRequiredService<PlayerService>(), services) { Width = 960, Height = 540 };
+        window.Show();
+        try
+        {
+            async Task Go(string key)
+            {
+                vm.Selected = vm.Pages.First(p => p.Key == key);
+                for (var i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); }
+            }
+            foreach (var key in new[] { "movies", "series", "search" })
+            {
+                await Go(key);
+                var box = Assert.IsAssignableFrom<Control>(window.CurrentPage).GetVisualDescendantsOf<TextBox>().First();
+                box.Text = "abc";
+                Dispatcher.UIThread.RunJobs();
+                await Go("live");
+                await Go(key);
+                Assert.True(string.IsNullOrEmpty(box.Text), $"the {key} box still says {box.Text}");
+            }
+
+            // Find a team, in SportsHub, too.
+            await Go("sports");
+            var sports = Assert.IsType<SportsScreen>(window.CurrentPage);
+            var find = sports.GetVisualDescendantsOf<Button>().First(b => b.GetVisualDescendantsOf<TextBlock>().Any(t => t.Text == "Find a team"));
+            find.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            TextBox? Teams() => sports.GetVisualDescendantsOf<TextBox>().FirstOrDefault(b => b.Tag as string == "teamsearch");
+            for (var i = 0; i < 20 && Teams() == null; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(20); }
+            Teams()!.Text = "abc";
+            Dispatcher.UIThread.RunJobs();
+            await Go("live");
+            await Go("sports");
+            Assert.True(string.IsNullOrEmpty(Teams()?.Text), $"Find a team still says {Teams()?.Text}");
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 }
 
@@ -969,6 +1056,22 @@ public class SettingsScreenTests
     }
 
     [AvaloniaFact]
+    public void Each_group_of_settings_sits_in_a_box_of_its_own()
+    {
+        var (screen, _, _, _) = Open();
+        screen.Show("channels"); Dispatcher.UIThread.RunJobs();
+        Border Box(string tag) => Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(Row(screen, tag)).OfType<Border>().First(b => b.Classes.Contains("group"));
+        Assert.Same(Box("categories"), Box("moviecategories"));
+        Assert.NotSame(Box("categories"), Box("hidden"));
+        Assert.Contains(Box("hidden").GetVisualDescendantsOf<TextBlock>(), t => t.Text == "Channels");
+        // Back from a page inside a group still finds the row it was opened from, now that it is inside a box.
+        Click(Row(screen, "hidden"));
+        Assert.True(screen.HandleBack());
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("hidden", (TopLevel.GetTopLevel(screen)!.FocusManager!.GetFocusedElement() as Control)?.Tag);
+    }
+
+    [AvaloniaFact]
     public void Add_playlist_opens_a_form_that_follows_the_kind_of_source()
     {
         var (screen, _, lists, _) = Open();
@@ -1076,6 +1179,85 @@ public class KeepPlayingTests
     }
 
     [AvaloniaFact]
+    public async Task A_titles_own_page_shows_its_cover_art_while_the_film_plays_on()
+    {
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        try
+        {
+            vm.Selected = vm.Pages.First(p => p.Key == "movies");
+            vm.ShowFull(); Dispatcher.UIThread.RunJobs();
+            vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+            Assert.True(movies.PictureShown); // among the posters it is still seen
+
+            var vod = Assert.IsType<VodViewModel>(movies.ViewModel);
+            var other = new VodItem(new Movie { Id = 2, Name = "Another Film", Plot = "A story." }, false);
+            await vod.Open(other); Dispatcher.UIThread.RunJobs();
+            Assert.False(movies.PictureShown);
+            Assert.True(movies.CoverShown);
+            Assert.True(movies.PreviewBadgeShown);                 // the way back to it, and the stop
+            Assert.Equal("The Long Film", playback.Current?.Title); // still playing, so still heard
+
+            vod.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            Assert.True(movies.PictureShown);
+        }
+        finally
+        {
+            playback.Stop(); window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Favourite_and_download_are_icons_that_say_what_they_do_on_hover()
+    {
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        try
+        {
+            vm.Selected = vm.Pages.First(p => p.Key == "movies");
+            vm.ShowFull(); Dispatcher.UIThread.RunJobs();
+            vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+            var vod = Assert.IsType<VodViewModel>(movies.ViewModel);
+            await vod.Open(new VodItem(new Movie { Id = 77, Name = "Iconic", Plot = "A story.", StreamUrl = "http://127.0.0.1:9/a.mp4" }, false));
+            for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(30); }
+            var tips = movies.DetailHead.GetVisualDescendantsOf<Button>().ToDictionary(b => (string)b.Content!, b => ToolTip.GetTip(b) as string);
+            Assert.Equal("Add to favourites", tips["☆"]);
+            Assert.Equal("Download", tips["⤓"]);
+        }
+        finally
+        {
+            playback.Stop(); window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Settings_can_put_the_video_back_on_a_titles_own_page()
+    {
+        var store = LinuxServices.Build().GetRequiredService<SettingsStore>();
+        store.Update(s => s.TitlePageVideo = true); // before the window is made, so it reads it
+        using var server = new Silent();
+        var (window, vm, playback) = await WatchingAFilm(server, keep: true);
+        try
+        {
+            vm.Selected = vm.Pages.First(p => p.Key == "movies");
+            vm.ShowFull(); Dispatcher.UIThread.RunJobs();
+            vm.Player.CloseCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            var movies = Assert.IsType<VodScreen>(window.CurrentPage);
+            var vod = Assert.IsType<VodViewModel>(movies.ViewModel);
+            await vod.Open(new VodItem(new Movie { Id = 2, Name = "Another Film", Plot = "A story." }, false)); Dispatcher.UIThread.RunJobs();
+            Assert.True(movies.PictureShown);
+            Assert.False(movies.CoverShown);
+        }
+        finally
+        {
+            LinuxServices.Build().GetRequiredService<SettingsStore>().Update(s => s.TitlePageVideo = false);
+            playback.Stop(); window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task The_player_has_no_stop_button_beside_back_for_a_film_only_for_live_TV()
     {
         using var server = new Silent();
@@ -1138,8 +1320,10 @@ public class KeepPlayingTests
     }
 
     [AvaloniaFact]
-    public async Task A_titles_own_page_shows_the_picture_as_big_as_Live_TVs()
+    public async Task With_video_on_a_titles_own_page_it_is_as_big_as_Live_TVs()
     {
+        var store = LinuxServices.Build().GetRequiredService<SettingsStore>();
+        store.Update(s => s.TitlePageVideo = true);
         using var server = new Silent();
         var (window, vm, playback) = await WatchingAFilm(server, keep: true);
         try
@@ -1166,6 +1350,7 @@ public class KeepPlayingTests
         }
         finally
         {
+            store.Update(s => s.TitlePageVideo = false);
             playback.Stop(); window.Close();
         }
     }
@@ -1174,7 +1359,7 @@ public class KeepPlayingTests
     public async Task In_the_alternative_view_a_film_plays_on_in_the_same_box_as_live_TV()
     {
         var store = LinuxServices.Build().GetRequiredService<SettingsStore>();
-        store.Update(s => (s.ModernLayout, s.GuideRows) = (true, 4)); // four guide rows make the box its widest
+        store.Update(s => (s.ModernLayout, s.GuideRows, s.TitlePageVideo) = (true, 4, true)); // four guide rows make the box its widest
         using var server = new Silent();
         // Posters on the page, as anyone with a playlist has: the rows are what lay over the buttons.
         var services = LinuxServices.Build();
@@ -1224,7 +1409,7 @@ public class KeepPlayingTests
         }
         finally
         {
-            store.Update(s => (s.ModernLayout, s.GuideRows) = (false, 7));
+            store.Update(s => (s.ModernLayout, s.GuideRows, s.TitlePageVideo) = (false, 7, false));
             playback.Stop(); window.Close();
             await providers.DeleteAsync(shelf); // the tests share the database
         }

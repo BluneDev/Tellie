@@ -501,4 +501,6 @@
     <string name="set_b_boost_high">Yüksek</string>
     <string name="set_b_logo_matches">Logo temaya uysun</string>
     <string name="set_b_logo_matches_expl">Kapalıyken her temada mor logo kalır</string>
+    <string name="set_b_title_video">Film ve dizi sayfalarında video</string>
+    <string name="set_b_title_video_expl">Oynamaya devam eden içerik, sayfalarında kapak görseli yerine gösterilir. Kapalı: yalnızca duyulur</string>
 </resources>
