@@ -36,6 +36,12 @@ Free and open source, with no ads, accounts or tracking.</p>
 > **Tellie is a player only. It comes with no channels, films or other content:** you add your own playlist (Xtream Codes
 > or M3U) from a source you are entitled to use. It is a personal-use project.
 
+## A logo for every theme
+
+The logo inside the app takes the colour of the theme you pick, and so do the opening animations.
+
+<p align="center"><img src="screenshots/theme-logos.png" alt="The Tellie logo in each of its 15 theme colours: Purple, Blue, Green, Red, Black, White, Slate, Midnight, Ocean, Neon, Sunburst, Terminal, Frost, Lime and Indigo" width="90%"></p>
+
 ## Opening animations
 
 On Android, Windows and Linux. Pick one under Settings → Appearance.
