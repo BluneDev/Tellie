@@ -9,20 +9,30 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import dev.blune.tellie.IptvApp
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** On launch and every Update playlists / media servers every hours (the shorter): re-syncs catalogues that old, then rematches their EPG links. */
 class CatalogueSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     // The launch run and the periodic one may start together: one at a time, so the second finds the playlists fresh.
     override suspend fun doWork(): Result = running.withLock {
-        // #196: as a foreground job Android doesn't stop it at 10 minutes (a big catalogue on a slow box restarted forever).
-        // Refused when started from the background on Android 12+: then it runs as before.
-        runCatching { setForeground(getForegroundInfo()) }.onFailure { Log.i(TAG, "sync not in the foreground: $it") }
-        work()
+        coroutineScope {
+            // #196: as a foreground job Android doesn't stop it at 10 minutes (a big catalogue on a slow box restarted forever).
+            // Asked for only once the run has lasted a while: one with nothing due ends in milliseconds, before the service is up,
+            // and Android then kills the app. Refused when started from the background on Android 12+: then it runs as before.
+            val foreground = launch {
+                delay(FOREGROUND_AFTER)
+                runCatching { setForeground(getForegroundInfo()) }.onFailure { Log.i(TAG, "sync not in the foreground: $it") }
+            }
+            try { work() } finally { foreground.cancel() }
+        }
     }
 
     override suspend fun getForegroundInfo(): androidx.work.ForegroundInfo {
@@ -54,6 +64,7 @@ class CatalogueSyncWorker(context: Context, params: WorkerParameters) : Coroutin
         const val TAG = "IptvSync"
         private const val CHANNEL = "playlist-update"
         private const val NOTIFICATION_ID = 2 // RecordingService uses 1
+        private val FOREGROUND_AFTER = 5.seconds
         private val running = kotlinx.coroutines.sync.Mutex()
 
         /** UPDATE keeps the period's timing but applies a changed interval. */

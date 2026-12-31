@@ -56,7 +56,8 @@ object CrashReport {
             addView(TextView(a).apply { setText(dev.blune.tellie.R.string.crash_title); textSize = 20f })
             addView(LinearLayout(a).apply { gravity = Gravity.START; addView(copy); addView(open) })
             addView(ScrollView(a).apply {
-                addView(TextView(a).apply { this.text = text; textSize = 12f; setTextIsSelectable(true) })
+                // Not selectable: selectable text takes the remote's focus and never gives it back. Copy takes all of it anyway.
+                addView(TextView(a).apply { this.text = text; textSize = 12f })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
         copy.requestFocus() // remote: OK copies at once
