@@ -506,4 +506,6 @@
     <string name="set_b_box_content">İçerik</string>
     <string name="set_b_box_watching">İzleme</string>
     <string name="set_b_box_general">Genel</string>
+    <string name="set_b_restart_video">Tam ekranda videoyu yeniden başlat</string>
+    <string name="set_b_restart_video_expl">Yalnızca tam ekranda görüntü bir köşede kalıyorsa açın. Kısa bir siyah duraklama ekler.</string>
 </resources>

@@ -61,7 +61,7 @@ class RailRepository(private val db: AppDatabase) {
 
     private fun railRaw(providerId: Long, globalGroups: Boolean, all: Boolean): Flow<List<RailItem>> = combine(
         combine(db.channelDao().observeFavourites(providerId), db.recentDao().observe(providerId), db.channelDao().observeCatchUpCount(providerId).distinctUntilChanged(), ::Triple),
-        if (globalGroups) db.customGroupDao().observeGlobal(providerId) else db.customGroupDao().observe(providerId),
+        db.customGroupDao().listed(providerId, globalGroups),
         if (globalGroups) db.customGroupDao().observeCountsAll() else db.customGroupDao().observeCounts(providerId),
         db.categoryDao().observeVisible(providerId, Kind.LIVE).hideAdult(),
         db.channelDao().observeCounts(providerId),

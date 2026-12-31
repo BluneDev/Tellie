@@ -109,6 +109,9 @@ class PlayerManager(private val context: Context, private val boosterFor: (audio
     @Volatile private var channelDelayMs: Int? = null
     private val effectiveDelayMs get() = channelDelayMs ?: audioDelayMs
 
+    /** Settings > Picture & sound: every move between the guide and full screen gets a new decoder, not only the ones listed. */
+    @Volatile var restartVideoFullScreen = false
+
     /** Rebuilt when the audio decoder changes: read it at use time, don't keep a reference. */
     var player: ExoPlayer = build(audioDecoder, bufferSeconds)
         private set
@@ -125,7 +128,7 @@ class PlayerManager(private val context: Context, private val boosterFor: (audio
                 enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener,
                 allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
             ) { out += StreamAspectVideoRenderer(context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs,
-                enableDecoderFallback, eventHandler, eventListener) }
+                enableDecoderFallback, eventHandler, eventListener) { restartVideoFullScreen } }
             // One delay per stream (taken at flush, i.e. start or seek): changed mid-stream, the renderer won't let the clock go back.
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
                 super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let { sink ->
@@ -982,6 +985,12 @@ fun liveOffParams(base: TrackSelectionParameters): TrackSelectionParameters =
 fun audioParams(base: TrackSelectionParameters, vod: Boolean, language: String?): TrackSelectionParameters =
     base.buildUpon().setPreferredAudioLanguage(language.takeIf { vod }).build()
 
+/**
+ * Decoders to rebuild on a new surface, beside those Media3 lists as broken. Amlogic's Codec2 ones lose picture buffers with each
+ * surface they are handed, until the picture stops. [always]: the setting, for a box that draws full screen in the preview's corner.
+ */
+fun needsNewDecoder(codecName: String, always: Boolean): Boolean = always || codecName.startsWith("c2.amlogic", ignoreCase = true)
+
 /** True once the playback position hasn't moved for [startMs] (before it first moves) or [playingMs] (after); then it
  *  starts counting again. */
 class StallClock(private val startMs: Long, private val playingMs: Long) {
@@ -1015,11 +1024,13 @@ fun playErrorText(context: Context, e: PlaybackException): String = (e.cause as?
 private class StreamAspectVideoRenderer(
     context: Context, adapters: androidx.media3.exoplayer.mediacodec.MediaCodecAdapter.Factory, selector: MediaCodecSelector,
     joiningMs: Long, fallback: Boolean, handler: Handler, listener: VideoRendererEventListener,
+    private val restartAlways: () -> Boolean,
 ) : androidx.media3.exoplayer.video.MediaCodecVideoRenderer(context, adapters, selector, joiningMs, fallback, handler, listener,
     DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY) {
-    // Guide preview to full screen moves the picture to another surface. Some TV boxes keep drawing it at the old size and place
-    // (full screen with the picture still in the top right corner) when the decoder is handed the new one, so it gets a new decoder.
-    override fun codecNeedsSetOutputSurfaceWorkaround(name: String): Boolean = true
+    // Guide preview to full screen moves the picture to another surface. A new decoder for it shows black until the next key frame
+    // (seconds on live TV), so only the decoders known to need one get one; the rest are handed the new surface.
+    override fun codecNeedsSetOutputSurfaceWorkaround(name: String): Boolean =
+        needsNewDecoder(name, restartAlways()) || super.codecNeedsSetOutputSurfaceWorkaround(name)
     override fun onOutputFormatChanged(format: Format, mediaFormat: android.media.MediaFormat?) {
         if (mediaFormat != null && android.os.Build.VERSION.SDK_INT >= 29 && decoderSarIsSquare(mediaFormat) && format.pixelWidthHeightRatio != 1f) {
             mediaFormat.removeKey(SAR_W); mediaFormat.removeKey(SAR_H)

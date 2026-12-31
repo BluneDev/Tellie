@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Innehåll</string>
     <string name="set_b_box_watching">Visning</string>
     <string name="set_b_box_general">Allmänt</string>
+    <string name="set_b_restart_video">Starta om videon i helskärm</string>
+    <string name="set_b_restart_video_expl">Slå bara på om bilden blir kvar i ett hörn i helskärm. Lägger till en kort svart paus.</string>
 </resources>

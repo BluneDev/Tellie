@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Conteúdo</string>
     <string name="set_b_box_watching">Reprodução</string>
     <string name="set_b_box_general">Geral</string>
+    <string name="set_b_restart_video">Reiniciar vídeo em ecrã inteiro</string>
+    <string name="set_b_restart_video_expl">Ative apenas se em ecrã inteiro a imagem ficar num canto. Acrescenta uma breve pausa a preto.</string>
 </resources>

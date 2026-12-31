@@ -70,10 +70,18 @@ import java.util.Locale
 /** A language and its countries, for the chips. */
 internal class LanguageOption(val language: String, val countries: List<CountryCount>) { val channels = countries.sumOf { it.channels } }
 
-/** The TV's language first, then by channels, what has no language last. */
-internal fun languageOptions(countries: List<CountryCount>, tv: String): List<LanguageOption> = countries.groupBy { languageOf(it.country) }
-    .map { LanguageOption(it.key, it.value) }
-    .sortedWith(compareBy<LanguageOption>({ it.language == "Other" }, { it.language != tv }).thenByDescending { it.channels })
+/** A to Z by the name shown, what has none ("Other") last. A collator, so accents don't send a name to the end. */
+private fun <T> byName(list: List<T>, locale: Locale, other: (T) -> Boolean, name: (T) -> String): List<T> {
+    val collator = java.text.Collator.getInstance(locale)
+    return list.sortedWith(compareBy<T> { other(it) }.then(Comparator { a, b -> collator.compare(name(a), name(b)) }))
+}
+
+/** The languages among [countries], A to Z by [name] (the English name's translation). */
+internal fun languageOptions(countries: List<CountryCount>, locale: Locale = Locale.ENGLISH, name: (String) -> String = { it }): List<LanguageOption> =
+    byName(countries.groupBy { languageOf(it.country) }.map { LanguageOption(it.key, it.value) }, locale, { it.language == "Other" }) { name(it.language) }
+
+internal fun countriesByName(countries: List<CountryCount>, locale: Locale, name: (CountryCount) -> String): List<CountryCount> =
+    byName(countries, locale, { it.country == null }, name)
 
 /** Select or clear a language: all its countries, unless they all are already. */
 internal fun toggled(selected: Set<String?>, countries: List<CountryCount>): Set<String?> =
@@ -92,9 +100,13 @@ fun CountriesScreen(state: FormState, onDone: (shown: Set<String?>?, matchTv: Bo
     val locale = LocalConfiguration.current.locales[0]
     val other = stringResource(R.string.pl_other)
     var selected by remember { mutableStateOf(countries.filter { !it.hidden }.mapTo(HashSet()) { it.country } as Set<String?>) }
-    val languages = remember { languageOptions(countries, tvLanguage()) }
-    val sorted = remember { countries.sortedByDescending { it.channels } }
+    val languages = remember(locale) { languageOptions(countries, locale) { if (it == "Other") other else languageName(it, locale) } }
     val names = remember(locale) { languages.associate { it.language to if (it.language == "Other") other else languageName(it.language, locale) } }
+    // "lang:" has no country of its own: named by its language, as more than one can be listed.
+    fun shown(o: CountryCount): String = o.country.let { code ->
+        when { code == null -> other; code.startsWith("lang:") -> names.getValue(languageOf(code)); ':' in code -> countryLabel(code); else -> Locale("", code).getDisplayCountry(locale) }
+    }
+    val sorted = remember(locale) { countriesByName(countries, locale, ::shown) }
     val tv = remember { countries.map { it.country }.filterTo(HashSet()) { matchesLanguage(it, tvLanguage()) } as Set<String?> }
     var matched by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
@@ -105,15 +117,6 @@ fun CountriesScreen(state: FormState, onDone: (shown: Set<String?>?, matchTv: Bo
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (tv.isEmpty()) next else first).requestFocus() } }
     BackHandler { if (onNext) done() else runCatching { next.requestFocus() } }
 
-    @Composable fun Chip(text: String, n: Int, on: Boolean, part: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) = FocusBox(onClick, modifier) { f ->
-        val fg = if (f) onInk else if (on) ink else colors.muted
-        // The tick has its own place: a chip changing width would move the ones after it.
-        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (f) ink else if (on) colors.vodCard else ink.copy(alpha = 0.08f))
-            .border(1.5.dp, if (on || part) colors.accent else Color.Transparent, RoundedCornerShape(16.dp)).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (on) "✓" else if (part) "–" else "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, modifier = Modifier.width(17.dp))
-            Text(text + if (n > 0) "  " + String.format(locale, "%,d", n) else "", fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium, color = fg)
-        }
-    }
     @Composable fun Title(res: Int) = Text(stringResource(res), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 6.dp))
 
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
@@ -131,19 +134,29 @@ fun CountriesScreen(state: FormState, onDone: (shown: Set<String?>?, matchTv: Bo
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 languages.forEach { l ->
                     val on = l.countries.count { it.country in selected }
-                    Chip(names.getValue(l.language), l.channels, on == l.countries.size, on > 0) { selected = toggled(selected, l.countries) }
+                    SetupChip(names.getValue(l.language), l.channels, on == l.countries.size, on > 0, locale) { selected = toggled(selected, l.countries) }
                 }
             }
             Title(R.string.pl_countries)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 sorted.forEach { o ->
-                    val code = o.country
-                    // "lang:" has no country of its own: named by its language, as more than one can be listed.
-                    val name = when { code == null -> other; code.startsWith("lang:") -> names.getValue(languageOf(code)); ':' in code -> countryLabel(code); else -> Locale("", code).getDisplayCountry(locale) }
-                    Chip(name, o.channels, code in selected) { selected = toggled(selected, listOf(o)) }
+                    SetupChip(shown(o), o.channels, o.country in selected, false, locale) { selected = toggled(selected, listOf(o)) }
                 }
             }
         }
+    }
+}
+
+/** One language or country. On its own, so that a selection redraws the chips it changes and not all of them. */
+@Composable
+private fun SetupChip(text: String, n: Int, on: Boolean, part: Boolean, locale: Locale, onClick: () -> Unit) = FocusBox(onClick) { f ->
+    val colors = LocalTheme.current.colors
+    val fg = if (f) onInk else if (on) ink else colors.muted
+    // The tick has its own place: a chip changing width would move the ones after it.
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (f) ink else if (on) colors.vodCard else ink.copy(alpha = 0.08f))
+        .border(1.5.dp, if (on || part) colors.accent else Color.Transparent, RoundedCornerShape(16.dp)).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (on) "✓" else if (part) "–" else "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, modifier = Modifier.width(17.dp))
+        Text(text + if (n > 0) "  " + String.format(locale, "%,d", n) else "", fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium, color = fg)
     }
 }
 

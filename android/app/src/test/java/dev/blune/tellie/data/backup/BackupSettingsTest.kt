@@ -19,7 +19,7 @@ class BackupSettingsTest {
     private val leftOut = setOf(
         "smbPassword", "tmdbKey", "onlineSubsKey",
         "tmdbGenres", "tmdbRatings", "tmdbTrending", "tmdbAllPlaylists", "tmdbCast", // chosen with the key, so they stay with it
-        "audioDelayMs", "channelAudioDelays", "backupFolder", "recordUsbPath", "seenThemes",
+        "audioDelayMs", "restartVideoFullScreen", "channelAudioDelays", "backupFolder", "recordUsbPath", "seenThemes",
         "lastLiveChannelId", "lastLiveEntryKey", "nameGuideChannels", "recordingRules", "recordingSkips",
     )
 

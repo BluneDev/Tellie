@@ -632,13 +632,14 @@ abstract class FavouriteDao {
 @Dao
 abstract class CustomGroupDao {
     @Insert abstract suspend fun insert(g: CustomGroupEntity): Long
-    @Query("SELECT coalesce(max(sortOrder) + 1, 0) FROM custom_group WHERE providerId = :providerId")
-    protected abstract suspend fun nextOrder(providerId: Long): Int
+    /** Over every playlist: with "in every playlist" on they are one list, so a new one goes to its end. */
+    @Query("SELECT coalesce(max(sortOrder) + 1, 0) FROM custom_group")
+    protected abstract suspend fun nextOrder(): Int
 
     /** New user category at the end of the user list. */
     @Transaction
     open suspend fun create(providerId: Long, name: String): Long =
-        insert(CustomGroupEntity(providerId = providerId, name = name, sortOrder = nextOrder(providerId)))
+        insert(CustomGroupEntity(providerId = providerId, name = name, sortOrder = nextOrder()))
 
     @Query("UPDATE custom_group SET name = :name WHERE id = :id") abstract suspend fun rename(id: Long, name: String)
     @Query("UPDATE custom_group SET placement = :placement WHERE id = :id") abstract suspend fun setPlacement(id: Long, placement: GroupPlacement)
@@ -652,6 +653,8 @@ abstract class CustomGroupDao {
     /** #132: [providerId]'s groups and those of every other playlist in use. */
     @Query("SELECT g.* FROM custom_group g JOIN provider p ON p.id = g.providerId WHERE g.providerId = :providerId OR p.enabled = 1 ORDER BY g.sortOrder, g.name")
     abstract fun observeGlobal(providerId: Long): Flow<List<CustomGroupEntity>>
+    /** Your categories as listed: [providerId]'s own, or with [global] those of every playlist in use. */
+    fun listed(providerId: Long, global: Boolean): Flow<List<CustomGroupEntity>> = if (global) observeGlobal(providerId) else observe(providerId)
     @Query(
         """SELECT gc.groupId, count(*) AS n FROM custom_group_channel gc JOIN channel ch ON ch.id = gc.channelId AND ch.hidden = 0 AND ch.mergedInto IS NULL
            GROUP BY gc.groupId"""
@@ -685,8 +688,10 @@ abstract class CustomGroupDao {
     )
     abstract fun observeChannels(groupId: Long): Flow<List<ChannelEntity>>
 
-    /** Every member in group order, hidden ones included (backup). */
-    @Query("SELECT ch.remoteId FROM channel ch JOIN custom_group_channel gc ON gc.channelId = ch.id WHERE gc.groupId = :groupId ORDER BY gc.sortOrder")
+    /** The category's own playlist's members in order, hidden ones included (backup).
+     *  shortcut: channels added from other playlists aren't in backups or box-to-box sync: a bare id repeats between playlists and
+     *  would restore as another channel. Carry the playlist with each to include them. */
+    @Query("SELECT ch.remoteId FROM channel ch JOIN custom_group_channel gc ON gc.channelId = ch.id JOIN custom_group g ON g.id = gc.groupId AND g.providerId = ch.providerId WHERE gc.groupId = :groupId ORDER BY gc.sortOrder")
     abstract suspend fun memberRemoteIds(groupId: Long): List<String>
 
     @Query("SELECT groupId FROM custom_group_channel WHERE channelId = :channelId") abstract suspend fun groupsOf(channelId: Long): List<Long>

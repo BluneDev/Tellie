@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Inhoud</string>
     <string name="set_b_box_watching">Kijken</string>
     <string name="set_b_box_general">Algemeen</string>
+    <string name="set_b_restart_video">Video herstarten bij volledig scherm</string>
+    <string name="set_b_restart_video_expl">Zet dit alleen aan als het beeld bij volledig scherm in een hoek blijft. Het beeld wordt dan even zwart.</string>
 </resources>

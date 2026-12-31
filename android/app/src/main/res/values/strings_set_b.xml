@@ -514,4 +514,6 @@
     <string name="set_b_box_content">Content</string>
     <string name="set_b_box_watching">Watching</string>
     <string name="set_b_box_general">General</string>
+    <string name="set_b_restart_video">Restart Video on Full Screen</string>
+    <string name="set_b_restart_video_expl">Turn on only if full screen leaves the picture in a corner. It adds a short black pause.</string>
 </resources>

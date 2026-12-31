@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Përmbajtja</string>
     <string name="set_b_box_watching">Shikimi</string>
     <string name="set_b_box_general">Të përgjithshme</string>
+    <string name="set_b_restart_video">Rinis videon në ekran të plotë</string>
+    <string name="set_b_restart_video_expl">Aktivizojeni vetëm nëse në ekran të plotë pamja mbetet në një cep. Shton një pauzë të shkurtër të zezë.</string>
 </resources>

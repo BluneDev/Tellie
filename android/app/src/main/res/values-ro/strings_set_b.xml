@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Conținut</string>
     <string name="set_b_box_watching">Vizionare</string>
     <string name="set_b_box_general">General</string>
+    <string name="set_b_restart_video">Repornește video pe ecran complet</string>
+    <string name="set_b_restart_video_expl">Activați doar dacă pe ecran complet imaginea rămâne într-un colț. Adaugă o scurtă pauză neagră.</string>
 </resources>

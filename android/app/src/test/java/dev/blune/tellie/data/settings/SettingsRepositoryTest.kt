@@ -44,6 +44,14 @@ class SettingsRepositoryTest {
         assertFalse(repo.settings.first().startOnFavourite)
     }
 
+    /** Saved as "false" by every install that changed any setting: all move to one list of your categories once. */
+    @Test fun yourCategoriesShowInEveryPlaylistEvenWhereTheOldDefaultWasSaved() = runTest {
+        prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("global_groups")] = false }
+        assertEquals(true, repo.settings.first().globalGroups)
+        repo.update { it.copy(globalGroups = false) } // chosen again: kept
+        assertFalse(repo.settings.first().globalGroups)
+    }
+
     @Test fun oldPlayerClockOnReadsUniversal() = runTest {
         prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("player_clock")] = true }
         assertEquals(PlayerClock.ALL, repo.settings.first().playerClock)

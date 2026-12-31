@@ -746,7 +746,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     val favouriteIds: StateFlow<Set<Long>> = c.db.favouriteDao().observeLiveIds().map { it.toHashSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    val groups: StateFlow<List<CustomGroupEntity>> = globalGroupsOf(providerId).flatMapLatest { (p, g) -> if (g) c.db.customGroupDao().observeGlobal(p) else c.db.customGroupDao().observe(p) }
+    val groups: StateFlow<List<CustomGroupEntity>> = globalGroupsOf(providerId).flatMapLatest { (p, g) -> c.db.customGroupDao().listed(p, g) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun toggleFavourite(ch: ChannelEntity) {
@@ -1060,12 +1060,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Moves one of your categories [delta] steps among those shown in the rail with the same placement. */
     private fun moveGroup(g: CustomGroupEntity, delta: Int) {
         viewModelScope.launch { moveLock.withLock {
-            val dao = c.db.customGroupDao()
-            val all = dao.observe(g.providerId).first().sortedBy { it.placement.ordinal } // the rail's order
-            val placement = all.associate { it.id to it.placement }
             val shown = rail.value.orEmpty().mapNotNullTo(HashSet()) { (it.entry as? RailEntry.Custom)?.group?.id }
-            val order = stepAmong(all.map { it.id }, g.id, delta) { it in shown && placement[it] == placement[g.id] } ?: return@withLock
-            c.db.withTransaction { order.forEachIndexed { n, id -> dao.setSortOrder(id, n) } }
+            val active = c.providerRepository.activeProviderId.first() ?: g.providerId
+            moveUserCategory(c.db, active, c.settings.settings.first().globalGroups, g.id, delta) { it in shown }
         } }
     }
 
@@ -1110,3 +1107,12 @@ internal fun nameGuideKey(ch: ChannelEntity) = "${ch.providerId}:${ch.remoteId}"
 /** #140: the programme of [progs] on at [at], and how far into it [at] is; null when none covers it. */
 fun catchUpTarget(progs: List<dev.blune.tellie.data.repo.GuideProgramme>, at: Long): Pair<dev.blune.tellie.data.repo.GuideProgramme, Long>? =
     progs.firstOrNull { it.start <= at && at < it.stop }?.let { it to at - it.start }
+
+/** Moves one of your categories [delta] steps among those [shown] with its placement; with [global], past other playlists' ones too. */
+internal suspend fun moveUserCategory(db: dev.blune.tellie.data.db.AppDatabase, providerId: Long, global: Boolean, id: Long, delta: Int, shown: (Long) -> Boolean) {
+    val dao = db.customGroupDao()
+    val all = dao.listed(providerId, global).first().sortedBy { it.placement.ordinal } // the rail's order
+    val placement = all.associate { it.id to it.placement }
+    val order = stepAmong(all.map { it.id }, id, delta) { shown(it) && placement[it] == placement[id] } ?: return
+    db.withTransaction { order.forEachIndexed { n, x -> dao.setSortOrder(x, n) } }
+}

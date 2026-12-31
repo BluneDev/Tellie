@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Contenuti</string>
     <string name="set_b_box_watching">Visione</string>
     <string name="set_b_box_general">Generali</string>
+    <string name="set_b_restart_video">Riavvia il video a schermo intero</string>
+    <string name="set_b_restart_video_expl">Attivalo solo se a schermo intero l\'immagine resta in un angolo. Aggiunge una breve pausa nera.</string>
 </resources>

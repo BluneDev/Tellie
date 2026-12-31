@@ -151,7 +151,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val allChannels = booleanPreferencesKey("all_channels")
     private val numberPerCategory = booleanPreferencesKey("number_per_category")
     private val onlineSubs = stringPreferencesKey("online_subs")
-    private val globalGroups = booleanPreferencesKey("global_groups")
+    private val globalGroups = booleanPreferencesKey("global_groups_on") // newer name: every install saved "false" while off was the default
+    private val restartVideoFullScreen = booleanPreferencesKey("restart_video_full_screen")
     private val customColours = stringPreferencesKey("custom_colours")
     private val railOtherPlaylists = booleanPreferencesKey("rail_other_playlists")
     private val dateMonthFirst = booleanPreferencesKey("date_month_first") // before Date format: read once to carry month-first over
@@ -321,6 +322,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             numberPerCategory = this[numberPerCategory] ?: d.numberPerCategory,
             onlineSubs = this[onlineSubs] ?: d.onlineSubs,
             globalGroups = this[globalGroups] ?: d.globalGroups,
+            restartVideoFullScreen = this[restartVideoFullScreen] ?: d.restartVideoFullScreen,
             customColours = this[customColours] ?: d.customColours,
             railOtherPlaylists = this[railOtherPlaylists] ?: d.railOtherPlaylists,
             dateFormat = this[dateFormat]?.let { n -> DateFormat.entries.find { it.name == n } } ?: if (this[dateMonthFirst] == true) DateFormat.MD else d.dateFormat,
@@ -465,6 +467,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[numberPerCategory] = s.numberPerCategory
         this[onlineSubs] = s.onlineSubs
         this[globalGroups] = s.globalGroups
+        this[restartVideoFullScreen] = s.restartVideoFullScreen
         this[customColours] = s.customColours
         this[railOtherPlaylists] = s.railOtherPlaylists
         this[dateFormat] = s.dateFormat.name

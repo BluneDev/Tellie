@@ -121,6 +121,8 @@ internal fun PictureRows(vm: SettingsViewModel, s: AppSettings, first: Modifier,
     SettingsHeading(R.string.set_h_picture, top = false)
     SwitchRow(stringResource(R.string.set_b_match_fps), stringResource(R.string.set_b_match_fps_expl),
         s.matchFrameRate, first) { on -> vm.update { it.copy(matchFrameRate = on) } }
+    SwitchRow(stringResource(R.string.set_b_restart_video), stringResource(R.string.set_b_restart_video_expl),
+        s.restartVideoFullScreen) { on -> vm.update { it.copy(restartVideoFullScreen = on) } }
     SettingsHeading(R.string.set_h_sound)
     ChoiceRow(stringResource(R.string.set_b_audio_decoder), stringResource(R.string.set_b_audio_decoder_expl),
         listOf(AudioDecoder.SOFTWARE, AudioDecoder.HARDWARE), s.audioDecoder,

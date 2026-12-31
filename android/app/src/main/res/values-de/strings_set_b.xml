@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Inhalte</string>
     <string name="set_b_box_watching">Wiedergabe</string>
     <string name="set_b_box_general">Allgemein</string>
+    <string name="set_b_restart_video">Video bei Vollbild neu starten</string>
+    <string name="set_b_restart_video_expl">Nur einschalten, wenn das Bild im Vollbild in einer Ecke bleibt. Dadurch wird es kurz schwarz.</string>
 </resources>

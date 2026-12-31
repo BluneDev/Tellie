@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Treści</string>
     <string name="set_b_box_watching">Oglądanie</string>
     <string name="set_b_box_general">Ogólne</string>
+    <string name="set_b_restart_video">Uruchom wideo ponownie na pełnym ekranie</string>
+    <string name="set_b_restart_video_expl">Włącz tylko, gdy na pełnym ekranie obraz zostaje w rogu. Dodaje krótką czarną przerwę.</string>
 </resources>

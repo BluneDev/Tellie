@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Περιεχόμενο</string>
     <string name="set_b_box_watching">Προβολή</string>
     <string name="set_b_box_general">Γενικά</string>
+    <string name="set_b_restart_video">Επανεκκίνηση βίντεο σε πλήρη οθόνη</string>
+    <string name="set_b_restart_video_expl">Ενεργοποιήστε το μόνο αν σε πλήρη οθόνη η εικόνα μένει σε μια γωνία. Προσθέτει μια σύντομη μαύρη παύση.</string>
 </resources>

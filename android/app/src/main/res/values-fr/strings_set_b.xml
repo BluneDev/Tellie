@@ -506,4 +506,6 @@
     <string name="set_b_box_content">Contenu</string>
     <string name="set_b_box_watching">Lecture</string>
     <string name="set_b_box_general">Général</string>
+    <string name="set_b_restart_video">Relancer la vidéo en plein écran</string>
+    <string name="set_b_restart_video_expl">À activer seulement si, en plein écran, l\'image reste dans un coin. Ajoute un court écran noir.</string>
 </resources>

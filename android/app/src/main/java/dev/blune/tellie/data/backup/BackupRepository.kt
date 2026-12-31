@@ -304,7 +304,8 @@ class BackupRepository(
         b.groups.sortedBy { it.sortOrder }.forEach { g ->
             // Every member gone from the playlist: don't make an empty group (one saved empty is restored).
             if (g.channels.isNotEmpty() && g.channels.none { it in channels } && g.name !in groups) { skipped += g.channels.size; return@forEach }
-            val gid = groups[g.name]?.id ?: db.customGroupDao().create(id, g.name)
+            // A new one takes its saved place, which keeps the order across playlists; one already here stays put.
+            val gid = groups[g.name]?.id ?: db.customGroupDao().create(id, g.name).also { db.customGroupDao().setSortOrder(it, g.sortOrder) }
             dev.blune.tellie.data.db.GroupPlacement.entries.find { it.name == g.placement }?.let { db.customGroupDao().setPlacement(gid, it) }
             // From before Sort by: your categories were always in their own order.
             db.customGroupDao().setSortBy(gid, dev.blune.tellie.data.db.SortBy.entries.find { it.name == g.sortBy } ?: dev.blune.tellie.data.db.SortBy.MANUAL)
@@ -406,7 +407,7 @@ class BackupRepository(
     suspend fun restoreSettings(s: BSettings) {
         settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword,
             // and nothing else a backup leaves out is put back to its default
-            onlineSubsKey = it.onlineSubsKey, audioDelayMs = it.audioDelayMs, channelAudioDelays = it.channelAudioDelays, seenThemes = it.seenThemes,
+            onlineSubsKey = it.onlineSubsKey, audioDelayMs = it.audioDelayMs, restartVideoFullScreen = it.restartVideoFullScreen, channelAudioDelays = it.channelAudioDelays, seenThemes = it.seenThemes,
             lastLiveEntryKey = it.lastLiveEntryKey, nameGuideChannels = it.nameGuideChannels, recordingRules = it.recordingRules, recordingSkips = it.recordingSkips,
             // a backup holds neither the key nor what was chosen with it
             tmdbKey = it.tmdbKey, tmdbRatings = it.tmdbRatings, tmdbGenres = it.tmdbGenres, tmdbTrending = it.tmdbTrending, tmdbAllPlaylists = it.tmdbAllPlaylists, tmdbCast = it.tmdbCast) }

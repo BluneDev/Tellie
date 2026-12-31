@@ -104,6 +104,10 @@ class MainActivity : ComponentActivity() {
                 .collect { app.player.setAudioDecoder(it) }
         }
         lifecycleScope.launch {
+            (application as IptvApp).container.settings.settings.map { it.restartVideoFullScreen }.distinctUntilChanged()
+                .collect { app.player.restartVideoFullScreen = it }
+        }
+        lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { it.volumeBoost }.distinctUntilChanged()
                 .collect { app.player.setVolumeBoost(it) }
         }

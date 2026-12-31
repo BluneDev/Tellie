@@ -510,4 +510,6 @@
     <string name="set_b_box_content">コンテンツ</string>
     <string name="set_b_box_watching">視聴</string>
     <string name="set_b_box_general">全般</string>
+    <string name="set_b_restart_video">全画面で映像を再起動</string>
+    <string name="set_b_restart_video_expl">全画面にしても映像が隅に残る場合だけオンにしてください。一瞬、画面が黒くなります。</string>
 </resources>

@@ -417,7 +417,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }.flowOn(Dispatchers.Default)
     }
 
-    val groups: StateFlow<List<CustomGroupEntity>> = perProvider(emptyList()) { c.db.customGroupDao().observe(it) }
+    // With "in every playlist" on, all of them: each can be renamed, moved or deleted whichever playlist is in use.
+    val groups: StateFlow<List<CustomGroupEntity>> = perProvider(emptyList()) { p ->
+        c.settings.settings.map { it.globalGroups }.distinctUntilChanged().flatMapLatest { c.db.customGroupDao().listed(p, it) }
+    }
 
     fun createGroup(name: String) = launchFor { c.db.customGroupDao().create(it, name.trim()) }
     fun renameGroup(g: CustomGroupEntity, name: String) { viewModelScope.launch { c.db.customGroupDao().rename(g.id, name.trim()) } }
