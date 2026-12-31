@@ -9,7 +9,9 @@ namespace Tellie.Core.Sync;
 
 public sealed record WEpgSource(string? Url, string? Name, int Priority, int OffsetMinutes);
 public sealed record WCategory(string Kind, string RemoteId, bool Hidden, int SortOrder, bool Pinned, string? SortBy, bool ParentalLock, int? UserOrder = null, string? CustomName = null);
-public sealed record WGroup(string Name, int SortOrder, List<string> Channels, string Placement, string? SortBy);
+public sealed record WGroup(string Name, int SortOrder, List<string> Channels, string Placement, string? SortBy,
+    // Android's list may be missing but not null.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<BOtherChannel>? Others = null);
 public sealed record WFavourite(string Kind, string RemoteId);
 public sealed record WProgress(string Kind, string RemoteId, string Episode, long PositionMs, long DurationMs, long UpdatedAt, bool Completed);
 public sealed record WChannelOrder(string Category, List<string> Channels);
@@ -116,7 +118,7 @@ public static class SyncConverter
                 Username = b.Username, Password = b.Password,
                 EpgSources = b.EpgSources.Select(e => new WEpgSource(e.Url, e.Name, e.Priority, e.OffsetMinutes)).ToList(),
                 Categories = b.Categories.Select(c => new WCategory(Up(c.Kind), c.RemoteId, c.Hidden, c.SortOrder, c.Pinned, UpN(c.SortBy), c.ParentalLock, c.UserOrder, c.CustomName)).ToList(),
-                Groups = b.Groups.Select(g => new WGroup(g.Name, g.SortOrder, g.Channels, Up(g.Placement), UpN(g.SortBy))).ToList(),
+                Groups = b.Groups.Select(g => new WGroup(g.Name, g.SortOrder, g.Channels, Up(g.Placement), UpN(g.SortBy), g.Others?.Select(o => o with { Type = Up(o.Type) }).ToList())).ToList(),
                 Favourites = b.Favourites.Select(f => new WFavourite(Up(f.Kind), f.RemoteId)).ToList(),
                 Progress = b.Progress.Select(p => new WProgress(Up(p.Kind), p.RemoteId, p.Episode, p.PositionMs, p.DurationMs, p.UpdatedAt, p.Completed)).ToList(),
                 ChannelOrder = b.ChannelOrder.Select(o => new WChannelOrder(o.Category, o.Channels)).ToList(),
@@ -184,7 +186,7 @@ public static class SyncConverter
                 // An Android box keeps your order in SortOrder itself; a Windows one says which categories you ordered.
                 Categories = w.Categories.Select(c => new BCategory(Pascal(c.Kind), c.RemoteId, c.Hidden, c.SortOrder, c.Pinned, PascalN(c.SortBy), c.ParentalLock,
                     c.UserOrder ?? (s.KeepSettings ? null : c.SortOrder), c.CustomName)).ToList(),
-                Groups = w.Groups.Select(g => new BGroup(g.Name, g.SortOrder, g.Channels, Pascal(g.Placement), PascalN(g.SortBy))).ToList(),
+                Groups = w.Groups.Select(g => new BGroup(g.Name, g.SortOrder, g.Channels, Pascal(g.Placement), PascalN(g.SortBy), g.Others?.Select(o => o with { Type = Pascal(o.Type) }).ToList())).ToList(),
                 Favourites = w.Favourites.Select(f => new BFavourite(Pascal(f.Kind), f.RemoteId)).ToList(),
                 Progress = w.Progress.Select(p => new BProgress(Pascal(p.Kind), p.RemoteId, p.Episode, p.PositionMs, p.DurationMs, p.UpdatedAt, p.Completed)).ToList(),
                 ChannelOrder = w.ChannelOrder.Select(o => new BChannelOrder(o.Category, o.Channels)).ToList(),

@@ -12,6 +12,9 @@ public sealed class ProviderRepository
 
     public ProviderRepository(Database db, ICredentialProtector protector) { _db = db; _protector = protector; }
 
+    /// <summary>For what else holds a login at rest (a guide link with one of its own).</summary>
+    internal ICredentialProtector Protector => _protector;
+
     private Provider Unprotect(Provider p)
     {
         p.Url = _protector.Unprotect(p.Url);

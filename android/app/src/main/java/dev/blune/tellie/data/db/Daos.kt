@@ -27,6 +27,8 @@ private const val CATCH_UP_FROM = """FROM channel ch LEFT JOIN channel h ON h.id
 
 data class CategoryCount(val categoryId: Long?, val n: Int)
 data class GroupCount(val groupId: Long, val n: Int)
+/** A channel in one of your categories, with the playlist it is from. */
+data class GroupMember(val channelId: Long, val providerId: Long, val remoteId: String)
 data class RemoteRow(val id: Long, val remoteId: String)
 /** A stored title's remote id and its category's remote id (a media-server library). */
 data class CategoryItem(val cat: String, val remoteId: String)
@@ -688,9 +690,11 @@ abstract class CustomGroupDao {
     )
     abstract fun observeChannels(groupId: Long): Flow<List<ChannelEntity>>
 
-    /** The category's own playlist's members in order, hidden ones included (backup).
-     *  shortcut: channels added from other playlists aren't in backups or box-to-box sync: a bare id repeats between playlists and
-     *  would restore as another channel. Carry the playlist with each to include them. */
+    /** Every member in order, hidden ones included, each with its playlist (backup). */
+    @Query("SELECT ch.id AS channelId, ch.providerId AS providerId, ch.remoteId AS remoteId FROM channel ch JOIN custom_group_channel gc ON gc.channelId = ch.id WHERE gc.groupId = :groupId ORDER BY gc.sortOrder")
+    abstract suspend fun members(groupId: Long): List<GroupMember>
+
+    /** The category's own playlist's members in order, hidden ones included (backup). A bare id repeats between playlists, so other playlists' go by [members]. */
     @Query("SELECT ch.remoteId FROM channel ch JOIN custom_group_channel gc ON gc.channelId = ch.id JOIN custom_group g ON g.id = gc.groupId AND g.providerId = ch.providerId WHERE gc.groupId = :groupId ORDER BY gc.sortOrder")
     abstract suspend fun memberRemoteIds(groupId: Long): List<String>
 

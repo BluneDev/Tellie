@@ -26,6 +26,10 @@ public sealed class BackupService
     {
         var file = new BackupFile { Settings = _settings.Current.Clone() };
         await using var c = await _db.OpenAsync(ct);
+        // Other playlists' channels are filled in once every playlist is here: each is named as this file has that playlist.
+        var made = new Dictionary<long, (BPlaylist Playlist, Func<string, string> Hide)>();
+        var others = new List<(BPlaylist In, int Group, int At, long Provider, string Channel)>();
+        var included = providers.Select(p => p.Id).ToHashSet();
         foreach (var p in providers)
         {
             var b = new BPlaylist
@@ -49,8 +53,10 @@ public sealed class BackupService
                 .ToList();
             foreach (var g in await c.QueryAsync<CustomGroup>("SELECT * FROM custom_group WHERE providerId=@id ORDER BY sortOrder", id))
             {
-                var members = await c.QueryAsync<string>("SELECT ch.remoteId FROM custom_group_channel m JOIN channel ch ON ch.id=m.channelId WHERE m.groupId=@g ORDER BY m.sortOrder", new { g = g.Id });
-                b.Groups.Add(new BGroup(g.Name, g.SortOrder, members.ToList(), g.Placement.ToString(), g.SortBy.ToString()));
+                var members = (await c.QueryAsync<(long Provider, string Channel)>("SELECT ch.providerId, ch.remoteId FROM custom_group_channel m JOIN channel ch ON ch.id=m.channelId WHERE m.groupId=@g ORDER BY m.sortOrder", new { g = g.Id }))
+                    .Where(m => included.Contains(m.Provider)).ToList();
+                others.AddRange(members.Select((m, at) => (In: b, Group: b.Groups.Count, At: at, m.Provider, m.Channel)).Where(m => m.Provider != p.Id));
+                b.Groups.Add(new BGroup(g.Name, g.SortOrder, members.Where(m => m.Provider == p.Id).Select(m => m.Channel).ToList(), g.Placement.ToString(), g.SortBy.ToString()));
             }
             b.Favourites.AddRange((await c.QueryAsync<FavRow>("""
                 SELECT f.kind AS Kind, COALESCE(ch.remoteId, m.remoteId, s.remoteId) AS RemoteId
@@ -77,12 +83,14 @@ public sealed class BackupService
                 WHERE ch.providerId=@id AND ch.sortOrder IS NOT NULL AND cat.sortBy=2 ORDER BY cat.remoteId, ch.sortOrder
                 """, id)).GroupBy(x => x.Cat))
                 b.ChannelOrder.Add(new BChannelOrder(grp.Key, grp.Select(x => x.Ch).ToList()));
+            Func<string, string> hide = x => x;
             if (p.Type == ProviderType.M3u)
             {
                 // Ids here can be addresses with the login in them, which no backup may hold. Android knows a channel by its address only.
                 var (user, pass) = UrlLogin.Of(p.Url);
                 var address = forAndroid ? await AddressesAsync(c, p.Id) : new();
-                b.MapIds(x => UrlLogin.HideIn(address.GetValueOrDefault(x, x), user, pass), x => UrlLogin.HideIn(forAndroid && !x.StartsWith("series:") ? x.Split('|')[0] : x, user, pass)); // a show's name may hold a "|"
+                hide = x => UrlLogin.HideIn(address.GetValueOrDefault(x, x), user, pass);
+                b.MapIds(hide, x => UrlLogin.HideIn(forAndroid && !x.StartsWith("series:") ? x.Split('|')[0] : x, user, pass)); // a show's name may hold a "|"
             }
             if (includeLogins)
             {
@@ -92,6 +100,15 @@ public sealed class BackupService
                 b.Password = string.IsNullOrEmpty(pass) ? null : pass;
             }
             file.Playlists.Add(b);
+            made[p.Id] = (b, hide);
+        }
+        foreach (var o in others)
+        {
+            var (from, hidden) = made[o.Provider];
+            var g = o.In.Groups[o.Group];
+            var list = g.Others ?? new List<BOtherChannel>();
+            list.Add(new BOtherChannel(o.At, from.Type, from.Url, from.Name, hidden(o.Channel)));
+            o.In.Groups[o.Group] = g with { Others = list };
         }
         foreach (var r in await c.QueryAsync<(string Prov, string? ChRid, string ChName, string Title, long S, long E)>("""
             SELECT p.name AS Prov, ch.remoteId AS ChRid, r.channelName AS ChName, r.title AS Title, r.scheduledStart AS S, r.scheduledEnd AS E
@@ -102,6 +119,53 @@ public sealed class BackupService
             file.Schedules.Add(new BRecordingSchedule(r.Prov, UrlLogin.HideIn(r.ChRid ?? "", user, pass), r.ChName, r.Title, r.S, r.E));
         }
         return file;
+    }
+
+    /// <summary>A channel id as a backup holds it, turned into the one this playlist uses.</summary>
+    private static async Task<Func<string, string>> ChannelHereAsync(SqliteConnection c, Provider p)
+    {
+        if (p.Type != ProviderType.M3u) return x => x;
+        var (user, pass) = UrlLogin.Of(p.Url);
+        var here = await AddressesAsync(c, p.Id);
+        var byAddress = here.GroupBy(x => x.Value).ToDictionary(g => g.Key, g => g.First().Key);
+        return x => { var id = UrlLogin.ShowIn(x, user, pass); return here.ContainsKey(id) ? id : byAddress.GetValueOrDefault(id, id); };
+    }
+
+    /// <summary>
+    /// Step 3, once every playlist has had step 2: the categories that hold other playlists' channels get them, in their places.
+    /// <paramref name="restored"/> is the same playlist objects step 2 was given, each with its id here.
+    /// </summary>
+    public async Task ApplyOtherPlaylistsAsync(IReadOnlyList<(BPlaylist Playlist, long Id)> restored, CancellationToken ct = default)
+    {
+        await using var c = await _db.OpenAsync(ct);
+        var here = new Dictionary<long, Func<string, string>>();
+        Task<long?> ChannelAsync(long providerId, string remoteId) =>
+            c.ExecuteScalarAsync<long?>("SELECT id FROM channel WHERE providerId=@providerId AND remoteId=@remoteId", new { providerId, remoteId });
+        async Task<long?> OtherAsync(BOtherChannel o)
+        {
+            var from = restored.FirstOrDefault(x => x.Playlist.Type == o.Type && x.Playlist.Url == o.Url && x.Playlist.Name == o.Playlist);
+            if (from.Playlist == null || await _providers.GetAsync(from.Id, ct) is not { } p) return null; // not restored
+            if (!here.TryGetValue(p.Id, out var id)) here[p.Id] = id = await ChannelHereAsync(c, p);
+            return await ChannelAsync(p.Id, id(o.Channel));
+        }
+
+        foreach (var (b, providerId) in restored)
+            foreach (var g in b.Groups.Where(g => g.Others is { Count: > 0 }))
+            {
+                var gid = await c.ExecuteScalarAsync<long?>("SELECT id FROM custom_group WHERE providerId=@providerId AND name=@n ORDER BY sortOrder<>@so LIMIT 1",
+                    new { providerId, n = g.Name, so = g.SortOrder });
+                if (gid == null) continue;
+                var members = g.Channels.Select(r => (Own: (string?)r, Other: (BOtherChannel?)null)).ToList();
+                foreach (var o in g.Others!.OrderBy(o => o.At)) members.Insert(Math.Clamp(o.At, 0, members.Count), (null, o));
+                var order = 0;
+                foreach (var m in members)
+                {
+                    var channel = m.Other == null ? await ChannelAsync(providerId, m.Own!) : await OtherAsync(m.Other);
+                    if (channel == null) continue;
+                    await c.ExecuteAsync("INSERT INTO custom_group_channel(groupId,channelId,sortOrder) VALUES(@gid,@channel,@order) ON CONFLICT(groupId,channelId) DO UPDATE SET sortOrder=excluded.sortOrder",
+                        new { gid, channel, order = order++ });
+                }
+            }
     }
 
     /// <summary>
@@ -177,9 +241,7 @@ public sealed class BackupService
         {
             // The login goes back into the ids, and a channel named by its address is found under the id used here.
             var (user, pass) = UrlLogin.Of(own.Url);
-            var here = await AddressesAsync(c, providerId);
-            var byAddress = here.GroupBy(x => x.Value).ToDictionary(g => g.Key, g => g.First().Key);
-            b.MapIds(x => { var id = UrlLogin.ShowIn(x, user, pass); return here.ContainsKey(id) ? id : byAddress.GetValueOrDefault(id, id); }, x => UrlLogin.ShowIn(x, user, pass));
+            b.MapIds(await ChannelHereAsync(c, own), x => UrlLogin.ShowIn(x, user, pass));
         }
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
         var pid = new { providerId };

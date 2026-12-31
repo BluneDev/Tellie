@@ -387,7 +387,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 currentCoroutineContext().ensureActive() // cancelled at the very end: removed, not half kept
                 if (c.db.channelDao().anyIn(id).first()) c.providerRepository.setActive(id) // a films-only one leaves Live TV on the playlist in use
                 hasProvider = true
-                EpgRefreshWorker.runNow(getApplication())
                 sayWhereItRecords(entity)
                 show { it.copy(busy = false, load = null, result = r, countries = countries, providerId = id) }
                 if (countries.size < 2) chooseCountries(null)
@@ -450,6 +449,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     cs.filterNotNull().takeIf { it.isNotEmpty() }?.let { c.db.categoryDao().setHiddenForCountries(id, it, hide) }
                     if (null in cs) c.db.categoryDao().setHiddenForNoCountry(id, hide)
                 }
+                // The guide starts here, not as the playlist loads: downloading and matching it under the countries page made
+                // the remote lag on a TV box, and it fetched guides for countries about to be hidden.
+                EpgRefreshWorker.runNow(getApplication())
             }
             val popular = if (s.result?.channels == 0) emptyList() else popularIn(id)
             show { it.copy(busy = false, load = null, popular = popular.ifEmpty { null }) }

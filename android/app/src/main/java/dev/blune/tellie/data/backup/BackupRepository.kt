@@ -38,14 +38,78 @@ class BackupRepository(
     private val settings: SettingsRepository,
     private val providers: ProviderRepository,
 ) {
-    suspend fun create(includeLogins: Boolean = false): Backup = Backup(
+    suspend fun create(includeLogins: Boolean = false): Backup {
         // shortcut: media servers (Plex, Jellyfin) aren't in file backups (they have no form to ask for a login); add them again after a restore.
-        playlists = db.providerDao().all().filter { !it.type.mediaServer }.map { p ->
+        val providers = db.providerDao().all().filter { !it.type.mediaServer }
+        val playlists = providers.map { p ->
             val login = if (includeLogins) loginFor(p) else null
             export(p).copy(username = login?.username?.takeIf { it.isNotEmpty() }, password = login?.password?.takeIf { it.isNotEmpty() })
-        },
-        settings = BSettings.of(settings.settings.first()),
-    )
+        }
+        return Backup(playlists = withOthers(providers, playlists), settings = BSettings.of(settings.settings.first()))
+    }
+
+    /** Other playlists' channels in a category, filled in once every playlist is there: each is named as this backup has that playlist. */
+    private suspend fun withOthers(providers: List<ProviderEntity>, playlists: List<BPlaylist>): List<BPlaylist> {
+        val index = providers.indices.associateBy { providers[it].id }
+        return providers.mapIndexed { i, p ->
+            val ids = db.customGroupDao().observe(p.id).first().map { it.id }
+            playlists[i].copy(groups = playlists[i].groups.zip(ids) { g, gid ->
+                val members = db.customGroupDao().members(gid).filter { it.providerId in index }
+                g.copy(others = members.withIndex().filter { it.value.providerId != p.id }.map { (at, m) ->
+                    val j = index.getValue(m.providerId)
+                    val login = providers[j].takeIf { it.type == ProviderType.M3U }?.let { m3uLogin(it.url) }
+                    BOtherChannel(at, playlists[j].type, playlists[j].url, playlists[j].name, dev.blune.tellie.data.security.hideLogin(m.remoteId, login))
+                })
+            })
+        }
+    }
+
+    /**
+     * Once every playlist is in: the categories that hold other playlists' channels get them, in their places.
+     * [done] pairs each playlist restored with its id here.
+     */
+    private suspend fun applyOthers(done: List<Pair<BPlaylist, Long>>): RestoreResult {
+        var applied = 0
+        var skipped = 0
+        val known = mutableMapOf<Long, Pair<Map<String, Long>, Login?>>()
+        suspend fun channel(id: Long, remote: String): Long? {
+            val (ids, login) = known.getOrPut(id) {
+                db.channelDao().remoteIds(id).associate { it.remoteId to it.id } to
+                    db.providerDao().get(id)?.takeIf { it.type == ProviderType.M3U }?.let { m3uLogin(it.url) }
+            }
+            return ids[dev.blune.tellie.data.security.showLogin(remote, login)]
+        }
+        done.forEach { (b, id) ->
+            b.groups.filter { it.others.isNotEmpty() }.forEach { g ->
+                val members = g.channels.map { channel(id, it) }.toMutableList()
+                g.others.sortedBy { it.at }.forEach { o ->
+                    val from = done.find { (p, _) -> p.type == o.type && p.url == o.url && p.name == o.playlist }?.second
+                    val found = from?.let { channel(it, o.channel) }
+                    if (found == null) skipped++ else applied++
+                    members.add(o.at.coerceIn(0, members.size), found)
+                }
+                val wanted = members.filterNotNull().distinct()
+                if (wanted.isNotEmpty()) db.withTransaction {
+                    val dao = db.customGroupDao()
+                    val gid = dao.observe(id).first().find { it.name == g.name }?.id ?: groupFor(id, g, null)
+                    wanted.forEach { dao.addChannel(gid, it) }
+                    val extra = dao.members(gid).map { it.channelId }.filter { it !in wanted }
+                    (wanted + extra).forEachIndexed { n, channelId -> dao.setMemberOrder(gid, channelId, n) }
+                }
+            }
+        }
+        return RestoreResult(applied, skipped)
+    }
+
+    /** [here], or a new category of [id], set up as [g] says. */
+    private suspend fun groupFor(id: Long, g: BGroup, here: Long?): Long {
+        // A new one takes its saved place, which keeps the order across playlists; one already here stays put.
+        val gid = here ?: db.customGroupDao().create(id, g.name).also { db.customGroupDao().setSortOrder(it, g.sortOrder) }
+        dev.blune.tellie.data.db.GroupPlacement.entries.find { it.name == g.placement }?.let { db.customGroupDao().setPlacement(gid, it) }
+        // From before Sort by: your categories were always in their own order.
+        db.customGroupDao().setSortBy(gid, dev.blune.tellie.data.db.SortBy.entries.find { it.name == g.sortBy } ?: dev.blune.tellie.data.db.SortBy.MANUAL)
+        return gid
+    }
 
     private suspend fun export(p: ProviderEntity): BPlaylist {
         val own = providers.ownEpgUrls(p)
@@ -120,12 +184,14 @@ class BackupRepository(
         var applied = 0
         var skipped = 0
         val failed = mutableListOf<String>()
+        val done = mutableListOf<Pair<BPlaylist, Long>>()
         b.playlists.forEachIndexed { i, pl ->
             val login = logins[i] ?: savedLogin(pl) // typed now, else the one the backup carries
             if (needsLogin(pl) && login == null && !hasLogin(pl)) return@forEachIndexed
             onPlaylist(pl)
             try {
                 val (id, r) = put(pl, login?.first, login?.second, mirror = false, onStage) { onProgress(pl, it) }
+                done += pl to id
                 after(id)
                 applied += r.applied; skipped += r.skipped
             } catch (e: Exception) {
@@ -133,6 +199,7 @@ class BackupRepository(
                 failed += "${pl.name} (${message(e)})"
             }
         }
+        applyOthers(done).let { applied += it.applied; skipped += it.skipped }
         if (!b.keepSettings) restoreSettings(b.settings)
         // The first one added is in use, and may be one the backup has switched off.
         val all = db.providerDao().all()
@@ -145,7 +212,7 @@ class BackupRepository(
         val all = db.providerDao().all()
         val active = providers.activeProviderId.first()
         return dev.blune.tellie.data.sync.SyncSnapshot(
-            Backup(playlists = all.map { export(it) }, settings = BSettings.of(settings.settings.first())),
+            Backup(playlists = withOthers(all, all.map { export(it) }), settings = BSettings.of(settings.settings.first())),
             all.map { loginFor(it) },
             all.indexOfFirst { it.id == active }.takeIf { it >= 0 },
         )
@@ -177,6 +244,7 @@ class BackupRepository(
                 failed += "${b.name} (${e.message ?: e::class.simpleName})"; null
             }
         }.toMap()
+        applyOthers(ids.map { (i, id) -> s.backup.playlists[i] to id }) // a category may hold channels of a playlist taken after its own
         val keep = ids.values.toSet()
         val gone = if (failed.isEmpty() && s.backup.playlists.isNotEmpty()) came.orEmpty().filter { it !in keep && it in before } else emptyList()
         // A first copy shows the master's choice; so does losing the playlist in use (else remove() would pick the first by name).
@@ -304,11 +372,7 @@ class BackupRepository(
         b.groups.sortedBy { it.sortOrder }.forEach { g ->
             // Every member gone from the playlist: don't make an empty group (one saved empty is restored).
             if (g.channels.isNotEmpty() && g.channels.none { it in channels } && g.name !in groups) { skipped += g.channels.size; return@forEach }
-            // A new one takes its saved place, which keeps the order across playlists; one already here stays put.
-            val gid = groups[g.name]?.id ?: db.customGroupDao().create(id, g.name).also { db.customGroupDao().setSortOrder(it, g.sortOrder) }
-            dev.blune.tellie.data.db.GroupPlacement.entries.find { it.name == g.placement }?.let { db.customGroupDao().setPlacement(gid, it) }
-            // From before Sort by: your categories were always in their own order.
-            db.customGroupDao().setSortBy(gid, dev.blune.tellie.data.db.SortBy.entries.find { it.name == g.sortBy } ?: dev.blune.tellie.data.db.SortBy.MANUAL)
+            val gid = groupFor(id, g, groups[g.name]?.id)
             g.channels.forEach { r -> channels[r]?.let { db.customGroupDao().addChannel(gid, it); applied++ } ?: skipped++ }
         }
 

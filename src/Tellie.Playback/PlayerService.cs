@@ -105,7 +105,8 @@ public sealed class PlayerService : IDisposable
             if (Environment.GetEnvironmentVariable("TELLIE_SILENT") == "1") options.Add("--no-audio");
             _vlc = new LibVLC(options.ToArray());
             // The name the desktop's sound mixer shows. The second part is what LibVLC calls itself to a server anyway.
-            if (OperatingSystem.IsLinux()) { var v = _vlc.Version.Split(' ')[0]; _vlc.SetUserAgent("Tellie", $"VLC/{v} LibVLC/{v}"); }
+            var v = _vlc.Version.Split(' ')[0];
+            _vlc.SetUserAgent("Tellie", $"VLC/{v} LibVLC/{v}");
             _vlc.Log += OnEngineLog;
             _dialogs = VlcDialogs.Answer(_vlc.NativeReference, () => _current?.AllowSelfSigned == true);
             Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };

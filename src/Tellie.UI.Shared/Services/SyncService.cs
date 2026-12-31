@@ -446,6 +446,7 @@ public sealed class SyncService : IDisposable
     internal async Task<(int Added, int Updated, int Removed, List<string> Failed)> ApplyAsync(ReceivedSnapshot got, CancellationToken ct, bool reload = false, bool exact = true, HashSet<long>? came = null)
     {
         var added = 0; var updated = 0; var failed = new List<string>(); var taken = new List<long>();
+        var applied = new List<(Core.Backup.BPlaylist, long)>();
         var here = await _repo.ListAsync(ct);
         came ??= new();
         came.IntersectWith(here.Select(p => p.Id)); // some may have been deleted on this box
@@ -467,6 +468,7 @@ public sealed class SyncService : IDisposable
                     else if (guides != existing.EpgUrls) await AddGuidesAsync(existing);
                     await _backup.ApplyUserDataAsync(existing.Id, b, ct, replace: exact);
                     taken.Add(existing.Id);
+                    applied.Add((b, existing.Id));
                     updated++;
                 }
                 else
@@ -476,12 +478,14 @@ public sealed class SyncService : IDisposable
                     await _playlistSync.SyncAsync(id, null, ct);
                     await _backup.ApplyUserDataAsync(id, b, ct);
                     taken.Add(id);
+                    applied.Add((b, id));
                     added++;
                 }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested) // one playlist must not stop the rest
             { failed.Add($"{b.Name} ({ex.Message})"); }
         }
+        await _backup.ApplyOtherPlaylistsAsync(applied, ct); // a category may hold channels of a playlist taken after its own
         var removed = 0;
         // Not on a master that sent nothing (it may only just have been set up), nor while something failed: a playlist that
         // could not be taken must not cost the one here.

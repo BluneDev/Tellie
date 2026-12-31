@@ -55,14 +55,16 @@ public sealed class EpgService
             foreach (var f in s.OpenSourceGuideFiles) wanted.Add((EpgShareBase + f, "EPGSHARE", PriorityFor(GuideKind.OpenSource, n++), f));
         if (await NeedsPlutoGuideAsync(p.Id)) wanted.Add((PlutoGuideUrl, PlutoOrigin, PlutoPriority(), PlutoName));
 
-        foreach (var w in wanted.DistinctBy(w => w.Url).ToList()) // one address, one source
+        // A protected address is stored differently each time, so two are compared as they read.
+        string Read(string url) => _providers.Protector.Unprotect(url);
+        foreach (var w in wanted.DistinctBy(w => Read(w.Url)).ToList()) // one address, one source
         {
-            var row = existing.FirstOrDefault(e => e.Url == w.Url);
+            var row = existing.FirstOrDefault(e => Read(e.Url) == Read(w.Url));
             if (row == null) await _epg.SaveSourceAsync(new EpgSource { ProviderId = p.Id, Url = w.Url, Origin = w.Origin, Priority = w.Priority, Name = w.Name });
             else if (row.Priority != w.Priority || row.Origin != w.Origin) { row.Priority = w.Priority; row.Origin = w.Origin; await _epg.SaveSourceAsync(row); }
         }
         foreach (var e in existing)
-            if (!wanted.Any(w => w.Url == e.Url)) await _epg.DeleteSourceAsync(e.Id);
+            if (!wanted.Any(w => Read(w.Url) == Read(e.Url))) await _epg.DeleteSourceAsync(e.Id);
     }
 
     private const string PlutoOrigin = "PLUTO", PlutoName = "Pluto TV guide";
@@ -80,17 +82,30 @@ public sealed class EpgService
         await _epg.SaveSourceAsync(new EpgSource { ProviderId = providerId, Url = PlutoGuideUrl, Origin = PlutoOrigin, Priority = PlutoPriority(), Name = PlutoName });
     }
 
-    private static string Resolve(Provider p, string url)
-
+    private string Resolve(Provider p, string url)
     {
+        url = _providers.Protector.Unprotect(url);
         if (!UrlLogin.HasTokens(url)) return url;
-        string? user = p.Username, pass = p.Password;
-        if ((user == null || pass == null) && Uri.TryCreate(p.Url, UriKind.Absolute, out var u))
-        {
-            var q = System.Web.HttpUtility.ParseQueryString(u.Query);
-            user ??= q["username"]; pass ??= q["password"];
-        }
+        var (user, pass) = LoginOf(p);
         return UrlLogin.Fill(url, user ?? "", pass ?? "");
+    }
+
+    /// <summary>The playlist's login: its own fields, or those inside its address.</summary>
+    private static (string? User, string? Pass) LoginOf(Provider p)
+    {
+        var (user, pass) = UrlLogin.Of(p.Url);
+        return (p.Username ?? user, p.Password ?? pass);
+    }
+
+    /// <summary>
+    /// A guide link the playlist names, as it is kept: the playlist's own login as place-holders (filled in when fetched, so a
+    /// changed password follows), another login encrypted with the link, since nothing else could put it back.
+    /// </summary>
+    internal string Keep(Provider p, string url)
+    {
+        var (user, pass) = UrlLogin.Of(url);
+        if (user == null && pass == null) return url;
+        return (user, pass) == LoginOf(p) ? UrlLogin.Strip(url) : _providers.Protector.Protect(url);
     }
 
     /// <summary>Refreshes every enabled source that is due (or all when <paramref name="force"/>), then relinks the playlist. True when new guide data came in.</summary>

@@ -218,7 +218,7 @@ public sealed class PlaylistSyncService
             if (p.Loads(Kind.Series)) { data.Kinds.Add(Kind.Series); data.Series.AddRange(r.Series); data.Episodes = r.Episodes; }
             data.Categories.AddRange(r.Categories.Where(c => data.Kinds.Contains(c.Kind)));
             if (server) guideUrls.Add(DispatcharrClient.GuideUrl(p.Url));
-            else guideUrls.AddRange(r.EpgUrls.Select(UrlLogin.Strip));
+            else guideUrls.AddRange(r.EpgUrls.Select(u => _epg.Keep(p, u)));
         }
 
         progress?.Report("Tidying names…");

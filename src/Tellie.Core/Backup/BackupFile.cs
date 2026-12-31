@@ -105,7 +105,13 @@ public sealed class BPlaylist
 
 public sealed record BEpgSource(string Url, string? Name, int Priority, int OffsetMinutes);
 public sealed record BCategory(string Kind, string RemoteId, bool Hidden, int SortOrder, bool Pinned, string? SortBy, bool ParentalLock, int? UserOrder = null, string? CustomName = null);
-public sealed record BGroup(string Name, int SortOrder, List<string> Channels, string Placement = "Normal", string? SortBy = null);
+public sealed record BGroup(string Name, int SortOrder, List<string> Channels, string Placement = "Normal", string? SortBy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<BOtherChannel>? Others = null);
+/// <summary>
+/// A channel of another playlist in a category, at place <see cref="At"/> among all its channels. That playlist is named as
+/// this same file lists it (a channel id repeats between playlists, so it cannot stand alone in <see cref="BGroup.Channels"/>).
+/// </summary>
+public sealed record BOtherChannel(int At, string Type, string Url, string Playlist, string Channel);
 public sealed record BFavourite(string Kind, string RemoteId);
 public sealed record BProgress(string Kind, string RemoteId, string Episode, long PositionMs, long DurationMs, long UpdatedAt, bool Completed);
 public sealed record BChannelEdit(string Channel, string? Name, int? OffsetMinutes, string? Logo);

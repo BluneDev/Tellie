@@ -103,9 +103,18 @@ data class BEpgSource(val url: String?, val name: String?, val priority: Int, va
 @Serializable
 data class BCategory(val kind: String, val remoteId: String, val hidden: Boolean, val sortOrder: Int, val pinned: Boolean, val sortBy: String? = null, val parentalLock: Boolean = false)
 
-/** [channels] are channel remoteIds in group order. */
+/** [channels] are the category's own playlist's channel remoteIds in group order; [others] the channels of other playlists. */
 @Serializable
-data class BGroup(val name: String, val sortOrder: Int, val channels: List<String>, val placement: String = "NORMAL", val sortBy: String? = null)
+data class BGroup(val name: String, val sortOrder: Int, val channels: List<String>, val placement: String = "NORMAL", val sortBy: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class) @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val others: List<BOtherChannel> = emptyList())
+
+/**
+ * A channel of another playlist in a category, at place [at] among all its channels. That playlist is named as this same
+ * file lists it (a channel id repeats between playlists, so it cannot stand alone in [BGroup.channels]).
+ */
+@Serializable
+data class BOtherChannel(val at: Int, val type: String, val url: String, val playlist: String, val channel: String)
 
 @Serializable
 data class BFavourite(val kind: String, val remoteId: String)

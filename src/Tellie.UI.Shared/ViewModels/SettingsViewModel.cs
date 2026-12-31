@@ -538,6 +538,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!Dialogs.Confirm("Restore backup", $"This backup has {file.Playlists.Count} playlist(s){(fromAndroid ? ", made by the Android app" : "")}. Restoring adds them{(fromAndroid ? " and leaves your settings as they are" : " and applies the settings")}. {(file.Playlists.Any(p => p.NeedsLogin && !p.HasLogin) ? "It asks for the logins that are not in the file." : "It uses the logins saved in the file.")} Continue?", "Restore")) return;
 
         var restored = 0;
+        var done = new List<(BPlaylist, long)>();
         foreach (var b in file.Playlists)
         {
             string? user = b.Username, pass = b.Password;
@@ -562,11 +563,13 @@ public sealed partial class SettingsViewModel : ObservableObject
                 var id = await _backup.CreateProviderAsync(b, user, pass);
                 await _sync.SyncAsync(id);
                 await _backup.ApplyUserDataAsync(id, b);
+                done.Add((b, id));
                 restored++;
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or Core.Xtream.XtreamAuthException or IOException)
             { BackupStatus = $"{b.Name} could not be loaded: {ex.Message}"; _status.Error($"{b.Name}: {ex.Message}"); }
         }
+        await _backup.ApplyOtherPlaylistsAsync(done);
         if (!fromAndroid) ApplyBackupSettings(file.Settings);
         _providers.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks(); _index.NotifyCatalogueChanged();
         BackupStatus = $"Restored {restored} of {file.Playlists.Count} playlist(s){(fromAndroid ? "." : " and the settings.")}" + (notUsed.Count > 0 ? $" Not used here: {string.Join(", ", notUsed)}." : "");
