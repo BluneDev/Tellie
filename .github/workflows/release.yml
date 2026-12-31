@@ -22,6 +22,10 @@ jobs:
         shell: pwsh
         run: ./tools/release.ps1 -Version ("${{ github.ref_name }}").TrimStart('v')
 
+      - name: List what changed
+        shell: bash
+        run: bash tools/release-notes.sh "$GITHUB_REF_NAME" > changes.md || true
+
       - name: Create the GitHub release
         shell: pwsh
         env:
@@ -30,4 +34,5 @@ jobs:
           $files = Get-ChildItem artifacts/release -File | ForEach-Object FullName
           # GitHub lists every uploaded file, and the updater needs several that people never open: say which one to take.
           $intro = "**To install, download ``TellieApp-win-Setup.exe``** (or ``TellieApp-win-Portable.zip`` to run without installing).`n`nThe other files (``RELEASES``, ``*.json``, ``*.nupkg``) are only for Tellie's built-in updater; ignore them. The two ``Source code`` entries are added by GitHub.`n"
-          gh release create '${{ github.ref_name }}' @files --title 'Tellie for Windows ${{ github.ref_name }}' --notes $intro --generate-notes --latest
+          Set-Content notes.md ($intro + "`n" + (Get-Content -Raw changes.md)) -Encoding utf8
+          gh release create '${{ github.ref_name }}' @files --title 'Tellie for Windows ${{ github.ref_name }}' --notes-file notes.md --generate-notes --latest

@@ -1,2 +1,3 @@
 packaging/linux/* text eol=lf
 packaging/linux/*.png binary
+tools/*.sh text eol=lf

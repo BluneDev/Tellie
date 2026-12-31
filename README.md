@@ -90,7 +90,7 @@ On Android, Windows and Linux. Pick one under Settings → Appearance.
 <td colspan="2" valign="top"><img src="screenshots/recordings.jpg" alt="Recordings, scheduled and finished" width="100%"><br><p align="center"><sub><b>Recordings</b></sub></p></td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><p align="center"><b>A tidied-up, new-look Settings menu</b><br>Every section is a clear panel you can see at once, with no long list to scroll.</p><img src="screenshots/settings.jpg" alt="Settings as square panels: Appearance, Playlists, Channels and Categories, Live TV, TV Guide and more" width="100%"></td>
+<td colspan="2" valign="top"><p align="center"><b>A tidied-up, new-look Settings menu</b><br>Every section is a clear panel you can see at once, grouped into Content, Watching and General, with no long list to scroll.</p><img src="screenshots/settings.jpg" alt="Settings as square panels in three groups: Content (Playlists, Channels and Categories, Backup, Sync), Watching (Live TV, TV Guide, Movies and Series, Recording) and General (Appearance, Parental Controls, About)" width="100%"></td>
 </tr>
 </table>
 
@@ -112,6 +112,7 @@ club badges, which belong to their owners, as they come from ESPN.</sub>
 ### Your playlists and channels
 - **Playlists:** Xtream Codes and M3U, several at once (on Windows and Linux a drop-down above the categories shows one at a time), refreshed in the background. Dispatcharr (with recordings made on the server), Stalker portals (sign in with the MAC address of your box) and your own Jellyfin or Emby server (movies and series) can be added too, and they share Continue Watching with Tellie
 - **Arrange it your way:** rename or hide categories and channels, your own numbers and groups, hold and drag to reorder
+- **Languages and countries (Android):** adding a playlist asks which to show and hides the rest; you can change it later in Settings
 - **Channel logos:** a free logo set where a channel's name matches, otherwise the playlist's
 - **Channel merging:** duplicate channels become one, with automatic fail-over
 
