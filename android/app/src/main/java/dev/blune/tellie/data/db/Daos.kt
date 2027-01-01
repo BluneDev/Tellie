@@ -273,7 +273,9 @@ abstract class ChannelDao {
     abstract suspend fun maxEpgOffset(providerId: Long): Int
 
     @Query("UPDATE channel SET hidden = :hidden WHERE id = :id") abstract suspend fun setHidden(id: Long, hidden: Boolean)
-    @Query("UPDATE channel SET hidden = :hidden WHERE id IN (:ids)") abstract suspend fun setHiddenForIds(ids: List<Long>, hidden: Boolean)
+    /** In batches: SQLite takes only 999 ids at once before Android 11. */
+    @Transaction open suspend fun setHiddenForIds(ids: List<Long>, hidden: Boolean) = ids.chunked(900).forEach { setHiddenForSome(it, hidden) }
+    @Query("UPDATE channel SET hidden = :hidden WHERE id IN (:ids)") protected abstract suspend fun setHiddenForSome(ids: List<Long>, hidden: Boolean)
     /** Every channel of a category, hidden ones included (Settings › Manage channels), in guide order. */
     @Query(
         """SELECT * FROM channel WHERE categoryId = :categoryId AND mergedInto IS NULL

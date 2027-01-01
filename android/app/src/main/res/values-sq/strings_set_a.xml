@@ -205,13 +205,12 @@
     <string name="set_a_move_hint">Lart/Poshtë për të zhvendosur · OK për të lëshuar · Prapa për të anuluar</string>
     <string name="set_a_no_categories">Ende pa kategori</string>
     <string name="set_a_n_shown">%1$d të shfaqura</string>
-    <string name="set_a_no_channels_selected">Nuk u zgjodh asnjë kanal!</string>
-    <string name="set_a_hide_channels">Fshih kanalet</string>
-    <string name="set_a_show_channels">Shfaq kanalet</string>
-    <string name="set_a_hide_or_show">Fshih ose shfaq kanalet</string>
     <string name="set_a_select_channels">Zgjidh kanale</string>
-    <string name="set_a_select_channels_expl">Shënoni shumë kanale, pastaj fshihini ose shfaqini të gjitha njëherësh</string>
-    <string name="set_a_tick_channels_hint">Shënoni kanalet më poshtë me OK · Prapa për të anuluar</string>
+    <string name="set_a_select_channels_expl">Shëno kanalet që do të shfaqen, pastaj ruaj</string>
+    <string name="set_a_save_changes">Ruaj ndryshimet</string>
+    <string name="set_a_save_changes_q">Të ruhen ndryshimet?</string>
+    <string name="set_a_tick_hint">Kanalet e shënuara shfaqen, të tjerat fshihen</string>
+    <string name="set_a_discard">Hidh poshtë</string>
     <string name="set_a_hidden">Të fshehura</string>
     <string name="set_a_shown">Të shfaqura</string>
     <string name="set_a_partly">Pjesërisht</string>
@@ -252,14 +251,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d kanal i shfaqur</item>
         <item quantity="other">%d kanale të shfaqura</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d kanal i shënuar</item>
-        <item quantity="other">%d kanale të shënuara</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Fshih ose shfaq kanalin e shënuar (%d)</item>
-        <item quantity="other">Fshih ose shfaq %d kanalet e shënuara</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d orë</item>

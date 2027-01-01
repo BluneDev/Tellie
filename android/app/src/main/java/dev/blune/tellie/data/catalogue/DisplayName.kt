@@ -58,8 +58,26 @@ fun displayName(name: String, customName: String?, strip: List<String>): String 
     return s.ifBlank { name }
 }
 
-/** A film, series or episode title without the playlist's words to remove; with none in it, exactly as sent. */
-fun cleanTitle(title: String, strip: List<String>): String = if (strip.isEmpty()) title else displayName(title, null, strip)
+/** One pattern per word: a big playlist asks about the same few words for every title. */
+private val WORDS = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+private fun word(e: String) = WORDS.getOrPut(e) {
+    Regex((if (e.first().isLetterOrDigit()) "(?<![\\p{L}\\p{N}])" else "") + Regex.escape(e) + (if (e.last().isLetterOrDigit()) "(?![\\p{L}\\p{N}])" else ""), RegexOption.IGNORE_CASE)
+}
+
+/**
+ * A film, series or episode title without the playlist's words to remove, wherever they are in it (as Windows, unlike
+ * channel names: those lose them at the ends only); with none in it, exactly as sent.
+ */
+fun cleanTitle(title: String, strip: List<String>): String {
+    val (renames, removes) = strip.filter { it != STRIP_SYMBOLS }.partition { '=' in it }
+    val folded = fold(title)
+    val cut = BooleanArray(title.length)
+    removes.forEach { e -> word(e).findAll(folded).forEach { m -> for (i in m.range) cut[i] = true } }
+    val removed = if (cut.none { it }) title
+        else title.filterIndexed { i, _ -> !cut[i] }.replace(DOUBLE_SPACES, " ").trim { it in " -:|/" }
+    if (removed.isBlank()) return title
+    return if (renames.isEmpty()) removed else displayName(removed, null, renames)
+}
 
 /** Whole words only: "UK" mustn't eat the start of "UKTV". */
 private fun boundary(entryEdge: Char, neighbour: Char) = !entryEdge.isLetterOrDigit() || !neighbour.isLetterOrDigit()

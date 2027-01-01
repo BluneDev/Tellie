@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Su/Giù per spostare · OK per rilasciare · Indietro per annullare</string>
     <string name="set_a_no_categories">Ancora nessuna categoria</string>
     <string name="set_a_n_shown">%1$d visibili</string>
-    <string name="set_a_no_channels_selected">Nessun canale selezionato!</string>
-    <string name="set_a_hide_channels">Nascondi canali</string>
-    <string name="set_a_show_channels">Mostra canali</string>
-    <string name="set_a_hide_or_show">Nascondi o mostra canali</string>
     <string name="set_a_select_channels">Seleziona canali</string>
-    <string name="set_a_select_channels_expl">Spunta molti canali, poi nascondili o mostrali tutti insieme</string>
-    <string name="set_a_tick_channels_hint">Spunta i canali qui sotto con OK · Indietro per annullare</string>
+    <string name="set_a_select_channels_expl">Seleziona i canali da mostrare, poi salva</string>
+    <string name="set_a_save_changes">Salva modifiche</string>
+    <string name="set_a_save_changes_q">Salvare le modifiche?</string>
+    <string name="set_a_tick_hint">I canali selezionati sono visibili, gli altri nascosti</string>
+    <string name="set_a_discard">Annulla modifiche</string>
     <string name="set_a_hidden">Nascosto</string>
     <string name="set_a_shown">Visibile</string>
     <string name="set_a_partly">In parte</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d canale visibile</item>
         <item quantity="other">%d canali visibili</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d canale spuntato</item>
-        <item quantity="other">%d canali spuntati</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Nascondi o mostra il canale spuntato (%d)</item>
-        <item quantity="other">Nascondi o mostra i %d canali spuntati</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d ora</item>

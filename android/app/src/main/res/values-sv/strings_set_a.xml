@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Upp/Ned för att flytta · OK för att släppa · Tillbaka för att avbryta</string>
     <string name="set_a_no_categories">Inga kategorier ännu</string>
     <string name="set_a_n_shown">%1$d visas</string>
-    <string name="set_a_no_channels_selected">Inga kanaler valda!</string>
-    <string name="set_a_hide_channels">Dölj kanaler</string>
-    <string name="set_a_show_channels">Visa kanaler</string>
-    <string name="set_a_hide_or_show">Dölj eller visa kanaler</string>
     <string name="set_a_select_channels">Välj kanaler</string>
-    <string name="set_a_select_channels_expl">Markera många kanaler och dölj eller visa dem alla på en gång</string>
-    <string name="set_a_tick_channels_hint">Markera kanaler nedan med OK · Tillbaka för att avbryta</string>
+    <string name="set_a_select_channels_expl">Markera kanalerna som ska visas och spara</string>
+    <string name="set_a_save_changes">Spara ändringar</string>
+    <string name="set_a_save_changes_q">Spara ändringarna?</string>
+    <string name="set_a_tick_hint">Markerade kanaler visas, övriga döljs</string>
+    <string name="set_a_discard">Ignorera</string>
     <string name="set_a_hidden">Dold</string>
     <string name="set_a_shown">Visas</string>
     <string name="set_a_partly">Delvis</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d kanal visas</item>
         <item quantity="other">%d kanaler visas</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d kanal markerad</item>
-        <item quantity="other">%d kanaler markerade</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Dölj eller visa den %d markerade kanalen</item>
-        <item quantity="other">Dölj eller visa de %d markerade kanalerna</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d timme</item>

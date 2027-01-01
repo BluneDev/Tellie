@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Omhoog/Omlaag om te verplaatsen · OK om neer te zetten · Terug om te annuleren</string>
     <string name="set_a_no_categories">Nog geen categorieën</string>
     <string name="set_a_n_shown">%1$d getoond</string>
-    <string name="set_a_no_channels_selected">Geen zenders geselecteerd!</string>
-    <string name="set_a_hide_channels">Zenders verbergen</string>
-    <string name="set_a_show_channels">Zenders tonen</string>
-    <string name="set_a_hide_or_show">Zenders verbergen of tonen</string>
     <string name="set_a_select_channels">Zenders selecteren</string>
-    <string name="set_a_select_channels_expl">Vink veel zenders aan en verberg of toon ze allemaal tegelijk</string>
-    <string name="set_a_tick_channels_hint">Vink hieronder zenders aan met OK · Terug om te annuleren</string>
+    <string name="set_a_select_channels_expl">Vink de zenders aan die je wilt zien en sla op</string>
+    <string name="set_a_save_changes">Wijzigingen opslaan</string>
+    <string name="set_a_save_changes_q">Wijzigingen opslaan?</string>
+    <string name="set_a_tick_hint">Aangevinkte zenders worden getoond, de rest verborgen</string>
+    <string name="set_a_discard">Negeren</string>
     <string name="set_a_hidden">Verborgen</string>
     <string name="set_a_shown">Getoond</string>
     <string name="set_a_partly">Deels</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d zender getoond</item>
         <item quantity="other">%d zenders getoond</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d zender aangevinkt</item>
-        <item quantity="other">%d zenders aangevinkt</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">De %d aangevinkte zender verbergen of tonen</item>
-        <item quantity="other">De %d aangevinkte zenders verbergen of tonen</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d uur</item>

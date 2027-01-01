@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Πάνω/Κάτω για μετακίνηση · OK για απόθεση · Πίσω για ακύρωση</string>
     <string name="set_a_no_categories">Καμία κατηγορία ακόμη</string>
     <string name="set_a_n_shown">%1$d ορατά</string>
-    <string name="set_a_no_channels_selected">Δεν επιλέχθηκαν κανάλια!</string>
-    <string name="set_a_hide_channels">Απόκρυψη καναλιών</string>
-    <string name="set_a_show_channels">Εμφάνιση καναλιών</string>
-    <string name="set_a_hide_or_show">Απόκρυψη ή εμφάνιση καναλιών</string>
     <string name="set_a_select_channels">Επιλογή καναλιών</string>
-    <string name="set_a_select_channels_expl">Επιλέξτε πολλά κανάλια και μετά κρύψτε ή εμφανίστε τα όλα μαζί</string>
-    <string name="set_a_tick_channels_hint">Επιλέξτε κανάλια παρακάτω με OK · Πίσω για ακύρωση</string>
+    <string name="set_a_select_channels_expl">Επιλέξτε τα κανάλια που θα εμφανίζονται και αποθηκεύστε</string>
+    <string name="set_a_save_changes">Αποθήκευση αλλαγών</string>
+    <string name="set_a_save_changes_q">Αποθήκευση αλλαγών;</string>
+    <string name="set_a_tick_hint">Τα επιλεγμένα κανάλια εμφανίζονται, τα υπόλοιπα κρύβονται</string>
+    <string name="set_a_discard">Απόρριψη</string>
     <string name="set_a_hidden">Κρυφό</string>
     <string name="set_a_shown">Ορατό</string>
     <string name="set_a_partly">Μερικώς</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d κανάλι ορατό</item>
         <item quantity="other">%d κανάλια ορατά</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d κανάλι επιλεγμένο</item>
-        <item quantity="other">%d κανάλια επιλεγμένα</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Απόκρυψη ή εμφάνιση του %d επιλεγμένου καναλιού</item>
-        <item quantity="other">Απόκρυψη ή εμφάνιση των %d επιλεγμένων καναλιών</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d ώρα</item>

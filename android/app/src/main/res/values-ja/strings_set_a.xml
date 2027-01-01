@@ -223,17 +223,16 @@
     <string name="set_a_move_hint">上下で移動 · OK で確定 · 戻るで取消</string>
     <string name="set_a_no_categories">カテゴリはまだありません</string>
     <string name="set_a_n_shown">%1$d 件表示</string>
-    <string name="set_a_no_channels_selected">チャンネルが選択されていません</string>
-    <string name="set_a_hide_channels">チャンネルを隠す</string>
-    <string name="set_a_show_channels">チャンネルを表示</string>
-    <string name="set_a_hide_or_show">チャンネルの表示・非表示</string>
     <string name="set_a_select_channels">チャンネルを選択</string>
-    <string name="set_a_select_channels_expl">複数のチャンネルにチェックを付けて、まとめて表示・非表示</string>
+    <string name="set_a_select_channels_expl">表示するチャンネルにチェックを入れて保存</string>
+    <string name="set_a_save_changes">変更を保存</string>
+    <string name="set_a_save_changes_q">変更を保存しますか？</string>
+    <string name="set_a_tick_hint">チェックしたチャンネルは表示、その他は非表示</string>
+    <string name="set_a_discard">破棄</string>
     <string name="set_a_select_all">すべて選択</string>
     <string name="set_a_select_all_expl">このカテゴリの全チャンネルにチェックを付けます</string>
     <string name="set_a_unselect_all">すべて解除</string>
     <string name="set_a_unselect_all_expl">チェックをすべて外します</string>
-    <string name="set_a_tick_channels_hint">下のチャンネルを OK でチェック · 戻るで取消</string>
     <string name="set_a_hidden">非表示</string>
     <string name="set_a_shown">表示</string>
     <string name="set_a_partly">一部</string>
@@ -272,12 +271,6 @@
     </plurals>
     <plurals name="set_a_channels_shown">
         <item quantity="other">%d チャンネル表示</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="other">%d チャンネル選択中</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="other">選択した %d チャンネルを表示・非表示</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="other">%d 時間</item>

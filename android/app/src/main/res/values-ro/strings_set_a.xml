@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Sus/Jos pentru a muta · OK pentru a plasa · Înapoi pentru a anula</string>
     <string name="set_a_no_categories">Nicio categorie încă</string>
     <string name="set_a_n_shown">%1$d afișate</string>
-    <string name="set_a_no_channels_selected">Niciun canal selectat!</string>
-    <string name="set_a_hide_channels">Ascunde canale</string>
-    <string name="set_a_show_channels">Afișează canale</string>
-    <string name="set_a_hide_or_show">Ascunde sau afișează canale</string>
     <string name="set_a_select_channels">Selectează canale</string>
-    <string name="set_a_select_channels_expl">Bifează mai multe canale, apoi ascunde-le sau afișează-le pe toate odată</string>
-    <string name="set_a_tick_channels_hint">Bifează canalele de mai jos cu OK · Înapoi pentru a anula</string>
+    <string name="set_a_select_channels_expl">Bifează canalele de afișat, apoi salvează</string>
+    <string name="set_a_save_changes">Salvează modificările</string>
+    <string name="set_a_save_changes_q">Salvezi modificările?</string>
+    <string name="set_a_tick_hint">Canalele bifate sunt afișate, celelalte ascunse</string>
+    <string name="set_a_discard">Renunță</string>
     <string name="set_a_hidden">Ascuns</string>
     <string name="set_a_shown">Afișat</string>
     <string name="set_a_partly">Parțial</string>
@@ -253,16 +252,6 @@
         <item quantity="one">%d canal afișat</item>
         <item quantity="few">%d canale afișate</item>
         <item quantity="other">%d de canale afișate</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d canal bifat</item>
-        <item quantity="few">%d canale bifate</item>
-        <item quantity="other">%d de canale bifate</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Ascunde sau afișează canalul bifat (%d)</item>
-        <item quantity="few">Ascunde sau afișează cele %d canale bifate</item>
-        <item quantity="other">Ascunde sau afișează cele %d de canale bifate</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d oră</item>

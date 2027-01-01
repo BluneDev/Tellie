@@ -224,17 +224,16 @@
     <string name="set_a_move_hint">Up/Down to move · OK to drop · Back to cancel</string>
     <string name="set_a_no_categories">No categories yet</string>
     <string name="set_a_n_shown">%1$d shown</string>
-    <string name="set_a_no_channels_selected">No Channels Selected!</string>
-    <string name="set_a_hide_channels">Hide Channels</string>
-    <string name="set_a_show_channels">Show Channels</string>
-    <string name="set_a_hide_or_show">Hide or show channels</string>
     <string name="set_a_select_channels">Select channels</string>
-    <string name="set_a_select_channels_expl">Tick many channels, then hide or show them all at once</string>
+    <string name="set_a_select_channels_expl">Tick the channels to show, then save</string>
+    <string name="set_a_save_changes">Save Changes</string>
+    <string name="set_a_save_changes_q">Save changes?</string>
+    <string name="set_a_tick_hint">Ticked channels are shown, unticked are hidden</string>
+    <string name="set_a_discard">Discard</string>
     <string name="set_a_select_all">Select All</string>
     <string name="set_a_select_all_expl">Tick every channel in this category</string>
     <string name="set_a_unselect_all">Unselect All</string>
     <string name="set_a_unselect_all_expl">Clear every tick</string>
-    <string name="set_a_tick_channels_hint">Tick channels below with OK · Back to cancel</string>
     <string name="set_a_hidden">Hidden</string>
     <string name="set_a_shown">Shown</string>
     <string name="set_a_partly">Partly</string>
@@ -275,14 +274,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d channel shown</item>
         <item quantity="other">%d channels shown</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d channel ticked</item>
-        <item quantity="other">%d channels ticked</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Hide or show the %d ticked channel</item>
-        <item quantity="other">Hide or show the %d ticked channels</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d hour</item>

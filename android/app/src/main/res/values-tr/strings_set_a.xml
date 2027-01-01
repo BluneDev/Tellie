@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Taşımak için Yukarı/Aşağı · Bırakmak için OK · İptal için Geri</string>
     <string name="set_a_no_categories">Henüz kategori yok</string>
     <string name="set_a_n_shown">%1$d gösteriliyor</string>
-    <string name="set_a_no_channels_selected">Kanal seçilmedi!</string>
-    <string name="set_a_hide_channels">Kanalları gizle</string>
-    <string name="set_a_show_channels">Kanalları göster</string>
-    <string name="set_a_hide_or_show">Kanalları gizle veya göster</string>
     <string name="set_a_select_channels">Kanal seç</string>
-    <string name="set_a_select_channels_expl">Birçok kanalı işaretleyin, sonra hepsini tek seferde gizleyin veya gösterin</string>
-    <string name="set_a_tick_channels_hint">Aşağıdaki kanalları OK ile işaretleyin · İptal için Geri</string>
+    <string name="set_a_select_channels_expl">Gösterilecek kanalları işaretleyip kaydedin</string>
+    <string name="set_a_save_changes">Değişiklikleri Kaydet</string>
+    <string name="set_a_save_changes_q">Değişiklikler kaydedilsin mi?</string>
+    <string name="set_a_tick_hint">İşaretli kanallar gösterilir, diğerleri gizlenir</string>
+    <string name="set_a_discard">Vazgeç</string>
     <string name="set_a_hidden">Gizli</string>
     <string name="set_a_shown">Gösteriliyor</string>
     <string name="set_a_partly">Kısmen</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d kanal gösteriliyor</item>
         <item quantity="other">%d kanal gösteriliyor</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d kanal işaretli</item>
-        <item quantity="other">%d kanal işaretli</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">İşaretli %d kanalı gizle veya göster</item>
-        <item quantity="other">İşaretli %d kanalı gizle veya göster</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d saat</item>

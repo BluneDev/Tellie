@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Auf/Ab bewegen · OK ablegen · Zurück abbrechen</string>
     <string name="set_a_no_categories">Noch keine Kategorien</string>
     <string name="set_a_n_shown">%1$d sichtbar</string>
-    <string name="set_a_no_channels_selected">Keine Sender ausgewählt!</string>
-    <string name="set_a_hide_channels">Sender ausblenden</string>
-    <string name="set_a_show_channels">Sender einblenden</string>
-    <string name="set_a_hide_or_show">Sender aus-/einblenden</string>
     <string name="set_a_select_channels">Sender auswählen</string>
-    <string name="set_a_select_channels_expl">Viele Sender markieren, dann alle auf einmal aus- oder einblenden</string>
-    <string name="set_a_tick_channels_hint">Sender unten mit OK markieren · Zurück zum Abbrechen</string>
+    <string name="set_a_select_channels_expl">Sender zum Anzeigen ankreuzen, dann speichern</string>
+    <string name="set_a_save_changes">Änderungen speichern</string>
+    <string name="set_a_save_changes_q">Änderungen speichern?</string>
+    <string name="set_a_tick_hint">Angekreuzte Sender werden angezeigt, die anderen ausgeblendet</string>
+    <string name="set_a_discard">Verwerfen</string>
     <string name="set_a_hidden">Ausgeblendet</string>
     <string name="set_a_shown">Sichtbar</string>
     <string name="set_a_partly">Teilweise</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d Sender sichtbar</item>
         <item quantity="other">%d Sender sichtbar</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d Sender markiert</item>
-        <item quantity="other">%d Sender markiert</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Den markierten Sender aus-/einblenden (%d)</item>
-        <item quantity="other">Die %d markierten Sender aus-/einblenden</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d Stunde</item>

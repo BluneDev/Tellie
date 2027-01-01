@@ -354,17 +354,17 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
     var sortOpen by remember(cat.id) { mutableStateOf(false) }
     var toManual by remember(cat.id) { mutableStateOf<dev.blune.tellie.data.db.ChannelEntity?>(null) }
     val strip = dev.blune.tellie.data.catalogue.channelStrip(vm.nameStrip.collectAsState().value, vm.settings.collectAsState().value.removeNameSymbols)
-    // Default: OK shows/hides one channel, hold OK moves it. "Select channels" switches to ticking many, then Save changes.
+    // Default: OK shows/hides one channel, hold OK moves it. "Select channels" switches to ticking many: a tick means shown,
+    // and nothing is written until Save changes.
     var selecting by remember(cat.id) { mutableStateOf(false) }
-    val selected = remember(cat.id) { androidx.compose.runtime.mutableStateListOf<Long>() }
+    /** Ticks changed in select mode: channel id → ticked. The others are as the channel is. */
+    val ticks = remember(cat.id) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     /** Toggles pressed but not yet written back by the database: channel id → hidden (as the categories page). */
     val pending = remember(cat.id) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
-    // Back leaves select mode (dropping the ticks) before it leaves the category.
     val selectRow = remember { FocusRequester() }
     var inAllRows by remember { mutableStateOf(false) }
-    // Select All / Unselect All vanish with select mode: move focus off them first (a removed focused row sends Settings to its root).
-    BackHandler(enabled = selecting) { if (inAllRows) runCatching { selectRow.requestFocus() }; selected.clear(); selecting = false }
-    var noneTicked by remember { mutableStateOf(false) }
+    /** The Save changes? pop-up is open. */
+    var asking by remember(cat.id) { mutableStateOf(false) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(savedMessage) { if (savedMessage != null) { kotlinx.coroutines.delay(3_000); savedMessage = null } }
     fun hiddenNow(ch: dev.blune.tellie.data.db.ChannelEntity) = pending[ch.id] ?: ch.hidden
@@ -376,15 +376,25 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
     val tap = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     val tapId = remember { LongArray(1) }
     viewing?.let { h -> dev.blune.tellie.ui.live.MergedChannelsMenu(h, strip, { vm.mergedMembers(h) }, { c, on -> vm.setMerged(c, h, on) }) { viewing = null } }
-    var choose by remember { mutableStateOf(false) }
-    /** Hide or show every ticked channel. */
-    fun apply(hide: Boolean) {
-        val ids = channels.filter { it.id in selected && hiddenNow(it) != hide }.map { it.id }
-        ids.forEach { pending[it] = hide }
-        if (ids.isNotEmpty()) vm.setChannelsHidden(ids, hide)
-        savedMessage = if (hide) channelsSavedMessage(resources, ids.size, 0) else channelsSavedMessage(resources, 0, ids.size)
-        selected.clear(); selecting = false; choose = false
+    fun changes() = tickChanges(channels.map { it.id to hiddenNow(it) }, ticks)
+    fun leaveSelect() { ticks.clear(); selecting = false; asking = false }
+    fun save() {
+        val (hide, show) = changes()
+        hide.forEach { pending[it] = true }; show.forEach { pending[it] = false }
+        if (hide.isNotEmpty()) vm.setChannelsHidden(hide, true)
+        if (show.isNotEmpty()) vm.setChannelsHidden(show, false)
+        savedMessage = channelsSavedMessage(resources, hide.size, show.size)
+        leaveSelect()
     }
+    /** Save changes, or Back: with ticks changed it asks, else select mode just ends. */
+    fun finish() {
+        // Select All / Unselect All vanish with select mode: move focus off them first (a removed focused row sends Settings to its root).
+        if (inAllRows) runCatching { selectRow.requestFocus() }
+        val (hide, show) = changes()
+        if (hide.isEmpty() && show.isEmpty()) leaveSelect() else asking = true
+    }
+    // Back ends select mode before it leaves the category; in the pop-up it goes back to ticking.
+    BackHandler(enabled = selecting) { finish() }
     // Hold OK picks a channel up (as Manage provider categories' move): Up/Down carry it, OK drops it, Back puts it back.
     var moving by remember(cat.id) { mutableStateOf<Long?>(null) }
     var movedFrom by remember(cat.id) { mutableStateOf(0) }
@@ -401,10 +411,8 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
         moving = ch.id; movedFrom = channels.indexOfFirst { it.id == ch.id }; toManual = null
     }) { toManual = null } }
     // Closing the dialog gives focus back to the row that opened it.
-    if (noneTicked) ContextMenu(stringResource(R.string.set_a_no_channels_selected), listOf(stringResource(R.string.set_a_ok) to { noneTicked = false })) { noneTicked = false }
-    val n = selected.size
-    if (choose) ContextMenu(pluralStringResource(R.plurals.set_a_channels_ticked, n, n), listOf(
-        stringResource(R.string.set_a_hide_channels) to { apply(true) }, stringResource(R.string.set_a_show_channels) to { apply(false) })) { choose = false }
+    if (asking) ContextMenu(stringResource(R.string.set_a_save_changes_q), listOf(
+        stringResource(R.string.set_a_save) to { save() }, stringResource(R.string.set_a_discard) to { leaveSelect() })) { asking = false }
     val muted = LocalTheme.current.colors.muted
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { Text(cat.name.ifEmpty { stringResource(R.string.set_a_uncategorised) }, fontSize = 15.sp, color = muted, modifier = Modifier.padding(bottom = 6.dp)) }
@@ -412,29 +420,28 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
         // One row whose label changes: swapping two rows would drop focus (and Settings would jump to its root).
         // Select All / Unselect All live in this item too, not items of their own: the index maths for `first` and the moving row stays.
         item { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SettingRow(if (selecting) stringResource(R.string.set_a_hide_or_show) else stringResource(R.string.set_a_select_channels),
-                if (!selecting) stringResource(R.string.set_a_select_channels_expl)
-                else if (n == 0) stringResource(R.string.set_a_tick_channels_hint) else pluralStringResource(R.plurals.set_a_hide_or_show_ticked, n, n),
+            SettingRow(stringResource(if (selecting) R.string.set_a_save_changes else R.string.set_a_select_channels),
+                stringResource(if (selecting) R.string.set_a_tick_hint else R.string.set_a_select_channels_expl),
                 null, (if (list.firstVisibleItemIndex == 2) Modifier.focusRequester(first) else Modifier).focusRequester(selectRow).focusProperties { canFocus = moving == null }) {
-                if (!selecting) selecting = true else if (n == 0) noneTicked = true else choose = true
+                if (!selecting) selecting = true else finish()
             }
             if (selecting) Column(Modifier.onFocusChanged { inAllRows = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SettingRow(stringResource(R.string.set_a_select_all), stringResource(R.string.set_a_select_all_expl), null) {
-                    selected.clear(); selected.addAll(channels.map { it.id }) // hidden ones too (user, 2026-11-22)
+                    channels.forEach { ticks[it.id] = true } // hidden ones too (user, 2026-11-22)
                 }
-                SettingRow(stringResource(R.string.set_a_unselect_all), stringResource(R.string.set_a_unselect_all_expl), null) { selected.clear() }
+                SettingRow(stringResource(R.string.set_a_unselect_all), stringResource(R.string.set_a_unselect_all_expl), null) { channels.forEach { ticks[it.id] = false } }
             }
         } }
         itemsIndexed(channels, key = { _, ch -> ch.id }) { i, ch ->
-            val ticked = ch.id in selected
             val hidden = hiddenNow(ch)
+            val ticked = ticks[ch.id] ?: !hidden
             val isMoving = moving == ch.id
             LaunchedEffect(ch.hidden) { if (pending[ch.id] == ch.hidden) pending.remove(ch.id) }
             FocusBox(
                 onClick = {
                     when {
                         moving != null -> moving = null // touch: any tap drops
-                        selecting -> if (ticked) selected.remove(ch.id) else selected.add(ch.id)
+                        selecting -> ticks[ch.id] = !(ticks[ch.id] ?: !hiddenNow(ch))
                         (counts[ch.id] ?: 0) == 0 -> toggle(ch)
                         tap[0]?.isActive == true && tapId[0] == ch.id -> { tap[0]?.cancel(); viewing = ch }
                         else -> { tapId[0] = ch.id; tap[0] = scope.launch { kotlinx.coroutines.delay(DOUBLE_TAP_MS); toggle(ch) } }
@@ -467,7 +474,7 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
                     val dark = f || isMoving
                     Column(Modifier.weight(1f)) {
                         Text((if (isMoving) "↕ " else "") + ch.displayName(strip), fontSize = 16.sp, color = if (dark) onInk else ink, maxLines = 1)
-                        Text(when { isMoving -> stringResource(R.string.set_a_move_hint); selecting -> if (hidden) stringResource(R.string.set_a_hidden) else stringResource(R.string.set_a_shown)
+                        Text(when { isMoving -> stringResource(R.string.set_a_move_hint); selecting -> if (ticked) stringResource(R.string.set_a_shown) else stringResource(R.string.set_a_hidden)
                             (counts[ch.id] ?: 0) > 0 -> counts.getValue(ch.id).let { n -> stringResource(R.string.set_a_merged_row_hint, pluralStringResource(R.plurals.set_a_n_merged, n, n)) }
                             else -> stringResource(R.string.set_a_channel_row_hint) }, fontSize = 12.sp, color = if (dark) Color(0xFF555555) else muted)
                     }

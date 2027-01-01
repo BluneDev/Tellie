@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Góra/Dół – przenieś · OK – upuść · Wstecz – anuluj</string>
     <string name="set_a_no_categories">Brak kategorii</string>
     <string name="set_a_n_shown">Widoczne: %1$d</string>
-    <string name="set_a_no_channels_selected">Nie wybrano kanałów!</string>
-    <string name="set_a_hide_channels">Ukryj kanały</string>
-    <string name="set_a_show_channels">Pokaż kanały</string>
-    <string name="set_a_hide_or_show">Ukryj lub pokaż kanały</string>
     <string name="set_a_select_channels">Wybierz kanały</string>
-    <string name="set_a_select_channels_expl">Zaznacz wiele kanałów, a potem ukryj lub pokaż je wszystkie naraz</string>
-    <string name="set_a_tick_channels_hint">Zaznaczaj kanały poniżej przyciskiem OK · Wstecz – anuluj</string>
+    <string name="set_a_select_channels_expl">Zaznacz kanały do wyświetlania i zapisz</string>
+    <string name="set_a_save_changes">Zapisz zmiany</string>
+    <string name="set_a_save_changes_q">Zapisać zmiany?</string>
+    <string name="set_a_tick_hint">Zaznaczone kanały są widoczne, pozostałe ukryte</string>
+    <string name="set_a_discard">Odrzuć</string>
     <string name="set_a_hidden">Ukryte</string>
     <string name="set_a_shown">Widoczne</string>
     <string name="set_a_partly">Częściowo</string>
@@ -255,18 +254,6 @@
         <item quantity="few">%d kanały widoczne</item>
         <item quantity="many">%d kanałów widocznych</item>
         <item quantity="other">%d kanału widocznego</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d kanał zaznaczony</item>
-        <item quantity="few">%d kanały zaznaczone</item>
-        <item quantity="many">%d kanałów zaznaczonych</item>
-        <item quantity="other">%d kanału zaznaczonego</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Ukryj lub pokaż %d zaznaczony kanał</item>
-        <item quantity="few">Ukryj lub pokaż %d zaznaczone kanały</item>
-        <item quantity="many">Ukryj lub pokaż %d zaznaczonych kanałów</item>
-        <item quantity="other">Ukryj lub pokaż %d zaznaczonego kanału</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d godzina</item>

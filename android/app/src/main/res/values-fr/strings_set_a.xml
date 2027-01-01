@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Haut/Bas pour déplacer · OK pour déposer · Retour pour annuler</string>
     <string name="set_a_no_categories">Aucune catégorie pour l\'instant</string>
     <string name="set_a_n_shown">%1$d affichées</string>
-    <string name="set_a_no_channels_selected">Aucune chaîne sélectionnée !</string>
-    <string name="set_a_hide_channels">Masquer les chaînes</string>
-    <string name="set_a_show_channels">Afficher les chaînes</string>
-    <string name="set_a_hide_or_show">Masquer ou afficher des chaînes</string>
     <string name="set_a_select_channels">Sélectionner des chaînes</string>
-    <string name="set_a_select_channels_expl">Cochez plusieurs chaînes, puis masquez-les ou affichez-les toutes d\'un coup</string>
-    <string name="set_a_tick_channels_hint">Cochez des chaînes ci-dessous avec OK · Retour pour annuler</string>
+    <string name="set_a_select_channels_expl">Cochez les chaînes à afficher, puis enregistrez</string>
+    <string name="set_a_save_changes">Enregistrer les modifications</string>
+    <string name="set_a_save_changes_q">Enregistrer les modifications ?</string>
+    <string name="set_a_tick_hint">Les chaînes cochées sont affichées, les autres masquées</string>
+    <string name="set_a_discard">Ignorer</string>
     <string name="set_a_hidden">Masquée</string>
     <string name="set_a_shown">Affichée</string>
     <string name="set_a_partly">En partie</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d chaîne affichée</item>
         <item quantity="other">%d chaînes affichées</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d chaîne cochée</item>
-        <item quantity="other">%d chaînes cochées</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Masquer ou afficher la chaîne cochée (%d)</item>
-        <item quantity="other">Masquer ou afficher les %d chaînes cochées</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d heure</item>

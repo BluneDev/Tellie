@@ -139,10 +139,12 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     ) {
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
+        var filmView by remember { mutableStateOf<PlayerView?>(null) }
+        if (!live) BackHidesControls(filmView)
         AndroidView(
             factory = { ctx -> VodPlayerView(ctx, { player.isCatchUp }) { skip.value }.also {
                 it.useController = !live
-                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it) } // shown beside the cog only when the file has subtitles
+                if (!live) { insetControls(it); it.setShowSubtitleButton(true); filmView = it } // shown beside the cog only when the file has subtitles
                 player.attach(it)
                 if (live) it.isFocusable = false else it.requestFocus()
             } },
@@ -393,11 +395,21 @@ private fun insetControls(view: PlayerView) {
     }
 }
 
+/** A film's controls (play, time bar): Back puts them away; only with them gone does it leave. */
+@Composable
+internal fun BackHidesControls(view: PlayerView?) {
+    if (view == null) return
+    var shown by remember(view) { mutableStateOf(view.isControllerFullyVisible) }
+    androidx.compose.runtime.LaunchedEffect(view) { keepFocusWhenControlsHide(view) { shown = it } }
+    BackHandler(enabled = shown) { view.hideController() }
+}
+
 /** When the controls hide with focus on one of their buttons (subtitles, cog), Android drops focus and the D-pad goes
  *  nowhere; hand it back to the player view so the next key shows the controls again. */
-fun keepFocusWhenControlsHide(view: PlayerView) {
+fun keepFocusWhenControlsHide(view: PlayerView, onShown: (Boolean) -> Unit = {}) {
     view.isFocusable = true
     view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
+        onShown(v == android.view.View.VISIBLE)
         if (v != android.view.View.VISIBLE && !view.isFocused) view.requestFocus()
     })
 }

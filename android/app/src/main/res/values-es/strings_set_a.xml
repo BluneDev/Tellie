@@ -204,13 +204,12 @@
     <string name="set_a_move_hint">Arriba/Abajo para mover · OK para soltar · Atrás para cancelar</string>
     <string name="set_a_no_categories">Aún no hay categorías</string>
     <string name="set_a_n_shown">%1$d visibles</string>
-    <string name="set_a_no_channels_selected">¡Ningún canal seleccionado!</string>
-    <string name="set_a_hide_channels">Ocultar canales</string>
-    <string name="set_a_show_channels">Mostrar canales</string>
-    <string name="set_a_hide_or_show">Ocultar o mostrar canales</string>
     <string name="set_a_select_channels">Seleccionar canales</string>
-    <string name="set_a_select_channels_expl">Marca varios canales y luego oculta o muestra todos a la vez</string>
-    <string name="set_a_tick_channels_hint">Marca canales abajo con OK · Atrás para cancelar</string>
+    <string name="set_a_select_channels_expl">Marca los canales que quieres ver y guarda</string>
+    <string name="set_a_save_changes">Guardar cambios</string>
+    <string name="set_a_save_changes_q">¿Guardar cambios?</string>
+    <string name="set_a_tick_hint">Los canales marcados se muestran, los demás se ocultan</string>
+    <string name="set_a_discard">Descartar</string>
     <string name="set_a_hidden">Oculto</string>
     <string name="set_a_shown">Visible</string>
     <string name="set_a_partly">Parcial</string>
@@ -251,14 +250,6 @@
     <plurals name="set_a_channels_shown">
         <item quantity="one">%d canal visible</item>
         <item quantity="other">%d canales visibles</item>
-    </plurals>
-    <plurals name="set_a_channels_ticked">
-        <item quantity="one">%d canal marcado</item>
-        <item quantity="other">%d canales marcados</item>
-    </plurals>
-    <plurals name="set_a_hide_or_show_ticked">
-        <item quantity="one">Ocultar o mostrar el canal marcado (%d)</item>
-        <item quantity="other">Ocultar o mostrar los %d canales marcados</item>
     </plurals>
     <plurals name="set_a_hours">
         <item quantity="one">%d hora</item>
