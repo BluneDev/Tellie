@@ -9,7 +9,11 @@ prefix=${tag%%[0-9]*} # v, android-v or linux-v
 prev=$(git describe --tags --abbrev=0 --match "${prefix}[0-9]*" "$tag^" 2>/dev/null || true)
 [ -n "$prev" ] || exit 0
 
-list=$(git log --reverse --no-merges --format=%H "$prev..$tag" -- . ':(exclude)README.md' ':(exclude)screenshots' ':(exclude).github' ':(exclude)tools' ':(exclude).gitattributes' |
+# A commit that touches only the Android app isn't news to Windows or Linux.
+only=()
+[ "$prefix" = android-v ] || only=(':(exclude)android')
+
+list=$(git log --reverse --no-merges --format=%H "$prev..$tag" -- . ':(exclude)README.md' ':(exclude)screenshots' ':(exclude).github' ':(exclude)tools' ':(exclude).gitattributes' "${only[@]}" |
     while read -r commit; do
         # "- " lines, with any indented lines that carry one on.
         points=$(git log -1 --format=%b "$commit" | awk '/^- /{on=1; print; next} on && /^  /{print; next} {on=0}')
