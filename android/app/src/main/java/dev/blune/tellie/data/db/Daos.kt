@@ -492,6 +492,9 @@ abstract class ProgrammeDao {
     @Insert abstract suspend fun insertAll(list: List<ProgrammeEntity>)
     /** For use inside [androidx.room.RoomDatabase.runInTransaction] on a background thread. */
     @Insert abstract fun insertAllBlocking(list: List<ProgrammeEntity>)
+    /** Whether generation [gen] of [sourceId] holds anything that ends after [t]. */
+    @Query("SELECT EXISTS(SELECT 1 FROM programme WHERE sourceId = :sourceId AND gen = :gen AND stop > :t)")
+    abstract fun anyAfterBlocking(sourceId: Long, gen: Int, t: Long): Boolean
     @Query("DELETE FROM programme WHERE sourceId = :sourceId") abstract fun deleteForSourceBlocking(sourceId: Long)
     /** Up to [limit] rows of [sourceId] from generations other than [keep]; returns how many went. Small, so short. */
     @Query("DELETE FROM programme WHERE id IN (SELECT id FROM programme WHERE sourceId = :sourceId AND gen != :keep LIMIT :limit)")

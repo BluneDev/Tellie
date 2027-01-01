@@ -153,6 +153,30 @@ class EpgImporterTest {
         assertEquals(3, db.programmeDao().count())
     }
 
+    /** A server that answers with an empty guide must not take away one that still has something to show. */
+    @Test
+    fun anEmptyGuideKeepsTheSavedOne() = runTest {
+        server.enqueue(MockResponse().setBody(generated(2, now)))
+        server.enqueue(MockResponse().setBody("<tv></tv>"))
+        val src = source("/g.xml")
+        importer().import(src, daysToKeep = 7, pastDays = 1)
+        val again = runCatching { importer().import(src, daysToKeep = 7, pastDays = 1) }
+        assertEquals(2, db.programmeDao().count())
+        assertEquals(1, db.epgDao().channels(src.id).size)
+        org.junit.Assert.assertTrue(again.exceptionOrNull()?.message.orEmpty().contains("no programmes"))
+    }
+
+    /** Once everything saved is over there is nothing to protect, and the empty guide is taken as the answer. */
+    @Test
+    fun anEmptyGuideReplacesOneThatHasRunOut() = runTest {
+        server.enqueue(MockResponse().setBody(generated(2, now - 3_600_000)))
+        server.enqueue(MockResponse().setBody("<tv></tv>"))
+        val src = source("/g.xml")
+        importer().import(src, daysToKeep = 7, pastDays = 1)
+        importer().import(src, daysToKeep = 7, pastDays = 1)
+        assertEquals(0, db.programmeDao().count())
+    }
+
     @Test
     fun guideKeepsTheOldImportUntilTheNewOneIsComplete() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(fixture())))

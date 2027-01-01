@@ -122,6 +122,10 @@ class EpgImporter(
                 },
             )
             if (batch.isNotEmpty()) { sink(ArrayList(batch)); stored += batch.size }
+            // A server that answers with an empty guide must not take away one that still has something to show.
+            if (stored == 0 && db.programmeDao().anyAfterBlocking(source.id, shown, t)) {
+                throw IOException("The new guide had no programmes, so the saved one was kept")
+            }
             db.runInTransaction {
                 db.epgDao().deleteChannelsBlocking(source.id)
                 channels.chunked(batchSize).forEach { db.epgDao().insertChannelsBlocking(it) }
