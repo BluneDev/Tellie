@@ -66,7 +66,7 @@ On Android, Windows and Linux. Pick one under Settings → Appearance.
 |---|---|---|
 | **Windows 10/11** | [Installer (`TellieApp-win-Setup.exe`)](https://github.com/BluneDev/Tellie/releases/latest/download/TellieApp-win-Setup.exe) | [All Windows releases](https://github.com/BluneDev/Tellie/releases/latest). Not code-signed, so Windows asks you to choose *More info*, then *Run anyway*. |
 | **Android TV / Google TV** | [APK (`tellie-tv.apk`)](https://github.com/BluneDev/Tellie/releases/download/android-latest/tellie-tv.apk), or enter the **Downloader** code **2914122** | [All Android releases](https://github.com/BluneDev/Tellie/releases?q=android). Android releases are named `android-v…` and marked pre-release. |
-| **Linux x64** | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.6/Tellie-x86_64.AppImage) | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Double-click to run; if nothing happens, make the file executable first. Needs X11 or XWayland. [More about the Linux build](#linux). |
+| **Linux x64** | [AppImage (`Tellie-x86_64.AppImage`)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.8/Tellie-x86_64.AppImage) | [All Linux releases](https://github.com/BluneDev/Tellie/releases?q=linux). Double-click to run; if nothing happens, make the file executable first. Needs X11 or XWayland. [More about the Linux build](#linux). |
 
 ## Screenshots
 
@@ -126,7 +126,7 @@ warning, and it has no fixtures for some smaller leagues.
 - **Home page:** an optional first tab with what you were watching, your channels and today's sport (off until you turn it on)
 - **Close to tray:** stays running for reminders and recordings, and stops playback (both can be turned off)
 - **Parental controls:** PIN, age limit, locked categories and channels, settings lock
-- **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and an Alternative UI with a side menu
+- **Themes:** seven colours (blue, green, red, black, white, purple, slate), eight further styles and an Alternative UI whose menu slides out from the left
 - **Backup and restore:** to the device, or to a NAS or shared folder (on Android, set it under Backup & restore); your PIN is never included, and your logins only if you turn on Include Logins (the file then holds your passwords in readable form). "Save a Backup for Android TV" writes a file the Android app restores, and the Windows app restores a backup made by the Android app
 - **Sync:** keep playlists, categories, favourites, groups and watch progress the same on every Tellie box on your network, Windows or Android TV. One box is the master and shows a pairing code (an Android phone can also scan a QR code on the master instead of picking it from the list); the others follow it and are kept as copies of it: what you hide or remove on the master goes from them too. Playlists added on a follower stay its own. Settings, PIN and recordings stay on each box. New, and not yet tried between real devices
 
@@ -171,7 +171,7 @@ modified copy of the Android TV player IMD TV (see `NOTICE`), so it has its own 
 
 A Linux version (`src/Tellie.App.Linux`, Avalonia) is new: it has had little testing on real Linux desktops, and may not look or work as well as the Windows app.
 
-Download [Tellie-x86_64.AppImage (1.6)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.6/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
+Download [Tellie-x86_64.AppImage (1.8)](https://github.com/BluneDev/Tellie/releases/download/linux-v1.8/Tellie-x86_64.AppImage), then double-click it. The file is the whole app.
 
 If nothing happens, or it says you don't have permission, allow it to run: right-click it, choose Properties, and tick the option to make it executable (under Permissions). Or in a terminal, in the folder where you saved it:
 
