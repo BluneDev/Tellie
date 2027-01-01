@@ -72,7 +72,7 @@ On Android, Windows and Linux. Pick one under Settings → Appearance.
 
 <table>
 <tr>
-<td colspan="2" valign="top"><img src="screenshots/guide-tv.jpg" alt="TV guide with a live channel playing above it, on a TV with a glow behind it" width="100%"><br><p align="center"><sub><b>TV guide</b></sub></p></td>
+<td colspan="2" valign="top"><img src="screenshots/guide-2.jpg" alt="TV guide with a live channel playing above it" width="100%"><br><p align="center"><sub><b>TV guide</b></sub></p></td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="screenshots/player-2.jpg" alt="Player controls over a film" width="100%"><br><p align="center"><sub><b>Player</b></sub></p></td>
