@@ -27,6 +27,9 @@ public sealed class EpgService
 
     public event Action<string>? Status;
 
+    /// <summary>Raised as soon as one playlist's new guide is stored and matched, before the next playlist's is fetched.</summary>
+    public event Action? PlaylistGuideReady;
+
     /// <summary>The open-source guide files epgshare01 publishes (read from its index page).</summary>
     public async Task<List<string>> ListOpenSourceFilesAsync(CancellationToken ct = default)
     {
@@ -149,7 +152,9 @@ public sealed class EpgService
                         await using var fs = File.OpenRead(file);
                         await using var xml = OpenMaybeGzip(fs);
                         var opts = new XmltvParser.Options(DateTimeOffset.UtcNow.AddDays(-s.EpgPastDays), DateTimeOffset.UtcNow.AddDays(s.EpgDaysToKeep));
-                        await _epg.ImportAsync(src, xml, opts, null, ct).ConfigureAwait(false);
+                        var got = await _epg.ImportAsync(src, xml, opts, null, ct).ConfigureAwait(false);
+                        _log?.LogInformation("Guide for {Playlist}, {Source}: {Programmes} programmes, {From} to {To}",
+                            p.Name, src.Name ?? "guide", got.Programmes, When(got.From), When(got.To));
                         anyImported = true;
                     }
                     catch (OperationCanceledException) { throw; }
@@ -160,6 +165,7 @@ public sealed class EpgService
                     }
                 }
                 if (anyImported || force) await RelinkAsync(p.Id, ct);
+                if (anyImported) PlaylistGuideReady?.Invoke();
                 updated |= anyImported;
             }
             await _epg.PurgeOldAsync(DateTimeOffset.UtcNow.AddDays(-Math.Max(1, s.EpgPastDays)));
@@ -172,6 +178,9 @@ public sealed class EpgService
         Status?.Invoke("");
         return updated;
     }
+
+    private static string When(long? ms) =>
+        ms == null ? "nothing" : DateTimeOffset.FromUnixTimeMilliseconds(ms.Value).ToString("d MMM HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Short(string m) => m.Length > 120 ? m[..120] : m;
 

@@ -48,7 +48,8 @@ public sealed class EpgRepository
 
     // ---------- import ----------
 
-    public sealed record ImportResult(int Channels, int Programmes);
+    /// <summary>What an import stored; From and To are the times its programmes span (Unix ms, null when it held none).</summary>
+    public sealed record ImportResult(int Channels, int Programmes, long? From, long? To);
 
     /// <summary>
     /// Streams an XMLTV document into the next generation in short transactions, then flips the source to it and drops
@@ -63,17 +64,13 @@ public sealed class EpgRepository
             var chBatch = new List<EpgChannel>();
             var prBatch = new List<Programme>(5000);
             int chTotal = 0, prTotal = 0;
-            c.Execute("DELETE FROM programme WHERE sourceId=@id AND gen=@gen; DELETE FROM epg_channel WHERE sourceId=@id", new { id = src.Id, gen = newGen });
+            long? first = null, last = null;
+            c.Execute("DELETE FROM programme WHERE sourceId=@id AND gen=@gen", new { id = src.Id, gen = newGen });
 
             void Flush()
             {
                 ct.ThrowIfCancellationRequested();
                 using var tx = c.BeginTransaction();
-                if (chBatch.Count > 0)
-                {
-                    c.Execute("INSERT OR IGNORE INTO epg_channel(sourceId,xmltvId,displayName,normalisedName,icon) VALUES(@SourceId,@XmltvId,@DisplayName,@NormalisedName,@Icon)", chBatch, tx);
-                    chBatch.Clear();
-                }
                 if (prBatch.Count > 0)
                 {
                     c.Execute("""INSERT INTO programme(sourceId,xmltvId,start,stop,title,"desc",episodeNum,icon,ageRating,gen) VALUES(@SourceId,@XmltvId,@Start,@Stop,@Title,@Desc,@EpisodeNum,@Icon,@AgeRating,@Gen)""",
@@ -91,7 +88,13 @@ public sealed class EpgRepository
                 {
                     XmltvParser.Parse(xml,
                         ch => { ch.SourceId = src.Id; chBatch.Add(ch); chTotal++; },
-                        p => { p.SourceId = src.Id; prBatch.Add(p); prTotal++; if (prBatch.Count >= 5000) Flush(); },
+                        p =>
+                        {
+                            p.SourceId = src.Id; prBatch.Add(p); prTotal++;
+                            if (first == null || p.Start < first) first = p.Start;
+                            if (last == null || p.Stop > last) last = p.Stop;
+                            if (prBatch.Count >= 5000) Flush();
+                        },
                         opts);
                 }
                 catch (System.Xml.XmlException) when (prTotal > 0)
@@ -99,6 +102,10 @@ public sealed class EpgRepository
                     partial = true; // a download cut short still gives the guide read so far
                 }
                 Flush();
+                // A server that answers with an empty guide must not take away one that still has something to show.
+                if (prTotal == 0 && c.ExecuteScalar<bool>("SELECT EXISTS(SELECT 1 FROM programme WHERE sourceId=@id AND gen=@gen AND stop>@now)",
+                        new { id = src.Id, gen = src.Gen, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }))
+                    throw new InvalidDataException("the new guide had no programmes, so the saved one was kept");
             }
             catch
             {
@@ -106,16 +113,19 @@ public sealed class EpgRepository
                 c.Execute("DELETE FROM programme WHERE sourceId=@id AND gen=@gen", new { id = src.Id, gen = newGen });
                 throw;
             }
-            // Flip: the new generation becomes the one shown, the old one is removed.
+            // Flip: the new generation becomes the one shown, the old one is removed. The guide's channel list changes only
+            // here, so a download that fails leaves the old one for channels to be matched against.
             using (var tx = c.BeginTransaction())
             {
+                c.Execute("DELETE FROM epg_channel WHERE sourceId=@id", new { id = src.Id }, tx);
+                c.Execute("INSERT OR IGNORE INTO epg_channel(sourceId,xmltvId,displayName,normalisedName,icon) VALUES(@SourceId,@XmltvId,@DisplayName,@NormalisedName,@Icon)", chBatch, tx);
                 c.Execute("UPDATE epg_source SET gen=@newGen, lastFetched=@now, lastStatus=@status WHERE id=@id",
                     new { id = src.Id, newGen, now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), status = (partial ? "Partial (file was cut short), " : "OK, ") + $"{prTotal:N0} programmes" }, tx);
                 c.Execute("DELETE FROM programme WHERE sourceId=@id AND gen<>@newGen", new { id = src.Id, newGen }, tx);
                 tx.Commit();
             }
             src.Gen = newGen;
-            return new ImportResult(chTotal, prTotal);
+            return new ImportResult(chTotal, prTotal, first, last);
         }, ct);
 
     // ---------- channels and links ----------

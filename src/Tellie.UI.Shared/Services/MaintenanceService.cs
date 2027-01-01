@@ -13,8 +13,7 @@ public sealed class MaintenanceService : IDisposable
 {
     private readonly SettingsStore _settings;
     private readonly ProviderCache _providers;
-    private readonly PlaylistSyncService _sync;
-    private readonly EpgService _epgSvc;
+    private readonly CatalogueUpkeep _upkeep;
     private readonly EpgRepository _epg;
     private readonly UserDataRepository _user;
     private readonly ChannelIndex _index;
@@ -32,7 +31,8 @@ public sealed class MaintenanceService : IDisposable
     public MaintenanceService(SettingsStore settings, ProviderCache providers, PlaylistSyncService sync, EpgService epgSvc, EpgRepository epg, UserDataRepository user,
         ChannelIndex index, ParentalService parental, EspnClient espn, StatusService status, PlaybackService play, ILogger<MaintenanceService>? log = null)
     {
-        _settings = settings; _providers = providers; _sync = sync; _epgSvc = epgSvc; _epg = epg; _user = user; _index = index; _parental = parental; _espn = espn; _status = status; _play = play; _log = log;
+        _settings = settings; _providers = providers; _epg = epg; _user = user; _index = index; _parental = parental; _espn = espn; _status = status; _play = play; _log = log;
+        _upkeep = new CatalogueUpkeep(settings, providers, sync, epgSvc, index, parental, log);
     }
 
     public void Start()
@@ -53,37 +53,7 @@ public sealed class MaintenanceService : IDisposable
         try
         {
             var s = _settings.Current;
-            var changed = false;
-
-            if (s.PlaylistUpdateHours > 0)
-            {
-                foreach (var p in await _providers.AllAsync())
-                {
-                    if (!p.Enabled) continue;
-                    var age = p.LastSync is long t ? DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(t) : TimeSpan.MaxValue;
-                    if (age < TimeSpan.FromHours(s.PlaylistUpdateHours)) continue;
-                    try { await _sync.SyncAsync(p.Id); changed = true; _log?.LogInformation("Refreshed playlist {Name}", p.Name); }
-                    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or InvalidOperationException or System.Text.Json.JsonException or Core.Xtream.XtreamAuthException)
-                    { _log?.LogWarning(ex, "Scheduled refresh of {Name} failed", p.Name); }
-                }
-            }
-            if (changed)
-            {
-                _providers.Invalidate(); _index.Invalidate(); _parental.InvalidateLocks();
-                Ui.Post(_index.NotifyCatalogueChanged);
-            }
-
-            // Guide: on start (when asked) and then each interval. RefreshAsync itself skips sources fetched recently.
-            if (s.EpgUpdateIntervalHours > 0 || (_firstRun && s.EpgUpdateOnStart))
-            {
-                try
-                {
-                    var updated = await _epgSvc.RefreshAsync(force: false);
-                    _index.Invalidate();
-                    if (updated) Ui.Post(_index.NotifyGuideChanged);
-                }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException) { _log?.LogWarning(ex, "Scheduled guide refresh failed"); }
-            }
+            await _upkeep.RunAsync(_firstRun);
 
             if (DateTime.UtcNow - _lastPurge > TimeSpan.FromHours(6))
             {
