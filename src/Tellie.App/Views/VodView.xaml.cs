@@ -1053,12 +1053,16 @@ public partial class VodView : UserControl, ITvPage
 
     // ---- Keys -----------------------------------------------------------------------------------------------------------
 
+    public void CloseCategories() { if (Rail.Visibility == Visibility.Visible) CloseRail(); }
+
     public bool HandleKey(Key key, ModifierKeys mods)
     {
         if (Rail.Visibility == Visibility.Visible)
         {
             if (key == Key.Right) { CloseRail(); return true; }
-            return key == Key.Left;
+            if (key != Key.Left) return false;
+            (Window.GetWindow(this) as ShellWindow)?.LeftOfPage();
+            return true;
         }
         // An arrow with nothing highlighted (what was, has gone) starts again at the first poster.
         if (Detail.Visibility != Visibility.Visible && key is Key.Left or Key.Right or Key.Up or Key.Down

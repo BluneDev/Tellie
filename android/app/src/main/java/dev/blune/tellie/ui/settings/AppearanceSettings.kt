@@ -85,7 +85,9 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     SettingsHeading(R.string.set_h_menu_top_bar)
     TopMenuRows(s, vm)
 
-    SwitchRow(stringResource(R.string.set_a_auto_hide_menu), stringResource(R.string.set_a_auto_hide_menu_expl), s.autoHideMenu) { on -> vm.update { it.copy(autoHideMenu = on) } }
+    SwitchRow(stringResource(R.string.set_a_alt_ui), stringResource(R.string.set_a_alt_ui_expl), s.alternativeUi) { on -> vm.update { it.copy(alternativeUi = on) } }
+    // The side menu is always put away, so there is nothing for this to hide.
+    if (!s.alternativeUi) SwitchRow(stringResource(R.string.set_a_auto_hide_menu), stringResource(R.string.set_a_auto_hide_menu_expl), s.autoHideMenu) { on -> vm.update { it.copy(autoHideMenu = on) } }
     val dt = ChannelPage.DATE_TIME
     SettingRow(stringResource(dt.titleRes), stringResource(dt.explanationRes), "›", Modifier.focusRequester(openers.getValue(dt))) { onOpen(dt) }
     SwitchRow(stringResource(R.string.set_b_show_ping), stringResource(R.string.set_b_show_ping_expl), s.showPing) { on -> vm.update { it.copy(showPing = on) } }

@@ -39,7 +39,7 @@ public partial class LiveTvView : UserControl, ITvPage
         HoldReorder.Attach(RailItems,
             line => (line as Button)?.Tag is CategoryItem { Category: { } c } ? $"{c.ProviderId}:{c.Pinned}" : null,
             SaveRailOrder);
-        Guide.TopEdge += () => (Window.GetWindow(this) as ShellWindow)?.GoToNav();
+        Guide.TopEdge += () => (Window.GetWindow(this) as ShellWindow)?.AbovePage();
         CategoryPill.Click += (_, _) => OpenRail();
         RailShade.MouseLeftButtonDown += (_, _) => CloseRail();
         AddButton.Click += (_, _) => Service<IPlayerHost>().Navigate("playlists");
@@ -531,10 +531,12 @@ public partial class LiveTvView : UserControl, ITvPage
         if (Rail.Visibility == Visibility.Visible)
         {
             if (key is Key.Right) { CloseRail(); return true; }
-            if (key is Key.Left) return true;
+            if (key is Key.Left) { (Window.GetWindow(this) as ShellWindow)?.LeftOfPage(); return true; }
         }
         return false;
     }
+
+    public void CloseCategories() { if (Rail.Visibility == Visibility.Visible) CloseRail(); }
 
     public bool HandleBack()
     {

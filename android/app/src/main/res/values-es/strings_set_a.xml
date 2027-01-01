@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Muestra junto al reloj de qué lista es la guía</string>
     <string name="set_a_auto_hide_menu">Ocultar el menú hasta que se use</string>
     <string name="set_a_auto_hide_menu_expl">El menú se desvanece y vuelve al moverte hacia él, como una barra de tareas de ocultación automática</string>
+    <string name="set_a_alt_ui">Interfaz alternativa</string>
+    <string name="set_a_alt_ui_expl">El menú se desliza desde la izquierda al pulsar Izquierda en el borde de una página, en lugar de la barra superior</string>
     <string name="set_a_rail_open_on_focus">Abrir categorías al moverte</string>
     <string name="set_a_rail_open_on_focus_expl">Al moverte a una categoría, sus canales se muestran en la guía al instante, sin pulsar OK</string>
     <string name="set_a_rail_docked">Categorías siempre a la izquierda</string>

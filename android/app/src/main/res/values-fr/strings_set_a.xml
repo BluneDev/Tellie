@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Indique à côté de l’horloge de quelle playlist vient le guide</string>
     <string name="set_a_auto_hide_menu">Masquer le menu jusqu\'à son utilisation</string>
     <string name="set_a_auto_hide_menu_expl">Le menu s\'estompe et réapparaît quand on s\'y déplace, comme une barre des tâches à masquage automatique</string>
+    <string name="set_a_alt_ui">Interface alternative</string>
+    <string name="set_a_alt_ui_expl">Le menu glisse depuis la gauche quand on appuie sur Gauche au bord d’une page, à la place de la barre du haut</string>
     <string name="set_a_rail_open_on_focus">Ouvrir les catégories au fil du déplacement</string>
     <string name="set_a_rail_open_on_focus_expl">Dès qu\'on arrive sur une catégorie, ses chaînes s\'affichent tout de suite dans le guide, sans appuyer sur OK</string>
     <string name="set_a_rail_docked">Catégories toujours à gauche</string>

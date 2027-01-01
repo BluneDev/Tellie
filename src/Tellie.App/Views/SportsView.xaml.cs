@@ -1299,7 +1299,7 @@ public partial class SportsView : UserControl, ITvPage
         // The sport picker stands apart at the far end of the tabs' row, which the arrows do not cross by themselves.
         if (key == Key.Right && _findPill?.IsKeyboardFocused == true) { _pills["sport"].Focus(); return true; }
         if (key == Key.Left && Picker.IsKeyboardFocusWithin) { _findPill?.Focus(); return true; }
-        if (key == Key.Up && (Pills.IsKeyboardFocusWithin || Picker.IsKeyboardFocusWithin)) { (Window.GetWindow(this) as ShellWindow)?.GoToNav(); return true; }
+        if (key == Key.Up && (Pills.IsKeyboardFocusWithin || Picker.IsKeyboardFocusWithin)) { (Window.GetWindow(this) as ShellWindow)?.AbovePage(); return true; }
         if (key == Key.Apps && _heroGame != null) { GameMenu(_heroGame); return true; }
         return false;
     }

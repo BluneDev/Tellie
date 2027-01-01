@@ -242,6 +242,7 @@ fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui
     val showOthers = vm.settings.collectAsState().value.railOtherPlaylists
     val collapsed by vm.activeCollapsed.collectAsState()
     val activeName by vm.playlistName.collectAsState()
+    val openMenu = dev.blune.tellie.ui.LocalOpenMenu.current // Alternative UI: the side menu, null with the top bar
     var picking by remember { mutableStateOf(false) }
     // #118: other playlists hidden, so the header row picks one instead.
     if (picking) dev.blune.tellie.ui.ContextMenu(stringResource(R.string.live_rail_pick_playlist), others.map { o ->
@@ -256,10 +257,12 @@ fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui
             onLongPress = { e -> railMenu(e)?.let { state.menu = it } },
             onMove = { d -> state.railMove?.let { vm.moveRail(it.entry, d) } },
             onMoveEnd = { cancel -> endRailMove(vm, state, rail.orEmpty(), cancel) },
-            onClose = onLeft ?: if (docked) { {} } else { { state.railOpen = false; state.refocus() } }, // docked: Left has nowhere to go
+            onClose = onLeft ?: openMenu ?: if (docked) { {} } else { { state.railOpen = false; state.refocus() } }, // docked: Left has nowhere to go
             // Back in TV guide › Go to the categories: Back here goes on to the menu, so it never loops with the grid's Back.
             // Celestial Q: Back folds the list back into the menu, as Left does (user, 15 Dec).
-            onBack = if (backOpensRail(vm)) { { state.heldFocus = menu; state.railOpen = false } } else { { state.railOpen = false; state.refocus() } },
+            onBack = if (!backOpensRail(vm)) { { state.railOpen = false; state.refocus() } }
+                else if (openMenu != null) { { state.railOpen = false; state.refocus(); openMenu() } }
+                else { { state.heldFocus = menu; state.railOpen = false } },
             others = if (showOthers) others else emptyList(), expanded = expanded, onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
             // The playlist picked from becomes the active one, open (the active header's closed state isn't per playlist).
             onPickOther = { cat -> vm.activeCollapsed.value = false; vm.usePlaylistAt(cat.providerId, cat.id); state.railOpen = false },
@@ -270,7 +273,7 @@ fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui
             onActiveHeader = { if (showOthers) vm.activeCollapsed.value = !collapsed else picking = true },
             onFocusPick = if (vm.settings.collectAsState().value.railOpenOnFocus) { { e -> if (e.key != entry?.key) vm.select(e) } } else null,
             // #172: docked under the top menu (not TV Friend's side menu), Up from the top goes to it, as Back does.
-            onUpOut = if (docked && onLeft == null) { { state.heldFocus = menu; state.railOpen = false } } else null)
+            onUpOut = if (docked && onLeft == null && openMenu == null) { { state.heldFocus = menu; state.railOpen = false } } else null)
     }
 }
 

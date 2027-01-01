@@ -15,6 +15,7 @@ import dev.blune.tellie.ui.theme.LocalGlassBackdrop
 import dev.blune.tellie.ui.theme.LocalTheme
 
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -182,9 +183,17 @@ fun SideNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifie
     }
 }
 
+/** Alternative UI: where the top menu was, the clock (and the ping and playlist name) alone; the menu is at the side. */
+@Composable
+fun MenuCorner(showClock: Boolean, showDate: Boolean, pingMs: Int?, playlist: String?) = Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+    playlist?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = LocalTheme.current.colors.muted, maxLines = 1) }
+    if (showClock || showDate) NavClock(showClock, showDate)
+    pingMs?.let { Text(pingLabel(it), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = LocalTheme.current.colors.muted, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 14.dp)) }
+}
+
 /** Its own composable, so the minute tick recomposes only this Text, not the nav. */
 @Composable
-private fun NavClock(showClock: Boolean, showDate: Boolean) {
+internal fun NavClock(showClock: Boolean, showDate: Boolean) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) { delay(60_000 - System.currentTimeMillis() % 60_000); value = System.currentTimeMillis() }
     }

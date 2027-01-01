@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Mostra accanto all’orologio da quale playlist viene la guida</string>
     <string name="set_a_auto_hide_menu">Nascondi il menu finché non viene usato</string>
     <string name="set_a_auto_hide_menu_expl">Il menu sfuma e ricompare quando ci si sposta su di esso, come una barra delle applicazioni a scomparsa</string>
+    <string name="set_a_alt_ui">Interfaccia alternativa</string>
+    <string name="set_a_alt_ui_expl">Il menu scorre da sinistra premendo Sinistra sul bordo di una pagina, al posto della barra in alto</string>
     <string name="set_a_rail_open_on_focus">Apri le categorie mentre ti sposti</string>
     <string name="set_a_rail_open_on_focus_expl">Spostandosi su una categoria, i suoi canali compaiono subito nella guida, senza premere OK</string>
     <string name="set_a_rail_docked">Categorie sempre a sinistra</string>

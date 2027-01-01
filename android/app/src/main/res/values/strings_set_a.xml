@@ -351,6 +351,8 @@
     <string name="set_a_playlist_guide_expl">Shows which playlist the guide is from, beside the clock</string>
     <string name="set_a_auto_hide_menu">Hide the Menu Until It\'s Used</string>
     <string name="set_a_auto_hide_menu_expl">The menu fades away and comes back when you move onto it, like an auto-hiding taskbar</string>
+    <string name="set_a_alt_ui">Alternative UI</string>
+    <string name="set_a_alt_ui_expl">The menu slides out from the left when you press Left at the edge of a page, in place of the top bar</string>
     <string name="set_a_rail_open_on_focus">Open Categories as You Move</string>
     <string name="set_a_rail_open_on_focus_expl">Moving onto a category shows its channels in the guide straight away, without pressing OK</string>
     <string name="set_a_rail_docked">Keep Categories on the Left</string>

@@ -135,7 +135,7 @@ public sealed class LiveScreen : Panel, ITvPage
         _guide.MenuRequested += ShowChannelMenu;
         _guide.CursorChanged += UpdateHero;
         _guide.LeftEdge += OpenRail;
-        _guide.TopEdge += () => Window?.GoToNav();
+        _guide.TopEdge += () => Window?.AbovePage();
         _guide.MayReorder = () => _vm.MayReorderChannels();
         _guide.Reordered += list => _ = _vm.ReorderChannelsAsync(list);
         SizeChanged += (_, _) => Arrange();
@@ -619,8 +619,12 @@ public sealed class LiveScreen : Panel, ITvPage
             if (rows.Count > 0) rows[Math.Clamp(at + (key == Key.Down ? 1 : -1), 0, rows.Count - 1)].Focus(NavigationMethod.Directional);
             return true;
         }
-        return key is Key.Left;
+        if (key != Key.Left) return false;
+        Window?.LeftOfPage();
+        return true;
     }
+
+    public void CloseCategories() { if (_rail.IsVisible) CloseRail(); }
 
     public bool HandleBack()
     {

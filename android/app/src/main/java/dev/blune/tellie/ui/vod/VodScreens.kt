@@ -304,10 +304,12 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
         val expanded by vm.expandedPlaylists.collectAsState()
         val activeTitle = vm.activeProvider.collectAsState().value?.railTitle()
         val rail = @Composable { inColumn: Boolean ->
+            val openMenu = dev.blune.tellie.ui.LocalOpenMenu.current
             VodRail(railCats, gridCat?.id, railFocus, onLongPress = { c -> if (vm.parentalOn.value) lockMenu = c },
                 onPick = { vm.gridCategory.value = it; railOpen = false },
                 // Celestial Q: Left/Back fold the list back into the menu, as in its guide.
                 onClose = { if (inColumn) toMenu = true; railOpen = false; refocus++ },
+                onLeft = openMenu,
                 others = others, expanded = expanded,
                 onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
                 onPickOther = { cat -> if (vm.openOther(cat)) onUsePlaylist(cat); railOpen = false },
@@ -460,6 +462,7 @@ private fun Hero(item: VodItem, d: VodDetail?, modifier: Modifier, extra: String
  */
 @Composable
 private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusRequester, onLongPress: (CategoryEntity) -> Unit, onPick: (CategoryEntity?) -> Unit, onClose: () -> Unit,
+                    /** Alternative UI: Left goes on to the side menu, the list staying open behind it. */ onLeft: (() -> Unit)?,
                     others: List<dev.blune.tellie.data.repo.OtherPlaylist>, expanded: Set<Long>, onToggle: (Long) -> Unit, onPickOther: (CategoryEntity) -> Unit,
                     activeTitle: String?, /** Celestial Q: in its left column, under the column's own heading. */ inColumn: Boolean = false) {
     var open by remember { mutableStateOf(true) }
@@ -480,7 +483,10 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
     Column(
         Modifier.fillMaxHeight().width(260.dp).railFocusTrap(trapUp = !inColumn)
             .then(if (inColumn) Modifier else Modifier.shadow(30.dp).background(Color(0xF515171D)).padding(horizontal = 20.dp, vertical = 35.dp))
-            .onPreviewKeyEvent { e -> if (railKeys.onKey(e)) true else if (e.type == KeyEventType.KeyDown && e.key == Key.Back || e.railSide(Key.DirectionLeft, sides)) { onClose(); true } else false },
+            .onPreviewKeyEvent { e ->
+                if (railKeys.onKey(e)) true else if (e.type == KeyEventType.KeyDown && e.key == Key.Back) { onClose(); true }
+                else if (e.railSide(Key.DirectionLeft, sides)) { (onLeft ?: onClose)(); true } else false
+            },
     ) {
         if (!inColumn) Text(stringResource(R.string.vod_categories_header), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = LocalTheme.current.colors.muted, letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 12.dp))
         if (others.isNotEmpty() && dev.blune.tellie.ui.LocalRailHoldJump.current) Text(stringResource(if (dev.blune.tellie.ui.LocalRailHoldSides.current) R.string.live_rail_jump_hint_sides else R.string.live_rail_jump_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(bottom = 8.dp))

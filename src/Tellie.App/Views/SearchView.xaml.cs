@@ -195,7 +195,7 @@ public partial class SearchView : UserControl, ITvPage
         var i = row.Children.IndexOf(tile);
         switch (key)
         {
-            case Key.Left: if (i > 0) ((Button)row.Children[i - 1]).Focus(); return true;
+            case Key.Left: if (i > 0) ((Button)row.Children[i - 1]).Focus(); else (Window.GetWindow(this) as ShellWindow)?.LeftOfPage(); return true;
             case Key.Right: if (i < row.Children.Count - 1) ((Button)row.Children[i + 1]).Focus(); return true;
             case Key.Up:
                 if (r == 0) Box.Focus(); else FocusIn(r - 1, i);

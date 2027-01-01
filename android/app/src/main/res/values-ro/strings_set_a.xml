@@ -334,6 +334,8 @@
     <string name="set_a_playlist_guide_expl">Arată lângă ceas din ce listă este ghidul</string>
     <string name="set_a_auto_hide_menu">Ascunde meniul până este folosit</string>
     <string name="set_a_auto_hide_menu_expl">Meniul dispare și revine când te muți pe el, ca o bară de activități care se ascunde automat</string>
+    <string name="set_a_alt_ui">Interfață alternativă</string>
+    <string name="set_a_alt_ui_expl">Meniul glisează din stânga când apeși Stânga la marginea unei pagini, în locul barei de sus</string>
     <string name="set_a_rail_open_on_focus">Deschide categoriile pe măsură ce te miști</string>
     <string name="set_a_rail_open_on_focus_expl">Când treci pe o categorie, canalele ei apar imediat în ghid, fără să apeși OK</string>
     <string name="set_a_rail_docked">Categorii mereu în stânga</string>

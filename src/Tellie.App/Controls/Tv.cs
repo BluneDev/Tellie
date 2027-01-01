@@ -16,6 +16,8 @@ public interface ITvPage
     void FocusDefault();
     /// <summary>Escape / Backspace. False when there is nothing left to close.</summary>
     bool HandleBack() => false;
+    /// <summary>Closes the category list, if it is open.</summary>
+    void CloseCategories() { }
     /// <summary>Developer aid for screenshots: open a part of the screen by name.</summary>
     void Debug(string what) { }
 }

@@ -9,8 +9,26 @@
           <Rectangle Fill="{DynamicResource TvBg}"/>
           <Rectangle Fill="{DynamicResource TvGlow}" IsHitTestVisible="False"/>
           <ContentControl x:Name="PageHost"/>
-          <Rectangle x:Name="NavShade" Width="76" HorizontalAlignment="Left" Fill="{DynamicResource TvWashFaint}" IsHitTestVisible="False" IsVisible="False"/>
+          <!-- The Alternative UI: the menu slides out over the page. Behind it, a click anywhere closes it. -->
+          <Button x:Name="MenuScrim" Background="#66000000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Focusable="False" IsVisible="False">
+            <Button.Template><ControlTemplate><Border Background="{TemplateBinding Background}"/></ControlTemplate></Button.Template>
+          </Button>
+          <!-- Two layers: the menu colour lets a little through, and over the page that made both hard to read. -->
+          <Border x:Name="NavShade" Width="190" HorizontalAlignment="Left" Background="{DynamicResource TvBg}" IsVisible="False">
+            <Border Background="{DynamicResource TvMenu}"/>
+          </Border>
           <StackPanel x:Name="Nav" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,22,0,0"/>
+          <!-- With the menu away: the time where the tabs would be, and a tab at the edge for the mouse. -->
+          <TextBlock x:Name="CornerClock" Margin="24,22,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="12" IsVisible="False" IsHitTestVisible="False"/>
+          <Button x:Name="MenuHandle" Width="16" Height="96" HorizontalAlignment="Left" VerticalAlignment="Center" Focusable="False" Cursor="Hand" Opacity="0.45" IsVisible="False">
+            <Button.Template>
+              <ControlTemplate>
+                <Border Background="{DynamicResource TvWash}" CornerRadius="0,8,8,0">
+                  <TextBlock Text="&#8250;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TvText}"/>
+                </Border>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
         </Panel>
         <Panel x:Name="PlayerStage" IsVisible="False">
           <Panel x:Name="VideoHost" Background="Black"/>

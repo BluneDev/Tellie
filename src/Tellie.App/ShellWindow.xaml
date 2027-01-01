@@ -21,10 +21,20 @@
                 <Rectangle Fill="{DynamicResource TvBg}" s:VideoStage.Backdrop="True"/>
                 <Rectangle Fill="{DynamicResource TvGlow}" s:VideoStage.Backdrop="True"/>
                 <ContentControl x:Name="PageHost" Focusable="False" IsTabStop="False"/>
-                <!-- Backdrop of the side menu in the trial layout. -->
-                <Rectangle x:Name="NavShade" Width="76" HorizontalAlignment="Left" Fill="{DynamicResource TvWashFaint}" IsHitTestVisible="False" Visibility="Collapsed"/>
+                <!-- The Alternative UI: the menu slides out over the page. Behind it, a click anywhere closes it. -->
+                <Rectangle x:Name="MenuScrim" Fill="#66000000" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                <!-- Two layers: the menu colour lets a little through, and over the page that made both hard to read. -->
+                <Border x:Name="NavShade" Width="190" HorizontalAlignment="Left" Background="{DynamicResource TvBg}" IsHitTestVisible="False" Visibility="Collapsed">
+                    <Border Background="{DynamicResource TvMenu}"/>
+                </Border>
                 <StackPanel x:Name="Nav" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"
                             Margin="24,22,0,0" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                <!-- With the menu away: the time where the tabs would be, and a tab at the edge for the mouse. -->
+                <TextBlock x:Name="CornerClock" Margin="24,22,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="12" Visibility="Collapsed" IsHitTestVisible="False"/>
+                <Border x:Name="MenuHandle" Width="16" Height="96" HorizontalAlignment="Left" VerticalAlignment="Center" Cursor="Hand" Opacity="0.45" Visibility="Collapsed"
+                        Background="{DynamicResource TvWash}" CornerRadius="0,8,8,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <TextBlock Text="&#8250;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
             </Grid>
 
             <views:PlayerView x:Name="PlayerHost" DataContext="{Binding Player}" Visibility="Collapsed"

@@ -53,6 +53,7 @@ fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, mod
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
+    val openMenu = dev.blune.tellie.ui.LocalOpenMenu.current
     val interaction = remember { MutableInteractionSource() }
     OpenOnTap(interaction) { if (!editing) { editing = true; keyboard?.show() } }
     Row(
@@ -79,11 +80,13 @@ fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, mod
                         Key.DirectionDown -> { focus.moveFocus(FocusDirection.Down); true }
                         Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
                         // Not typing: the read-only field would swallow Left/Right as cursor moves.
-                        Key.DirectionLeft, Key.DirectionRight -> if (editing) false else {
+                        // Typing keeps them for the cursor, but Left in an empty box has nowhere to go: the side menu.
+                        Key.DirectionLeft, Key.DirectionRight -> if (editing && !(openMenu != null && e.key == Key.DirectionLeft && query.isEmpty())) false else {
                             val left = e.key == Key.DirectionLeft
                             // With onSide (Xcube) always switch: Right's 2D search would otherwise land on a poster below.
                             if (onSide != null) { if (e.nativeKeyEvent.repeatCount == 0) onSide(if (left) -1 else 1) }
-                            else focus.moveFocus(if (left) FocusDirection.Left else FocusDirection.Right)
+                            // Alternative UI: nothing to the left of the box, so the side menu.
+                            else if (!focus.moveFocus(if (left) FocusDirection.Left else FocusDirection.Right) && left) openMenu?.invoke()
                             true
                         }
                         Key.DirectionCenter, Key.Enter -> if (editing) false else { editing = true; keyboard?.show(); true }

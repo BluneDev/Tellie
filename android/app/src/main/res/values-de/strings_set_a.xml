@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Zeigt neben der Uhr, aus welcher Playlist der Programmführer stammt</string>
     <string name="set_a_auto_hide_menu">Menü ausblenden, bis es benutzt wird</string>
     <string name="set_a_auto_hide_menu_expl">Das Menü blendet sich aus und kommt zurück, sobald du darauf wechselst, wie eine automatisch ausblendende Taskleiste</string>
+    <string name="set_a_alt_ui">Alternative Oberfläche</string>
+    <string name="set_a_alt_ui_expl">Das Menü fährt von links ein, wenn du am Rand einer Seite Links drückst, anstelle der oberen Leiste</string>
     <string name="set_a_rail_open_on_focus">Kategorien beim Bewegen öffnen</string>
     <string name="set_a_rail_open_on_focus_expl">Beim Wechsel auf eine Kategorie werden ihre Sender sofort im Programmführer angezeigt, ohne OK zu drücken</string>
     <string name="set_a_rail_docked">Kategorien links anzeigen</string>

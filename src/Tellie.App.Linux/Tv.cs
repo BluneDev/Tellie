@@ -18,6 +18,8 @@ public interface ITvPage
     void FocusDefault();
     /// <summary>Escape / Backspace. False when there is nothing left to close.</summary>
     bool HandleBack() => false;
+    /// <summary>Closes the category list, if it is open.</summary>
+    void CloseCategories() { }
 }
 
 /// <summary>Small builders shared by the screens, as <c>Controls.Tv</c> on Windows. Sizes are the original's dp.</summary>

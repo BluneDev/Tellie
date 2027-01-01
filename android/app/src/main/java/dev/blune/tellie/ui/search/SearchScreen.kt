@@ -138,6 +138,7 @@ fun SearchScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val interaction = remember { MutableInteractionSource() }
+    val openMenu = dev.blune.tellie.ui.LocalOpenMenu.current
     OpenOnTap(interaction) { opens++; if (!editing) { editing = true; keyboard?.show() } }
     LaunchedEffect(Unit) { vm.warm() }
     LaunchedEffect(Unit) {
@@ -185,6 +186,9 @@ fun SearchScreen(
                         when (e.key) {
                             Key.DirectionDown -> { if (runCatching { firstResult.requestFocus() }.isFailure) focus.moveFocus(FocusDirection.Down); true }
                             Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
+                            // Alternative UI: Left from the box opens the side menu (the read-only field would swallow it).
+                            // Typing keeps it for the cursor, which has nowhere to go from the start of the box.
+                            Key.DirectionLeft -> openMenu.let { menu -> if (menu == null || editing && tfv.selection.start > 0) false else { if (e.nativeKeyEvent.repeatCount == 0) menu(); true } }
                             Key.DirectionCenter, Key.Enter -> { opens++; if (editing) false else { editing = true; keyboard?.show(); true } }
                             else -> false
                         }

@@ -41,7 +41,12 @@ public partial class MainWindow : Window
     private Control? _page;
     private double _scale = 1;
 
-    private const double SideMenu = 76;
+    // The Alternative UI's menu: out of sight, and slid out over the page when asked for.
+    private const double SideMenu = 190;
+    private bool _menuOpen, _navShown = true;
+    private IInputElement? _beforeMenu;
+
+    private bool Side => _settings.Current.ModernLayout;
 
     public MainWindow() : this(null!, null!, null!) { }
 
@@ -58,6 +63,10 @@ public partial class MainWindow : Window
         DataContext = vm;
         AppLogo.Follow(_logo);
         BuildNav();
+        MenuScrim.Click += (_, _) => CloseMenu();
+        MenuHandle.Click += (_, _) => OpenMenu();
+        MenuHandle.PointerEntered += (_, _) => OpenMenu();
+        Nav.PointerExited += (_, _) => { if (Side) CloseMenu(); };
         BuildCaptionButtons();
         InstallFrame();
         vm.PropertyChanged += OnVmChanged;
@@ -114,8 +123,8 @@ public partial class MainWindow : Window
     {
         var size = ClientSize;
         if (size.Width < 1 || size.Height < 1) return;
-        // The side menu gets its own width, so the pages keep theirs. Interface size is the same scaling with the canvas made smaller.
-        _scale = Math.Min(size.Width / (_settings.Current.ModernLayout ? 960 + SideMenu : 960), size.Height / 540) * _settings.Current.InterfaceScale;
+        // Interface size is the same scaling with the canvas made smaller.
+        _scale = Math.Min(size.Width / 960, size.Height / 540) * _settings.Current.InterfaceScale;
         Stage.LayoutTransform = new ScaleTransform(_scale, _scale);
         if (_page is LayoutTransformControl old) old.LayoutTransform = new ScaleTransform(1 / _scale, 1 / _scale);
     }
@@ -126,12 +135,14 @@ public partial class MainWindow : Window
     {
         var s = _settings.Current;
         var side = s.ModernLayout;
+        if (!side) _menuOpen = false;
         Nav.Orientation = side ? Orientation.Vertical : Orientation.Horizontal;
         Nav.Width = side ? SideMenu : double.NaN;
         Nav.Margin = side ? new Thickness(0) : new Thickness(24, 22, 0, 0);
-        PageHost.Margin = new Thickness(side ? SideMenu : 0, 0, 0, 0);
-        NavShade.IsVisible = side;
-        _logo.Width = _logo.Height = side ? 34 : 24;
+        // The side menu is the whole column, so that the mouse resting between two lines has not left it.
+        Nav.VerticalAlignment = side ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        Nav.Background = side ? Brushes.Transparent : null;
+        _logo.Width = _logo.Height = side ? 30 : 24;
         if (_home == null)
         {
             _home = Tv.Button("tab", _logo, OpenCategories);
@@ -140,47 +151,45 @@ public partial class MainWindow : Window
             _home.HorizontalContentAlignment = HorizontalAlignment.Center;
             ToolTip.SetTip(_home, "Categories");
         }
-        _home.Margin = side ? new Thickness(0, 13, 0, 11) : new Thickness(0, 0, 25, 0);
-        _home.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _home.Margin = side ? new Thickness(20, 16, 0, 18) : new Thickness(0, 0, 25, 0);
+        _home.HorizontalAlignment = HorizontalAlignment.Left;
         _home.VerticalAlignment = VerticalAlignment.Center;
         var wasFocused = _tabs.FirstOrDefault(t => t.Value.IsFocused).Key;
         Nav.Children.Clear();
         _tabs.Clear();
         Nav.Children.Add(_home);
-        foreach (var item in _vm.Pages)
+        // The side menu has Search at its head, where it is quickest to reach.
+        foreach (var item in side ? _vm.Pages.OrderBy(p => p.Key == "search" ? 0 : 1) : _vm.Pages.AsEnumerable())
         {
             if (!s.TabShown(item.Key) || item.Key == "recordings" && !s.RecordingOn || item.Key == "sports" && !s.SportsTab || item.Key == "settings" && s.SettingsInCategoryList) continue;
-            var icon = Tv.Icon(item.Icon, side ? 17 : 14);
-            var label = Tv.Text(item.Title, side ? 9 : 12, FontWeight.Medium).With(margin: side ? new Thickness(0, 4, 0, 0) : new Thickness(7, 0, 0, 0), v: VerticalAlignment.Center);
-            if (side) { icon.HorizontalAlignment = HorizontalAlignment.Center; label.HorizontalAlignment = HorizontalAlignment.Center; }
-            // Search is just the magnifying glass.
-            Control content = item.Key == "search" ? icon : side ? Tv.Column(icon, label) : Tv.Row(icon, label);
-            var tab = Tv.Button("tab", content, () => _vm.Selected = item);
+            var icon = Tv.Icon(item.Icon, side ? 16 : 14);
+            var label = Tv.Text(item.Title, side ? 13 : 12, FontWeight.Medium).With(margin: new Thickness(side ? 12 : 7, 0, 0, 0), v: VerticalAlignment.Center);
+            // Along the top, Search is just the magnifying glass.
+            Control content = item.Key == "search" && !side ? icon : Tv.Row(icon, label);
+            var tab = Tv.Button("tab", content, () => Choose(item));
             tab.Classes.Add("nav");
             tab.Tag = item;
             tab.Classes.Set("selected", _vm.Selected == item);
-            if (side) { tab.Padding = new Thickness(0, 7, 0, 6); tab.Margin = new Thickness(7, 0, 7, 3); tab.CornerRadius = new CornerRadius(10); }
+            if (side) { tab.Padding = new Thickness(13, 9); tab.Margin = new Thickness(10, 0, 10, 3); tab.CornerRadius = new CornerRadius(10); tab.HorizontalAlignment = HorizontalAlignment.Stretch; tab.HorizontalContentAlignment = HorizontalAlignment.Left; }
             if (item.Key == "search") ToolTip.SetTip(tab, item.Title);
             _tabs[item.Key] = tab;
             Nav.Children.Add(tab);
         }
-        // The guide keeps the time next to the tabs, or under them in the narrow side menu.
-        _navClock.Margin = side ? new Thickness(0, 14, 0, 0) : new Thickness(14, 0, 0, 0);
+        // The guide keeps the time next to the tabs, or under them in the side menu.
+        _navClock.Margin = side ? new Thickness(23, 16, 0, 0) : new Thickness(14, 0, 0, 0);
         _navClock.VerticalAlignment = VerticalAlignment.Center;
-        _navClock.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        _navClock.TextAlignment = side ? TextAlignment.Center : TextAlignment.Left;
-        _navClock.FontSize = side ? 10 : 12;
+        _navClock.HorizontalAlignment = HorizontalAlignment.Left;
         Nav.Children.Add(_navClock);
         SetClock();
         _watchingDot = new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x39, 0x35)), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        _watchingText = Tv.Text("LIVE", side ? 9 : 11, FontWeight.Bold);
+        _watchingText = Tv.Text("LIVE", 11, FontWeight.Bold);
         _watching = Tv.Button("tab", Tv.Row(_watchingDot, _watchingText), BackToPlaying);
         _watching.CornerRadius = new CornerRadius(10);
         _watching.Padding = new Thickness(10, 5, 8, 5);
         _watching.Margin = new Thickness(0);
         _watching.Background = Brushes.Transparent;
         _watching.Foreground = _watchingText.Foreground = Brushes.White;
-        var stopIcon = Tv.Icon(Icons.Stop, side ? 9 : 10);
+        var stopIcon = Tv.Icon(Icons.Stop, 10);
         stopIcon.Opacity = 0.75;
         _stopWatching = Tv.Button("tab", stopIcon, StopWatching);
         ToolTip.SetTip(_stopWatching, "Stop");
@@ -189,20 +198,72 @@ public partial class MainWindow : Window
         _stopWatching.Margin = new Thickness(0);
         _stopWatching.Background = Brushes.Transparent;
         _stopWatching.Foreground = Brushes.White;
-        // One above the other in the narrow side menu.
-        var pair = new StackPanel { Orientation = side ? Orientation.Vertical : Orientation.Horizontal };
+        var pair = new StackPanel { Orientation = Orientation.Horizontal };
         pair.Children.Add(_watching);
         pair.Children.Add(_stopWatching);
         _watchingPill = new Border
         {
             Child = pair, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x59, 0, 0, 0)),
-            Margin = side ? new Thickness(7, 10, 7, 0) : new Thickness(12, 0, 0, 0),
-            HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            Margin = side ? new Thickness(20, 12, 0, 0) : new Thickness(12, 0, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         };
         Nav.Children.Add(_watchingPill);
         ShowWatching();
+        ArrangeMenu();
         if (wasFocused != null && _tabs.TryGetValue(wasFocused, out var again)) Tv.FocusLater(again);
     }
+
+    /// <summary>A tab, or a line of the side menu, was chosen.</summary>
+    private void Choose(NavItem item)
+    {
+        if (!Side) { _vm.Selected = item; return; }
+        CurrentPage?.CloseCategories(); // choosing from the menu leaves the category list behind
+        var moving = item != _vm.Selected;
+        CloseMenu(restore: !moving);
+        if (moving) _vm.Selected = item;
+    }
+
+    // ---- The Alternative UI's menu -----------------------------------------------------------------------------
+
+    /// <summary>What is on screen of the tabs or the side menu, for the look and for whether the menu is out.</summary>
+    private void ArrangeMenu()
+    {
+        var side = Side;
+        var open = side && _menuOpen;
+        Nav.IsVisible = side ? open : _navShown;
+        NavShade.IsVisible = MenuScrim.IsVisible = open;
+        MenuHandle.IsVisible = side && !open && _vm.Selected?.Key != "settings";
+        CornerClock.IsVisible = side && !open && _navShown && _navClock.Text is { Length: > 0 };
+    }
+
+    /// <summary>Slides the side menu out, the highlight on the page being shown. Not over Settings, which has the whole screen.</summary>
+    public void OpenMenu()
+    {
+        if (!Side || _menuOpen || _vm.Selected is not { } at || at.Key == "settings" || _vm.Mode == PlayerMode.Full) return;
+        _beforeMenu = FocusManager?.GetFocusedElement();
+        _menuOpen = true;
+        ArrangeMenu();
+        Motion.Arrive(Nav);
+        Motion.Arrive(NavShade);
+        if (_tabs.TryGetValue(at.Key, out var tab)) Tv.FocusLater(tab);
+    }
+
+    /// <summary>Puts the side menu away; <paramref name="restore"/> returns the highlight to where it was.</summary>
+    private void CloseMenu(bool restore = true)
+    {
+        if (!_menuOpen) return;
+        _menuOpen = false;
+        ArrangeMenu();
+        if (!restore) return;
+        if (_beforeMenu is Control { IsEffectivelyVisible: true, Focusable: true } before && before != this) before.Focus(NavigationMethod.Directional);
+        else FocusPage();
+    }
+
+    /// <summary>Left past the edge of a screen: the side menu, where there is one.</summary>
+    public void LeftOfPage() => OpenMenu();
+
+    /// <summary>Up from the top of a screen: to the tabs. The side menu is not up there.</summary>
+    public void AbovePage() { if (!Side) GoToNav(); }
 
     /// <summary>Live TV, a film or an episode: the things that carry on behind the pages.</summary>
     private PlaybackKind? CarryingOn => _services.GetRequiredService<PlaybackService>().Current?.Kind is { } k && k is PlaybackKind.Live or PlaybackKind.Movie or PlaybackKind.Episode ? k : null;
@@ -233,6 +294,7 @@ public partial class MainWindow : Window
     /// <summary>The logo: the guide's category list, going to the guide first when another page is open.</summary>
     public void OpenCategories()
     {
+        CloseMenu(restore: false); // the logo is in the side menu too
         if (_vm.Selected?.Key != "live") _vm.Navigate("live");
         Avalonia.Threading.Dispatcher.UIThread.Post(() => (CurrentPage as LiveScreen)?.ShowCategories(), Avalonia.Threading.DispatcherPriority.Background);
     }
@@ -242,20 +304,23 @@ public partial class MainWindow : Window
     private void SetClock()
     {
         var text = _vm.ShowClock ? _vm.Clock : "";
-        _navClock.Text = _settings.Current.ModernLayout ? text.Replace("  ", "\n") : text;
+        _navClock.Text = CornerClock.Text = text;
         _navClock.IsVisible = text.Length > 0;
+        ArrangeMenu();
     }
 
+    /// <summary>To the menu: the tabs take the highlight, or the side menu slides out.</summary>
     public void GoToNav()
     {
-        if (_vm.Selected != null && _tabs.TryGetValue(_vm.Selected.Key, out var tab)) tab.Focus(NavigationMethod.Directional);
+        if (Side && !_menuOpen) OpenMenu();
+        else if (_vm.Selected != null && _tabs.TryGetValue(_vm.Selected.Key, out var tab)) tab.Focus(NavigationMethod.Directional);
     }
 
     /// <summary>A panel that covers the screen (the category list) hides the tabs while it is open.</summary>
     public void ShowNav(bool show)
     {
-        Nav.IsVisible = show;
-        NavShade.IsVisible = show && _settings.Current.ModernLayout;
+        _navShown = show;
+        ArrangeMenu();
     }
 
     // ---- Pages ------------------------------------------------------------------------------------------------
@@ -284,14 +349,16 @@ public partial class MainWindow : Window
     private void ShowPage()
     {
         if (_vm.CurrentPage is not { } model) return;
-        _page = ViewFor(model);
+        var next = ViewFor(model);
+        if (next != _page) CloseMenu(restore: false);
+        _page = next;
         ShowNav(model is not SettingsViewModel); // Settings has the whole screen, as on Windows
         PageHost.Content = _page;
         SetClock();
         ShowWatching();
         foreach (var (key, tab) in _tabs) tab.Classes.Set("selected", key == _vm.Selected?.Key);
         // Keep the focus on the tabs while the user is moving along them.
-        if (!Tv.HasFocusWithin(Nav)) FocusPage();
+        if (Side ? !_menuOpen : !Tv.HasFocusWithin(Nav)) FocusPage();
     }
 
     private void FocusPage() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -305,7 +372,7 @@ public partial class MainWindow : Window
     private void ShowLock()
     {
         var locked = _vm.Lock.Locked;
-        if (locked) { Overlay.CloseAll(); ClosePopOut(); }
+        if (locked) { Overlay.CloseAll(); ClosePopOut(); CloseMenu(restore: false); }
         LockHost.IsVisible = locked;
         Pages.IsEnabled = PlayerStage.IsEnabled = !locked;
         if (locked) _lock.FocusPad(); else FocusPage();
@@ -342,6 +409,7 @@ public partial class MainWindow : Window
     private void ApplyMode()
     {
         var full = _vm.Mode == PlayerMode.Full;
+        if (full) CloseMenu(restore: false);
         PlayerStage.IsVisible = full;
         Pages.IsVisible = !full;
         if (full)
@@ -513,7 +581,7 @@ public partial class MainWindow : Window
         {
             if (key is Key.Up or Key.Down && CurrentPage is Control within && !CaretHasALineToGoTo(key))
             {
-                if (!Tv.Move(within, key) && key == Key.Up) GoToNav();
+                if (!Tv.Move(within, key) && key == Key.Up) AbovePage();
                 e.Handled = true;
             }
             else if (key == Key.Escape) { if (CurrentPage?.HandleBack() != true) GoToNav(); e.Handled = true; }
@@ -522,13 +590,27 @@ public partial class MainWindow : Window
         if (key is Key.Escape or Key.Back or Key.BrowserBack && HeldBack()) { e.Handled = true; return; }
         if (_vm.Mode == PlayerMode.Full) { if (_player?.HandleKey(key, mods) == true) e.Handled = true; return; }
         if (key == Key.F11) { _vm.ShowFull(); _vm.Player.ToggleFullscreenCommand.Execute(null); e.Handled = true; return; }
-        if (Tv.HasFocusWithin(Nav))
+        if (_menuOpen)
         {
-            var side = _settings.Current.ModernLayout;
-            // Into the page: down from the top tabs, right from the side menu.
-            if (key == (side ? Key.Right : Key.Down)) { CurrentPage?.FocusDefault(); e.Handled = true; }
-            else if (key == (side ? Key.Left : Key.Up)) e.Handled = true;
-            else if (key == (side ? Key.Down : Key.Right) || key == (side ? Key.Up : Key.Left)) { StepNav(key == (side ? Key.Down : Key.Right) ? 1 : -1); e.Handled = true; }
+            if (key == Key.Right) { CloseMenu(); e.Handled = true; }
+            else if (key == Key.Left) e.Handled = true;
+            else if (key is Key.Up or Key.Down) { StepNav(key == Key.Down ? 1 : -1); e.Handled = true; }
+            else if (key is Key.Escape or Key.Back or Key.BrowserBack)
+            {
+                // From another page Back goes home to live TV; on live TV it puts the menu away.
+                if (_vm.Selected?.Key == "live") CloseMenu();
+                else { CurrentPage?.CloseCategories(); CloseMenu(restore: false); _vm.Navigate("live"); }
+                e.Handled = true;
+            }
+            else if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(KeyMap.ToUi(key), KeyMap.ToUi(mods))) e.Handled = true;
+            return;
+        }
+        if (!Side && Tv.HasFocusWithin(Nav))
+        {
+            // Into the page: down from the top tabs.
+            if (key == Key.Down) { CurrentPage?.FocusDefault(); e.Handled = true; }
+            else if (key == Key.Up) e.Handled = true;
+            else if (key is Key.Left or Key.Right) { StepNav(key == Key.Right ? 1 : -1); e.Handled = true; }
             else if (key is Key.Escape or Key.Back && _vm.Selected?.Key != "live") { _vm.Navigate("live"); e.Handled = true; }
             else if (IsPlayerKey(key, mods) && _vm.Player.HandleKey(KeyMap.ToUi(key), KeyMap.ToUi(mods))) e.Handled = true;
             return;
@@ -541,7 +623,7 @@ public partial class MainWindow : Window
             && FocusManager?.GetFocusedElement() is not GuideControl)
         {
             if (!Tv.HasFocusWithin(page)) CurrentPage.FocusDefault();
-            else if (!Tv.Move(page, key) && key == (_settings.Current.ModernLayout ? Key.Left : Key.Up)) GoToNav();
+            else if (!Tv.Move(page, key) && key == (Side ? Key.Left : Key.Up)) GoToNav();
             e.Handled = true;
         }
     }

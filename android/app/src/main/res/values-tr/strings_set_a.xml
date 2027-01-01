@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Saatin yanında rehberin hangi listeden olduğunu gösterir</string>
     <string name="set_a_auto_hide_menu">Menü kullanılana kadar gizle</string>
     <string name="set_a_auto_hide_menu_expl">Menü, üzerine gelindiğinde kaybolup geri gelir; tıpkı otomatik gizlenen bir görev çubuğu gibi</string>
+    <string name="set_a_alt_ui">Alternatif arayüz</string>
+    <string name="set_a_alt_ui_expl">Bir sayfanın kenarında Sol’a basınca menü üst çubuk yerine soldan kayarak açılır</string>
     <string name="set_a_rail_open_on_focus">Kategoriler gezinirken açılsın</string>
     <string name="set_a_rail_open_on_focus_expl">Bir kategoriye gelindiğinde kanalları OK\'e basmadan hemen rehberde gösterilir</string>
     <string name="set_a_rail_docked">Kategoriler hep solda</string>

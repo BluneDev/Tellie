@@ -51,7 +51,7 @@ public sealed class AppSettings
     public int InterfaceSizePercent { get; set; } = 100;
     /// <summary>The multiplier for <see cref="InterfaceSizePercent"/>, kept to a range the screens can still lay out in.</summary>
     public double InterfaceScale => Math.Clamp(InterfaceSizePercent, 50, 115) / 100.0;
-    /// <summary>A trial look: side menu, rounded picture and a simpler guide, in place of the original's layout.</summary>
+    /// <summary>The Alternative UI: a menu that slides out from the left, a rounded picture and a simpler guide.</summary>
     public bool ModernLayout { get; set; }
     /// <summary>Where the small pop-out window was left, so it opens there again (null: not moved yet).</summary>
     public double? PopOutLeft { get; set; }

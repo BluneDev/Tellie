@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Toont naast de klok uit welke playlist de gids komt</string>
     <string name="set_a_auto_hide_menu">Menu verbergen tot het gebruikt wordt</string>
     <string name="set_a_auto_hide_menu_expl">Het menu vervaagt en komt terug zodra je erop gaat, zoals een automatisch verbergende taakbalk</string>
+    <string name="set_a_alt_ui">Alternatieve interface</string>
+    <string name="set_a_alt_ui_expl">Het menu schuift van links in wanneer je aan de rand van een pagina op Links drukt, in plaats van de bovenbalk</string>
     <string name="set_a_rail_open_on_focus">Categorieën openen terwijl je beweegt</string>
     <string name="set_a_rail_open_on_focus_expl">Zodra je naar een categorie gaat, worden de zenders meteen in de gids getoond, zonder OK in te drukken</string>
     <string name="set_a_rail_docked">Categorieën altijd links</string>

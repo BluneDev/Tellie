@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Δείχνει δίπλα στο ρολόι από ποια λίστα είναι ο οδηγός</string>
     <string name="set_a_auto_hide_menu">Απόκρυψη μενού μέχρι τη χρήση</string>
     <string name="set_a_auto_hide_menu_expl">Το μενού εξαφανίζεται και επανέρχεται όταν μετακινηθείς πάνω του, όπως μια γραμμή εργασιών που κρύβεται αυτόματα</string>
+    <string name="set_a_alt_ui">Εναλλακτικό περιβάλλον</string>
+    <string name="set_a_alt_ui_expl">Το μενού εμφανίζεται από αριστερά όταν πατάς Αριστερά στην άκρη μιας σελίδας, αντί για την επάνω γραμμή</string>
     <string name="set_a_rail_open_on_focus">Άνοιγμα κατηγοριών καθώς μετακινείσαι</string>
     <string name="set_a_rail_open_on_focus_expl">Όταν μετακινηθείς σε μια κατηγορία, τα κανάλια της εμφανίζονται αμέσως στον οδηγό, χωρίς να πατήσεις OK</string>
     <string name="set_a_rail_docked">Κατηγορίες πάντα αριστερά</string>

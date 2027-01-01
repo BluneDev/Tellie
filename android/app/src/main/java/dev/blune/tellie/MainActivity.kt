@@ -219,8 +219,13 @@ class MainActivity : ComponentActivity() {
                 val menuFocus = remember { FocusRequester() }
                 var menuFocused by remember { mutableStateOf(false) }
                 var exitHint by remember { mutableStateOf(false) }
-                LaunchedEffect(exitHint, menuFocused) {
-                    if (!menuFocused) exitHint = false
+                // Alternative UI: the menu slides out from the side, and being open is what being on it means.
+                val side = settings.alternativeUi
+                var menuOpen by remember { mutableStateOf(false) }
+                val onMenu = if (side) menuOpen else menuFocused
+                val toMenu = { if (side) menuOpen = true else runCatching { menuFocus.requestFocus() }; Unit }
+                LaunchedEffect(exitHint, onMenu) {
+                    if (!onMenu) exitHint = false
                     if (exitHint) { delay(3_000); exitHint = false }
                 }
                 // The live guide with a channel playing (Retro: only inside its guide): where Back, hold Back and the timeout apply.
@@ -233,13 +238,13 @@ class MainActivity : ComponentActivity() {
                     }
                     Unit
                 }
-                val guideToMenu = { runCatching { menuFocus.requestFocus() }; Unit }
+                val guideToMenu = toMenu
                 // Uptime of the last key press, for the guide timeout; plain, so a key press doesn't recompose this screen.
                 val lastKey = remember { longArrayOf(0) }
                 // Hold Back: 1 = pressed, 2 = held (the other action done; its release must not also be a Back).
                 val backHold = remember { IntArray(1) }
-                LaunchedEffect(inGuide, settings.guideTimeoutMin) {
-                    if (!inGuide || settings.guideTimeoutMin == 0) return@LaunchedEffect
+                LaunchedEffect(inGuide, settings.guideTimeoutMin, menuOpen) {
+                    if (!inGuide || settings.guideTimeoutMin == 0 || menuOpen) return@LaunchedEffect
                     val timeout = settings.guideTimeoutMin * 60_000L
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
                     while (true) {
@@ -252,11 +257,11 @@ class MainActivity : ComponentActivity() {
                     when {
                         top == Screen.Live && app.cancelMultiPick() -> Unit
                         // Back in the live guide opens the playing channel (menu focused keeps the usual Back).
-                        inGuide && settings.backToFullScreen && !menuFocused -> guideToFull()
+                        inGuide && settings.backToFullScreen && !onMenu -> guideToFull()
                         top == Screen.Vod && grid != null -> vod.gridCategory.value = null
                         app.back() -> Unit
-                        else -> when (rootBack(top, menuFocused, exitHint, settings.confirmExit)) {
-                            RootBack.FOCUS_MENU -> runCatching { menuFocus.requestFocus() }
+                        else -> when (rootBack(top, onMenu, exitHint, settings.confirmExit)) {
+                            RootBack.FOCUS_MENU -> toMenu()
                             RootBack.SHOW_HINT -> exitHint = true
                             RootBack.EXIT -> finishAndRemoveTask() // closed fully: it leaves Recents too
                         }
@@ -281,14 +286,19 @@ class MainActivity : ComponentActivity() {
                     }
                     Unit
                 }
+                // The tab chosen in either menu; Live TV chosen from its own guide goes full screen.
+                val chooseTab = { t: Tab -> if (t == Tab.LIVE && tab == Tab.LIVE && top == Screen.Live) goLive() else selectTab(t) }
+                val menuTabs = dev.blune.tellie.ui.visibleTabs(settings.recordingOn, settings.sportsTab)
                 val nav = @androidx.compose.runtime.Composable {
-                    TopNav(tab, onSelect = { t -> if (t == Tab.LIVE && tab == Tab.LIVE && top == Screen.Live) goLive() else selectTab(t) }, Modifier.onFocusChanged { menuFocused = it.hasFocus }.autoHide(settings.autoHideMenu, menuFocused), menuFocus,
-                        showClock = settings.showDateTime, showDate = settings.showDate,
-                        // The guide shows the ping on its hint line instead (LiveGuideScreen).
-                        pingMs = pingMs.takeUnless { tab == Tab.LIVE },
-                        tabs = dev.blune.tellie.ui.visibleTabs(settings.recordingOn, settings.sportsTab),
-                        playlist = live.playlistName.collectAsState().value.takeIf { settings.playlistInGuide && tab == Tab.LIVE })
+                    // The guide shows the ping on its hint line instead (LiveGuideScreen).
+                    val ping = pingMs.takeUnless { tab == Tab.LIVE }
+                    val playlist = live.playlistName.collectAsState().value.takeIf { settings.playlistInGuide && tab == Tab.LIVE }
+                    if (side) dev.blune.tellie.ui.MenuCorner(settings.showDateTime, settings.showDate, ping, playlist)
+                    else TopNav(tab, onSelect = chooseTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }.autoHide(settings.autoHideMenu, menuFocused), menuFocus,
+                        showClock = settings.showDateTime, showDate = settings.showDate, pingMs = ping, tabs = menuTabs, playlist = playlist)
                 }
+                // The side menu doesn't stay open over another screen.
+                LaunchedEffect(top, tab, side) { menuOpen = false }
                 // Recording switched off while its tab is open: back to Live.
                 LaunchedEffect(settings.recordingOn) { if (!settings.recordingOn && tab == Tab.RECORDINGS) selectTab(Tab.LIVE) }
                 LaunchedEffect(settings.sportsTab) { if (!settings.sportsTab && tab == Tab.SPORTS) selectTab(Tab.LIVE) }
@@ -313,7 +323,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> { backHold[0] = 1; false }
                         e.type == KeyEventType.KeyDown -> {
-                            if (backHold[0] == 1 && settings.holdBackOther && inGuide && !menuFocused) {
+                            if (backHold[0] == 1 && settings.holdBackOther && inGuide && !onMenu) {
                                 backHold[0] = 2
                                 if (settings.backToFullScreen) guideToMenu() else guideToFull()
                             }
@@ -378,7 +388,20 @@ class MainActivity : ComponentActivity() {
                         is Screen.Player -> Unit // drawn over the screens, below
                     } }
                     }
-                    screens()
+                    // Alternative UI: the screens that had the top menu get the side one.
+                    val paged = side && (top == Screen.Live || top == Screen.Home || top == Screen.Vod || top == Screen.Search || top == Screen.Recordings || top == Screen.Sports)
+                    dev.blune.tellie.ui.SideMenuHost(paged, menuOpen, { menuOpen = it }, tab, menuTabs, onSelect = chooseTab,
+                        // Back in the menu does what Back on the top menu does.
+                        onBack = {
+                            if (top == Screen.Vod && grid != null) { vod.gridCategory.value = null; menuOpen = false }
+                            else if (app.back()) menuOpen = false else when (rootBack(top, true, exitHint, settings.confirmExit)) {
+                                RootBack.FOCUS_MENU -> Unit
+                                RootBack.SHOW_HINT -> exitHint = true
+                                RootBack.EXIT -> finishAndRemoveTask()
+                            }
+                        },
+                        footer = { dev.blune.tellie.ui.MenuCorner(settings.showDateTime, settings.showDate, null, null) },
+                        over = { if (exitHint) ExitHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp)) }) { screens() }
                     dev.blune.tellie.ui.live.ProgrammeInfoDialog(live)
                     // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
                     (top as? Screen.Player ?: leaving)?.let { p -> androidx.compose.runtime.key(p) { PlayerScreen(app.player, p.title, live.takeIf { p.live }, onGuide = { app.back() }, matchFrameRate = settings.matchFrameRate, clockCorner = settings.playerClockCorner, showClock = settings.playerClock == dev.blune.tellie.data.settings.PlayerClock.ALL ||
@@ -400,6 +423,7 @@ class MainActivity : ComponentActivity() {
                     // Lock Now locks while on screen: the sound goes too, and comes back once the PIN opens the app again.
                     LaunchedEffect(locked) {
                         if (locked) app.player.toBackground() else if (app.stack.value.last() != Screen.MultiWatch) app.player.toForeground()
+                        if (locked) menuOpen = false // the menu is a window of its own: not over the PIN
                     }
                     // Nothing pops up over, or names what's on behind, a locked app.
                     if (!locked) {
@@ -428,22 +452,26 @@ class MainActivity : ComponentActivity() {
                     dev.blune.tellie.data.update.WhatsNewPrompt((application as IptvApp).container.updater)
                     }
                     if (locked) dev.blune.tellie.ui.LockScreen(gate) { moveTaskToBack(true) }
-                    if (exitHint) dev.blune.tellie.ui.InfoBar(
-                        buildAnnotatedString {
-                            val hint = androidx.compose.ui.res.stringResource(dev.blune.tellie.R.string.live_exit_hint, "\u0000")
-                            val at = hint.indexOf('\u0000')
-                            append(hint.substring(0, at))
-                            withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold)) { append("↩") }
-                            append(hint.substring(at + 1))
-                        },
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp),
-                    )
+                    if (exitHint && !menuOpen) ExitHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
                 }
             }
             }
             }
         }
     }
+
+    /** "Press ↩ to exit", after Back on the menu. */
+    @androidx.compose.runtime.Composable
+    private fun ExitHint(modifier: Modifier) = dev.blune.tellie.ui.InfoBar(
+        buildAnnotatedString {
+            val hint = androidx.compose.ui.res.stringResource(dev.blune.tellie.R.string.live_exit_hint, "\u0000")
+            val at = hint.indexOf('\u0000')
+            append(hint.substring(0, at))
+            withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold)) { append("↩") }
+            append(hint.substring(at + 1))
+        },
+        modifier,
+    )
 
     private var opening = dev.blune.tellie.ui.Opening(play = false)
     /** The key that skipped the opening logo: its release mustn't reach the screen under it. */

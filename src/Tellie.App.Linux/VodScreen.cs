@@ -1157,6 +1157,8 @@ public sealed class VodScreen : Panel, ITvPage
         return true;
     }
 
+    public void CloseCategories() { if (_rail.IsVisible) CloseRail(); }
+
     public bool HandleKey(Key key, KeyModifiers mods)
     {
         var arrow = key is Key.Left or Key.Right or Key.Up or Key.Down;
@@ -1169,7 +1171,9 @@ public sealed class VodScreen : Panel, ITvPage
                 Step(lines, lines.FindIndex(b => b.IsFocused), key == Key.Down ? 1 : -1);
                 return true;
             }
-            return key == Key.Left;
+            if (key != Key.Left) return false;
+            Window?.LeftOfPage();
+            return true;
         }
         if (_detail.IsVisible || !arrow) return false; // the detail screen moves as the system's focus does
         // An arrow with nothing highlighted starts again at the first poster.

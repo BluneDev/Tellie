@@ -169,6 +169,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val playlistInGuide = booleanPreferencesKey("playlist_in_guide")
     private val railDocked = booleanPreferencesKey("rail_docked")
     private val autoHideMenu = booleanPreferencesKey("auto_hide_menu")
+    private val alternativeUi = booleanPreferencesKey("alternative_ui")
     private val railOpenOnFocus = booleanPreferencesKey("rail_open_on_focus")
     private val autoplayNext = booleanPreferencesKey("autoplay_next_episode")
     private val keepPlayingVod = booleanPreferencesKey("keep_playing_vod")
@@ -334,7 +335,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             multiPip = this[multiPip] ?: d.multiPip,
             timeshiftMinutes = this[timeshiftMinutes] ?: d.timeshiftMinutes,
             markPlaying = this[markPlaying] ?: d.markPlaying,
-            playlistInPlayer = this[playlistInPlayer] ?: d.playlistInPlayer, playlistInGuide = this[playlistInGuide] ?: d.playlistInGuide, railDocked = this[railDocked] ?: d.railDocked, autoHideMenu = this[autoHideMenu] ?: d.autoHideMenu, railOpenOnFocus = this[railOpenOnFocus] ?: d.railOpenOnFocus,
+            playlistInPlayer = this[playlistInPlayer] ?: d.playlistInPlayer, playlistInGuide = this[playlistInGuide] ?: d.playlistInGuide, railDocked = this[railDocked] ?: d.railDocked, autoHideMenu = this[autoHideMenu] ?: d.autoHideMenu, alternativeUi = this[alternativeUi] ?: d.alternativeUi, railOpenOnFocus = this[railOpenOnFocus] ?: d.railOpenOnFocus,
             autoplayNext = this[autoplayNext] ?: d.autoplayNext, keepPlayingVod = this[keepPlayingVod] ?: d.keepPlayingVod, markWatchedButtons = this[markWatchedButtons] ?: d.markWatchedButtons, titlePageVideo = this[titlePageVideo] ?: d.titlePageVideo, externalPlayer = this[externalPlayer] ?: d.externalPlayer,
             guideRows = this[guideRows] ?: d.guideRows,
             multiLineGuide = this[multiLineGuide] ?: d.multiLineGuide,
@@ -475,7 +476,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[categoriesAz] = s.categoriesAz
         this[channelNameWidth] = s.channelNameWidth.name
         this[markPlaying] = s.markPlaying
-        this[playlistInPlayer] = s.playlistInPlayer; this[playlistInGuide] = s.playlistInGuide; this[railDocked] = s.railDocked; this[autoHideMenu] = s.autoHideMenu; this[railOpenOnFocus] = s.railOpenOnFocus
+        this[playlistInPlayer] = s.playlistInPlayer; this[playlistInGuide] = s.playlistInGuide; this[railDocked] = s.railDocked; this[autoHideMenu] = s.autoHideMenu; this[alternativeUi] = s.alternativeUi; this[railOpenOnFocus] = s.railOpenOnFocus
         this[timeshiftMinutes] = s.timeshiftMinutes
         this[multiPip] = s.multiPip
         this[autoplayNext] = s.autoplayNext; this[keepPlayingVod] = s.keepPlayingVod; this[markWatchedButtons] = s.markWatchedButtons; this[titlePageVideo] = s.titlePageVideo; this[externalPlayer] = s.externalPlayer

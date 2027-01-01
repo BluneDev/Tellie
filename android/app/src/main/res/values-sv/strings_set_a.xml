@@ -325,6 +325,8 @@
     <string name="set_a_playlist_guide_expl">Visar bredvid klockan vilken spellista guiden kommer från</string>
     <string name="set_a_auto_hide_menu">Dölj menyn tills den används</string>
     <string name="set_a_auto_hide_menu_expl">Menyn tonas bort och kommer tillbaka när du flyttar dig till den, som en aktivitetsfält som döljs automatiskt</string>
+    <string name="set_a_alt_ui">Alternativt gränssnitt</string>
+    <string name="set_a_alt_ui_expl">Menyn glider in från vänster när du trycker Vänster vid kanten av en sida, i stället för det övre fältet</string>
     <string name="set_a_rail_open_on_focus">Öppna kategorier när du flyttar dig</string>
     <string name="set_a_rail_open_on_focus_expl">När du flyttar dig till en kategori visas dess kanaler direkt i programguiden, utan att du trycker på OK</string>
     <string name="set_a_rail_docked">Kategorier alltid till vänster</string>

@@ -212,7 +212,7 @@ public partial class RecordingsView : UserControl, ITvPage
         if (Keyboard.FocusedElement is not Button { DataContext: RecordingItem item }) return false;
         if (key == Key.Apps || (key == Key.F10 && mods == ModifierKeys.Shift)) { Menu(item); return true; }
         if (key == Key.Delete) { _ = Vm.DeleteCommand.ExecuteAsync(item); return true; }
-        if (key == Key.Up && Vm.Items.IndexOf(item) == 0) { (Window.GetWindow(this) as ShellWindow)?.GoToNav(); return true; }
+        if (key == Key.Up && Vm.Items.IndexOf(item) == 0) { (Window.GetWindow(this) as ShellWindow)?.AbovePage(); return true; }
         return false;
     }
 

@@ -326,6 +326,8 @@
     <string name="set_a_playlist_guide_expl">Tregon pranë orës nga cila listë është udhëzuesi</string>
     <string name="set_a_auto_hide_menu">Fshih menynë deri sa të përdoret</string>
     <string name="set_a_auto_hide_menu_expl">Menyja zbehet dhe kthehet kur lëviz mbi të, si një shirit detyrash që fshihet automatikisht</string>
+    <string name="set_a_alt_ui">Ndërfaqe alternative</string>
+    <string name="set_a_alt_ui_expl">Menyja rrëshqet nga e majta kur shtyp Majtas në skaj të një faqeje, në vend të shiritit lart</string>
     <string name="set_a_rail_open_on_focus">Hap kategoritë ndërsa lëviz</string>
     <string name="set_a_rail_open_on_focus_expl">Kur lëviz te një kategori, kanalet e saj shfaqen menjëherë në udhëzues, pa shtypur OK</string>
     <string name="set_a_rail_docked">Kategoritë gjithmonë majtas</string>

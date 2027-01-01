@@ -209,7 +209,7 @@ public sealed class SearchScreen : Panel, ITvPage
         var i = row.Children.IndexOf(tile);
         switch (key)
         {
-            case Key.Left: if (i > 0) FocusIn(r, i - 1); return true;
+            case Key.Left: if (i > 0) FocusIn(r, i - 1); else (TopLevel.GetTopLevel(this) as MainWindow)?.LeftOfPage(); return true;
             case Key.Right: if (i < row.Children.Count - 1) FocusIn(r, i + 1); return true;
             case Key.Up:
                 if (r == 0) _box.Focus(NavigationMethod.Directional); else FocusIn(r - 1, i);
