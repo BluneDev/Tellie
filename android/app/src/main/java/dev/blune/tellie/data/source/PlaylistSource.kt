@@ -44,6 +44,9 @@ interface PlaylistSource {
     /** Media servers: tell the server where this title was left (Continue watching both ways). Others: nothing. */
     suspend fun reportProgress(p: ProgressReport) {}
 
+    /** The playlist's own trailer for a film or series (Xtream's YouTube field, a Jellyfin or Emby server's); null = none. */
+    suspend fun trailer(kind: dev.blune.tellie.data.model.Kind, id: String): dev.blune.tellie.data.catalogue.Trailer? = null
+
     /** Media servers (#71): where episode [id]'s intro is, in ms; null = the server has none marked. */
     suspend fun intro(id: String): LongRange? = null
 

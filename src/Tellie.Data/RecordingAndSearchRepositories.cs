@@ -117,6 +117,8 @@ public sealed class SearchRepository
             WHERE search_fts MATCH @match AND p.enabled=1 AND f.kind IN @kinds
               AND NOT EXISTS (SELECT 1 FROM category cc WHERE cc.hidden=1 AND cc.id = {CategoryOf})
               AND NOT (f.kind=0 AND EXISTS (SELECT 1 FROM channel hc WHERE hc.id=f.itemId AND hc.hidden=1))
+              AND NOT (f.kind=1 AND EXISTS (SELECT 1 FROM movie hm WHERE hm.id=f.itemId AND hm.hidden=1))
+              AND NOT (f.kind=2 AND EXISTS (SELECT 1 FROM series hs WHERE hs.id=f.itemId AND hs.hidden=1))
               AND (@noAdult=0 OR (NOT {AdultFilter.Title("f.name")} AND NOT EXISTS (SELECT 1 FROM category cc WHERE {AdultFilter.Category("cc.name")} AND cc.id = {CategoryOf})))
             ORDER BY rank LIMIT @limit
             """, new { match, kinds = kindList, limit, noAdult = _settings?.Current.HideAdult == true ? 1 : 0 });

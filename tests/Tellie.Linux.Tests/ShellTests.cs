@@ -604,6 +604,78 @@ public class VodScreenTests
     }
 
     [AvaloniaFact]
+    public async Task A_title_page_has_a_trailer_button_only_when_there_is_a_trailer()
+    {
+        const string link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+        var (screen, vm, tag) = await OpenAsync(Kind.Movie);
+        bool Button(string label) => screen.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == label);
+        await Until(() => vm.Items.Count(i => i.Name.EndsWith(tag)) == 2);
+        var with = vm.Items.First(i => i.Name == "Big Fight " + tag);
+        ((Movie)with.Model).Trailer = link;
+        await vm.Open(with);
+        await Until(() => Button("Trailer"));
+
+        vm.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        await vm.Open(vm.Items.First(i => i.Name == "Night Tape " + tag));
+        await Until(() => Button("▶  Play"));
+        await Task.Delay(300); Dispatcher.UIThread.RunJobs();
+        Assert.False(Button("Trailer")); // nor the last film's
+        vm.CloseDetailCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        ((Window)TopLevel.GetTopLevel(screen)!).Close();
+
+        var (shows, series, mark) = await OpenAsync(Kind.Series);
+        await Until(() => series.Items.Any(i => i.Name.EndsWith(mark)));
+        var show = series.Items.First(i => i.Name.EndsWith(mark));
+        ((Series)show.Model).Trailer = link;
+        await series.Open(show);
+        await Until(() => shows.GetVisualDescendantsOf<Button>().Any(b => (b.Content as string) == "Trailer"));
+        ((Window)TopLevel.GetTopLevel(shows)!).Close();
+
+        var providers = LinuxServices.Build().GetRequiredService<Tellie.Data.ProviderRepository>();
+        foreach (var p in (await providers.ListAsync()).Where(p => p.Name == "P" + tag || p.Name == "P" + mark)) await providers.DeleteAsync(p.Id);
+    }
+
+    [AvaloniaFact]
+    public async Task A_film_can_be_hidden_from_its_page_and_shown_again_from_Hidden()
+    {
+        var (screen, vm, tag) = await OpenAsync(Kind.Movie);
+        var tape = "Night Tape " + tag;
+        Button? Labelled(string label) => screen.GetVisualDescendantsOf<Button>().FirstOrDefault(b => (b.Content as string) == label);
+        void Press(string label) => Labelled(label)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        bool Listed() => vm.Items.Any(i => i.Name == tape);
+        await Until(Listed);
+        Assert.DoesNotContain(vm.Categories, c => c.Key == "hidden"); // nothing hidden, nothing to list
+
+        await vm.Open(vm.Items.First(i => i.Name == tape));
+        await Until(() => Labelled("Hide") != null);
+        Press("Hide");
+        await Until(() => !vm.DetailOpen && !Listed() && vm.Categories.Any(c => c.Key == "hidden"));
+        Assert.Contains(vm.Items, i => i.Name == "Big Fight " + tag);
+
+        vm.SelectedCategory = vm.Categories.First(c => c.Key == "hidden");
+        await Until(() => Listed() && vm.Items.All(i => ((Movie)i.Model).Hidden));
+        await vm.Open(vm.Items.First(i => i.Name == tape));
+        await Until(() => Labelled("Show again") != null);
+        Press("Show again");
+        await Until(() => !vm.DetailOpen && !vm.Categories.Any(c => c.Key == "hidden") && vm.SelectedCategory?.Key == "all" && Listed());
+
+        var host = new Panel();
+        new Window { Content = host, Width = 960, Height = 540 }.Show();
+        Overlay.Attach(host);
+        Button? Poster() => screen.GetVisualDescendantsOf<Button>().FirstOrDefault(b => (b.Tag as VodItem)?.Name == tape);
+        await Until(() => Poster() != null); // back in its row
+        var poster = Poster()!;
+        poster.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Apps });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(TvMenu.Rows, r => ((MenuEntry)r.Tag!).Label == "Hide");
+        TvMenu.Close();
+
+        ((Window)TopLevel.GetTopLevel(screen)!).Close();
+        var providers = LinuxServices.Build().GetRequiredService<Tellie.Data.ProviderRepository>();
+        foreach (var p in (await providers.ListAsync()).Where(p => p.Name == "P" + tag)) await providers.DeleteAsync(p.Id);
+    }
+
+    [AvaloniaFact]
     public async Task More_like_this_stays_put_while_the_movie_page_refreshes()
     {
         var (screen, vm, tag) = await OpenAsync(Kind.Movie);

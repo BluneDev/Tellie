@@ -60,6 +60,8 @@ val VodItem.detailKey get() = kind to id
 data class VodDetail(
     val backdrop: String?, val plot: String?, val genre: String?, val director: String?, val cast: String?,
     val durationSecs: Int?, val episodes: List<Episode> = emptyList(), val height: Int? = null,
+    /** The provider's trailer, "" for none, null when its details do not say (see [VodViewModel.trailer]). */
+    val trailer: String? = null,
 )
 
 fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, dev.blune.tellie.data.catalogue.VodTitles.shown(name), poster, titleYear(year, name), rating, categoryId, streamUrl, providerId)
@@ -130,12 +132,40 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     val progress: StateFlow<List<ProgressEntity>> = providerId.flatMapLatest { c.db.progressDao().observeShown(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // --- Titles hidden one by one ---
+
+    /**
+     * The tab's films or series hidden one by one, in every playlist in use. Lists that otherwise only follow their own
+     * table (favourites, Continue watching) read again when this changes.
+     */
+    val hiddenItems: StateFlow<List<VodItem>> = combine(providerId, kind) { p, k -> p to k }
+        .flatMapLatest { (p, k) ->
+            if (k == Kind.MOVIE) c.db.movieDao().observeHidden(p).map { list -> list.map { it.item() } }
+            else c.db.seriesDao().observeHidden(p).map { list -> list.map { it.item() } }
+        }
+        .mapLatest { it.noAdult(c) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun isHidden(item: VodItem) = hiddenItems.value.any { it.id == item.id && it.kind == item.kind }
+
+    /** For a title's page, which may be of the other tab's kind. */
+    fun observeHidden(item: VodItem): kotlinx.coroutines.flow.Flow<Boolean?> =
+        if (item.kind == Kind.MOVIE) c.db.movieDao().observeIsHidden(item.id) else c.db.seriesDao().observeIsHidden(item.id)
+
+    /** Takes a film or series out of every list but Hidden, or puts it back. */
+    fun setHidden(item: VodItem, hidden: Boolean) {
+        viewModelScope.launch {
+            if (item.kind == Kind.MOVIE) c.db.movieDao().setHidden(item.id, hidden) else c.db.seriesDao().setHidden(item.id, hidden)
+            if (hidden) android.widget.Toast.makeText(app, R.string.vod_hidden_done, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     /** Movies left part-way, and series with an episode in progress or one watched in the last 30 days (the next is due). */
-    val continueWatching: StateFlow<List<VodItem>> = combine(progress, kind, dev.blune.tellie.data.parental.AdultFilter.hide) { rows, k, _ -> rows to k }
+    val continueWatching: StateFlow<List<VodItem>> = combine(progress, kind, dev.blune.tellie.data.parental.AdultFilter.hide, hiddenItems) { rows, k, _, _ -> rows to k }
         .mapLatest { (rows, k) -> continueItems(k, rows) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Celestial Q's Home: one kind's Continue watching, whichever tab was last open. */
-    fun continueWatchingOf(k: Kind): kotlinx.coroutines.flow.Flow<List<VodItem>> = combine(progress, dev.blune.tellie.data.parental.AdultFilter.hide) { rows, _ -> rows }.mapLatest { continueItems(k, it) }
+    fun continueWatchingOf(k: Kind): kotlinx.coroutines.flow.Flow<List<VodItem>> = combine(progress, dev.blune.tellie.data.parental.AdultFilter.hide, hiddenItems) { rows, _, _ -> rows }.mapLatest { continueItems(k, it) }
 
     private suspend fun continueItems(k: Kind, rows: List<ProgressEntity>): List<VodItem> {
         return items(k, rows.filter { it.kind == k }.distinctBy { it.itemId } // newest row per movie/series
@@ -204,20 +234,22 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     // Above [categories], which counts them: a property read before it is set up is null.
     val favourites: StateFlow<List<VodItem>> = combine(providerId, kind) { p, k -> p to k }
         .flatMapLatest { (p, k) -> c.db.favouriteDao().observeShown(p, k) }
+        .combine(hiddenItems) { favs, _ -> favs }
         .mapLatest { favs -> items(kind.value, favs.map(FavouriteEntity::itemId)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** Favourites, Continue watching, then TMDB's Trending and genres, then the playlist's own. */
-    val categories: StateFlow<List<RailCategory>> = combine(ownCategories, extra, favourites, providerId, kind) { own, more, favs, p, k ->
+    /** Favourites, Continue watching, then TMDB's Trending and genres, then the playlist's own; Hidden last, while something is. */
+    val categories: StateFlow<List<RailCategory>> = combine(combine(ownCategories, extra) { own, more -> own to more }, favourites, hiddenItems, providerId, kind) { (own, more), favs, gone, p, k ->
         val added = more?.takeIf { e -> own.firstOrNull()?.category?.kind == e.kind }?.categories?.map { it.first }.orEmpty()
         val starred = RailCategory(CategoryEntity(FAVOURITES_ID, p, k, "", app.getString(R.string.vod_favourites_row)), favs.count { it.kind == k })
-        vodCategoryOrder(starred, own, added)
+        val hidden = gone.count { it.kind == k }.takeIf { it > 0 }?.let { RailCategory(CategoryEntity(HIDDEN_ID, p, k, "", app.getString(R.string.vod_hidden)), it) }
+        vodCategoryOrder(starred, own, added) + listOfNotNull(hidden)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Recently added row: the newest titles of this playlist, over the shown (not hidden, not adult) categories. Empty when the setting is off. */
     val recentlyAdded: StateFlow<List<VodItem>> = combine(providerId, kind, c.settings.settings.map { it.showRecentlyAdded }.distinctUntilChanged()) { p, k, on -> Triple(p, k, on) }
         .flatMapLatest { (p, k, on) ->
-            if (!on) kotlinx.coroutines.flow.flowOf(emptyList()) else c.db.categoryDao().observeVisible(p, k).hideAdult().mapLatest { cats ->
+            if (!on) kotlinx.coroutines.flow.flowOf(emptyList()) else c.db.categoryDao().observeVisible(p, k).hideAdult().combine(hiddenItems) { cats, _ -> cats }.mapLatest { cats ->
                 val ids = cats.map { it.id }
                 if (ids.isEmpty()) emptyList()
                 else if (k == Kind.MOVIE) c.db.movieDao().inCategories(ids, 30, "ADDED").map { it.item() }.untagged()
@@ -257,7 +289,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Counts up each time opening a category added titles a first-pages-only import (Stalker) had left out, so the grid reads again. */
     private val filled = MutableStateFlow(0)
     val grid: StateFlow<List<VodItem>> = combine(gridCategory, allOneList, categories, filled) { cat, one, cats, _ -> Triple(cat, one, cats) }
-        .flatMapLatest { (cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else if (cat?.id == FAVOURITES_ID) favourites else kotlinx.coroutines.flow.flow {
+        .flatMapLatest { (cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else if (cat?.id == FAVOURITES_ID) favourites else if (cat?.id == HIDDEN_ID) hiddenItems else kotlinx.coroutines.flow.flow {
             emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: if (one) inCategories(cats.map { it.category.id }.filter { it > 0 }) else emptyList())
         } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -325,6 +357,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     suspend fun inCategory(categoryId: Long, limit: Int = ROW_LIMIT): List<VodItem> {
         if (categoryId == CONTINUE_ID) return continueWatching.value.take(limit)
         if (categoryId == FAVOURITES_ID) return favourites.value.take(limit)
+        if (categoryId == HIDDEN_ID) return hiddenItems.value.take(limit)
         if (categoryId < 0) return items(kind.value, extra.value?.categories?.firstOrNull { it.first.category.id == categoryId }?.second.orEmpty().take(limit))
         val sort = c.settings.settings.first().vodSort.name // Settings › Movies & Series › Sort by
         return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategory(categoryId, limit, sort).map { it.item() }.untagged()
@@ -341,8 +374,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private suspend fun items(k: Kind, ids: List<Long>): List<VodItem> {
         if (ids.isEmpty()) return emptyList()
-        val byId = if (k == Kind.MOVIE) c.db.movieDao().byIds(ids).associate { it.id to it.item() }
-        else c.db.seriesDao().byIds(ids).associate { it.id to it.item() }
+        val byId = if (k == Kind.MOVIE) c.db.movieDao().byIds(ids).filterNot { it.hidden }.associate { it.id to it.item() }
+        else c.db.seriesDao().byIds(ids).filterNot { it.hidden }.associate { it.id to it.item() }
         return ids.mapNotNull { byId[it] }
     }
 
@@ -365,10 +398,10 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (item.kind == Kind.MOVIE && p.type != ProviderType.XTREAM && !p.type.mediaServer) return@launch
                 runCatching {
                     if (item.kind == Kind.MOVIE) source(p).movieDetail(item.remoteId).let {
-                        VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
+                        VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height, trailer = it.trailer)
                     } else source(p).seriesDetail(item.remoteId).let {
                         val strip = dev.blune.tellie.data.catalogue.parseStripList(p.nameStrip)
-                        VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes.map { e -> e.copy(title = dev.blune.tellie.data.catalogue.cleanTitle(e.title, strip)) })
+                        VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes.map { e -> e.copy(title = dev.blune.tellie.data.catalogue.cleanTitle(e.title, strip)) }, trailer = it.trailer)
                     }
                 }.onSuccess { d -> details.value = details.value + (item.detailKey to d) }
                     .onFailure { Log.w("IptvVod", "Detail failed for ${item.name}", it) }
@@ -376,6 +409,38 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 detailsDone.value += item.detailKey
             }
         }
+    }
+
+    private val trailers = java.util.concurrent.ConcurrentHashMap<Pair<Kind, Long>, dev.blune.tellie.data.catalogue.Trailer>()
+
+    /**
+     * [item]'s trailer: the playlist's own first, else TMDB's with the user's key; null = none. [known] is what the page's details
+     * already read from the provider (null: not asked), so that it is not fetched twice.
+     */
+    suspend fun trailer(item: VodItem, known: String?): dev.blune.tellie.data.catalogue.Trailer? {
+        trailers[item.detailKey]?.let { return it }
+        val asked = viewModelScope.async {
+            val own = if (known != null) dev.blune.tellie.data.catalogue.webTrailer(known)?.let { dev.blune.tellie.data.catalogue.Trailer(it, isFile = false) }
+            else try { providerOf(item)?.let { source(it).trailer(item.kind, item.remoteId) } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { Log.i("IptvVod", "No trailer: $e"); null }
+            (own ?: c.tmdb.nameToSend(item.id, item.kind)?.let { c.tmdb.trailer(item.kind, it, item.year) }?.let { dev.blune.tellie.data.catalogue.Trailer(it, isFile = false) })
+                ?.also { trailers[item.detailKey] = it }
+        }
+        return kotlinx.coroutines.withTimeoutOrNull(10_000) { asked.await() }
+    }
+
+    /** A trailer file on a media server: played like any video, with no place remembered (it is not the film). */
+    fun playTrailer(url: String, item: VodItem) {
+        viewModelScope.launch { if (allowed(item)) startPlay(providerOf(item), url, null, "", 0) }
+    }
+
+    /** Parental controls: a locked category's titles need the PIN. shortcut: no VOD age ratings (list APIs carry none), add them if a provider field proves reliable. */
+    private suspend fun allowed(item: VodItem): Boolean { // one with no category still has no rating
+        c.parental.awaitOpen()
+        val cat = item.categoryId
+        val locked = c.settings.settings.first().let { s -> s.parentalOn && s.parentalLocked(cat?.let { c.db.categoryDao().get(it) }?.parentalLock == true, null) }
+        return c.parental.allow(locked, "v${item.kind}${item.id}", Long.MAX_VALUE, ask = true)
     }
 
     /** The item's own playlist (another one's, from Continue watching or Favourites). */
@@ -482,12 +547,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             c.parental.awaitOpen()
             val p = item?.let { providerOf(it) } ?: provider.value
-            // Parental controls: a locked category's titles need the PIN. shortcut: no VOD age ratings (list APIs carry none), add them if a provider field proves reliable.
-            if (item != null) { // one with no category still has no rating
-                val cat = item.categoryId
-                val locked = c.settings.settings.first().let { s -> s.parentalOn && s.parentalLocked(cat?.let { c.db.categoryDao().get(it) }?.parentalLock == true, null) }
-                if (!c.parental.allow(locked, "v${item.kind}${item.id}", Long.MAX_VALUE, ask = true)) return@launch
-            }
+            if (item != null && !allowed(item)) return@launch
             val real = if (url.startsWith(dev.blune.tellie.data.source.STREMIO_PLAY) && p != null) {
                 runCatching { (source(p) as? dev.blune.tellie.data.source.StremioSource)?.stream(url) }.getOrNull()
                     ?: return@launch run { android.widget.Toast.makeText(app, R.string.vod_stremio_no_stream, android.widget.Toast.LENGTH_LONG).show() }
@@ -561,6 +621,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         const val TRENDING_ID = -3L
         /** The Favourites pseudo-category of the category list (the rows view has its own Favourites row). */
         const val FAVOURITES_ID = -4L
+        /** What was hidden title by title; last in the category list, never a row. */
+        const val HIDDEN_ID = -5L
         fun genreCategory(genre: Int) = -(1000L + genre)
     }
 }

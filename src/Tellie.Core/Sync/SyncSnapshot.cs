@@ -40,6 +40,7 @@ public sealed class WPlaylist
     public List<WChannelNumber> ChannelNumbers { get; set; } = new();
     public List<string> LockedChannels { get; set; } = new();
     public List<string> HiddenChannels { get; set; } = new();
+    public List<WFavourite>? HiddenTitles { get; set; }
     public List<WChannelEdit> ChannelEdits { get; set; } = new();
     public List<WMerge> Merges { get; set; } = new();
     public bool MergeOn { get; set; } = true;
@@ -124,6 +125,7 @@ public static class SyncConverter
                 ChannelOrder = b.ChannelOrder.Select(o => new WChannelOrder(o.Category, o.Channels)).ToList(),
                 ChannelNumbers = b.ChannelNumbers.Select(n => new WChannelNumber(n.Channel, n.Number)).ToList(),
                 LockedChannels = b.LockedChannels, HiddenChannels = b.HiddenChannels,
+                HiddenTitles = b.HiddenTitles?.Select(t => new WFavourite(Up(t.Kind), t.RemoteId)).ToList(),
                 ChannelEdits = b.ChannelEdits.Select(e => new WChannelEdit(e.Channel, e.Name, e.OffsetMinutes, e.Logo)).ToList(),
                 Merges = b.Merges.Select(m => new WMerge(m.Member, m.Head)).ToList(),
             });
@@ -192,6 +194,7 @@ public static class SyncConverter
                 ChannelOrder = w.ChannelOrder.Select(o => new BChannelOrder(o.Category, o.Channels)).ToList(),
                 ChannelNumbers = w.ChannelNumbers.Select(n => new BChannelNumber(n.Channel, n.Number)).ToList(),
                 LockedChannels = w.LockedChannels, HiddenChannels = w.HiddenChannels,
+                HiddenTitles = w.HiddenTitles?.Select(t => new BTitle(Pascal(t.Kind), t.RemoteId)).ToList(),
                 ChannelEdits = w.ChannelEdits.Select(e => new BChannelEdit(e.Channel, e.Name, e.OffsetMinutes, e.Logo)).ToList(),
                 Merges = w.Merges.Select(m => new BMerge(m.Member, m.Head)).ToList(),
             };

@@ -221,4 +221,10 @@
     <string name="vod_kept_series">DİZİ</string>
     <string name="vod_kept_full">Tam ekran</string>
     <string name="vod_kept_stop">Durdur</string>
+    <string name="vod_btn_trailer">Fragman</string>
+    <string name="vod_trailer_none">Bu cihazda fragmanı açabilecek bir uygulama yok. YouTube veya bir web tarayıcısı yükleyin</string>
+    <string name="vod_hidden">Gizlenenler</string>
+    <string name="vod_btn_hide">Gizle</string>
+    <string name="vod_btn_unhide">Yeniden göster</string>
+    <string name="vod_hidden_done">Gizlendi. Kategorilerin sonundaki Gizlenenler bölümünde</string>
 </resources>

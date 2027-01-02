@@ -70,6 +70,8 @@ data class BPlaylist(
     /** Guides picked or removed by hand per channel (older backups have none). */
     val guideLinks: List<BGuideLink> = emptyList(),
     val hideNewCategories: Boolean = false,
+    /** Films and series hidden one by one. Null from a version that cannot hide them: sync then leaves what is hidden here. */
+    val hiddenTitles: List<BFavourite>? = null,
     /** The login, only in a backup made with Include Logins; [url] keeps its place-holders all the same. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class) @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val username: String? = null,

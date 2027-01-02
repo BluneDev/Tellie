@@ -221,4 +221,10 @@
     <string name="vod_kept_series">SERIE</string>
     <string name="vod_kept_full">Helskärm</string>
     <string name="vod_kept_stop">Stoppa</string>
+    <string name="vod_btn_trailer">Trailer</string>
+    <string name="vod_trailer_none">Ingen app på den här enheten kan öppna trailern. Installera YouTube eller en webbläsare</string>
+    <string name="vod_hidden">Dolda</string>
+    <string name="vod_btn_hide">Dölj</string>
+    <string name="vod_btn_unhide">Visa igen</string>
+    <string name="vod_hidden_done">Dold. Finns under Dolda, sist bland kategorierna</string>
 </resources>

@@ -131,6 +131,7 @@ data class XSeriesInfoInfo(
     val rating: LDouble = null,
     @SerialName("backdrop_path") val backdropPath: JsonElement? = null,
     @SerialName("category_id") val categoryId: LString = null,
+    @SerialName("youtube_trailer") val youtubeTrailer: LString = null,
 )
 
 @Serializable
@@ -167,6 +168,7 @@ data class XVodInfoInfo(
     val releasedate: LString = null,
     val rating: LDouble = null,
     val video: JsonElement? = null,
+    @SerialName("youtube_trailer") val youtubeTrailer: LString = null,
 )
 
 /** `video.height` from get_vod_info (some panels send ffprobe data there), when it is a positive number. */

@@ -144,7 +144,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
 private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodItem) -> Unit, twoRows: Boolean, onUsePlaylist: (CategoryEntity) -> Unit) {
     val kind by vm.kind.collectAsState()
     val railCats by vm.categories.collectAsState()
-    val cats = railCats.filterNot { it.category.id == VodViewModel.FAVOURITES_ID } // the rows have their own Favourites row
+    val cats = railCats.filterNot { it.category.id == VodViewModel.FAVOURITES_ID || it.category.id == VodViewModel.HIDDEN_ID } // the rows have their own Favourites row, and show nothing hidden
     val favs by vm.favourites.collectAsState()
     val recent by vm.recentlyAdded.collectAsState()
     val gridCat by vm.gridCategory.collectAsState()
@@ -156,7 +156,7 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
     val matches by vm.matches.collectAsState()
     val others by vm.otherPlaylists.collectAsState()
     var railOpen by remember { mutableStateOf(false) }
-    val hold = externalHold(vm)
+    val hold = posterHold(vm)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val firstItem = remember { FocusRequester() }
     val railFocus = remember { FocusRequester() }
@@ -235,6 +235,7 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
         Box(Modifier.padding(start = 50.dp, top = if (kept != null) 300.dp else 260.dp).fillMaxSize()) {
             val found = matches
             if (found != null) {
+                val landing = rememberLanding(found)
                 if (found.isEmpty()) Text(stringResource(R.string.vod_no_matches), fontSize = 15.sp, color = LocalTheme.current.colors.muted)
                 else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowToTop) { LazyVerticalGrid(GridCells.Fixed(7), verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, top = 6.dp, end = 42.dp, bottom = 20.dp),
@@ -242,17 +243,18 @@ private fun VodHome(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodI
                     // Back from detail refocuses the opened match (the screen's first-item focus lands here).
                     val home = found.indexOfFirst { it.id == focused?.id }.coerceAtLeast(0)
                     itemsIndexed(found, key = { _, it -> it.id }) { i, item ->
-                        Poster(item, hold(item).then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { i % 7 == 0 && railLeft(it) }, onFocused = { vm.focused.value = item }, onClick = { onOpen(item) })
+                        Poster(item, hold.on(item) { landing.gone(item, i) }.then(landing.at(i)).then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { i % 7 == 0 && railLeft(it) }, onFocused = { vm.focused.value = item }, onClick = { onOpen(item) })
                     }
                 } }
             } else if (gridCat != null || allOneList) {
+                val landing = rememberLanding(grid)
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowToTop) { LazyVerticalGrid(GridCells.Fixed(7), verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, top = 6.dp, end = 42.dp, bottom = 20.dp),
                     state = gridState, modifier = Modifier.fillMaxSize().offset(x = (-8).dp)) {
                     val home = back?.index?.takeIf { it < grid.size } ?: 0
                     itemsIndexed(grid, key = { _, it -> it.id }) { i, item ->
                         if (i == home) claim()
-                        Poster(item, hold(item).then(if (i == home) Modifier.focusRequester(firstItem) else Modifier)
+                        Poster(item, hold.on(item) { landing.gone(item, i) }.then(landing.at(i)).then(if (i == home) Modifier.focusRequester(firstItem) else Modifier)
                             .onPreviewKeyEvent { i % 7 == 0 && railLeft(it) },
                             onFocused = { vm.focused.value = item }, onClick = { opened(null, i, rows = false); onOpen(item) })
                     }
@@ -338,7 +340,8 @@ private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequeste
                       sideways: androidx.compose.foundation.gestures.BringIntoViewSpec,
                       back: Pair<Int, FocusRequester>? = null, onOpened: (Int) -> Unit = {}, /** The category as a grid: a tile before the first title. */ onSeeAll: (() -> Unit)? = null) {
     val railLeft = rememberRailLeft(openRail)
-    val hold = externalHold(vm)
+    val hold = posterHold(vm)
+    val landing = rememberLanding(items)
     // [back]: the poster opened before (#55) takes the screen's first focus, with the row scrolled to it.
     val target = (back?.first ?: 0).let { if (items != null) it.coerceAtMost(items.lastIndex.coerceAtLeast(0)) else it }
     val req = back?.second ?: focus
@@ -361,7 +364,7 @@ private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequeste
             if (seeAll) item(key = "see-all") { SeeAllTile(poster, Modifier.onPreviewKeyEvent { railLeft(it) }, onSeeAll!!) }
             itemsIndexed(items ?: List(PLACEHOLDERS) { null }, key = { i, _ -> i }) { i, item ->
                 if (i == target && req != null) claim()
-                Poster(item, hold(item).then(if (i == target && req != null) Modifier.focusRequester(req) else Modifier)
+                Poster(item, hold.on(item) { if (item != null) landing.gone(item, i) }.then(landing.at(i)).then(if (i == target && req != null) Modifier.focusRequester(req) else Modifier)
                     .onPreviewKeyEvent { i == 0 && !seeAll && railLeft(it) },
                     progress = item?.let(progress), height = poster, onFocused = { item?.let { vm.focused.value = it } }, onClick = { item?.let { onOpened(i); onOpen(it) } })
             }
@@ -466,12 +469,14 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
                     others: List<dev.blune.tellie.data.repo.OtherPlaylist>, expanded: Set<Long>, onToggle: (Long) -> Unit, onPickOther: (CategoryEntity) -> Unit,
                     activeTitle: String?, /** Celestial Q: in its left column, under the column's own heading. */ inColumn: Boolean = false) {
     var open by remember { mutableStateOf(true) }
-    val (lead, own) = (listOf<RailCategory?>(null) + cats).partition { it == null || it.category.id < 0 }
+    // Hidden titles close the list, after every playlist's own categories.
+    val (hidden, listed) = cats.partition { it.category.id == VodViewModel.HIDDEN_ID }
+    val (lead, own) = (listOf<RailCategory?>(null) + listed).partition { it == null || it.category.id < 0 }
     fun key(rc: RailCategory?) = "v${rc?.category?.id ?: -1L}"
     val shownOwn = if (open || activeTitle == null) own else emptyList()
     // Hold Up/Down jumps by section: the top rows, this playlist, then each other playlist, as on the Live rail.
     val keys = remember(cats, others, expanded, open, activeTitle) {
-        lead.map(::key) + listOfNotNull(activeTitle?.let { "pa" }) + shownOwn.map(::key) + dev.blune.tellie.ui.live.otherPlaylistKeys(others, expanded)
+        lead.map(::key) + listOfNotNull(activeTitle?.let { "pa" }) + shownOwn.map(::key) + dev.blune.tellie.ui.live.otherPlaylistKeys(others, expanded) + hidden.map(::key)
     }
     val starts = remember(keys) { keys.indices.filter { it == 0 || keys[it].startsWith("p") } }
     val selectedKey = "v${selectedId ?: -1L}".takeIf { it in keys } ?: "v-1"
@@ -515,6 +520,7 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
             otherPlaylistItems(others, expanded, onToggle, onPickOther, railKeys::track) { title, trailing, header, nested, onClick ->
                 SectionRowBox(title, trailing, header, nested, onClick, ink, onInk)
             }
+            items(hidden, key = ::key) { CatRow(it, nested = false) }
         }
     }
 }
@@ -557,12 +563,12 @@ private fun DetailButtons(besidePicture: Boolean, content: @Composable () -> Uni
 
 /** Movie detail (mockup 02 screen 3) and series detail with season tabs and episode cards (screen 2). */
 @Composable
-fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onOpen: (VodItem) -> Unit) =
-    WithScores(vm) { VodDetail(vm, item, onPlay, onOpen) }
+fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onTrailer: (url: String) -> Unit, onOpen: (VodItem) -> Unit) =
+    WithScores(vm) { VodDetail(vm, item, onPlay, onTrailer, onOpen) }
 
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onOpen: (VodItem) -> Unit) {
+private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onTrailer: (url: String) -> Unit, onOpen: (VodItem) -> Unit) {
     val details by vm.details.collectAsState()
     val favs by vm.favourites.collectAsState()
     val recent by vm.recentlyAdded.collectAsState()
@@ -613,8 +619,10 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                     PlayButtons(if (at > 0) stringResource(R.string.vod_btn_resume_from, duration(at)) else stringResource(R.string.vod_btn_play), play,
                         onFromStart = if (at > 0) ({ item.streamUrl?.let { onPlay(it, item.name, "", 0) } }) else null) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
+                    TrailerButton(vm, item, d, onTrailer)
                     ExternalButton(vm, item, item.streamUrl, item.name, startMs = at)
                     FavouriteBtn(fav) { vm.toggleFavourite(item) }
+                    HideButton(vm, item)
                     if (marking) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                     // Last in the row, so the others stay put; the highlight goes back to Play as this one goes.
                     RemoveFromContinue(vm, item, row, play)
@@ -642,7 +650,9 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
                     }, play, onFromStart = if (ne != null && next.resume) ({ onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }) else null) {
                         if (ne != null) onPlay(ne.streamUrl, ntitle!!, ne.remoteId, if (next.resume) next.startMs else 0)
                     }
+                    TrailerButton(vm, item, d, onTrailer)
                     FavouriteBtn(fav) { vm.toggleFavourite(item) }
+                    HideButton(vm, item)
                     ExternalButton(vm, item, ne?.streamUrl, ntitle.orEmpty(), ne?.remoteId.orEmpty(), if (next?.resume == true) next.startMs else 0)
                     if (ne != null && marking) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
                     RemoveFromContinue(vm, item, seriesRows.firstOrNull(), play)
@@ -718,12 +728,45 @@ private fun VodDetail(vm: VodViewModel, item: VodItem, onPlay: (url: String, tit
 private class SourcePick(val title: String, val episode: String, val startMs: Long, val links: List<Pair<String, String>>)
 
 /**
+ * Only there when the title has a trailer. A web one opens in YouTube or the browser (Tellie lets go of its stream while away, as
+ * it does whenever another app is in front); a media server's own file plays here. Its own function: see TmdbRows on large screens.
+ */
+/** Its own function, as the trailer button: the detail screen is near the size a device rejects. */
+@Composable
+private fun HideButton(vm: VodViewModel, item: VodItem) {
+    val hidden by androidx.compose.runtime.remember(item.detailKey) { vm.observeHidden(item) }.collectAsState(false)
+    Btn(stringResource(if (hidden == true) R.string.vod_btn_unhide else R.string.vod_btn_hide)) { vm.setHidden(item, hidden != true) }
+}
+
+@Composable
+private fun TrailerButton(vm: VodViewModel, item: VodItem, d: VodDetail?, onTrailer: (url: String) -> Unit) {
+    val done by vm.detailsDone.collectAsState()
+    val loaded = d != null || item.detailKey in done // the details say what the provider has
+    val trailer = key(item.detailKey) {
+        produceState<dev.blune.tellie.data.catalogue.Trailer?>(null, loaded) { if (loaded) value = vm.trailer(item, d?.trailer) }.value
+    } ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Btn(stringResource(R.string.vod_btn_trailer)) {
+        if (trailer.isFile) onTrailer(trailer.address)
+        else {
+            val opened = dev.blune.tellie.data.catalogue.trailerTargets(trailer.address).any { target ->
+                try {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(target.address)).setPackage(target.app).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } catch (e: android.content.ActivityNotFoundException) { false }
+            }
+            if (!opened) android.widget.Toast.makeText(context, R.string.vod_trailer_none, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+/**
  * Under a film: who is in it, or more of its category when the playlist names nobody.
  * Neither is drawn until that is known, so one never flashes up before the other.
  */
 @Composable
 private fun FilmFooter(vm: VodViewModel, item: VodItem, d: VodDetail?, onOpen: (VodItem) -> Unit, modifier: Modifier) {
-    val hold = externalHold(vm)
+    val hold = posterHold(vm)
     val done by vm.detailsDone.collectAsState()
     val ink = LocalTheme.current.colors.text
     // Nothing until the people are known, so that names never flash up and then gain pictures; a new film starts over.
@@ -739,13 +782,14 @@ private fun FilmFooter(vm: VodViewModel, item: VodItem, d: VodDetail?, onOpen: (
         return
     }
     val catId = item.categoryId ?: return
-    val more by produceState(emptyList<VodItem>(), catId) { value = vm.inCategory(catId).filter { it.id != item.id } }
+    val hidden by vm.hiddenItems.collectAsState()
+    val more by produceState(emptyList<VodItem>(), catId, hidden.size) { value = vm.inCategory(catId).filter { it.id != item.id } }
     // Bottom-anchored inside the TV-safe area; padding leaves room for the focused poster's scale and outline.
     Column(modifier) {
         Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(bottom = 2.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 50.dp, top = 6.dp, bottom = 6.dp),
             modifier = Modifier.offset(x = (-8).dp)) {
-            items(more, key = { it.id }) { m -> Poster(m, hold(m), onFocused = {}, onClick = { onOpen(m) }) }
+            items(more, key = { it.id }) { m -> Poster(m, hold.on(m), onFocused = {}, onClick = { onOpen(m) }) }
         }
     }
 }

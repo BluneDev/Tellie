@@ -383,7 +383,7 @@ class MainActivity : ComponentActivity() {
                             if (startMs > 0 && url == app.keptVod.value?.url && url == app.player.playingUrl.value) app.watchKept()
                             // The live preview's last picture showed until the movie loaded (Celestial Q keeps the preview playing).
                             else { live.player.stop(); vod.play(url, top.item, episode, startMs); app.playFullScreen(title, live = false) }
-                        }, onOpen = app::open)
+                        }, onTrailer = { url -> live.player.stop(); vod.playTrailer(url, top.item); app.playFullScreen(top.item.name, live = false) }, onOpen = app::open)
                         Screen.MultiWatch -> MultiWatchHost()
                         is Screen.Player -> Unit // drawn over the screens, below
                     } }

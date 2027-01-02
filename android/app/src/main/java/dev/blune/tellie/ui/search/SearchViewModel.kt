@@ -105,6 +105,13 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     val vodFavourites: StateFlow<Set<Pair<Kind, Long>>> = c.db.favouriteDao().observeVod().map { l -> l.mapTo(HashSet()) { it.kind to it.itemId } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    /** Hides a film or series everywhere but its Hidden category. */
+    fun hideVod(item: dev.blune.tellie.ui.vod.VodItem) {
+        viewModelScope.launch {
+            if (item.kind == dev.blune.tellie.data.model.Kind.MOVIE) c.db.movieDao().setHidden(item.id, true) else c.db.seriesDao().setHidden(item.id, true)
+        }
+    }
+
     fun toggleVodFavourite(item: dev.blune.tellie.ui.vod.VodItem) {
         viewModelScope.launch {
             val dao = c.db.favouriteDao()

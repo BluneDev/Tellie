@@ -221,4 +221,10 @@
     <string name="vod_kept_series">SERIE</string>
     <string name="vod_kept_full">Schermo intero</string>
     <string name="vod_kept_stop">Stop</string>
+    <string name="vod_btn_trailer">Trailer</string>
+    <string name="vod_trailer_none">Nessuna app su questo dispositivo può aprire il trailer. Installa YouTube o un browser</string>
+    <string name="vod_hidden">Nascosti</string>
+    <string name="vod_btn_hide">Nascondi</string>
+    <string name="vod_btn_unhide">Mostra di nuovo</string>
+    <string name="vod_hidden_done">Nascosto. Si trova in «Nascosti», alla fine delle categorie</string>
 </resources>

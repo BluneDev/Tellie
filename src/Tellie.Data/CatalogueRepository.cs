@@ -224,7 +224,7 @@ public sealed class CatalogueRepository
         // counted once and matched up; counting category by category read the whole table each time.
         var (count, join) = kind == Kind.Live
             ? ("(SELECT COUNT(*) FROM channel x WHERE x.categoryId=c.id AND x.mergedInto IS NULL AND (@all=1 OR x.hidden=0))", "")
-            : ("COALESCE(n.titles,0)", $"LEFT JOIN (SELECT categoryId, COUNT(*) AS titles FROM {(kind == Kind.Movie ? "movie" : "series")} GROUP BY categoryId) n ON n.categoryId=c.id");
+            : ("COALESCE(n.titles,0)", $"LEFT JOIN (SELECT categoryId, COUNT(*) AS titles FROM {(kind == Kind.Movie ? "movie" : "series")} WHERE hidden=0 GROUP BY categoryId) n ON n.categoryId=c.id");
         var rows = await c.QueryAsync<Category>($"""
             SELECT c.*, {count} AS Count FROM category c JOIN provider p ON p.id=c.providerId {join}
             WHERE c.kind=@kind AND p.enabled=1 AND (@pid IS NULL OR c.providerId=@pid) AND (@all=1 OR c.hidden=0)
@@ -356,7 +356,8 @@ public sealed class CatalogueRepository
     public enum VodSortKey { Playlist, Az, Added, Rating, Year }
 
     // "All" leaves out what is in a hidden category; asked for by name, a category still gives what is in it.
-    private const string NotHidden = "(@cat IS NOT NULL OR categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE hidden=1))";
+    // A title hidden on its own is in no list but Hidden.
+    private const string NotHidden = "hidden=0 AND (@cat IS NOT NULL OR categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE hidden=1))";
     private static readonly string NotAdult = $"(@noAdult=0 OR (NOT {AdultFilter.Title("name")} AND (categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE {AdultFilter.Category("name")}))))";
 
     /// <summary>A name typed in a search box as a LIKE pattern (anywhere in the name), or null for no filter.</summary>
@@ -387,6 +388,28 @@ public sealed class CatalogueRepository
               AND {NotAdult}
             ORDER BY {Order(sort)} LIMIT @limit
             """, new { cat = categoryId, pid = providerId, limit, noAdult = NoAdult, name = NameLike(name) })).ToList();
+    }
+
+    // ---------- titles hidden one by one ----------
+
+    public async Task SetTitleHiddenAsync(Kind kind, long id, bool hidden)
+    {
+        await using var c = await _db.OpenAsync();
+        await c.ExecuteAsync($"UPDATE {(kind == Kind.Movie ? "movie" : "series")} SET hidden=@hidden WHERE id=@id", new { id, hidden });
+    }
+
+    public Task<List<Movie>> GetHiddenMoviesAsync(long? providerId) => HiddenAsync<Movie>("movie", providerId);
+
+    public Task<List<Series>> GetHiddenSeriesAsync(long? providerId) => HiddenAsync<Series>("series", providerId);
+
+    private async Task<List<T>> HiddenAsync<T>(string table, long? providerId)
+    {
+        await using var c = await _db.OpenAsync();
+        return (await c.QueryAsync<T>($"""
+            SELECT * FROM {table}
+            WHERE hidden=1 AND providerId IN (SELECT id FROM provider WHERE enabled=1) AND (@pid IS NULL OR providerId=@pid) AND {NotAdult}
+            ORDER BY name COLLATE NOCASE
+            """, new { pid = providerId, noAdult = NoAdult })).ToList();
     }
 
     public async Task<Movie?> GetMovieAsync(long id)

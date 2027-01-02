@@ -193,5 +193,7 @@ public sealed class Database
         "ALTER TABLE provider ADD COLUMN hideNewCategories INTEGER NOT NULL DEFAULT 0;",
         // 11: a playlist whose server's own certificate is accepted
         "ALTER TABLE provider ADD COLUMN allowSelfSigned INTEGER NOT NULL DEFAULT 0;",
+        // 12: films and series hidden one by one
+        "ALTER TABLE movie ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0; ALTER TABLE series ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;",
     };
 }

@@ -211,4 +211,10 @@
     <string name="vod_kept_series">シリーズ</string>
     <string name="vod_kept_full">全画面</string>
     <string name="vod_kept_stop">停止</string>
+    <string name="vod_btn_trailer">予告編</string>
+    <string name="vod_trailer_none">このデバイスには予告編を開けるアプリがありません。YouTube かウェブブラウザをインストールしてください</string>
+    <string name="vod_hidden">非表示の作品</string>
+    <string name="vod_btn_hide">非表示にする</string>
+    <string name="vod_btn_unhide">再表示</string>
+    <string name="vod_hidden_done">非表示にしました。カテゴリーの最後の「非表示の作品」にあります</string>
 </resources>

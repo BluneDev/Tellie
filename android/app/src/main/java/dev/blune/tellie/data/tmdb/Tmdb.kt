@@ -2,6 +2,7 @@ package dev.blune.tellie.data.tmdb
 
 import java.text.Normalizer
 import dev.blune.tellie.data.catalogue.CastMember
+import dev.blune.tellie.data.catalogue.youTubeTrailer
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -99,4 +100,14 @@ fun parseCredits(json: String): List<CastMember> {
         val order = (r["order"] as? JsonPrimitive)?.intOrNull ?: Int.MAX_VALUE
         order to CastMember(name, text("character"), text("profile_path")?.let { "https://image.tmdb.org/t/p/w185$it" })
     }.sortedBy { it.first }.take(12).map { it.second }
+}
+
+/** A trailer before a teaser, TMDB's official ones first, then the newest, as a YouTube address; null when there is neither. */
+fun parseVideos(json: String): String? {
+    val results = Json.parseToJsonElement(json).jsonObject["results"]?.jsonArray ?: return null
+    fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    return results.filterIsInstance<JsonObject>()
+        .filter { it.text("site") == "YouTube" && it.text("type") in listOf("Trailer", "Teaser") }
+        .sortedWith(compareByDescending<JsonObject> { it.text("type") == "Trailer" }.thenByDescending { it.text("official") == "true" }.thenByDescending { it.text("published_at") })
+        .firstNotNullOfOrNull { youTubeTrailer(it.text("key")) }
 }

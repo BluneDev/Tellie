@@ -211,4 +211,10 @@
     <string name="vod_kept_series">SERIE</string>
     <string name="vod_kept_full">Volledig scherm</string>
     <string name="vod_kept_stop">Stop</string>
+    <string name="vod_btn_trailer">Trailer</string>
+    <string name="vod_trailer_none">Geen app op dit apparaat kan de trailer openen. Installeer YouTube of een webbrowser</string>
+    <string name="vod_hidden">Verborgen</string>
+    <string name="vod_btn_hide">Verbergen</string>
+    <string name="vod_btn_unhide">Weer tonen</string>
+    <string name="vod_hidden_done">Verborgen. Te vinden onder Verborgen, onderaan de categorieën</string>
 </resources>

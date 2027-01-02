@@ -356,31 +356,39 @@ abstract class MovieDao {
     abstract suspend fun idsFor(providerId: Long, remoteIds: List<String>): List<RemoteRow>
     @Query("SELECT c.remoteId AS cat, x.remoteId FROM movie x JOIN category c ON c.id = x.categoryId WHERE x.providerId = :providerId")
     abstract suspend fun byCategory(providerId: Long): List<CategoryItem>
-    @Query("SELECT * FROM movie WHERE categoryId = :categoryId ORDER BY name")
+    @Query("SELECT * FROM movie WHERE categoryId = :categoryId AND hidden = 0 ORDER BY name")
     abstract fun observeByCategory(categoryId: Long): Flow<List<MovieEntity>>
     /** [sort]: a [dev.blune.tellie.data.settings.VodSort] name; PLAYLIST = the provider's order (first seen, by id). */
-    @Query("""SELECT * FROM movie WHERE categoryId = :categoryId
+    @Query("""SELECT * FROM movie WHERE categoryId = :categoryId AND hidden = 0
               ORDER BY CASE :sort WHEN 'AZ' THEN name END, CASE :sort WHEN 'ADDED' THEN addedAt END DESC, id LIMIT :limit""")
     abstract suspend fun inCategory(categoryId: Long, limit: Int, sort: String): List<MovieEntity>
     /** #134: All as one list, over the shown categories. */
-    @Query("""SELECT * FROM movie WHERE categoryId IN (:categoryIds)
+    @Query("""SELECT * FROM movie WHERE categoryId IN (:categoryIds) AND hidden = 0
               ORDER BY CASE :sort WHEN 'AZ' THEN name END, CASE :sort WHEN 'ADDED' THEN addedAt END DESC, id LIMIT :limit""")
     abstract suspend fun inCategories(categoryIds: List<Long>, limit: Int, sort: String): List<MovieEntity>
     @Query("SELECT * FROM movie WHERE id IN (:ids)") abstract suspend fun byIds(ids: List<Long>): List<MovieEntity>
     @Query(
         """SELECT m.id, m.name, NULL AS customName, NULL AS number, m.categoryId FROM movie m
-           LEFT JOIN category c ON c.id = m.categoryId WHERE m.providerId = :providerId AND coalesce(c.hidden, 0) = 0"""
+           LEFT JOIN category c ON c.id = m.categoryId WHERE m.providerId = :providerId AND m.hidden = 0 AND coalesce(c.hidden, 0) = 0"""
     )
     abstract suspend fun searchable(providerId: Long): List<SearchRow>
-    @Query("SELECT categoryId, count(*) AS n FROM movie WHERE providerId = :providerId GROUP BY categoryId")
+    @Query("SELECT categoryId, count(*) AS n FROM movie WHERE providerId = :providerId AND hidden = 0 GROUP BY categoryId")
     abstract suspend fun counts(providerId: Long): List<CategoryCount>
-    @Query("SELECT categoryId, count(*) AS n FROM movie WHERE providerId = :providerId GROUP BY categoryId")
+    @Query("SELECT categoryId, count(*) AS n FROM movie WHERE providerId = :providerId AND hidden = 0 GROUP BY categoryId")
     abstract fun observeCounts(providerId: Long): Flow<List<CategoryCount>>
     @Upsert abstract suspend fun upsert(list: List<MovieEntity>)
     /** For a sync, [limit] at a time by id. The + keeps SQLite walking ids rather than sorting the playlist's rows for each page. */
     @Query("SELECT id, remoteId, name, poster, year, rating, streamUrl, categoryId, addedAt FROM movie WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit")
     abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredMovie>
 
+    // Titles hidden one by one.
+    @Query("UPDATE movie SET hidden = :hidden WHERE id = :id") abstract suspend fun setHidden(id: Long, hidden: Boolean)
+    @Query("SELECT hidden FROM movie WHERE id = :id") abstract fun observeIsHidden(id: Long): Flow<Boolean?>
+    @Query("UPDATE movie SET hidden = 0 WHERE providerId = :providerId") abstract suspend fun showAll(providerId: Long)
+    @Query("SELECT remoteId FROM movie WHERE providerId = :providerId AND hidden = 1") abstract suspend fun hiddenRemoteIds(providerId: Long): List<String>
+    /** Every playlist in use, as Favourites; [active] is always included. */
+    @Query("""SELECT t.* FROM movie t JOIN provider p ON p.id = t.providerId WHERE t.hidden = 1 AND (t.providerId = :active OR p.enabled = 1) ORDER BY t.name COLLATE NOCASE""")
+    abstract fun observeHidden(active: Long): Flow<List<MovieEntity>>
     @Query("DELETE FROM movie WHERE providerId = :providerId") abstract suspend fun deleteForProvider(providerId: Long)
     @Query("DELETE FROM movie WHERE id IN (:ids)")
     abstract suspend fun deleteIds(ids: List<Long>)
@@ -405,24 +413,24 @@ abstract class SeriesDao {
     abstract suspend fun idsFor(providerId: Long, remoteIds: List<String>): List<RemoteRow>
     @Query("SELECT c.remoteId AS cat, x.remoteId FROM series x JOIN category c ON c.id = x.categoryId WHERE x.providerId = :providerId")
     abstract suspend fun byCategory(providerId: Long): List<CategoryItem>
-    @Query("SELECT * FROM series WHERE categoryId = :categoryId ORDER BY name")
+    @Query("SELECT * FROM series WHERE categoryId = :categoryId AND hidden = 0 ORDER BY name")
     abstract fun observeByCategory(categoryId: Long): Flow<List<SeriesEntity>>
-    @Query("""SELECT * FROM series WHERE categoryId = :categoryId
+    @Query("""SELECT * FROM series WHERE categoryId = :categoryId AND hidden = 0
               ORDER BY CASE :sort WHEN 'AZ' THEN name END, CASE :sort WHEN 'ADDED' THEN addedAt END DESC, id LIMIT :limit""")
     abstract suspend fun inCategory(categoryId: Long, limit: Int, sort: String): List<SeriesEntity>
     /** #134: All as one list, over the shown categories. */
-    @Query("""SELECT * FROM series WHERE categoryId IN (:categoryIds)
+    @Query("""SELECT * FROM series WHERE categoryId IN (:categoryIds) AND hidden = 0
               ORDER BY CASE :sort WHEN 'AZ' THEN name END, CASE :sort WHEN 'ADDED' THEN addedAt END DESC, id LIMIT :limit""")
     abstract suspend fun inCategories(categoryIds: List<Long>, limit: Int, sort: String): List<SeriesEntity>
     @Query("SELECT * FROM series WHERE id IN (:ids)") abstract suspend fun byIds(ids: List<Long>): List<SeriesEntity>
     @Query(
         """SELECT s.id, s.name, NULL AS customName, NULL AS number, s.categoryId FROM series s
-           LEFT JOIN category c ON c.id = s.categoryId WHERE s.providerId = :providerId AND coalesce(c.hidden, 0) = 0"""
+           LEFT JOIN category c ON c.id = s.categoryId WHERE s.providerId = :providerId AND s.hidden = 0 AND coalesce(c.hidden, 0) = 0"""
     )
     abstract suspend fun searchable(providerId: Long): List<SearchRow>
-    @Query("SELECT categoryId, count(*) AS n FROM series WHERE providerId = :providerId GROUP BY categoryId")
+    @Query("SELECT categoryId, count(*) AS n FROM series WHERE providerId = :providerId AND hidden = 0 GROUP BY categoryId")
     abstract suspend fun counts(providerId: Long): List<CategoryCount>
-    @Query("SELECT categoryId, count(*) AS n FROM series WHERE providerId = :providerId GROUP BY categoryId")
+    @Query("SELECT categoryId, count(*) AS n FROM series WHERE providerId = :providerId AND hidden = 0 GROUP BY categoryId")
     abstract fun observeCounts(providerId: Long): Flow<List<CategoryCount>>
     @Upsert abstract suspend fun upsert(list: List<SeriesEntity>)
     /** As the movies' one. */
@@ -433,6 +441,14 @@ abstract class SeriesDao {
     abstract suspend fun episodes(seriesId: Long): List<EpisodeEntity>
     @Upsert abstract suspend fun upsertEpisodes(list: List<EpisodeEntity>)
 
+    // Titles hidden one by one.
+    @Query("UPDATE series SET hidden = :hidden WHERE id = :id") abstract suspend fun setHidden(id: Long, hidden: Boolean)
+    @Query("SELECT hidden FROM series WHERE id = :id") abstract fun observeIsHidden(id: Long): Flow<Boolean?>
+    @Query("UPDATE series SET hidden = 0 WHERE providerId = :providerId") abstract suspend fun showAll(providerId: Long)
+    @Query("SELECT remoteId FROM series WHERE providerId = :providerId AND hidden = 1") abstract suspend fun hiddenRemoteIds(providerId: Long): List<String>
+    /** Every playlist in use, as Favourites; [active] is always included. */
+    @Query("""SELECT t.* FROM series t JOIN provider p ON p.id = t.providerId WHERE t.hidden = 1 AND (t.providerId = :active OR p.enabled = 1) ORDER BY t.name COLLATE NOCASE""")
+    abstract fun observeHidden(active: Long): Flow<List<SeriesEntity>>
     @Query("DELETE FROM series WHERE providerId = :providerId") abstract suspend fun deleteForProvider(providerId: Long)
     @Query("DELETE FROM series WHERE id IN (:ids)")
     abstract suspend fun deleteIds(ids: List<Long>)
@@ -768,17 +784,22 @@ abstract class TmdbDao {
 
     /** The films of [providerIds] outside hidden categories, newest added first. */
     @Query("""SELECT m.id, m.name, m.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM movie m
-              LEFT JOIN category c ON c.id = m.categoryId WHERE m.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0
+              LEFT JOIN category c ON c.id = m.categoryId WHERE m.providerId IN (:providerIds) AND m.hidden = 0 AND coalesce(c.hidden, 0) = 0
               ORDER BY m.addedAt DESC, m.id DESC""")
     abstract suspend fun films(providerIds: List<Long>): List<VodName>
 
     /** One film, unless its category is hidden: for its cast. */
     @Query("""SELECT m.id, m.name, m.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM movie m
-              LEFT JOIN category c ON c.id = m.categoryId WHERE m.id = :id AND coalesce(c.hidden, 0) = 0""")
+              LEFT JOIN category c ON c.id = m.categoryId WHERE m.id = :id AND m.hidden = 0 AND coalesce(c.hidden, 0) = 0""")
     abstract suspend fun film(id: Long): VodName?
 
+    /** One series, likewise: for its trailer. */
     @Query("""SELECT s.id, s.name, s.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM series s
-              LEFT JOIN category c ON c.id = s.categoryId WHERE s.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0
+              LEFT JOIN category c ON c.id = s.categoryId WHERE s.id = :id AND s.hidden = 0 AND coalesce(c.hidden, 0) = 0""")
+    abstract suspend fun show(id: Long): VodName?
+
+    @Query("""SELECT s.id, s.name, s.year, c.name AS category, coalesce(c.parentalLock, 0) AS locked FROM series s
+              LEFT JOIN category c ON c.id = s.categoryId WHERE s.providerId IN (:providerIds) AND s.hidden = 0 AND coalesce(c.hidden, 0) = 0
               ORDER BY s.addedAt DESC, s.id DESC""")
     abstract suspend fun series(providerIds: List<Long>): List<VodName>
 }

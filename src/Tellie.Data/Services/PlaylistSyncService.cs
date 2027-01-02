@@ -7,6 +7,7 @@ using Tellie.Core.Settings;
 using Tellie.Core.Dispatcharr;
 using Tellie.Core.Stalker;
 using Tellie.Core.Xtream;
+using Tellie.Core.Vod;
 using Microsoft.Extensions.Logging;
 
 namespace Tellie.Data.Services;
@@ -270,6 +271,34 @@ public sealed class PlaylistSyncService
         }
         catch (Exception ex) when (ex is HttpRequestException or XtreamAuthException or JellyfinException) { _log?.LogDebug(ex, "No detail for movie"); }
         return m;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(long, Kind, string), Trailer?> _trailers = new(); // for this run only
+
+    /// <summary>
+    /// The trailer the playlist itself has for a film or series: Xtream's YouTube field, or a Jellyfin or Emby server's.
+    /// <paramref name="known"/> is what the film's page has already read (see <see cref="Movie.Trailer"/>).
+    /// </summary>
+    public async Task<Trailer?> TrailerAsync(Kind kind, long providerId, string remoteId, string? known, CancellationToken ct = default)
+    {
+        if (known != null) return Trailers.Web(known) is { } url ? new Trailer(url, IsFile: false) : null;
+        var key = (providerId, kind, remoteId);
+        if (_trailers.TryGetValue(key, out var had)) return had;
+        var p = await _providers.GetAsync(providerId, ct);
+        if (p?.Username == null) return null;
+        try
+        {
+            if (p.Type is ProviderType.Jellyfin or ProviderType.Emby)
+                return _trailers[key] = await StreamLinks.MediaServerFor(_http, p).TrailerAsync(StreamLinks.SessionFor(p), remoteId, ct);
+            if (p.Type != ProviderType.Xtream) return null; // M3U, Stalker and Dispatcharr have none
+            var xtream = new XtreamClient(_http, p.Url, p.Username, p.Password ?? "", p.StreamFormat);
+            var found = kind == Kind.Movie
+                ? (await xtream.GetVodInfoAsync(new Movie { RemoteId = remoteId }, ct)).Trailer
+                : (await xtream.GetSeriesInfoAsync(new Series { RemoteId = remoteId }, ct)).series.Trailer;
+            return _trailers[key] = Trailers.Web(found) is { } page ? new Trailer(page, IsFile: false) : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or XtreamAuthException or JellyfinException)
+        { _log?.LogDebug(ex, "No trailer"); return null; }
     }
 
     /// <summary>The playlist's words to remove from channel names come out of film and series titles too.</summary>

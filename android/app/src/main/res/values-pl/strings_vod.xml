@@ -215,4 +215,10 @@
     <string name="vod_kept_series">SERIAL</string>
     <string name="vod_kept_full">Pełny ekran</string>
     <string name="vod_kept_stop">Stop</string>
+    <string name="vod_btn_trailer">Zwiastun</string>
+    <string name="vod_trailer_none">Żadna aplikacja na tym urządzeniu nie otworzy zwiastuna. Zainstaluj YouTube lub przeglądarkę</string>
+    <string name="vod_hidden">Ukryte</string>
+    <string name="vod_btn_hide">Ukryj</string>
+    <string name="vod_btn_unhide">Pokaż ponownie</string>
+    <string name="vod_hidden_done">Ukryto. Znajdziesz to w „Ukryte” na końcu kategorii</string>
 </resources>

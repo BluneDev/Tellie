@@ -19,6 +19,8 @@ import dev.blune.tellie.data.security.PASS_TOKEN
 import dev.blune.tellie.data.security.USER_TOKEN
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import dev.blune.tellie.data.catalogue.Trailer
+import dev.blune.tellie.data.catalogue.youTubeTrailer
 import dev.blune.tellie.data.model.Category
 import dev.blune.tellie.data.model.Channel
 import dev.blune.tellie.data.model.Episode
@@ -234,6 +236,7 @@ class XtreamSource(
             cast = info?.cast ?: info?.actors,
             durationSecs = info?.durationSecs,
             height = videoHeight(info?.video),
+            trailer = youTubeTrailer(info?.youtubeTrailer).orEmpty(),
         )
     }
 
@@ -278,8 +281,12 @@ class XtreamSource(
             rating = info?.rating,
         )
         // Providers sometimes repeat an episode id; duplicate list keys crash the detail screen.
-        return SeriesDetail(series, firstUrl(info?.backdropPath), info?.plot, info?.genre, episodes.distinctBy { it.remoteId })
+        return SeriesDetail(series, firstUrl(info?.backdropPath), info?.plot, info?.genre, episodes.distinctBy { it.remoteId },
+            trailer = youTubeTrailer(info?.youtubeTrailer).orEmpty())
     }
+
+    override suspend fun trailer(kind: Kind, id: String): Trailer? =
+        (if (kind == Kind.SERIES) seriesDetail(id).trailer else movieDetail(id).trailer)?.takeIf { it.isNotEmpty() }?.let { Trailer(it, isFile = false) }
 
     override fun epgUrls() = listOf(
         baseHttpUrl.newBuilder().addPathSegment("xmltv.php")

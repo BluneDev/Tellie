@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Tellie.Core.Models;
+using Tellie.Core.Vod;
 using Tellie.Core.Xtream;
 
 namespace Tellie.Core.Jellyfin;
@@ -250,6 +251,24 @@ public sealed class JellyfinClient
             }
         eps.Sort((a, b) => a.Season != b.Season ? a.Season.CompareTo(b.Season) : a.Number.CompareTo(b.Number));
         return (series, eps);
+    }
+
+    /// <summary>As Jellyfin's own apps do: a trailer file on the server if there is one, else the first web link it knows.</summary>
+    public async Task<Trailer?> TrailerAsync(JellyfinSession s, string itemId, CancellationToken ct = default)
+    {
+        using var doc = await GetJsonAsync($"/Users/{s.UserId}/Items/{Q(itemId)}", s.Token, ct).ConfigureAwait(false);
+        var item = doc.RootElement;
+        if (item.Long("LocalTrailerCount") > 0)
+        {
+            using var files = await GetJsonAsync($"/Users/{s.UserId}/Items/{Q(itemId)}/LocalTrailers", s.Token, ct).ConfigureAwait(false);
+            if (files.RootElement.ValueKind == JsonValueKind.Array)
+                foreach (var file in files.RootElement.EnumerateArray())
+                    if (file.Str("Id") is { } id) return new Trailer(StreamUrl(_base, id), IsFile: true);
+        }
+        if (item.TryGetProperty("RemoteTrailers", out var links) && links.ValueKind == JsonValueKind.Array)
+            foreach (var link in links.EnumerateArray())
+                if (Trailers.Web(link.Str("Url")) is { } url) return new Trailer(url, IsFile: false);
+        return null;
     }
 
     // ---- what you were watching ---------------------------------------------------------------------------------

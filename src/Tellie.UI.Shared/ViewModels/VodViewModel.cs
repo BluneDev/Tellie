@@ -294,6 +294,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         NoContent = provs.Count == 0 || Categories.Count <= 3;
         // At the top: what is popular this week. Then the genres, above the playlists' own categories.
         if (!NoContent && _tmdb.TrendingOn) Categories.Insert(1, new CategoryItem { Key = "trending", Name = "Trending", Icon = "↗" });
+        await ListHiddenAsync();
         SelectedCategory = Categories.FirstOrDefault(c => c.Key == keep) ?? Categories.FirstOrDefault(c => c.Key == "all");
         await AddGenresAsync();
         if (keep != null && SelectedCategory?.Key != keep && Categories.FirstOrDefault(c => c.Key == keep) is { } kept) SelectedCategory = kept;
@@ -358,7 +359,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     // (the first 5000 of "All Series" left out most titles). Favourites and Continue Watching are short and are filtered here.
     partial void OnFilterChanged(string value)
     {
-        if (SelectedCategory is { Key: not ("fav" or "continue" or "recent" or "trending") and not ['f', 'a', 'v', ':', ..] and not ['g', 'e', 'n', 'r', 'e', ':', ..] } cat) _ = LoadItemsAsync(cat);
+        if (SelectedCategory is { Key: not ("fav" or "continue" or "recent" or "trending" or "hidden") and not ['f', 'a', 'v', ':', ..] and not ['g', 'e', 'n', 'r', 'e', ':', ..] } cat) _ = LoadItemsAsync(cat);
         else Rebuild();
     }
 
@@ -404,6 +405,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
             case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(_only)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(_only)).Cast<object>()); break;
             case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, _only, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(null, _only, RepoSort)).Cast<object>()); break;
             case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
+            case "hidden": list.AddRange(await HiddenTitlesAsync()); break;
             default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort)).Cast<object>()); break;
         }
         return (list, favs.ToHashSet(), progress);
@@ -467,6 +469,62 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
 
     public async Task<bool> ToggleFavouriteItemAsync(VodItem item) => item.IsFavourite = await _user.ToggleFavouriteAsync(item.ProviderId, _kind, item.Id);
 
+    // ---- Titles hidden one by one ----------------------------------------------------------------------------------
+
+    /// <summary>Whether the film or series on show is one you hid.</summary>
+    public bool DetailHidden => Movie?.Hidden ?? Series?.Hidden ?? false;
+
+    /// <summary>Hides the film or series on show, or shows it again, and goes back to the list.</summary>
+    public async Task SetDetailHiddenAsync(bool hidden)
+    {
+        object? open = (object?)Movie ?? Series;
+        if (open == null) return;
+        var item = new VodItem(open, DetailFavourite);
+        CloseDetailCommand.Execute(null);
+        await SetHiddenAsync(item, hidden);
+    }
+
+    /// <summary>
+    /// Hides a film or series from every list but Hidden, or shows it again. It is taken off the list on screen where it stands,
+    /// so that your place in a long list is kept.
+    /// </summary>
+    public async Task SetHiddenAsync(VodItem item, bool hidden)
+    {
+        await _cat.SetTitleHiddenAsync(_kind, item.Id, hidden);
+        if (item.Model is Movie film) film.Hidden = hidden; else ((Series)item.Model).Hidden = hidden;
+        _all.RemoveAll(x => x.Id == item.Id);
+        _filtered.RemoveAll(x => x.Id == item.Id);
+        if (Items.FirstOrDefault(x => x.Id == item.Id) is { } shown) { Items.Remove(shown); _shown--; }
+        if (CategoryOf(item) is { } category) category.Count = Math.Max(0, category.Count + (hidden ? -1 : 1));
+        await ListHiddenAsync();
+        await RefreshProgressAsync();
+        ContinueChanged?.Invoke();
+        _status.Info(hidden ? $"Hidden: {item.Name}. It is listed under Hidden." : $"Shown again: {item.Name}");
+    }
+
+    /// <summary>The Hidden category, last in the list, is there only while something is in it.</summary>
+    private async Task ListHiddenAsync()
+    {
+        var only = _only;
+        var count = await Task.Run(async () => _kind == Kind.Movie ? (await _cat.GetHiddenMoviesAsync(only)).Count : (await _cat.GetHiddenSeriesAsync(only)).Count);
+        var listed = Categories.FirstOrDefault(c => c.Key == "hidden");
+        if (count > 0)
+        {
+            if (listed == null) Categories.Add(new CategoryItem { Key = "hidden", Name = "Hidden", Icon = "⊘", Count = count });
+            else listed.Count = count;
+        }
+        else if (listed != null)
+        {
+            var open = SelectedCategory?.Key == "hidden";
+            Categories.Remove(listed);
+            if (open) SelectedCategory = Categories.FirstOrDefault(c => c.Key == "all");
+        }
+    }
+
+    private async Task<IEnumerable<object>> HiddenTitlesAsync() => _kind == Kind.Movie
+        ? await _cat.GetHiddenMoviesAsync(_only)
+        : await _cat.GetHiddenSeriesAsync(_only);
+
     /// <summary>
     /// A Stalker portal is imported as categories and the first page of each. Opening a category fetches the rest of it, in the background,
     /// and shows it when it arrives. Nothing happens for other kinds of playlist, or a category already filled this session.
@@ -510,6 +568,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                     case "fav": list.AddRange(_kind == Kind.Movie ? (await _user.GetFavouriteMoviesAsync(_only)).Cast<object>() : (await _user.GetFavouriteSeriesAsync(_only)).Cast<object>()); break;
                     case "all": list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(null, _only, RepoSort, name: filter)).Cast<object>() : (await _cat.GetSeriesAsync(null, _only, RepoSort, name: filter)).Cast<object>()); break;
                     case "trending": case string g when g.StartsWith("genre:", StringComparison.Ordinal): list.AddRange(await FromTmdbAsync(cat.Key)); break;
+                    case "hidden": list.AddRange(await HiddenTitlesAsync()); break;
                     default: list.AddRange(_kind == Kind.Movie ? (await _cat.GetMoviesAsync(cat.Category!.Id, null, RepoSort, name: filter)).Cast<object>() : (await _cat.GetSeriesAsync(cat.Category!.Id, null, RepoSort, name: filter)).Cast<object>()); break;
                 }
                 return (favourites, list);
@@ -517,7 +576,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
             if (ticket != _ticket) return;
             await _tmdb.LoadAsync();
             _all = list.Select(m => Item(m, favs.Contains(m is Movie mm ? mm.Id : ((Series)m).Id))).ToList();
-            EmptyText = _all.Count == 0 ? cat.Key switch { "continue" => "Nothing to continue yet.", "recent" => "Nothing added yet.", "fav" => "No favourites yet.", _ => "Nothing here." } : "";
+            EmptyText = _all.Count == 0 ? cat.Key switch { "continue" => "Nothing to continue yet.", "recent" => "Nothing added yet.", "fav" => "No favourites yet.", "hidden" => "Nothing is hidden.", _ => "Nothing here." } : "";
             Rebuild();
             if (cat.Key == "continue") _ = FillProgressAsync(_all);
         }
@@ -565,12 +624,38 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
     private async Task LoadPeopleAsync(VodItem item, Movie movie)
     {
         IReadOnlyList<CastMember> found = [];
-        if (_tmdb.CastOn && await _tmdb.MayBeSentAsync(movie.Id))
+        if (_tmdb.CastOn && await _tmdb.MayBeSentAsync(Kind.Movie, movie.Id))
         {
             using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             found = await _tmdb.CastAsync(item.Name, movie.Year ?? item.Year, soon.Token);
         }
         if (ReferenceEquals(Selected, item) && DetailOpen) SetPeople(CastList.Show(found, movie.Cast)); // not for a page since left
+    }
+
+    /// <summary>The open title's trailer; null when there is none, or that is not known yet.</summary>
+    public Trailer? Trailer { get; private set; }
+
+    private void SetTrailer(Trailer? trailer) { Trailer = trailer; OnPropertyChanged(nameof(Trailer)); }
+
+    /// <summary>The playlist's own trailer (provider or media server) first; else TMDB's, with the user's key.</summary>
+    private async Task LoadTrailerAsync(VodItem item, long rowId, string remoteId, string? known)
+    {
+        using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var found = await _sync.TrailerAsync(_kind, item.ProviderId, remoteId, known, soon.Token);
+        if (found == null && _tmdb.HasKey && await _tmdb.MayBeSentAsync(_kind, rowId) && await _tmdb.TrailerAsync(_kind, item.Name, item.Year, soon.Token) is { } url)
+            found = new Trailer(url, IsFile: false);
+        if (ReferenceEquals(Selected, item) && DetailOpen) SetTrailer(found); // not for a page since left
+    }
+
+    [RelayCommand]
+    private async Task PlayTrailer()
+    {
+        if (Trailer is not { } trailer || Selected is not { } item) return;
+        var title = Movie?.Name ?? Series?.Name ?? item.Name;
+        if (!await _play.AllowVodAsync(Movie?.CategoryId ?? Series?.CategoryId, $"{(IsSeries ? "s" : "m")}:{item.Id}", title)) return;
+        if (trailer.IsFile) { if (await _play.PlayTrailerAsync(trailer.Address, item.ProviderId, title)) _host.ShowFull(); return; }
+        _play.QuietForTrailer();
+        if (!WebPage.Open(trailer.Address)) _status.Error("Could not open the trailer. Is there a web browser on this computer?");
     }
 
     [RelayCommand]
@@ -582,6 +667,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
         DetailFavourite = item.IsFavourite;
         DetailScore = item.Tmdb;
         SetPeople(null);
+        SetTrailer(null);
         try
         {
             if (_tmdb.RatingsOn && DetailScore == null)
@@ -598,6 +684,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 if (m.Plot == null) { try { Movie = await _sync.LoadMovieDetailAsync(m); } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { _status.Error("Could not load details: " + ex.Message); } }
                 ResumeText = await MovieResumeAsync(m);
                 _ = LoadPeopleAsync(item, Movie ?? m);
+                _ = LoadTrailerAsync(item, m.Id, m.RemoteId, (Movie ?? m).Trailer);
             }
             else if (item.Model is Series s)
             {
@@ -620,6 +707,7 @@ IReadOnlyList<CategoryItem> order) => CategoryOrder.ApplyAsync(Categories, order
                 var lastEp = last == null ? null : eps.FirstOrDefault(e => e.RemoteId == last.Episode);
                 Season = lastEp?.Season ?? Seasons.FirstOrDefault();
                 if (lastEp != null) ResumeText = $"Continue with S{lastEp.Season:00}E{lastEp.Number:00}";
+                _ = LoadTrailerAsync(item, s.Id, s.RemoteId, s.Trailer);
             }
         }
         finally { DetailLoading = false; }

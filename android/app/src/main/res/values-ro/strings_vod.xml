@@ -213,4 +213,10 @@
     <string name="vod_kept_series">SERIAL</string>
     <string name="vod_kept_full">Ecran complet</string>
     <string name="vod_kept_stop">Oprire</string>
+    <string name="vod_btn_trailer">Trailer</string>
+    <string name="vod_trailer_none">Nicio aplicație de pe acest dispozitiv nu poate deschide trailerul. Instalați YouTube sau un browser</string>
+    <string name="vod_hidden">Ascunse</string>
+    <string name="vod_btn_hide">Ascunde</string>
+    <string name="vod_btn_unhide">Afișează din nou</string>
+    <string name="vod_hidden_done">Ascuns. Se află la „Ascunse”, la sfârșitul categoriilor</string>
 </resources>

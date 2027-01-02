@@ -111,6 +111,7 @@ fun SearchScreen(
         dev.blune.tellie.ui.ContextMenu(item.name, listOfNotNull(
             stringResource(R.string.vod_search_open) to { vodMenu = null; onOpen(item) },
             stringResource(if (fav) R.string.live_menu_fav_remove else R.string.live_menu_fav_add) to { vm.toggleVodFavourite(item); vodMenu = null },
+            stringResource(R.string.vod_btn_hide) to { vm.hideVod(item); vodMenu = null },
             onExternal?.let { play -> stringResource(R.string.set_b_external_player) to { vodMenu = null; play(item) } },
         )) { vodMenu = null }
     }

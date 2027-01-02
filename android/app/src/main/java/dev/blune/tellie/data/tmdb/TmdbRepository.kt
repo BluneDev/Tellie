@@ -50,6 +50,7 @@ class TmdbRepository(private val db: AppDatabase, private val settings: Settings
     private var loaded = false
     private val trending = ConcurrentHashMap<Kind, Pair<Long, List<TmdbEntry>>>()
     private val casts = ConcurrentHashMap<Id, List<CastMember>>()
+    private val videos = ConcurrentHashMap<Id, String>() // "" = none; for this run only
     private var work: Job? = null
     private var badKey: String? = null
 
@@ -163,8 +164,9 @@ class TmdbRepository(private val db: AppDatabase, private val settings: Settings
     /** Nothing from a locked or adult category: its name is not sent anywhere. (Hidden ones are left out by the query.) */
     private fun lookable(rows: List<VodName>) = rows.filterNot { it.locked || AdultFilter.isAdultTitle(it.name) || AdultFilter.isAdultCategory(it.category.orEmpty()) }
 
-    /** The name of the film [id] as far as TMDB may be told it: null when it is in a hidden, locked or adult category. */
-    suspend fun nameToSend(id: Long): String? = db.tmdbDao().film(id)?.let { lookable(listOf(it)).firstOrNull()?.name }
+    /** The name of film or series [id] as far as TMDB may be told it: null when it is in a hidden, locked or adult category. */
+    suspend fun nameToSend(id: Long, kind: Kind = Kind.MOVIE): String? =
+        (if (kind == Kind.SERIES) db.tmdbDao().show(id) else db.tmdbDao().film(id))?.let { lookable(listOf(it)).firstOrNull()?.name }
 
     /** Who is in a film, from TMDB; empty with no key, with Cast Photos off, or without a certain match. */
     suspend fun cast(name: String, year: Int?): List<CastMember> {
@@ -189,6 +191,29 @@ class TmdbRepository(private val db: AppDatabase, private val settings: Settings
         }
     }
 
+    /** TMDB's trailer for a film or series, as a YouTube address; null with no key, or without a certain match. */
+    suspend fun trailer(kind: Kind, name: String, year: Int?): String? {
+        val key = settings.settings.first().tmdbKey
+        if (key.isEmpty() || key == badKey || AdultFilter.isAdultTitle(name)) return null
+        val (query, id) = identify(kind, name, year)
+        if (id.title.isEmpty()) return null
+        videos[id]?.let { return it.ifEmpty { null } }
+        return try {
+            val best = bestMatch(search(key, kind, query), query, id.year.takeIf { it > 0 })
+            val url = best?.let { parseVideos(get(key, "${if (kind == Kind.SERIES) "tv" else "movie"}/${it.id}/videos?language=en-US")) }
+            videos[id] = url.orEmpty()
+            url
+        } catch (e: TmdbException) {
+            if (e.badKey) refuse(key)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No trailer: $e")
+            null
+        }
+    }
+
     /** This week's most popular on TMDB, most popular first; empty when it cannot be had. */
     suspend fun trending(kind: Kind): List<TmdbEntry> {
         val key = settings.settings.first().tmdbKey
@@ -210,5 +235,5 @@ class TmdbRepository(private val db: AppDatabase, private val settings: Settings
     }
 
     /** A new key: what was refused and what was trending are asked again. */
-    fun keyChanged() { badKey = null; refused.value = false; trending.clear(); casts.clear() }
+    fun keyChanged() { badKey = null; refused.value = false; trending.clear(); casts.clear(); videos.clear() }
 }

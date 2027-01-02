@@ -141,6 +141,7 @@ class BackupRepository(
             groups = db.customGroupDao().observe(p.id).first().map { BGroup(it.name, it.sortOrder, db.customGroupDao().memberRemoteIds(it.id), it.placement.name, it.sortBy.name) },
             favourites = favourites, categoryStrip = p.categoryStrip, channelOrder = channelOrder, contentOff = p.contentOff, enabled = p.enabled, channelNumbers = channelNumbers, lockedChannels = chans.filter { it.parentalLock }.map { it.remoteId },
             hiddenChannels = chans.filter { it.hidden }.map { it.remoteId },
+            hiddenTitles = db.movieDao().hiddenRemoteIds(p.id).map { BFavourite(Kind.MOVIE.name, it) } + db.seriesDao().hiddenRemoteIds(p.id).map { BFavourite(Kind.SERIES.name, it) },
             channelEdits = chans.filter { it.customName != null || it.epgOffsetMinutes != null || webLogo(it.customLogo) != null }
                 .map { BChannelEdit(it.remoteId, it.customName, it.epgOffsetMinutes, webLogo(it.customLogo)) },
             guideLinks = guideLinks(p, own, login, remoteOf),
@@ -294,6 +295,7 @@ class BackupRepository(
                 db.channelDao().clearSortOrders(id)
                 db.channelDao().clearUserEdits(id) // hidden, renamed, numbers, offsets, locks, hand merges: the master's replace them
                 db.epgDao().deleteManualLinks(id)
+                if (b.hiddenTitles != null) { db.movieDao().showAll(id); db.seriesDao().showAll(id) }
                 // shortcut: a logo the master drops stays on followers (theirs may be a file on that box), clear it by hand there.
             }
             applyUserData(id, b)
@@ -343,6 +345,11 @@ class BackupRepository(
         b.lockedChannels.forEach { r -> channels[r]?.let { db.channelDao().setParentalLock(it, true); applied++ } ?: skipped++ }
         channels.let { m -> b.hiddenChannels.mapNotNull(m::get) }.chunked(900).forEach { db.channelDao().setHiddenForIds(it, true) }
         b.hiddenChannels.forEach { if (it in channels) applied++ else skipped++ }
+        b.hiddenTitles.orEmpty().forEach { t ->
+            val movie = t.kind == Kind.MOVIE.name
+            val item = if (movie) movies()[t.remoteId] else series()[t.remoteId]
+            if (item == null) skipped++ else { if (movie) db.movieDao().setHidden(item, true) else db.seriesDao().setHidden(item, true); applied++ }
+        }
         b.channelEdits.forEach { e -> channels[e.channel]?.let { cid ->
             e.name?.let { db.channelDao().setCustomName(cid, it) }; e.offsetMinutes?.let { db.channelDao().setEpgOffset(cid, it) }
             e.logo?.let { db.channelDao().setCustomLogo(cid, it) }; applied++ } ?: skipped++ }
@@ -489,6 +496,7 @@ private fun BPlaylist.mapIds(f: (String) -> String) = copy(
     groups = groups.map { it.copy(channels = it.channels.map(f)) },
     channelOrder = channelOrder.map { it.copy(channels = it.channels.map(f)) },
     hiddenChannels = hiddenChannels.map(f), lockedChannels = lockedChannels.map(f),
+    hiddenTitles = hiddenTitles?.map { it.copy(remoteId = f(it.remoteId)) },
     channelEdits = channelEdits.map { it.copy(channel = f(it.channel)) },
     channelNumbers = channelNumbers.map { it.copy(channel = f(it.channel)) },
     merges = merges.map { it.copy(member = f(it.member), head = f(it.head)) },

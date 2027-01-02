@@ -71,6 +71,10 @@ public sealed class BackupService
                 WHERE p.providerId=@id AND COALESCE(m.remoteId, s.remoteId) IS NOT NULL
                 """, id)).Select(x => new BProgress(((Kind)x.Kind).ToString(), x.RemoteId, x.Episode, x.PositionMs, x.DurationMs, x.UpdatedAt, x.Completed)));
             b.HiddenChannels = (await c.QueryAsync<string>("SELECT remoteId FROM channel WHERE providerId=@id AND hidden=1", id)).ToList();
+            b.HiddenTitles = (await c.QueryAsync<FavRow>("""
+                SELECT 1 AS Kind, remoteId AS RemoteId FROM movie WHERE providerId=@id AND hidden=1
+                UNION ALL SELECT 2, remoteId FROM series WHERE providerId=@id AND hidden=1
+                """, id)).Select(x => new BTitle(((Kind)x.Kind).ToString(), x.RemoteId)).ToList();
             b.LockedChannels = (await c.QueryAsync<string>("SELECT remoteId FROM channel WHERE providerId=@id AND parentalLock=1", id)).ToList();
             b.ChannelNumbers = (await c.QueryAsync<NumRow>("SELECT remoteId AS Channel, customNumber AS Number FROM channel WHERE providerId=@id AND customNumber IS NOT NULL", id))
                 .Select(x => new BChannelNumber(x.Channel, x.Number)).ToList();
@@ -259,6 +263,8 @@ public sealed class BackupService
                   customLogo=CASE WHEN customLogo LIKE 'http%' THEN NULL ELSE customLogo END WHERE providerId=@providerId
                 """, pid, tx);
             await c.ExecuteAsync("DELETE FROM favourite WHERE providerId=@providerId", pid, tx);
+            if (b.HiddenTitles != null)
+                await c.ExecuteAsync("UPDATE movie SET hidden=0 WHERE providerId=@providerId; UPDATE series SET hidden=0 WHERE providerId=@providerId", pid, tx);
         }
 
         foreach (var cat in b.Categories)
@@ -270,6 +276,8 @@ public sealed class BackupService
         }
         await c.ExecuteAsync("UPDATE channel SET hidden=1 WHERE providerId=@providerId AND remoteId=@r", b.HiddenChannels.Select(r => new { providerId, r }), tx);
         await c.ExecuteAsync("UPDATE channel SET parentalLock=1 WHERE providerId=@providerId AND remoteId=@r", b.LockedChannels.Select(r => new { providerId, r }), tx);
+        foreach (var t in b.HiddenTitles ?? new())
+            await c.ExecuteAsync($"UPDATE {(t.Kind == "Movie" ? "movie" : "series")} SET hidden=1 WHERE providerId=@providerId AND remoteId=@r", new { providerId, r = t.RemoteId }, tx);
         await c.ExecuteAsync("UPDATE channel SET customNumber=@n WHERE providerId=@providerId AND remoteId=@r", b.ChannelNumbers.Select(x => new { providerId, r = x.Channel, n = x.Number }), tx);
         await c.ExecuteAsync("UPDATE channel SET customName=@n, epgOffsetMinutes=@o, customLogo=@l WHERE providerId=@providerId AND remoteId=@r", b.ChannelEdits.Select(x => new { providerId, r = x.Channel, n = x.Name, o = x.OffsetMinutes, l = x.Logo }), tx);
         foreach (var order in b.ChannelOrder)

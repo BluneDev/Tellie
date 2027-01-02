@@ -120,6 +120,8 @@ public sealed class Movie
     public double? Rating { get; set; }
     public string? StreamUrl { get; set; }
     public long AddedAt { get; set; }
+    /// <summary>Hidden by you: listed only under Hidden.</summary>
+    public bool Hidden { get; set; }
     public string? Backdrop { get; set; }
     public string? Plot { get; set; }
     public string? Genre { get; set; }
@@ -127,6 +129,8 @@ public sealed class Movie
     public string? Cast { get; set; }
     public int? DurationSecs { get; set; }
     public string? CategoryRemoteId { get; set; }
+    /// <summary>Not stored. The provider's trailer once its film info has been read: "" for none, null for not asked.</summary>
+    public string? Trailer { get; set; }
 }
 
 public sealed class Series
@@ -140,10 +144,14 @@ public sealed class Series
     public int? Year { get; set; }
     public double? Rating { get; set; }
     public long AddedAt { get; set; }
+    /// <summary>Hidden by you: listed only under Hidden.</summary>
+    public bool Hidden { get; set; }
     public string? Backdrop { get; set; }
     public string? Plot { get; set; }
     public string? Genre { get; set; }
     public string? CategoryRemoteId { get; set; }
+    /// <summary>Not stored; see <see cref="Movie.Trailer"/>.</summary>
+    public string? Trailer { get; set; }
 }
 
 public sealed class Episode

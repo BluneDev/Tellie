@@ -36,7 +36,7 @@ public sealed class TmdbRepository
         await using var c = await _db.OpenAsync();
         return await c.ExecuteScalarAsync<long>($"""
             SELECT COUNT(*) FROM {table} t LEFT JOIN category g ON g.id=t.categoryId
-            WHERE t.id=@id AND COALESCE(g.hidden,0)=0 AND COALESCE(g.parentalLock,0)=0
+            WHERE t.id=@id AND t.hidden=0 AND COALESCE(g.hidden,0)=0 AND COALESCE(g.parentalLock,0)=0
               AND NOT {AdultFilter.Title("t.name")} AND (g.id IS NULL OR NOT {AdultFilter.Category("g.name")})
             """, new { id }) > 0;
     }
@@ -51,7 +51,7 @@ public sealed class TmdbRepository
         await using var c = await _db.OpenAsync();
         var rows = await c.QueryAsync<(long Id, long ProviderId, string Name, long? Year)>($"""
             SELECT t.id, t.providerId, t.name, t.year FROM {table} t JOIN provider p ON p.id=t.providerId LEFT JOIN category g ON g.id=t.categoryId
-            WHERE p.enabled=1 AND COALESCE(g.hidden,0)=0 AND COALESCE(g.parentalLock,0)=0
+            WHERE p.enabled=1 AND t.hidden=0 AND COALESCE(g.hidden,0)=0 AND COALESCE(g.parentalLock,0)=0
               AND NOT {AdultFilter.Title("t.name")} AND (g.id IS NULL OR NOT {AdultFilter.Category("g.name")})
             ORDER BY {(kind == Kind.Movie ? "t.addedAt DESC," : "")} t.id DESC
             """);

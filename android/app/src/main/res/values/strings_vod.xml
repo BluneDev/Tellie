@@ -234,4 +234,10 @@
     <string name="vod_kept_series">SERIES</string>
     <string name="vod_kept_full">Full screen</string>
     <string name="vod_kept_stop">Stop</string>
+    <string name="vod_btn_trailer">Trailer</string>
+    <string name="vod_trailer_none">No app on this device can open the trailer. Install YouTube or a web browser</string>
+    <string name="vod_hidden">Hidden</string>
+    <string name="vod_btn_hide">Hide</string>
+    <string name="vod_btn_unhide">Show again</string>
+    <string name="vod_hidden_done">Hidden. It is listed under Hidden, at the end of the categories</string>
 </resources>

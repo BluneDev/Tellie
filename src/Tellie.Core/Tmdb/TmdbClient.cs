@@ -30,6 +30,29 @@ public sealed class TmdbClient
     public async Task<List<CastMember>> CreditsAsync(int movieId, CancellationToken ct = default) =>
         ParseCredits(await GetAsync($"movie/{movieId}/credits?language=en-US", ct));
 
+    /// <summary>The trailer of a film or series, as a YouTube address.</summary>
+    public async Task<string?> TrailerAsync(bool series, int id, CancellationToken ct = default) =>
+        ParseVideos(await GetAsync($"{(series ? "tv" : "movie")}/{id}/videos?language=en-US", ct));
+
+    /// <summary>A trailer before a teaser, TMDB's official ones first, then the newest; null when there is neither.</summary>
+    public static string? ParseVideos(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array) return null;
+            string Text(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+            return results.EnumerateArray()
+                .Where(v => Text(v, "site") == "YouTube" && Text(v, "type") is "Trailer" or "Teaser")
+                .OrderByDescending(v => Text(v, "type") == "Trailer")
+                .ThenByDescending(v => v.TryGetProperty("official", out var o) && o.ValueKind == JsonValueKind.True)
+                .ThenByDescending(v => Text(v, "published_at"), StringComparer.Ordinal)
+                .Select(v => Trailers.YouTube(Text(v, "key")))
+                .FirstOrDefault(u => u != null);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { throw new TmdbException("TMDB sent something that could not be read."); }
+    }
+
     public static List<CastMember> ParseCredits(string json)
     {
         try

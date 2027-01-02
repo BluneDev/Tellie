@@ -170,6 +170,8 @@ data class MovieEntity(
     val director: String? = null,
     val cast: String? = null,
     val durationSecs: Int? = null,
+    /** Hidden by you: listed only under Hidden. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
 )
 
 @Entity(
@@ -193,6 +195,7 @@ data class SeriesEntity(
     val backdrop: String? = null,
     val plot: String? = null,
     val genre: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
 )
 
 /** Seasons are derived from [season]; there is no season table. */

@@ -59,13 +59,13 @@ public sealed class UserDataRepository
     public async Task<List<Movie>> GetFavouriteMoviesAsync(long? providerId = null)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Movie>("SELECT m.* FROM favourite f JOIN movie m ON m.id=f.itemId WHERE f.kind=1 AND (@pid IS NULL OR m.providerId=@pid) ORDER BY f.addedAt DESC", new { pid = providerId })).ToList();
+        return (await c.QueryAsync<Movie>("SELECT m.* FROM favourite f JOIN movie m ON m.id=f.itemId WHERE f.kind=1 AND m.hidden=0 AND (@pid IS NULL OR m.providerId=@pid) ORDER BY f.addedAt DESC", new { pid = providerId })).ToList();
     }
 
     public async Task<List<Series>> GetFavouriteSeriesAsync(long? providerId = null)
     {
         await using var c = await _db.OpenAsync();
-        return (await c.QueryAsync<Series>("SELECT s.* FROM favourite f JOIN series s ON s.id=f.itemId WHERE f.kind=2 AND (@pid IS NULL OR s.providerId=@pid) ORDER BY f.addedAt DESC", new { pid = providerId })).ToList();
+        return (await c.QueryAsync<Series>("SELECT s.* FROM favourite f JOIN series s ON s.id=f.itemId WHERE f.kind=2 AND s.hidden=0 AND (@pid IS NULL OR s.providerId=@pid) ORDER BY f.addedAt DESC", new { pid = providerId })).ToList();
     }
 
     // ---------- recents ----------
@@ -187,6 +187,8 @@ public sealed class UserDataRepository
         string Hidden(string table) => $"(NOT {AdultFilter.Title("name")} AND (categoryId IS NULL OR categoryId NOT IN (SELECT id FROM category WHERE {AdultFilter.Category("name")})))";
         return (await c.QueryAsync<Progress>($"""
             SELECT p.* FROM progress p WHERE p.completed=0 AND p.positionMs>10000 AND (p.durationMs<=0 OR p.positionMs<p.durationMs*0.95)
+              AND NOT (p.kind=1 AND EXISTS (SELECT 1 FROM movie h WHERE h.id=p.itemId AND h.hidden=1))
+              AND NOT (p.kind=2 AND EXISTS (SELECT 1 FROM series h WHERE h.id=p.itemId AND h.hidden=1))
               AND (@noAdult=0 OR (
                     (p.kind<>1 OR p.itemId IN (SELECT id FROM movie WHERE {Hidden("movie")}))
                 AND (p.kind<>2 OR p.itemId IN (SELECT id FROM series WHERE {Hidden("series")}))))

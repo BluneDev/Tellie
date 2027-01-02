@@ -38,6 +38,7 @@ public sealed class VodScreen : Panel, ITvPage
     private readonly DispatcherTimer _detailDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private VodItem? _focused;
     private Button? _lastPoster;
+    private bool _rowsStale;
     private readonly WheelPace _pace = new();
 
     private readonly Panel _backdrop = new() { Width = 700, Height = 410, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -203,7 +204,7 @@ public sealed class VodScreen : Panel, ITvPage
         _sortPill.Content = SortName(vm.SortOrder);
         _sizePill.Content = _sizeShown.ToString();
         vm.ContinueChanged += () => _ = RefreshContinueRowAsync();
-        vm.Categories.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(RebuildRowsOnce, DispatcherPriority.Background);
+        vm.Categories.CollectionChanged += (_, e) => { if (!IsHiddenEntry(e)) Dispatcher.UIThread.Post(RebuildRowsOnce, DispatcherPriority.Background); };
         vm.Items.CollectionChanged += OnItemsChanged;
         vm.PropertyChanged += (_, e) => Ui.Post(() => OnVmChanged(e));
         _searchHint.Text = $"Search {AllName}…";
@@ -293,7 +294,7 @@ public sealed class VodScreen : Panel, ITvPage
         switch (e.PropertyName)
         {
             case nameof(VodViewModel.DetailOpen): if (_vm.DetailOpen) ShowDetail(); else HideDetail(); ShowPreviewBadge(); ArrangePicture(); break;
-            case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.People) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
+            case nameof(VodViewModel.DetailLoading) or nameof(VodViewModel.Movie) or nameof(VodViewModel.People) or nameof(VodViewModel.Trailer) or nameof(VodViewModel.Season) or nameof(VodViewModel.ResumeText) or nameof(VodViewModel.DetailFavourite):
                 if (_vm.DetailOpen) QueueDetail(); break;
             case nameof(VodViewModel.NoContent): ShowList(); break;
             case nameof(VodViewModel.ResumeLabel): ShowResume(); break;
@@ -422,6 +423,10 @@ public sealed class VodScreen : Panel, ITvPage
         // Otherwise the first heading lies over the picture's faded foot. A grid has no heading to share the line with the buttons.
         _listArea.Margin = new Thickness(42, !playing ? 188 : boxed ? PictureCard.ListTop(height) : PictureCard.VodListTop, 0, 0);
     }
+
+    /// <summary>The Hidden category coming or going: the rows never show it, and drawing them again would move the focus.</summary>
+    private static bool IsHiddenEntry(NotifyCollectionChangedEventArgs e) =>
+        (e.NewItems ?? e.OldItems) is { Count: 1 } one && one[0] is CategoryItem { Key: "hidden" };
 
     // ---- Rows of posters -----------------------------------------------------------------------------------------
 
@@ -652,7 +657,37 @@ public sealed class VodScreen : Panel, ITvPage
     {
         new MenuEntry("Open", () => _ = _vm.OpenCommand.ExecuteAsync(item)),
         new MenuEntry(item.IsFavourite ? "Remove from Favourites" : "Add to Favourites", () => _ = ToggleFavouriteAsync(item)),
+        IsHidden(item) ? new MenuEntry("Show again", () => _ = SetHiddenAsync(item, false)) : new MenuEntry("Hide", () => _ = SetHiddenAsync(item, true)),
     });
+
+    private static bool IsHidden(VodItem item) => item.Model is Movie m ? m.Hidden : ((Series)item.Model).Hidden;
+
+    /// <summary>Takes the poster out of the grid and moves to the one that takes its place.</summary>
+    private async Task SetHiddenAsync(VodItem item, bool hidden)
+    {
+        var at = -1;
+        if (GridMode && _posterGrid.Children.OfType<Button>().FirstOrDefault(b => (b.Tag as VodItem)?.Id == item.Id) is { } poster)
+        {
+            at = _posterGrid.Children.IndexOf(poster);
+            _posterGrid.Children.Remove(poster);
+        }
+        await _vm.SetHiddenAsync(item, hidden);
+        AfterHiding();
+        if (at >= 0 && GridMode && _posterGrid.Children.Count > 0) Tv.FocusLater((Control)_posterGrid.Children[Math.Min(at, _posterGrid.Children.Count - 1)]);
+    }
+
+    private async Task SetDetailHiddenAsync(bool hidden)
+    {
+        await _vm.SetDetailHiddenAsync(hidden);
+        AfterHiding();
+    }
+
+    /// <summary>The rows are drawn again without it; while a grid is up that waits, so that the focus stays in the grid.</summary>
+    private void AfterHiding()
+    {
+        if (_picked != null && !_vm.Categories.Any(c => c.Key == _picked.Key)) Pick(null); // the last hidden one was shown again
+        if (GridMode) _rowsStale = true; else RebuildRowsOnce();
+    }
 
     private async Task ToggleFavouriteAsync(VodItem item)
     {
@@ -669,6 +704,7 @@ public sealed class VodScreen : Panel, ITvPage
         var grid = GridMode;
         _rowScroll.IsVisible = !grid;
         _gridScroll.IsVisible = grid;
+        if (!grid && _rowsStale) { _rowsStale = false; RebuildRowsOnce(); }
         ArrangePicture();
         _backPill.IsVisible = _picked != null;
         _empty.Text = _vm.NoContent ? $"There are no {Noun} in your playlists."
@@ -848,9 +884,11 @@ public sealed class VodScreen : Panel, ITvPage
             var resume = _vm.ResumeText.Length > 0;
             Add(resume ? "▶  " + _vm.ResumeText : "▶  Play", () => _ = _vm.PlayMovieCommand.ExecuteAsync(null));
             if (resume) Add("From start", () => _ = _vm.PlayMovieFromStartCommand.ExecuteAsync(null));
+            if (_vm.Trailer != null) Add("Trailer", () => _ = _vm.PlayTrailerCommand.ExecuteAsync(null));
             if (_vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
             if (!string.IsNullOrEmpty(m.StreamUrl)) FollowDownload(Add("", () => { }), m.ProviderId, DownloadTitle(m), m.StreamUrl, "Download");
             ToolTip.SetTip(Add(favourite, () => _ = _vm.ToggleFavouriteCommand.ExecuteAsync(null)), favouriteTip);
+            Add(_vm.DetailHidden ? "Show again" : "Hide", () => _ = SetDetailHiddenAsync(!_vm.DetailHidden));
             var marking = Service<SettingsStore>()?.Current.MarkWatchedButtons == true;
             if (marking) Add(watched ? "✓  Watched" : "Mark watched", () => _ = MarkMovieAsync(!watched));
             _detailHead.Children.Add(buttons);
@@ -864,8 +902,10 @@ public sealed class VodScreen : Panel, ITvPage
             Backdrop(s.Backdrop ?? s.Poster);
             var next = _vm.NextEpisode;
             Add(next == null ? "▶  Play" : $"▶  {(next.Progress > 0 ? "Resume" : "Play")} S{next.Episode.Season} E{next.Episode.Number}", () => _ = _vm.ContinueSeriesCommand.ExecuteAsync(null));
+            if (_vm.Trailer != null) Add("Trailer", () => _ = _vm.PlayTrailerCommand.ExecuteAsync(null));
             if (_vm.CanRemoveFromContinue) Add("Remove from Continue Watching", () => _ = RemoveFromContinueAsync());
             ToolTip.SetTip(Add(favourite, () => _ = _vm.ToggleFavouriteCommand.ExecuteAsync(null)), favouriteTip);
+            Add(_vm.DetailHidden ? "Show again" : "Hide", () => _ = SetDetailHiddenAsync(!_vm.DetailHidden));
             if (next != null && Service<SettingsStore>()?.Current.MarkWatchedButtons == true) Add($"Mark E{next.Episode.Number} watched", () => _ = MarkEpisodeAsync(next));
             if (next != null) FollowDownload(Add("", () => { }), s.ProviderId, DownloadTitle(s, next.Episode), next.Episode.StreamUrl, $"Download E{next.Episode.Number}");
             _detailHead.Children.Add(buttons);

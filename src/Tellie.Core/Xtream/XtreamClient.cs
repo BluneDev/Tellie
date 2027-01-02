@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tellie.Core.Vod;
 using Tellie.Core.Models;
 
 namespace Tellie.Core.Xtream;
@@ -148,8 +149,10 @@ public sealed class XtreamClient
     public async Task<Movie> GetVodInfoAsync(Movie movie, CancellationToken ct = default)
     {
         using var doc = await GetJson(Api("get_vod_info", "vod_id=" + Uri.EscapeDataString(movie.RemoteId)), ct).ConfigureAwait(false);
+        movie.Trailer = "";
         if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object)
         {
+            movie.Trailer = Trailers.YouTube(info.Str("youtube_trailer")) ?? "";
             movie.Plot = NullIfEmpty(info.Str("plot") ?? info.Str("description"));
             movie.Genre = NullIfEmpty(info.Str("genre"));
             movie.Director = NullIfEmpty(info.Str("director"));
@@ -193,9 +196,11 @@ public sealed class XtreamClient
         using var doc = await GetJson(Api("get_series_info", "series_id=" + Uri.EscapeDataString(series.RemoteId)), ct).ConfigureAwait(false);
         var eps = new List<Episode>();
         var root = doc.RootElement;
+        series.Trailer = "";
         if (root.ValueKind != JsonValueKind.Object) return (series, eps);
         if (root.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object)
         {
+            series.Trailer = Trailers.YouTube(info.Str("youtube_trailer")) ?? "";
             series.Plot ??= NullIfEmpty(info.Str("plot"));
             series.Genre ??= NullIfEmpty(info.Str("genre"));
             series.Backdrop ??= FirstString(info, "backdrop_path");

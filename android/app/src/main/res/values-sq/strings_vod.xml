@@ -232,4 +232,10 @@
     <string name="vod_kept_series">SERIAL</string>
     <string name="vod_kept_full">Ekran i plotë</string>
     <string name="vod_kept_stop">Ndalo</string>
+    <string name="vod_btn_trailer">Trailer</string>
+    <string name="vod_trailer_none">Asnjë aplikacion në këtë pajisje nuk mund ta hapë trailerin. Instaloni YouTube ose një shfletues</string>
+    <string name="vod_hidden">Të fshehura</string>
+    <string name="vod_btn_hide">Fshih</string>
+    <string name="vod_btn_unhide">Shfaqe sërish</string>
+    <string name="vod_hidden_done">U fsheh. Gjendet te „Të fshehura”, në fund të kategorive</string>
 </resources>

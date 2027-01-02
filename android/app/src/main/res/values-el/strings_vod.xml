@@ -211,4 +211,10 @@
     <string name="vod_kept_series">ΣΕΙΡΑ</string>
     <string name="vod_kept_full">Πλήρης οθόνη</string>
     <string name="vod_kept_stop">Διακοπή</string>
+    <string name="vod_btn_trailer">Τρέιλερ</string>
+    <string name="vod_trailer_none">Καμία εφαρμογή σε αυτήν τη συσκευή δεν ανοίγει το τρέιλερ. Εγκαταστήστε το YouTube ή ένα πρόγραμμα περιήγησης</string>
+    <string name="vod_hidden">Κρυμμένα</string>
+    <string name="vod_btn_hide">Απόκρυψη</string>
+    <string name="vod_btn_unhide">Εμφάνιση ξανά</string>
+    <string name="vod_hidden_done">Κρύφτηκε. Βρίσκεται στα «Κρυμμένα», στο τέλος των κατηγοριών</string>
 </resources>

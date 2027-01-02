@@ -25,6 +25,7 @@ public sealed class TmdbService
     private readonly ConcurrentDictionary<(Kind, string, int), TmdbRow> _known = new();
     private readonly Dictionary<Kind, (DateTime At, List<TmdbEntry> List)> _trending = new();
     private readonly ConcurrentDictionary<int, IReadOnlyList<CastMember>> _cast = new(); // for this run only
+    private readonly ConcurrentDictionary<(Kind, int), string?> _videos = new(); // likewise
     private readonly object _gate = new();
     private Task? _loading;
     private bool _working, _again;
@@ -53,6 +54,7 @@ public sealed class TmdbService
         _badKey = null;
         lock (_gate) _trending.Clear();
         _cast.Clear();
+        _videos.Clear();
         _settings.Update(s => s.TmdbKey = string.IsNullOrEmpty(key) ? null : _protector.Protect(key));
         Kick();
     }
@@ -64,24 +66,33 @@ public sealed class TmdbService
 
     public bool CastOn => _settings.Current.TmdbCast && HasKey;
 
-    public Task<bool> MayBeSentAsync(long movieId) => _repo.MayBeSentAsync(Kind.Movie, movieId);
+    public Task<bool> MayBeSentAsync(Kind kind, long id) => _repo.MayBeSentAsync(kind, id);
 
     /// <summary>Who TMDB says is in a film; empty when it is off, not the same film for certain, or cannot be had.</summary>
-    public async Task<IReadOnlyList<CastMember>> CastAsync(string name, int? year, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CastMember>> CastAsync(string name, int? year, CancellationToken ct = default) =>
+        !CastOn ? [] : await AboutAsync<IReadOnlyList<CastMember>>(Kind.Movie, name, year, [], async (client, id) =>
+            _cast.TryGetValue(id, out var had) ? had : _cast[id] = await client.CreditsAsync(id, ct), ct);
+
+    /// <summary>TMDB's trailer for a film or series, as a YouTube address; null with no key, or without a certain match.</summary>
+    public Task<string?> TrailerAsync(Kind kind, string name, int? year, CancellationToken ct = default) =>
+        AboutAsync<string?>(kind, name, year, null, async (client, id) =>
+            _videos.TryGetValue((kind, id), out var had) ? had : _videos[(kind, id)] = await client.TrailerAsync(kind == Kind.Series, id, ct), ct);
+
+    /// <summary>Finds a title on TMDB and asks something about it; <paramref name="nothing"/> when any of that cannot be done.</summary>
+    private async Task<T> AboutAsync<T>(Kind kind, string name, int? year, T nothing, Func<TmdbClient, int, Task<T>> ask, CancellationToken ct)
     {
-        if (!CastOn || Key is not { } key || key == _badKey || AdultFilter.IsAdultTitle(name)) return [];
+        if (Key is not { } key || key == _badKey || AdultFilter.IsAdultTitle(name)) return nothing;
         try
         {
             await LoadAsync();
-            var (query, id) = Identify(Kind.Movie, name, year);
-            if (id.Item2.Length == 0) return [];
+            var (query, id) = Identify(kind, name, year);
+            if (id.Item2.Length == 0) return nothing;
             var client = new TmdbClient(_http, key);
             if (!Fresh(id)) await FetchAsync(client, query, id, ct);
-            if (!_known.TryGetValue(id, out var row) || row.TmdbId <= 0) return [];
-            return _cast.TryGetValue(row.TmdbId, out var had) ? had : _cast[row.TmdbId] = await client.CreditsAsync(row.TmdbId, ct);
+            return _known.TryGetValue(id, out var row) && row.TmdbId > 0 ? await ask(client, row.TmdbId) : nothing;
         }
-        catch (TmdbException ex) when (ex.BadKey) { Refused(key, ex); return []; }
-        catch (Exception ex) when (ex is TmdbException or HttpRequestException or OperationCanceledException) { return []; }
+        catch (TmdbException ex) when (ex.BadKey) { Refused(key, ex); return nothing; }
+        catch (Exception ex) when (ex is TmdbException or HttpRequestException or OperationCanceledException) { return nothing; }
     }
 
     /// <summary>Reads what was looked up before. Cheap after the first time.</summary>

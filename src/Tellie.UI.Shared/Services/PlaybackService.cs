@@ -417,6 +417,29 @@ public sealed class PlaybackService : ObservableObject, IDisposable
         return true;
     }
 
+    /// <summary>A trailer file kept on a media server: played like any video, with no place remembered.</summary>
+    public async Task<bool> PlayTrailerAsync(string stored, long providerId, string title)
+    {
+        if (!Available) { _status.Error(EngineError!); return false; }
+        var provider = await _providers.GetAsync(providerId);
+        if (provider == null) return false;
+        var s = _settings.Current;
+        var epoch = ++_epoch; _alternates = new();
+        if (await TargetAsync(stored, provider, title) is not { } target) return false;
+        if (epoch != _epoch) return false;
+        SetCurrent(new NowPlaying(PlaybackKind.Recording, title + " (trailer)"));
+        Engine.Play(new PlayRequest(target.Url, false, target.UserAgent, 0, NetworkCaching(s), s.HardwareDecoding, AudioLanguage: AudioLanguages.ForPlayer(s.VodAudioLanguage), AllowSelfSigned: provider.AllowSelfSigned));
+        ApplyViewSettings();
+        return true;
+    }
+
+    /// <summary>Nothing keeps sounding behind a trailer playing in the browser.</summary>
+    public void QuietForTrailer()
+    {
+        if (Current == null) return;
+        if (Engine.CanPause) Engine.Pause(); else Stop();
+    }
+
     private HeaderRelay? _serverFile;
 
     /// <summary>A recording kept on a server that wants its key with every request.</summary>

@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
@@ -15,6 +16,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import dev.blune.tellie.R
+import dev.blune.tellie.data.catalogue.Trailer
+import dev.blune.tellie.data.catalogue.webTrailer
 import dev.blune.tellie.data.model.Category
 import dev.blune.tellie.data.model.Channel
 import dev.blune.tellie.data.model.Episode
@@ -42,7 +45,9 @@ import dev.blune.tellie.data.security.PASS_TOKEN
     @SerialName("ParentIndexNumber") val season: Int? = null, @SerialName("IndexNumber") val number: Int? = null,
     @SerialName("LocationType") val location: String? = null,
     @SerialName("Type") val type: String = "", @SerialName("SeriesId") val seriesId: String? = null, @SerialName("UserData") val userData: JfUserData? = null,
+    @SerialName("LocalTrailerCount") val localTrailers: Int? = null, @SerialName("RemoteTrailers") val remoteTrailers: List<JfLink>? = null,
 )
+@Serializable data class JfLink(@SerialName("Url") val url: String? = null)
 @Serializable data class JfChapter(@SerialName("StartPositionTicks") val start: Long = 0, @SerialName("MarkerType") val marker: String? = null)
 @Serializable data class JfChapters(@SerialName("Chapters") val chapters: List<JfChapter> = emptyList())
 @Serializable data class JfSegment(@SerialName("Type") val type: String = "", @SerialName("StartTicks") val start: Long = 0, @SerialName("EndTicks") val end: Long = 0)
@@ -212,6 +217,14 @@ class JellyfinSource(
         if (start != null && end != null && end > start) start / 10_000..end / 10_000 else null
     } else get(url("/MediaSegments/$id", "includeSegmentTypes" to "Intro"), JfSegments.serializer()).items
         .firstOrNull { it.type == "Intro" && it.end > it.start }?.let { it.start / 10_000..it.end / 10_000 }
+
+    /** As Jellyfin's own apps do: a trailer file on the server if there is one, else the first web link it knows. */
+    override suspend fun trailer(kind: Kind, id: String): Trailer? {
+        val item = get(url("/Users/$userId/Items/$id"), JfItem.serializer())
+        if ((item.localTrailers ?: 0) > 0) get(url("/Users/$userId/Items/$id/LocalTrailers"), ListSerializer(JfItem.serializer()))
+            .firstOrNull()?.let { return Trailer(stream(it.id), isFile = true) }
+        return item.remoteTrailers.orEmpty().firstNotNullOfOrNull { webTrailer(it.url) }?.let { Trailer(it, isFile = false) }
+    }
 
     override suspend fun movieDetail(id: String): MovieDetail {
         val m = get(url("/Users/$userId/Items/$id"), JfItem.serializer())

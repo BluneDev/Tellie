@@ -78,6 +78,8 @@ public sealed class BPlaylist
     public List<BFavourite> Favourites { get; set; } = new();
     public List<BProgress> Progress { get; set; } = new();
     public List<string> HiddenChannels { get; set; } = new();
+    /// <summary>Films and series hidden one by one. Null from a version that cannot hide them: sync then leaves what is hidden here.</summary>
+    public List<BTitle>? HiddenTitles { get; set; }
     public List<string> LockedChannels { get; set; } = new();
     public List<BChannelEdit> ChannelEdits { get; set; } = new();
     public List<BChannelNumber> ChannelNumbers { get; set; } = new();
@@ -96,6 +98,7 @@ public sealed class BPlaylist
         Groups = Groups.Select(g => g with { Channels = g.Channels.Select(channel).ToList() }).ToList();
         ChannelOrder = ChannelOrder.Select(o => o with { Channels = o.Channels.Select(channel).ToList() }).ToList();
         HiddenChannels = HiddenChannels.Select(channel).ToList();
+        HiddenTitles = HiddenTitles?.Select(t => t with { RemoteId = title(t.RemoteId) }).ToList();
         LockedChannels = LockedChannels.Select(channel).ToList();
         ChannelEdits = ChannelEdits.Select(e => e with { Channel = channel(e.Channel) }).ToList();
         ChannelNumbers = ChannelNumbers.Select(n => n with { Channel = channel(n.Channel) }).ToList();
@@ -104,6 +107,8 @@ public sealed class BPlaylist
 }
 
 public sealed record BEpgSource(string Url, string? Name, int Priority, int OffsetMinutes);
+/// <summary>A film or series, by the playlist's own id for it.</summary>
+public sealed record BTitle(string Kind, string RemoteId);
 public sealed record BCategory(string Kind, string RemoteId, bool Hidden, int SortOrder, bool Pinned, string? SortBy, bool ParentalLock, int? UserOrder = null, string? CustomName = null);
 public sealed record BGroup(string Name, int SortOrder, List<string> Channels, string Placement = "Normal", string? SortBy = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<BOtherChannel>? Others = null);

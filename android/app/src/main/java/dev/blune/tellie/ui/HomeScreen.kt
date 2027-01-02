@@ -75,7 +75,7 @@ fun HomeScreen(vod: VodViewModel, live: LiveViewModel, sports: SportsViewModel, 
     val c = (LocalContext.current.applicationContext as IptvApp).container
     val settings by sports.settings.collectAsState()
     ServerPlaces(vod)
-    val hold = dev.blune.tellie.ui.vod.externalHold(vod)
+    val hold = dev.blune.tellie.ui.vod.posterHold(vod)
     val rows by vod.progress.collectAsState()
     val watching by remember(vod) { combine(vod.continueWatchingOf(Kind.MOVIE), vod.continueWatchingOf(Kind.SERIES)) { m, s -> m + s } }.collectAsState(emptyList())
     // Films and series together, the one watched last first.
@@ -146,7 +146,7 @@ fun HomeScreen(vod: VodViewModel, live: LiveViewModel, sports: SportsViewModel, 
                         "continue" -> HomeRow(stringResource(R.string.v13_home_continue)) {
                             items(carryOn.take(20), key = { "${it.kind}${it.id}" }) { item ->
                                 val key = "v${item.kind}${item.id}"
-                                Poster(item, on(key).then(hold(item)), caption = true, progress = progressFraction(item, rows), height = 150.dp, onFocused = {}) { lastCard = key; onOpen(item) }
+                                Poster(item, on(key).then(hold.on(item)), caption = true, progress = progressFraction(item, rows), height = 150.dp, onFocused = {}) { lastCard = key; onOpen(item) }
                             }
                         }
                         "sport" -> HomeRow(stringResource(R.string.v13_home_sport)) {

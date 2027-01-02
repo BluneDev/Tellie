@@ -42,7 +42,11 @@ class WatchNext(private val context: Context, private val db: AppDatabase, priva
     fun start(scope: CoroutineScope) {
         if (Build.VERSION.SDK_INT < 26) return
         scope.launch {
-            combine(settings, active.filterNotNull().flatMapLatest { db.progressDao().observeShown(it) }) { s, rows -> s to rows }
+            // Read again when a title is hidden or shown, so that it leaves the home screen at once.
+            val watched = active.filterNotNull().flatMapLatest { p ->
+                combine(db.progressDao().observeShown(p), db.movieDao().observeHidden(p), db.seriesDao().observeHidden(p)) { rows, _, _ -> rows }
+            }
+            combine(settings, watched) { s, rows -> s to rows }
                 .mapLatest { (s, rows) -> cards(s, rows) }.distinctUntilChanged().collect { publish(it) }
         }
     }
@@ -60,8 +64,8 @@ class WatchNext(private val context: Context, private val db: AppDatabase, priva
             // As Continue watching: movies left part-way, series with an episode in progress or watched in the last 30 days.
             val shown = rows.distinctBy { it.kind to it.itemId }
                 .filter { dev.blune.tellie.player.inContinueWatching(it) }.take(MAX_VOD)
-            val movies = db.movieDao().byIds(shown.filter { it.kind == Kind.MOVIE }.map { it.itemId }).associateBy { it.id }
-            val series = db.seriesDao().byIds(shown.filter { it.kind == Kind.SERIES }.map { it.itemId }).associateBy { it.id }
+            val movies = db.movieDao().byIds(shown.filter { it.kind == Kind.MOVIE }.map { it.itemId }).filterNot { it.hidden }.associateBy { it.id }
+            val series = db.seriesDao().byIds(shown.filter { it.kind == Kind.SERIES }.map { it.itemId }).filterNot { it.hidden }.associateBy { it.id }
             shown.forEach { r ->
                 if (r.kind == Kind.MOVIE) movies[r.itemId]?.let { m ->
                     out += Card("MOVIE:${m.id}", W.TYPE_MOVIE, W.WATCH_NEXT_TYPE_CONTINUE, m.name, m.poster.web(), W.ASPECT_RATIO_2_3,

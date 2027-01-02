@@ -232,4 +232,10 @@
     <string name="vod_kept_series">SÉRIE</string>
     <string name="vod_kept_full">Plein écran</string>
     <string name="vod_kept_stop">Arrêter</string>
+    <string name="vod_btn_trailer">Bande-annonce</string>
+    <string name="vod_trailer_none">Aucune application sur cet appareil ne peut ouvrir la bande-annonce. Installez YouTube ou un navigateur</string>
+    <string name="vod_hidden">Masqués</string>
+    <string name="vod_btn_hide">Masquer</string>
+    <string name="vod_btn_unhide">Afficher à nouveau</string>
+    <string name="vod_hidden_done">Masqué. Il figure dans « Masqués », à la fin des catégories</string>
 </resources>
